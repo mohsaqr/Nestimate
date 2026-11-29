@@ -1,3 +1,33 @@
+# Nestimate 1.2.1
+
+## New
+
+* **Transition regression.** `transition_regression()` regresses the next
+  state on covariates, one multinomial logit per current state; with no
+  covariates it reproduces the TNA weights. It reads a network directly,
+  including a grouped network or a clustering, whose group or cluster becomes
+  a covariate, and joins covariates kept in a table of their own
+  (`covariate_data`, `by`). `transition_effects()` gives the difference and the ratio between
+  the networks predicted at two values of a covariate, for every transition,
+  with intervals from a bootstrap of the `actor` units, and `plot()` draws it
+  as a network of changes. `predicted_network()` returns the network at one
+  value, `transition_curve()` the probabilities along a numeric covariate,
+  `effects_agreement()` compares two contrast tables, and `transition_scope()`
+  tells transitions inside one unit (such as one message) from transitions
+  across units. Without `term`, `transition_effects()` reports every covariate
+  from one bootstrap; without `values`, a numeric covariate is compared at its
+  25th and 75th percentile and a factor at each level against the first.
+  `update(fit, covariates = )` refits with one argument changed.
+
+## Fixed
+
+* **`plot()` of a network** works without loading cograph first. Before, a
+  network, a group of networks, a multilevel network and a bootstrap or
+  permutation result fell through to base `plot()` and failed with "'x' is a
+  list, but does not have components 'x' and 'y'"; a single bootstrap or
+  permutation result failed even with cograph loaded. They now draw with
+  cograph, and without it stop with an error that says to install it.
+
 # Nestimate 1.2.0
 
 This version collects everything since 0.9.24, the last release on CRAN.

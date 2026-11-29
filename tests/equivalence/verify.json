@@ -134,6 +134,9 @@
     "BuildHON (Xu et al. 2016, authors' code)": {
       "authority": "open-source",
       "url": "https://github.com/xyjprc/hon"
+    },
+    "marginaleffects": {
+      "authority": "open-source"
     }
   },
   "exports": {
@@ -385,7 +388,17 @@
       "as_netobject()",
       "as_netobject.cograph_network()",
       "as_netobject.default()",
-      "as_netobject.netobject()"
+      "as_netobject.netobject()",
+      "transition_data()",
+      "transition_regression()",
+      "summary.net_transition_regression()",
+      "predicted_network()",
+      "transition_effects()",
+      "summary.net_transition_effects()",
+      "transition_curve()",
+      "summary.net_transition_curve()",
+      "effects_agreement()",
+      "transition_scope()"
     ],
     "not_numeric": {
       "$.net_nct()": "field access on an nct() result: returns the stored element and raises a classed error for the names M and S that were removed",

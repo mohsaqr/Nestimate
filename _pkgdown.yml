@@ -213,6 +213,17 @@ reference:
       - outcome_model
       - effects_table
 
+  - title: Transition Regression
+    desc: Regress the next state on covariates, one multinomial logit per current state
+    contents:
+      - transition_regression
+      - transition_data
+      - transition_effects
+      - predicted_network
+      - transition_curve
+      - effects_agreement
+      - transition_scope
+
   - title: Data
     desc: Example datasets
     contents:

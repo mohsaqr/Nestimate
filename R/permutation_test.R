@@ -1861,9 +1861,15 @@ permutation <- function(x, y = NULL,
 # ---- S3 Methods ----
 
 #' @rdname permutation
-#' @param ... For the `print()` and `summary()` methods: not used.
+#' @param ... For the `print()` and `summary()` methods: not used. For the
+#'   `plot()` methods: passed to `cograph::splot()`, once per comparison for
+#'   a `net_permutation_group` (one panel each, titled by the pair).
 #' @param object For the `summary()` methods: a `net_permutation`,
 #'   `net_permutation_group` or `wtna_perm_mixed`.
+#' @return The `plot()` methods draw a `net_permutation` or
+#'   `net_permutation_group` with the cograph package and return `x`
+#'   invisibly; without cograph they raise an error of class
+#'   `nestimate_missing_package`.
 #' @export
 print.net_permutation <- function(x, ...) {
   method_labels <- c(

@@ -48,7 +48,9 @@
 #'   fitted clustering, whose own method is used.
 #' @param ... The method's arguments, by name, as listed on its page, such as
 #'   `actor`, `action`, `start` or `lambda`. For the `print()` and
-#'   `summary()` methods: ignored.
+#'   `summary()` methods: ignored. For the `plot()` methods: passed to
+#'   `cograph::splot()` (a network) or to `cograph::plot_netobject_group()`
+#'   and `cograph::plot_netobject_ml()`.
 #' @param group A column to split the data by: one network per value,
 #'   returned as a `netobject_group`. Default `NULL`.
 #' @param scaling Rescaling applied to the weights after estimation, in the
@@ -1386,7 +1388,11 @@ build_network <- function(data, method, ..., group = NULL, scaling = NULL,
 
 #' @rdname build_network
 #' @param x For the `print()` methods: a `netobject`, `netobject_group` or
-#'   `netobject_ml`, or the result of `summary()` on one.
+#'   `netobject_ml`, or the result of `summary()` on one. For the `plot()`
+#'   methods: a `netobject`, `netobject_group` or `netobject_ml`.
+#' @return The `plot()` methods draw the network with the cograph package
+#'   and return `x` invisibly; without cograph they raise an error of class
+#'   `nestimate_missing_package`.
 #' @param digits For `print()` of a `netobject_group`: decimal places of the
 #'   weight range. Default `3`.
 #' @param object For `summary()`: a `netobject` or `netobject_group`.

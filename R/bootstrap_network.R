@@ -1425,7 +1425,9 @@ bootstrap_network <- function(x,
 # ---- S3 Methods ----
 
 #' @rdname bootstrap_network
-#' @param ... For the `print()` and `summary()` methods: ignored.
+#' @param ... For the `print()` and `summary()` methods: ignored. For the
+#'   `plot()` methods: passed to `cograph::splot()` (a `net_bootstrap`) or
+#'   `cograph::plot_net_bootstrap_group()`.
 #' @param object For the `summary()` methods: the result of
 #'   `bootstrap_network()`.
 #' @return The `print()` methods return their input invisibly. The
@@ -1435,7 +1437,10 @@ bootstrap_network <- function(x,
 #'   first column `group` naming the network each row comes from; the group
 #'   object keeps that table from the start (its `"summary"` attribute); for
 #'   a `wtna_boot_mixed` it
-#'   returns a list of the `transition` and `cooccurrence` tables.
+#'   returns a list of the `transition` and `cooccurrence` tables. The
+#'   `plot()` methods draw a `net_bootstrap` or `net_bootstrap_group` with
+#'   the cograph package and return `x` invisibly; without cograph they
+#'   raise an error of class `nestimate_missing_package`.
 #' @export
 print.net_bootstrap <- function(x, ...) {
   method_labels <- c(
