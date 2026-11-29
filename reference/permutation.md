@@ -66,6 +66,12 @@ print(x, ...)
 
 # S3 method for class 'wtna_perm_mixed'
 summary(object, ...)
+
+# S3 method for class 'net_permutation'
+plot(x, ...)
+
+# S3 method for class 'net_permutation_group'
+plot(x, ...)
 ```
 
 ## Arguments
@@ -190,6 +196,11 @@ summary(object, ...)
 
   For the [`print()`](https://rdrr.io/r/base/print.html) and
   [`summary()`](https://rdrr.io/r/base/summary.html) methods: not used.
+  For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
+  methods: passed to
+  [`cograph::splot()`](https://sonsoles.me/cograph/reference/splot.html),
+  once per comparison for a `net_permutation_group` (one panel each,
+  titled by the pair).
 
 - object:
 
@@ -326,6 +337,11 @@ input invisibly. The `net_permutation`'s fields:
   `p_value`), `diffs_true` (the observed differences, one row per state
   and one column per measure) and `diffs_sig` (the same where
   `p < alpha`, else 0).
+
+The [`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods
+draw a `net_permutation` or `net_permutation_group` with the cograph
+package and return `x` invisibly; without cograph they raise an error of
+class `nestimate_missing_package`.
 
 ## Details
 

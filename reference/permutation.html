@@ -49,7 +49,7 @@ permutation_diagnostics()."><meta property="og:image" content="https://pak.dynas
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -81,7 +81,7 @@ permutation_diagnostics()."><meta property="og:image" content="https://pak.dynas
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
       <img src="../logo.svg" class="logo" alt=""><h1>Test whether two networks differ by permutation</h1>
-      <small class="dont-index">Source: <a href="https://github.com/mohsaqr/Nestimate/blob/main/R/permutation_test.R" class="external-link"><code>R/permutation_test.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/mohsaqr/Nestimate/blob/main/R/permutation_test.R" class="external-link"><code>R/permutation_test.R</code></a>, <a href="https://github.com/mohsaqr/Nestimate/blob/main/R/plot_networks.R" class="external-link"><code>R/plot_networks.R</code></a></small>
       <div class="d-none name"><code>permutation.Rd</code></div>
     </div>
 
@@ -141,7 +141,13 @@ in persons or teams, set <code>actor</code>, and see what the nesting changes wi
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'wtna_perm_mixed'</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">object</span>, <span class="va">...</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">object</span>, <span class="va">...</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S3 method for class 'net_permutation'</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S3 method for class 'net_permutation_group'</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -244,7 +250,9 @@ sequences are shuffled one by one. Raises <code>nestimate_actor_missing</code> w
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>For the <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> methods: not used.</p></dd>
+<dd><p>For the <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> methods: not used. For the
+<code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> methods: passed to <code><a href="https://sonsoles.me/cograph/reference/splot.html" class="external-link">cograph::splot()</a></code>, once per comparison for
+a <code>net_permutation_group</code> (one panel each, titled by the pair).</p></dd>
 
 
 <dt id="arg-object">object<a class="anchor" aria-label="anchor" href="#arg-object"></a></dt>
@@ -360,7 +368,11 @@ one row per state and one column per measure) and <code>diffs_sig</code> (the
 same where <code>p &lt; alpha</code>, else 0).</p></dd>
 
 
-</dl></div>
+</dl><p>The <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> methods draw a <code>net_permutation</code> or
+<code>net_permutation_group</code> with the cograph package and return <code>x</code>
+invisibly; without cograph they raise an error of class
+<code>nestimate_missing_package</code>.</p>
+    </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>For transition methods, per-sequence count matrices are computed once and

@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -43,7 +43,20 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="1.2.0" id="nestimate-120">Nestimate 1.2.0<a class="anchor" aria-label="anchor" href="#nestimate-120"></a></h2>
+<h2 class="pkg-version" data-toc-text="1.2.1" id="nestimate-121">Nestimate 1.2.1<a class="anchor" aria-label="anchor" href="#nestimate-121"></a></h2>
+<div class="section level3">
+<h3 id="new-1-2-1">New<a class="anchor" aria-label="anchor" href="#new-1-2-1"></a></h3>
+<ul><li>
+<strong>Transition regression.</strong> <code><a href="../reference/transition_regression.html">transition_regression()</a></code> regresses the next state on covariates, one multinomial logit per current state; with no covariates it reproduces the TNA weights. It reads a network directly, including a grouped network or a clustering, whose group or cluster becomes a covariate, and joins covariates kept in a table of their own (<code>covariate_data</code>, <code>by</code>). <code><a href="../reference/transition_effects.html">transition_effects()</a></code> gives the difference and the ratio between the networks predicted at two values of a covariate, for every transition, with intervals from a bootstrap of the <code>actor</code> units, and <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> draws it as a network of changes. <code><a href="../reference/predicted_network.html">predicted_network()</a></code> returns the network at one value, <code><a href="../reference/transition_curve.html">transition_curve()</a></code> the probabilities along a numeric covariate, <code><a href="../reference/effects_agreement.html">effects_agreement()</a></code> compares two contrast tables, and <code><a href="../reference/transition_scope.html">transition_scope()</a></code> tells transitions inside one unit (such as one message) from transitions across units. Without <code>term</code>, <code><a href="../reference/transition_effects.html">transition_effects()</a></code> reports every covariate from one bootstrap; without <code>values</code>, a numeric covariate is compared at its 25th and 75th percentile and a factor at each level against the first. <code>update(fit, covariates = )</code> refits with one argument changed.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="fixed-1-2-1">Fixed<a class="anchor" aria-label="anchor" href="#fixed-1-2-1"></a></h3>
+<ul><li>
+<strong><code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> of a network</strong> works without loading cograph first. Before, a network, a group of networks, a multilevel network and a bootstrap or permutation result fell through to base <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> and failed with “‘x’ is a list, but does not have components ‘x’ and ‘y’”; a single bootstrap or permutation result failed even with cograph loaded. They now draw with cograph, and without it stop with an error that says to install it.</li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.2.0" id="nestimate-120">Nestimate 1.2.0<a class="anchor" aria-label="anchor" href="#nestimate-120"></a></h2><p class="text-muted">CRAN release: 2026-11-26</p>
 <p>This version collects everything since 0.9.24, the last release on CRAN. Some results are refined and some functions now ask you to say what your columns are; see “Refined results” and “What works differently”.</p>
 <div class="section level3">
 <h3 id="new-1-2-0">New<a class="anchor" aria-label="anchor" href="#new-1-2-0"></a></h3>

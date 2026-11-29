@@ -33,7 +33,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -165,10 +165,13 @@ studied with transition networks and sequence analysis (Saqr, Misiejuk
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/mohsaqr/Nestimate" class="external-link">Nestimate</a></span><span class="op">)</span></span>
 <span><span class="co">#&gt; Registered S3 methods overwritten by 'Nestimate':</span></span>
-<span><span class="co">#&gt;   method            from       </span></span>
-<span><span class="co">#&gt;   plot.net_mlvar    idiographic</span></span>
-<span><span class="co">#&gt;   print.net_mlvar   idiographic</span></span>
-<span><span class="co">#&gt;   summary.net_mlvar idiographic</span></span>
+<span><span class="co">#&gt;   method                   from       </span></span>
+<span><span class="co">#&gt;   plot.net_bootstrap_group cograph    </span></span>
+<span><span class="co">#&gt;   plot.net_mlvar           idiographic</span></span>
+<span><span class="co">#&gt;   plot.netobject_group     cograph    </span></span>
+<span><span class="co">#&gt;   plot.netobject_ml        cograph    </span></span>
+<span><span class="co">#&gt;   print.net_mlvar          idiographic</span></span>
+<span><span class="co">#&gt;   summary.net_mlvar        idiographic</span></span>
 <span><span class="va">net</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/build_network.html">build_network</a></span><span class="op">(</span><span class="va">human_long</span>, method <span class="op">=</span> <span class="st">"tna"</span>, action <span class="op">=</span> <span class="st">"cluster"</span>,</span>
 <span>                     actor <span class="op">=</span> <span class="st">"session_id"</span>, time <span class="op">=</span> <span class="st">"order_in_session"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Metadata aggregated per session: ties resolved by first occurrence in 'code' (76 sessions)</span></span></code></pre></div>

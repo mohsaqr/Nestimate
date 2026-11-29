@@ -82,6 +82,7 @@
 <url><loc>https://pak.dynasite.org/Nestimate/reference/cooccurrence.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/daily_actions.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/distribution_plot.html</loc></url>
+<url><loc>https://pak.dynasite.org/Nestimate/reference/effects_agreement.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/effects_table.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/entropy_bayes.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/entropy_network.html</loc></url>
@@ -144,6 +145,7 @@
 <url><loc>https://pak.dynasite.org/Nestimate/reference/plot_state_frequencies.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/predict_links.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/predictability.html</loc></url>
+<url><loc>https://pak.dynasite.org/Nestimate/reference/predicted_network.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/prepare.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/prepare_for_tna.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/q_analysis.html</loc></url>
@@ -165,7 +167,12 @@
 <url><loc>https://pak.dynasite.org/Nestimate/reference/state_frequencies.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/subtract_networks.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/trajectories.html</loc></url>
+<url><loc>https://pak.dynasite.org/Nestimate/reference/transition_curve.html</loc></url>
+<url><loc>https://pak.dynasite.org/Nestimate/reference/transition_data.html</loc></url>
+<url><loc>https://pak.dynasite.org/Nestimate/reference/transition_effects.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/transition_entropy.html</loc></url>
+<url><loc>https://pak.dynasite.org/Nestimate/reference/transition_regression.html</loc></url>
+<url><loc>https://pak.dynasite.org/Nestimate/reference/transition_scope.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/validate_netobject.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/verify_simplicial.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/vertex_bootstrap.html</loc></url>

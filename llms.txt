@@ -668,6 +668,9 @@ Core functions for building networks from data
   [`print(`*`<netobject>`*`)`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
   [`print(`*`<netobject_group>`*`)`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
   [`print(`*`<netobject_ml>`*`)`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
+  [`plot(`*`<netobject>`*`)`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
+  [`plot(`*`<netobject_group>`*`)`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
+  [`plot(`*`<netobject_ml>`*`)`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
   [`summary(`*`<netobject>`*`)`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
   [`summary(`*`<netobject_group>`*`)`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
   [`print(`*`<summary.netobject>`*`)`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
@@ -914,6 +917,8 @@ Statistical inference for network estimation
   [`summary(`*`<net_bootstrap_group>`*`)`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
   [`print(`*`<wtna_boot_mixed>`*`)`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
   [`summary(`*`<wtna_boot_mixed>`*`)`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
+  [`plot(`*`<net_bootstrap>`*`)`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
+  [`plot(`*`<net_bootstrap_group>`*`)`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
   : Bootstrap a network estimate
 - [`vertex_bootstrap()`](https://pak.dynasite.org/Nestimate/reference/vertex_bootstrap.md)
   [`print(`*`<net_vertex_bootstrap>`*`)`](https://pak.dynasite.org/Nestimate/reference/vertex_bootstrap.md)
@@ -937,6 +942,8 @@ Statistical inference for network estimation
   [`summary(`*`<net_permutation_group>`*`)`](https://pak.dynasite.org/Nestimate/reference/permutation.md)
   [`print(`*`<wtna_perm_mixed>`*`)`](https://pak.dynasite.org/Nestimate/reference/permutation.md)
   [`summary(`*`<wtna_perm_mixed>`*`)`](https://pak.dynasite.org/Nestimate/reference/permutation.md)
+  [`plot(`*`<net_permutation>`*`)`](https://pak.dynasite.org/Nestimate/reference/permutation.md)
+  [`plot(`*`<net_permutation_group>`*`)`](https://pak.dynasite.org/Nestimate/reference/permutation.md)
   : Test whether two networks differ by permutation
 - [`permutation_diagnostics()`](https://pak.dynasite.org/Nestimate/reference/permutation_diagnostics.md)
   : Diagnose the effect of nesting on a permutation test
@@ -1251,6 +1258,38 @@ Relate network and sequence features to an outcome
   : Model a unit-level outcome from sequence or network predictors
 - [`effects_table()`](https://pak.dynasite.org/Nestimate/reference/effects_table.md)
   : Tabulate the effects of an outcome model
+
+## Transition Regression
+
+Regress the next state on covariates, one multinomial logit per current
+state
+
+- [`transition_regression()`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
+  [`print(`*`<net_transition_regression>`*`)`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
+  [`summary(`*`<net_transition_regression>`*`)`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
+  [`plot(`*`<net_transition_regression>`*`)`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
+  : Transition regression
+- [`transition_data()`](https://pak.dynasite.org/Nestimate/reference/transition_data.md)
+  : Transitions of a sequence network, one row per transition
+- [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
+  [`print(`*`<net_transition_effects>`*`)`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
+  [`summary(`*`<net_transition_effects>`*`)`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
+  [`print(`*`<summary.net_transition_effects>`*`)`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
+  [`plot(`*`<net_transition_effects>`*`)`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
+  : Effect of a covariate on every transition
+- [`predicted_network()`](https://pak.dynasite.org/Nestimate/reference/predicted_network.md)
+  : Predicted transition network of a transition regression
+- [`transition_curve()`](https://pak.dynasite.org/Nestimate/reference/transition_curve.md)
+  [`print(`*`<net_transition_curve>`*`)`](https://pak.dynasite.org/Nestimate/reference/transition_curve.md)
+  [`summary(`*`<net_transition_curve>`*`)`](https://pak.dynasite.org/Nestimate/reference/transition_curve.md)
+  [`print(`*`<summary.net_transition_curve>`*`)`](https://pak.dynasite.org/Nestimate/reference/transition_curve.md)
+  [`plot(`*`<net_transition_curve>`*`)`](https://pak.dynasite.org/Nestimate/reference/transition_curve.md)
+  : Transition probabilities along a numeric covariate
+- [`effects_agreement()`](https://pak.dynasite.org/Nestimate/reference/effects_agreement.md)
+  [`print(`*`<net_effects_agreement>`*`)`](https://pak.dynasite.org/Nestimate/reference/effects_agreement.md)
+  : Agreement of two transition effects tables
+- [`transition_scope()`](https://pak.dynasite.org/Nestimate/reference/transition_scope.md)
+  : Transitions inside one unit or across units
 
 ## Data
 

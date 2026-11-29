@@ -65,6 +65,12 @@ print(x, ...)
 
 # S3 method for class 'wtna_boot_mixed'
 summary(object, ...)
+
+# S3 method for class 'net_bootstrap'
+plot(x, ...)
+
+# S3 method for class 'net_bootstrap_group'
+plot(x, ...)
 ```
 
 ## Arguments
@@ -171,6 +177,11 @@ summary(object, ...)
 
   For the [`print()`](https://rdrr.io/r/base/print.html) and
   [`summary()`](https://rdrr.io/r/base/summary.html) methods: ignored.
+  For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
+  methods: passed to
+  [`cograph::splot()`](https://sonsoles.me/cograph/reference/splot.html)
+  (a `net_bootstrap`) or
+  [`cograph::plot_net_bootstrap_group()`](https://sonsoles.me/cograph/reference/plot-results.html).
 
 - object:
 
@@ -271,7 +282,11 @@ of all groups stacked into one data frame, with a first column `group`
 naming the network each row comes from; the group object keeps that
 table from the start (its `"summary"` attribute); for a
 `wtna_boot_mixed` it returns a list of the `transition` and
-`cooccurrence` tables.
+`cooccurrence` tables. The
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods draw a
+`net_bootstrap` or `net_bootstrap_group` with the cograph package and
+return `x` invisibly; without cograph they raise an error of class
+`nestimate_missing_package`.
 
 ## Details
 

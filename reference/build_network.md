@@ -40,6 +40,15 @@ print(x, digits = 3L, ...)
 print(x, ...)
 
 # S3 method for class 'netobject'
+plot(x, ...)
+
+# S3 method for class 'netobject_group'
+plot(x, ...)
+
+# S3 method for class 'netobject_ml'
+plot(x, ...)
+
+# S3 method for class 'netobject'
 summary(object, ...)
 
 # S3 method for class 'netobject_group'
@@ -106,6 +115,13 @@ print(x, ...)
   `actor`, `action`, `start` or `lambda`. For the
   [`print()`](https://rdrr.io/r/base/print.html) and
   [`summary()`](https://rdrr.io/r/base/summary.html) methods: ignored.
+  For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
+  methods: passed to
+  [`cograph::splot()`](https://sonsoles.me/cograph/reference/splot.html)
+  (a network) or to
+  [`cograph::plot_netobject_group()`](https://sonsoles.me/cograph/reference/plot-results.html)
+  and
+  [`cograph::plot_netobject_ml()`](https://sonsoles.me/cograph/reference/plot-results.html).
 
 - group:
 
@@ -153,7 +169,9 @@ print(x, ...)
 
   For the [`print()`](https://rdrr.io/r/base/print.html) methods: a
   `netobject`, `netobject_group` or `netobject_ml`, or the result of
-  [`summary()`](https://rdrr.io/r/base/summary.html) on one.
+  [`summary()`](https://rdrr.io/r/base/summary.html) on one. For the
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods: a
+  `netobject`, `netobject_group` or `netobject_ml`.
 
 - n:
 
@@ -309,6 +327,11 @@ returns a single `netobject` estimated on the decomposed data.
 With `group`, or when `data` is a `net_clustering` or `net_mmm` object,
 the result is a `netobject_group`: a named list of `netobject`s, one per
 group, that records the grouping column in its `group_col` attribute.
+
+The [`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods
+draw the network with the cograph package and return `x` invisibly;
+without cograph they raise an error of class
+`nestimate_missing_package`.
 
 ## Methods
 

@@ -27,7 +27,7 @@ permutation()."><meta property="og:image" content="https://pak.dynasite.org/Nest
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -59,7 +59,7 @@ permutation()."><meta property="og:image" content="https://pak.dynasite.org/Nest
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
       <img src="../logo.svg" class="logo" alt=""><h1>Estimate a network</h1>
-      <small class="dont-index">Source: <a href="https://github.com/mohsaqr/Nestimate/blob/main/R/build_network.R" class="external-link"><code>R/build_network.R</code></a>, <a href="https://github.com/mohsaqr/Nestimate/blob/main/R/summary_network.R" class="external-link"><code>R/summary_network.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/mohsaqr/Nestimate/blob/main/R/build_network.R" class="external-link"><code>R/build_network.R</code></a>, <a href="https://github.com/mohsaqr/Nestimate/blob/main/R/plot_networks.R" class="external-link"><code>R/plot_networks.R</code></a>, <a href="https://github.com/mohsaqr/Nestimate/blob/main/R/summary_network.R" class="external-link"><code>R/summary_network.R</code></a></small>
       <div class="d-none name"><code>build_network.Rd</code></div>
     </div>
 
@@ -100,6 +100,15 @@ move under resampling with <code><a href="bootstrap_network.html">bootstrap_netw
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'netobject'</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S3 method for class 'netobject_group'</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S3 method for class 'netobject_ml'</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S3 method for class 'netobject'</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">object</span>, <span class="va">...</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'netobject_group'</span></span>
@@ -138,7 +147,9 @@ fitted clustering, whose own method is used.</p></dd>
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>The method's arguments, by name, as listed on its page, such as
 <code>actor</code>, <code>action</code>, <code>start</code> or <code>lambda</code>. For the <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and
-<code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> methods: ignored.</p></dd>
+<code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> methods: ignored. For the <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> methods: passed to
+<code><a href="https://sonsoles.me/cograph/reference/splot.html" class="external-link">cograph::splot()</a></code> (a network) or to <code><a href="https://sonsoles.me/cograph/reference/plot-results.html" class="external-link">cograph::plot_netobject_group()</a></code>
+and <code><a href="https://sonsoles.me/cograph/reference/plot-results.html" class="external-link">cograph::plot_netobject_ml()</a></code>.</p></dd>
 
 
 <dt id="arg-group">group<a class="anchor" aria-label="anchor" href="#arg-group"></a></dt>
@@ -185,7 +196,8 @@ fitted chains, which take only its <code>threshold</code> and <code>scaling</cod
 
 <dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
 <dd><p>For the <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> methods: a <code>netobject</code>, <code>netobject_group</code> or
-<code>netobject_ml</code>, or the result of <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> on one.</p></dd>
+<code>netobject_ml</code>, or the result of <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> on one. For the <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code>
+methods: a <code>netobject</code>, <code>netobject_group</code> or <code>netobject_ml</code>.</p></dd>
 
 
 <dt id="arg-n">n<a class="anchor" aria-label="anchor" href="#arg-n"></a></dt>
@@ -312,6 +324,9 @@ a single <code>netobject</code> estimated on the decomposed data.</p>
 <p>With <code>group</code>, or when <code>data</code> is a <code>net_clustering</code> or <code>net_mmm</code> object,
 the result is a <code>netobject_group</code>: a named list of <code>netobject</code>s, one per
 group, that records the grouping column in its <code>group_col</code> attribute.</p>
+<p>The <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> methods draw the network with the cograph package
+and return <code>x</code> invisibly; without cograph they raise an error of class
+<code>nestimate_missing_package</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="methods">Methods<a class="anchor" aria-label="anchor" href="#methods"></a></h2>

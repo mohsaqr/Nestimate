@@ -36,10 +36,13 @@ Misiejuk et al. 2026).
 
 library(Nestimate)
 #> Registered S3 methods overwritten by 'Nestimate':
-#>   method            from       
-#>   plot.net_mlvar    idiographic
-#>   print.net_mlvar   idiographic
-#>   summary.net_mlvar idiographic
+#>   method                   from       
+#>   plot.net_bootstrap_group cograph    
+#>   plot.net_mlvar           idiographic
+#>   plot.netobject_group     cograph    
+#>   plot.netobject_ml        cograph    
+#>   print.net_mlvar          idiographic
+#>   summary.net_mlvar        idiographic
 net <- build_network(human_long, method = "tna", action = "cluster",
                      actor = "session_id", time = "order_in_session")
 #> Metadata aggregated per session: ties resolved by first occurrence in 'code' (76 sessions)
