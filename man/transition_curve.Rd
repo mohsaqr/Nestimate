@@ -28,7 +28,7 @@ methods: a \code{net_transition_curve}, or its \code{summary()} for \code{print(
 network is predicted; by default round values across the observed range
 of \code{term} (from \code{pretty()}).}
 
-\item{iter}{Integer. Number of bootstrap resamples. Default \code{200}.}
+\item{iter}{Integer of at least two. Number of bootstrap resamples. Default \code{200}.}
 
 \item{level}{Numeric. Coverage of the percentile interval. Default \code{0.95}.}
 

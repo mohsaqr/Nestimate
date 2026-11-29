@@ -217,7 +217,7 @@ test_that("curve summaries and effects agreement follow their definitions", {
   ref <- data.frame(compared = nrow(a), correlation = stats::cor(a$difference, bb$difference),
                     same_verdict = mean(a$excludes_zero == bb$excludes_zero),
                     max_limit_diff = max(abs(c(a$lower - bb$lower, a$upper - bb$upper))))
-  expect_reference(effects_agreement(a, b)[names(ref)], ref,
+  expect_reference(unlist(effects_agreement(a, b)[names(ref)]), unlist(ref),
                    reference = "independent: correlation and limit differences of two effects tables",
                    covers = "effects_agreement()", quantity = "agreement of two seeds", tolerance = 1e-12)
 })

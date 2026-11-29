@@ -55,7 +55,7 @@ against its first level; a factor with more levels needs \code{values}. The
 model is fitted once, so any two values can be read without refitting.
 Names given to the values label the table and the plots.}
 
-\item{iter}{Integer. Number of bootstrap resamples. Default \code{200}.}
+\item{iter}{Integer of at least two. Number of bootstrap resamples. Default \code{200}.}
 
 \item{level}{Numeric. Coverage of the percentile interval. Default \code{0.95}.}
 
@@ -68,7 +68,8 @@ Gentleman & Huber 2010). Default \code{0.05}.}
 (default) the interval only; \code{"none"} adds \code{p}, the two-sided bootstrap
 p-value; \code{"storey"} adds \code{p} and \code{p_adjusted}, Storey's adaptive false
 discovery rate over the tested transitions, whose values are never larger
-than Benjamini-Hochberg's.}
+than Benjamini-Hochberg's. When the upper tail is empty, the adjustment
+uses Benjamini-Hochberg.}
 
 \item{sort}{Logical. \code{TRUE} (default) sorts by the size of the difference;
 \code{FALSE} by transition.}

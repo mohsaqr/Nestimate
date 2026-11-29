@@ -16,16 +16,17 @@
   d$edge <- paste(d$panel, paste(d$from, "->", d$to), sep = "\r")
   d$edge <- factor(d$edge, levels = rev(unique(d$edge)))
   d$direction <- factor(ifelse(d$difference > 0, higher[1], higher[2]), levels = higher)
-  d$evidence <- factor(ifelse(d$excludes_zero, "Interval excludes 0", "Interval includes 0"),
-                       levels = c("Interval excludes 0", "Interval includes 0"))
+  d$evidence <- factor(ifelse(is.na(d$excludes_zero), "Interval unavailable",
+                             ifelse(d$excludes_zero, "Interval excludes 0", "Interval includes 0")),
+                       levels = c("Interval excludes 0", "Interval includes 0", "Interval unavailable"))
   g <- ggplot2::ggplot(d, ggplot2::aes(x = difference, y = edge, fill = direction)) +
     ggplot2::geom_col(ggplot2::aes(alpha = evidence), width = 0.7) +
     ggplot2::geom_errorbar(ggplot2::aes(xmin = lower, xmax = upper), width = 0.25, orientation = "y") +
     ggplot2::geom_vline(xintercept = 0, linetype = "dotted") +
     ggplot2::scale_y_discrete(labels = function(v) sub("^.*\r", "", v)) +
     ggplot2::scale_fill_manual(values = stats::setNames(c("#4A6FE3", "#D33F6A"), higher), drop = FALSE) +
-    ggplot2::scale_alpha_manual(values = c("Interval excludes 0" = 1, "Interval includes 0" = 0.35),
-                                drop = FALSE) +
+    ggplot2::scale_alpha_manual(values = c("Interval excludes 0" = 1, "Interval includes 0" = 0.35,
+                                          "Interval unavailable" = 0.2)) +
     ggplot2::labs(x = if (single) sprintf("Difference in transition probability (%s - %s)", d$comparison[1],
                                           d$reference[1]) else "Difference in transition probability",
                   y = NULL, fill = NULL, alpha = NULL) +
@@ -42,10 +43,11 @@
   states <- attr(x, "states") %||% sort(unique(c(x$from, x$to)))
   e <- data.frame(from = x$from, to = x$to, prob_reference = x$prob_reference,
                   prob_comparison = x$prob_comparison, difference = x$difference)
-  e$direction <- ifelse(x$excludes_zero & x$lower > 0, "rises",
-                        ifelse(x$excludes_zero & x$upper < 0, "falls", "unclear"))
+  e$direction <- ifelse(is.na(x$excludes_zero), "unavailable",
+                        ifelse(x$excludes_zero & x$lower > 0, "rises",
+                               ifelse(x$excludes_zero & x$upper < 0, "falls", "unclear")))
   e <- e[which(pmax(e$prob_reference, e$prob_comparison) >= minimum), , drop = FALSE]
-  if (identical(width, "change")) e <- e[e$direction != "unclear", , drop = FALSE]
+  if (identical(width, "change")) e <- e[e$direction %in% c("rises", "falls"), , drop = FALSE]
   e <- e[rank(-abs(e$difference), ties.method = "first") <= show_top, , drop = FALSE]
   if (!nrow(e)) {
     stop(errorCondition("No transition to draw: no interval excludes zero. Use width = \"probability\".",
@@ -57,9 +59,9 @@
   # splot draws the edges in the order of its own edge list: align every attribute to it
   drawn <- cograph::get_edges(cograph::as_cograph(w))
   e <- e[match(paste(states[drawn$from], states[drawn$to]), paste(e$from, e$to)), , drop = FALSE]
-  colour <- unname(c(rises = "#4A6FE3", falls = "#D33F6A", unclear = "#999999")[e$direction])
-  style <- unname(c(rises = 1, falls = 2, unclear = 3)[e$direction])
-  labelled <- e$direction != "unclear" & rank(-abs(e$difference), ties.method = "first") <= label_top
+  colour <- unname(c(rises = "#4A6FE3", falls = "#D33F6A", unclear = "#999999", unavailable = "#999999")[e$direction])
+  style <- unname(c(rises = 1, falls = 2, unclear = 3, unavailable = 4)[e$direction])
+  labelled <- e$direction %in% c("rises", "falls") & rank(-abs(e$difference), ties.method = "first") <= label_top
   loop <- e$from == e$to
   # loops have no direction to follow: splot labels them; the other labels are drawn below
   loop_label <- ifelse(labelled & loop, sprintf("%.2f → %.2f", e$prob_reference, e$prob_comparison), "")

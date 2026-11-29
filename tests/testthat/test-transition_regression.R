@@ -326,3 +326,29 @@ test_that("effects plots draw", {
   plot(both, width = "probability")
   expect_identical(graphics::par("mfrow"), before)
 })
+
+test_that("unsupported group predictions and contrasts remain distinguishable from zero", {
+  transitions <- data.frame(sequence = 1:12, from = rep(c("A", "B"), each = 6),
+                            to = rep(c("A", "B"), 6), group = rep(c("g1", "g2"), each = 6))
+  fit <- transition_regression(transitions, "group")
+  expect_equal(sum(summary(fit)$transitions), nrow(transitions))
+  expect_identical(predicted_network(fit, "group", "g2")$params$unavailable_rows, "A")
+  effects <- transition_effects(fit, "group", iter = 2)
+  expect_true(all(is.na(effects$excludes_zero)))
+  expect_equal(nrow(summary(effects)), 0L)
+  agreement <- effects_agreement(effects, effects)
+  expect_equal(agreement$compared, 0L)
+  expect_true(is.na(agreement$same_verdict))
+  expect_true(is.na(agreement$max_limit_diff))
+})
+
+test_that("bootstrap settings and curve output describe the intervals computed", {
+  fit <- transition_regression(.tr_net(), covariates = "x")
+  expect_error(transition_effects(fit, iter = 1), "at least 2")
+  expect_error(transition_effects(fit, iter = 2.5), "integer")
+  p <- c(0.01, 0.02, 0.03)
+  expect_equal(.tr_storey(p), stats::p.adjust(p, "BH"))
+  curve <- transition_curve(fit, "x", at = c(0, 0.5, 1), level = 0.8, iter = 2)
+  expect_output(print(summary(curve)), "80% interval")
+  expect_true(all(is.na(summary(subset(curve, value <= 0.5))$lower)))
+})

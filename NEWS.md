@@ -1,3 +1,9 @@
+# Nestimate 1.3.0
+
+- Transition regression accepts character state labels in transition tables and reuses converged maximum-likelihood fits during automatic estimator selection.
+- Predictions identify unsupported origin states. Contrast summaries and agreement checks distinguish unavailable intervals from intervals that include zero.
+- Transition curves report the requested interval coverage and use a legend to identify transitions without overlapping endpoint labels.
+
 # Nestimate 1.2.1
 
 ## New

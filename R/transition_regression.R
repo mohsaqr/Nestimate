@@ -204,6 +204,11 @@ transition_data <- function(net, covariate_data = NULL, by = NULL, session_progr
   }
   num <- as.numeric(sub(".*?([0-9]+)$", "\\1", sess))
   unit <- out[[session_progress[["within"]]]]
+  sessions <- unique(data.frame(unit = unit, suffix = num, session = sess))
+  if (anyNA(unit) || anyDuplicated(sessions[c("unit", "suffix")])) {
+    stop(errorCondition("Session suffixes must uniquely order sessions within each non-missing unit.",
+                        class = "nestimate_bad_input", call = NULL))
+  }
   out$session_progress <- stats::ave(num, unit, FUN = function(v) match(v, sort(unique(v))) / length(unique(v)))
   out
 }
@@ -252,9 +257,12 @@ transition_data <- function(net, covariate_data = NULL, by = NULL, session_progr
 # "auto": maximum likelihood, refitted penalized where it does not converge or a slope
 # exceeds `max_slope` in absolute value (separation). Chosen once on the full data and
 # reused by every bootstrap refit.
-.tr_row_estimators <- function(trans, covariates, estimator, max_slope = 10) {
+.tr_fit_model <- function(trans, covariates, estimator, max_slope = 10) {
   states <- levels(trans$from)
-  if (estimator != "auto") return(stats::setNames(rep(estimator, length(states)), states))
+  if (estimator != "auto") {
+    estimators <- stats::setNames(rep(estimator, length(states)), states)
+    return(list(fits = .tr_fit_rows(trans, covariates, estimator), estimators = estimators))
+  }
   ml <- .tr_fit_rows(trans, covariates, "multinom")
   broken <- vapply(ml, function(f) {
     if (isTRUE(f$empty) || !is.null(f$single)) return(FALSE)
@@ -263,7 +271,13 @@ transition_data <- function(net, covariate_data = NULL, by = NULL, session_progr
       cf[, colnames(cf) != "(Intercept)", drop = FALSE]
     !identical(as.integer(f$convergence), 0L) || (length(slopes) > 0L && max(abs(slopes)) > max_slope)
   }, logical(1))
-  stats::setNames(ifelse(broken, "penalized", "auto"), states)
+  estimators <- stats::setNames(ifelse(broken, "penalized", "auto"), states)
+  if (any(broken)) {
+    refit <- trans[trans$from %in% states[broken], , drop = FALSE]
+    refit$from <- droplevels(refit$from)
+    ml[broken] <- .tr_fit_rows(refit, covariates, "penalized")
+  }
+  list(fits = ml, estimators = estimators)
 }
 
 .tr_predict_row <- function(fit, newdata, targets) {
@@ -420,8 +434,16 @@ transition_regression <- function(x, covariates = NULL, actor = NULL,
   if (anyNA(trans[[actor]])) {
     stop(errorCondition("`actor` has missing ids.", class = "nestimate_bad_input", call = NULL))
   }
-  row_estimator <- .tr_row_estimators(trans, covariates, estimator)
-  fits <- .tr_fit_rows(trans, covariates, row_estimator)
+  if (!nrow(trans) || anyNA(trans$from) || anyNA(trans$to)) {
+    stop(errorCondition("The transition table must contain at least one row and no missing states.",
+                        class = "nestimate_bad_input", call = NULL))
+  }
+  states <- unique(c(if (is.factor(trans$from)) levels(trans$from) else as.character(trans$from),
+                     if (is.factor(trans$to)) levels(trans$to) else as.character(trans$to)))
+  trans$from <- factor(trans$from, levels = states)
+  trans$to <- factor(trans$to, levels = states)
+  model <- .tr_fit_model(trans, covariates, estimator)
+  fits <- model$fits
   conv <- .tr_converged(fits)
   if (!all(conv)) {
     warning(warningCondition(sprintf("The fit did not converge for: %s.",
@@ -430,7 +452,7 @@ transition_regression <- function(x, covariates = NULL, actor = NULL,
   }
   # the call is kept so that update(fit, covariates = ...) refits with one argument changed
   structure(list(fits = fits, transitions = trans, covariates = covariates, actor = actor,
-                 estimator = row_estimator, converged = conv, call = match.call()),
+                 estimator = model$estimators, converged = conv, call = match.call()),
             class = "net_transition_regression")
 }
 
@@ -506,7 +528,7 @@ plot.net_transition_regression <- function(x, term = NULL, value = NULL, ...) {
 #'   values, a `netobject_group` of them, named like `"achievement: p25
 #'   (0.268)"` or `"week = 12"`. `plot()` draws either. A state that is never
 #'   left, or whose departures never have the requested level, has a row of
-#'   zeros.
+#'   zeros and is listed in `params$unavailable_rows`.
 #'
 #' @references
 #' Robins, J. (1986). A new approach to causal inference in mortality studies
@@ -525,8 +547,10 @@ predicted_network <- function(x, term = NULL, value = NULL) {
   .tr_check_fit(x)
   one <- function(v) {
     m <- .tr_marginal_matrix(x$fits, x$transitions, .tr_values(x, term, v))
+    unavailable <- rownames(m)[rowSums(is.na(m)) > 0L]
     m[is.na(m)] <- 0
-    .wrap_netobject(m, method = "relative", params = list(term = term, value = v))
+    .wrap_netobject(m, method = "relative",
+                    params = list(term = term, value = v, unavailable_rows = unavailable))
   }
   if (is.null(term)) return(one(NULL))
   .tr_check_term(x, term)
@@ -558,7 +582,7 @@ predicted_network <- function(x, term = NULL, value = NULL) {
 # contrast), labelled p25 and p75; a factor's levels, the first being the reference. Given values keep their
 # names as labels, or are labelled by themselves.
 .tr_chosen_values <- function(x, term, values) {
-  shown <- function(v) if (is.numeric(v)) format(signif(v, 3), trim = TRUE) else as.character(v)
+  shown <- function(v) if (is.numeric(v)) vapply(signif(v, 3), format, character(1), trim = TRUE) else as.character(v)
   if (is.null(values)) {
     v <- x$transitions[[term]]
     if (is.numeric(v)) {
@@ -602,7 +626,7 @@ predicted_network <- function(x, term = NULL, value = NULL) {
 # Resample `actor` clusters with replacement. A cluster drawn twice becomes two clusters:
 # its sequence ids and actor ids get the draw number.
 .tr_resample <- function(trans, actor) {
-  idx <- split(seq_len(nrow(trans)), trans[[actor]])
+  idx <- split(seq_len(nrow(trans)), trans[[actor]], drop = TRUE)
   draw <- sample(length(idx), length(idx), replace = TRUE)
   rows <- unlist(idx[draw], use.names = FALSE)
   copy <- rep(seq_along(draw), lengths(idx[draw]))
@@ -666,8 +690,8 @@ predicted_network <- function(x, term = NULL, value = NULL) {
 
 .tr_check_cores <- function(iter, cores, level) {
   stopifnot(
-    "`iter` must be a single positive integer" = length(iter) == 1L && is.finite(iter) && iter >= 1,
-    "`cores` must be a single positive integer" = length(cores) == 1L && is.finite(cores) && cores >= 1,
+    "`iter` must be an integer of at least 2" = length(iter) == 1L && is.finite(iter) && iter >= 2 && iter == floor(iter),
+    "`cores` must be a single positive integer" = length(cores) == 1L && is.finite(cores) && cores >= 1 && cores == floor(cores),
     "`level` must be a single number between 0 and 1" = length(level) == 1L && level > 0 && level < 1)
 }
 
@@ -693,7 +717,9 @@ predicted_network <- function(x, term = NULL, value = NULL) {
   ok <- !is.na(p)
   q <- rep(NA_real_, length(p))
   if (!any(ok)) return(q)
-  pi0 <- min(1, sum(p[ok] > lambda) / ((1 - lambda) * sum(ok)))
+  upper_tail <- sum(p[ok] > lambda)
+  # Fall back to BH when the upper tail cannot estimate the null proportion.
+  pi0 <- if (upper_tail == 0L) 1 else min(1, upper_tail / ((1 - lambda) * sum(ok)))
   q[ok] <- pmin(1, pi0 * stats::p.adjust(p[ok], method = "BH"))
   q
 }
@@ -725,7 +751,7 @@ predicted_network <- function(x, term = NULL, value = NULL) {
 #'   against its first level; a factor with more levels needs `values`. The
 #'   model is fitted once, so any two values can be read without refitting.
 #'   Names given to the values label the table and the plots.
-#' @param iter Integer. Number of bootstrap resamples. Default `200`.
+#' @param iter Integer of at least two. Number of bootstrap resamples. Default `200`.
 #' @param level Numeric. Coverage of the percentile interval. Default `0.95`.
 #' @param min_probability Numeric. Only transitions whose pooled probability
 #'   (the TNA weight, covariates ignored) is at least this value are tested.
@@ -735,7 +761,8 @@ predicted_network <- function(x, term = NULL, value = NULL) {
 #'   (default) the interval only; `"none"` adds `p`, the two-sided bootstrap
 #'   p-value; `"storey"` adds `p` and `p_adjusted`, Storey's adaptive false
 #'   discovery rate over the tested transitions, whose values are never larger
-#'   than Benjamini-Hochberg's.
+#'   than Benjamini-Hochberg's. When the upper tail is empty, the adjustment
+#'   uses Benjamini-Hochberg.
 #' @param digits For the `print()` method: decimals shown. Default `2`.
 #' @param sort Logical. `TRUE` (default) sorts by the size of the difference;
 #'   `FALSE` by transition.
@@ -852,7 +879,7 @@ transition_effects <- function(x, term = NULL, values = NULL, iter = 200, level 
   parts <- Map(function(sp, pt, j) {
     boot <- simplify2array(lapply(draws, function(d) d$difference[[j]]))
     boot_ratio <- simplify2array(lapply(draws, function(d) d$ratio[[j]]))
-    .tr_contrast_rows(sp, pt, boot, boot_ratio, level, states, pooled, min_probability, j)
+    .tr_contrast_rows(sp, pt, boot, boot_ratio, level, states, pooled, min_probability, j, adjust)
   }, specs, point, seq_along(specs))
   out <- do.call(rbind, unname(parts))
   reported <- switch(adjust, interval = character(0), none = "p", storey = c("p", "p_adjusted"))
@@ -890,7 +917,7 @@ transition_effects <- function(x, term = NULL, values = NULL, iter = 200, level 
   }), recursive = FALSE)
 }
 
-.tr_contrast_rows <- function(sp, pt, boot, boot_ratio, level, states, pooled, min_probability, j) {
+.tr_contrast_rows <- function(sp, pt, boot, boot_ratio, level, states, pooled, min_probability, j, adjust) {
   a <- (1 - level) / 2
   out <- data.frame(from = rep(states, times = length(states)), to = rep(states, each = length(states)),
                     term = sp$term, reference = sp$reference, comparison = sp$comparison,
@@ -901,13 +928,18 @@ transition_effects <- function(x, term = NULL, values = NULL, iter = 200, level 
                     ratio = as.vector(.tr_ratio(pt$b, pt$a)),
                     ratio_lower = as.vector(apply(boot_ratio, c(1, 2), .tr_quantile, probs = a)),
                     ratio_upper = as.vector(apply(boot_ratio, c(1, 2), .tr_quantile, probs = 1 - a)),
-                    p = as.vector(apply(boot, c(1, 2), .tr_boot_p)),
                     resamples = as.vector(apply(!is.na(boot), c(1, 2), sum)), contrast = j)
   out$pooled <- as.vector(pooled[cbind(out$from, out$to)])
-  out <- out[which(out$pooled > 0 & out$pooled >= min_probability), , drop = FALSE]
-  out$excludes_zero <- !is.na(out$lower) & !is.na(out$upper) & (out$lower > 0 | out$upper < 0)
+  tested <- which(out$pooled > 0 & out$pooled >= min_probability)
+  out <- out[tested, , drop = FALSE]
+  if (adjust != "interval") {
+    out$p <- as.vector(apply(boot, c(1, 2), .tr_boot_p))[tested]
+  }
+  unavailable <- is.na(out$difference) | is.na(out$lower) | is.na(out$upper)
+  out$excludes_zero <- ifelse(unavailable, NA, out$lower > 0 | out$upper < 0)
   # the false discovery rate is taken over the transitions of one contrast, one network
-  out$p_adjusted <- .tr_storey(out$p)
+  if (adjust != "interval") out$p[unavailable] <- NA_real_
+  if (adjust == "storey") out$p_adjusted <- .tr_storey(out$p)
   out
 }
 
@@ -919,9 +951,10 @@ transition_effects <- function(x, term = NULL, values = NULL, iter = 200, level 
              reference_value = vapply(specs, function(sp) sp$reference_value, ""),
              comparison_value = vapply(specs, function(sp) sp$comparison_value, ""),
              tested = vapply(per, nrow, integer(1)),
-             excluding = vapply(per, function(d) sum(d$excludes_zero), integer(1)),
-             rises = vapply(per, function(d) sum(d$excludes_zero & d$difference > 0), integer(1)),
-             falls = vapply(per, function(d) sum(d$excludes_zero & d$difference < 0), integer(1)),
+             unavailable = vapply(per, function(d) sum(is.na(d$excludes_zero)), integer(1)),
+             excluding = vapply(per, function(d) sum(d$excludes_zero, na.rm = TRUE), integer(1)),
+             rises = vapply(per, function(d) sum(d$excludes_zero & d$difference > 0, na.rm = TRUE), integer(1)),
+             falls = vapply(per, function(d) sum(d$excludes_zero & d$difference < 0, na.rm = TRUE), integer(1)),
              row.names = NULL)
 }
 
@@ -970,7 +1003,7 @@ print.net_transition_effects <- function(x, digits = 2L, ...) {
     cat(.tr_effects_title(part), "\n", sep = "")
     if (is.null(info)) {
       cat(sprintf("  %d transitions, %d with an interval that excludes zero\n", nrow(part),
-                  sum(part$excludes_zero)))
+                  sum(part$excludes_zero, na.rm = TRUE)))
     } else {
       cat(sprintf("  %d transitions tested, %d with an interval that excludes zero%s\n", info$tested,
                   info$excluding, if (nrow(part) < info$tested) sprintf("; %d shown", nrow(part)) else ""))
@@ -1008,7 +1041,7 @@ print.net_transition_effects <- function(x, digits = 2L, ...) {
 #' @export
 summary.net_transition_effects <- function(object, alpha = 0.05, ...) {
   d <- structure(object, class = "data.frame")
-  out <- object[d$excludes_zero, , drop = FALSE]
+  out <- object[which(d$excludes_zero), , drop = FALSE]
   info <- attr(object, "contrasts")
   if (!is.null(info) && "p_adjusted" %in% names(d)) {
     info$below_alpha <- vapply(seq_len(nrow(info)), function(i) {
@@ -1044,6 +1077,9 @@ print.summary.net_transition_effects <- function(x, digits = 2L, ...) {
                 if (is.null(info)) sum(part$difference > 0) else r$rises,
                 if (is.null(info)) sum(part$difference < 0) else r$falls, below,
                 if (nrow(part) < excluding) sprintf("; %d shown", nrow(part)) else ""))
+    if (isTRUE(r$unavailable > 0L)) {
+      cat(sprintf("  Intervals unavailable for %d transitions.\n", r$unavailable))
+    }
     if (!nrow(part)) {
       cat("  No interval excludes zero.\n\n")
       return(invisible())
@@ -1075,7 +1111,7 @@ plot.net_transition_effects <- function(x, type = c("network", "bars"), width = 
   old <- graphics::par(mfrow = c(ceiling(length(parts) / n_col), n_col))
   on.exit(graphics::par(old), add = TRUE)
   drawn <- lapply(parts, function(part) {
-    if (identical(width, "change") && !any(part$excludes_zero)) {
+    if (identical(width, "change") && !any(part$excludes_zero, na.rm = TRUE)) {
       graphics::plot.new()
       graphics::title(main = sprintf("%s: %s \u2192 %s", part$term[1], part$reference[1], part$comparison[1]))
       graphics::text(0.5, 0.5, "No interval excludes zero")
@@ -1186,19 +1222,25 @@ print.net_effects_agreement <- function(x, digits = 2L, ...) {
   a <- structure(a, class = "data.frame")
   b <- structure(b, class = "data.frame")
   at <- match(paste(a$from, a$to), paste(b$from, b$to))
-  keep <- !is.na(at)
+  keep <- which(!is.na(at))
+  keep <- keep[is.finite(a$difference[keep]) & is.finite(b$difference[at[keep]]) &
+                 !is.na(a$excludes_zero[keep]) & !is.na(b$excludes_zero[at[keep]])]
   a <- a[keep, , drop = FALSE]
   b <- b[at[keep], , drop = FALSE]
   both <- a$excludes_zero & b$excludes_zero
   limits <- abs(c(a$lower - b$lower, a$upper - b$upper))
+  variable <- function(v) length(unique(v)) > 1L
+  share <- function(v) if (length(v)) mean(v) else NA_real_
   data.frame(compared = nrow(a),
-             correlation = if (nrow(a) > 1L) stats::cor(a$difference, b$difference) else NA_real_,
-             same_sign = mean(sign(a$difference) == sign(b$difference)),
+             correlation = if (variable(a$difference) && variable(b$difference)) {
+               stats::cor(a$difference, b$difference)
+             } else NA_real_,
+             same_sign = share(sign(a$difference) == sign(b$difference)),
              excludes_zero_a = sum(a$excludes_zero), excludes_zero_b = sum(b$excludes_zero),
              excludes_zero_both = sum(both),
              opposite = sum(both & sign(a$difference) != sign(b$difference)),
-             same_verdict = mean(a$excludes_zero == b$excludes_zero),
-             max_limit_diff = max(limits, na.rm = TRUE), mean_limit_diff = mean(limits, na.rm = TRUE))
+             same_verdict = share(a$excludes_zero == b$excludes_zero),
+             max_limit_diff = if (length(limits)) max(limits) else NA_real_, mean_limit_diff = share(limits))
 }
 
 # ---------------------------------------------------------------------------
@@ -1266,7 +1308,7 @@ transition_curve <- function(x, term, at = NULL, iter = 200, level = 0.95, cores
     at <- pretty(observed, n = 6)
     at <- at[at >= observed[1] & at <= observed[2]]
   }
-  if (!is.numeric(at) || !length(at) || anyNA(at)) {
+  if (!is.numeric(at) || !length(at) || any(!is.finite(at))) {
     stop(errorCondition("`at` must be numeric values of `term`.", class = "nestimate_bad_input", call = NULL))
   }
   states <- levels(x$transitions$from)
@@ -1298,6 +1340,7 @@ transition_curve <- function(x, term, at = NULL, iter = 200, level = 0.95, cores
   out <- out[!is.na(out$probability) & observed[cbind(out$from, out$to)] > 0, , drop = FALSE]
   rownames(out) <- NULL
   attr(out, "at") <- at
+  attr(out, "level") <- level
   attr(out, "change") <- change
   class(out) <- c("net_transition_curve", "data.frame")
   out
@@ -1314,7 +1357,8 @@ print.net_transition_curve <- function(x, digits = 2L, ...) {
   at <- attr(x, "at") %||% unique(d$value)
   cat(sprintf("Transition probabilities along %s at %d values (%s)\n", d$term[1], length(at),
               paste(format(at), collapse = ", ")))
-  print(.tr_rounded(d[setdiff(names(d), "term")], digits), row.names = FALSE, ...)
+  d[c("probability", "lower", "upper")] <- lapply(d[c("probability", "lower", "upper")], round, digits)
+  print(d[setdiff(names(d), "term")], row.names = FALSE, ...)
   invisible(x)
 }
 
@@ -1327,6 +1371,8 @@ summary.net_transition_curve <- function(object, ...) {
   out <- data.frame(term = lo$term, from = lo$from, to = lo$to, start = lo$probability,
                     end = hi$probability, change = hi$probability - lo$probability)
   interval <- attr(object, "change")
+  grid <- attr(object, "at")
+  if (!is.null(grid) && !identical(range(grid), range(object$value))) interval <- NULL
   at <- if (is.null(interval)) NA_integer_ else match(paste(out$from, out$to), paste(interval$from, interval$to))
   out$lower <- if (is.null(interval)) NA_real_ else interval$lower[at]
   out$upper <- if (is.null(interval)) NA_real_ else interval$upper[at]
@@ -1334,6 +1380,7 @@ summary.net_transition_curve <- function(object, ...) {
   out <- out[order(-abs(out$change), out$from, out$to), , drop = FALSE]
   rownames(out) <- NULL
   attr(out, "values") <- range(object$value)
+  attr(out, "level") <- attr(object, "level")
   attr(out, "transitions") <- nrow(out)
   attr(out, "excluding") <- sum(out$excludes_zero)
   class(out) <- c("summary.net_transition_curve", "data.frame")
@@ -1351,7 +1398,9 @@ print.summary.net_transition_curve <- function(x, digits = 2L, ...) {
   cat(sprintf("  %d transitions, %d with an interval of the change that excludes zero%s\n", total,
               attr(x, "excluding") %||% sum(d$excludes_zero),
               if (nrow(d) < total) sprintf("; %d shown", nrow(d)) else ""))
-  cat("  change [95% interval]; * the interval excludes zero\n\n")
+  level <- attr(x, "level")
+  coverage <- if (is.null(level)) "percentile" else paste0(format(100 * level), "%")
+  cat(sprintf("  change [%s interval]; * the interval excludes zero\n\n", coverage))
   num <- function(v) formatC(round(v, digits), format = "f", digits = digits)
   shown <- data.frame(from = d$from, to = d$to, check.names = FALSE)
   shown[[sprintf("%s %s", d$term[1], format(values[1]))]] <- num(d$start)
@@ -1366,12 +1415,16 @@ print.summary.net_transition_curve <- function(x, digits = 2L, ...) {
 #' @export
 plot.net_transition_curve <- function(x, top_n = 4, ...) {
   changes <- summary(x)
-  edges <- utils::head(paste(changes$from, "->", changes$to), top_n)
+  edges <- utils::head(paste(changes$from, "\u2192", changes$to), top_n)
   d <- structure(x, class = "data.frame")
-  d$edge <- paste(d$from, "->", d$to)
+  d$edge <- paste(d$from, "\u2192", d$to)
   d <- d[d$edge %in% edges, , drop = FALSE]
   d$edge <- factor(d$edge, levels = edges)
-  ends <- d[d$value == max(d$value), , drop = FALSE]
+  values <- sort(unique(d$value))
+  axis_breaks <- if (length(values) <= 8L) values else {
+    ticks <- pretty(values, n = 6)
+    ticks[ticks >= min(values) & ticks <= max(values)]
+  }
   colours <- .okabe_ito[c(1, 2, 3, 5, 6, 7, 8, 9)]
   colours <- rep(colours, length.out = length(edges))
   ggplot2::ggplot(d, ggplot2::aes(x = value, y = probability, colour = edge,
@@ -1380,14 +1433,16 @@ plot.net_transition_curve <- function(x, top_n = 4, ...) {
                          alpha = 0.15, colour = NA) +
     ggplot2::geom_line(linewidth = 0.8) +
     ggplot2::geom_point(size = 2) +
-    ggplot2::geom_text(data = ends, ggplot2::aes(label = edge), hjust = -0.1, size = 3.5,
-                       show.legend = FALSE) +
     ggplot2::scale_colour_manual(values = colours) +
-    ggplot2::scale_fill_manual(values = colours) +
-    ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = c(0.02, 0.35))) +
-    ggplot2::labs(x = x$term[1], y = "Transition probability") +
+    ggplot2::scale_fill_manual(values = colours, guide = "none") +
+    ggplot2::scale_x_continuous(breaks = axis_breaks, expand = ggplot2::expansion(mult = 0.02)) +
+    ggplot2::labs(x = x$term[1], y = "Transition probability",
+                  colour = NULL, linetype = NULL, shape = NULL) +
+    ggplot2::guides(colour = ggplot2::guide_legend(ncol = 2),
+                    linetype = ggplot2::guide_legend(ncol = 2),
+                    shape = ggplot2::guide_legend(ncol = 2)) +
     ggplot2::theme_minimal(base_size = 12) +
-    ggplot2::theme(legend.position = "none")
+    ggplot2::theme(legend.position = "bottom", panel.grid.minor = ggplot2::element_blank())
 }
 
 # ---------------------------------------------------------------------------

@@ -25,7 +25,7 @@ For one value, or without \code{term}, a \code{netobject} (method
 \code{"relative"}) whose weights are the predicted probabilities; for several
 values, a \code{netobject_group} of them, named like \code{"achievement: p25 (0.268)"} or \code{"week = 12"}. \code{plot()} draws either. A state that is never
 left, or whose departures never have the requested level, has a row of
-zeros.
+zeros and is listed in \code{params$unavailable_rows}.
 }
 \description{
 The network a \code{\link[=transition_regression]{transition_regression()}} predicts with one covariate set to
