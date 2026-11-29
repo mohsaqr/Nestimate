@@ -43,7 +43,8 @@ whose weights are the predicted probabilities; for several values, a
 `netobject_group` of them, named like `"achievement: p25 (0.268)"` or
 `"week = 12"`. [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
 draws either. A state that is never left, or whose departures never have
-the requested level, has a row of zeros.
+the requested level, has a row of zeros and is listed in
+`params$unavailable_rows`.
 
 ## References
 

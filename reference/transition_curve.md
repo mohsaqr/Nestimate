@@ -48,7 +48,7 @@ plot(x, top_n = 4, ...)
 
 - iter:
 
-  Integer. Number of bootstrap resamples. Default `200`.
+  Integer of at least two. Number of bootstrap resamples. Default `200`.
 
 - level:
 

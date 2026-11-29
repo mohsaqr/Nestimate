@@ -19,7 +19,7 @@ units with replacement, refits the model and recomputes the difference."><meta p
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -129,7 +129,7 @@ Names given to the values label the table and the plots.</p></dd>
 
 
 <dt id="arg-iter">iter<a class="anchor" aria-label="anchor" href="#arg-iter"></a></dt>
-<dd><p>Integer. Number of bootstrap resamples. Default <code>200</code>.</p></dd>
+<dd><p>Integer of at least two. Number of bootstrap resamples. Default <code>200</code>.</p></dd>
 
 
 <dt id="arg-level">level<a class="anchor" aria-label="anchor" href="#arg-level"></a></dt>
@@ -148,7 +148,8 @@ Gentleman &amp; Huber 2010). Default <code>0.05</code>.</p></dd>
 (default) the interval only; <code>"none"</code> adds <code>p</code>, the two-sided bootstrap
 p-value; <code>"storey"</code> adds <code>p</code> and <code>p_adjusted</code>, Storey's adaptive false
 discovery rate over the tested transitions, whose values are never larger
-than Benjamini-Hochberg's.</p></dd>
+than Benjamini-Hochberg's. When the upper tail is empty, the adjustment
+uses Benjamini-Hochberg.</p></dd>
 
 
 <dt id="arg-sort">sort<a class="anchor" aria-label="anchor" href="#arg-sort"></a></dt>

@@ -78,7 +78,7 @@ plot(
 
 - iter:
 
-  Integer. Number of bootstrap resamples. Default `200`.
+  Integer of at least two. Number of bootstrap resamples. Default `200`.
 
 - level:
 
@@ -97,7 +97,8 @@ plot(
   interval only; `"none"` adds `p`, the two-sided bootstrap p-value;
   `"storey"` adds `p` and `p_adjusted`, Storey's adaptive false
   discovery rate over the tested transitions, whose values are never
-  larger than Benjamini-Hochberg's.
+  larger than Benjamini-Hochberg's. When the upper tail is empty, the
+  adjustment uses Benjamini-Hochberg.
 
 - sort:
 
