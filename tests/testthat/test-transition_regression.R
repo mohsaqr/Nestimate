@@ -327,6 +327,49 @@ test_that("effects plots draw", {
   expect_identical(graphics::par("mfrow"), before)
 })
 
+test_that("term = keeps one covariate of a table computed for several", {
+  fit <- transition_regression(.tr_net(), covariates = c("grp", "x"))
+  set.seed(13)
+  both <- transition_effects(fit, iter = 4, sort = FALSE)
+  s_all <- summary(both)
+  s_x <- summary(both, term = "x")
+  # invariant: one covariate's summary is that covariate's part of the full summary
+  in_x <- s_all$term == "x"
+  expect_true(all(s_x$term == "x"))
+  expect_identical(s_x$from, s_all$from[in_x])
+  expect_identical(s_x$to, s_all$to[in_x])
+  expect_equal(s_x$difference, s_all$difference[in_x])
+  expect_identical(attr(s_x, "contrasts")$term, "x")
+  printed <- capture.output(print(s_x))
+  expect_true(any(grepl("Transition effects of x", printed)))
+  expect_false(any(grepl("Transition effects of grp", printed)))
+  expect_identical(nrow(summary(both, term = c("grp", "x"))), nrow(s_all))
+  expect_error(summary(both, term = "nope"), class = "nestimate_bad_input")
+  expect_error(summary(both, term = 1), class = "nestimate_bad_input")
+})
+
+test_that("plot(term = ) draws one covariate's change network and bars", {
+  testthat::skip_on_cran()
+  fit <- transition_regression(.tr_net(), covariates = c("grp", "x"))
+  set.seed(13)
+  both <- transition_effects(fit, iter = 4, sort = FALSE)
+  # one refit per resample: the same seed gives the x contrast alone
+  set.seed(13)
+  one <- transition_effects(fit, term = "x", iter = 4, sort = FALSE)
+  bars <- plot(both, type = "bars", term = "x")
+  expect_true(inherits(bars, "ggplot"))
+  expect_identical(unique(bars$data$term), "x")
+  expect_true(inherits(bars$facet, "FacetNull"))
+  expect_error(plot(both, term = "nope"), class = "nestimate_bad_input")
+  testthat::skip_if_not_installed("cograph")
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  before <- graphics::par("mfrow")
+  drawn <- plot(both, term = "x", width = "probability")
+  expect_identical(graphics::par("mfrow"), before)
+  expect_equal(drawn, plot(one, width = "probability"))
+})
+
 test_that("unsupported group predictions and contrasts remain distinguishable from zero", {
   transitions <- data.frame(sequence = 1:12, from = rep(c("A", "B"), each = 6),
                             to = rep(c("A", "B"), 6), group = rep(c("g1", "g2"), each = 6))

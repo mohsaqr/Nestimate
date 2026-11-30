@@ -22,7 +22,7 @@ transition_effects(
 
 \method{print}{net_transition_effects}(x, digits = 2L, ...)
 
-\method{summary}{net_transition_effects}(object, alpha = 0.05, ...)
+\method{summary}{net_transition_effects}(object, alpha = 0.05, term = NULL, ...)
 
 \method{print}{summary.net_transition_effects}(x, digits = 2L, ...)
 
@@ -35,6 +35,7 @@ transition_effects(
   label_top = 8,
   top_n = 20,
   title = NULL,
+  term = NULL,
   ...
 )
 }
@@ -44,7 +45,11 @@ methods: a table from \code{transition_effects()}, or its \code{summary()} for
 \code{print()}.}
 
 \item{term}{Character. The covariate whose effect is reported; the other
-covariates keep their observed values.}
+covariates keep their observed values. For the \code{plot()} and \code{summary()}
+methods: \code{NULL} (default) for every covariate of the table, or the
+covariate(s) whose contrasts are drawn or summarised, so that a table
+computed for several covariates gives one covariate's change network or
+bars per call. A name absent from the table raises \code{nestimate_bad_input}.}
 
 \item{values}{\code{NULL} (default) or two values: the reference, then the
 comparison. Numbers for a numeric covariate, levels for a factor. By
@@ -130,7 +135,8 @@ the table, gives the number of transitions tested and how many intervals
 exclude zero (also for \code{head()} of the table), and rounds to \code{digits}
 decimals (default \code{2}), each effect beside its interval, p-values to two
 significant digits. \code{summary()} returns the rows whose interval of the
-difference excludes zero, with the same columns, as a data frame of class
+difference excludes zero (of the covariates in \code{term}, when given), with
+the same columns, as a data frame of class
 \code{summary.net_transition_effects}; its print gives the number of
 transitions tested, how many intervals exclude zero, rise and fall, and,
 with adjusted p-values, how many are below \code{alpha}. \code{plot()} returns invisibly the drawn edges (network: \code{from},

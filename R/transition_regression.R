@@ -742,7 +742,11 @@ predicted_network <- function(x, term = NULL, value = NULL) {
 #'   methods: a table from `transition_effects()`, or its `summary()` for
 #'   `print()`.
 #' @param term Character. The covariate whose effect is reported; the other
-#'   covariates keep their observed values.
+#'   covariates keep their observed values. For the `plot()` and `summary()`
+#'   methods: `NULL` (default) for every covariate of the table, or the
+#'   covariate(s) whose contrasts are drawn or summarised, so that a table
+#'   computed for several covariates gives one covariate's change network or
+#'   bars per call. A name absent from the table raises `nestimate_bad_input`.
 #' @param values `NULL` (default) or two values: the reference, then the
 #'   comparison. Numbers for a numeric covariate, levels for a factor. By
 #'   default a numeric covariate is compared at its 75th against its 25th
@@ -810,7 +814,8 @@ predicted_network <- function(x, term = NULL, value = NULL) {
 #'   exclude zero (also for `head()` of the table), and rounds to `digits`
 #'   decimals (default `2`), each effect beside its interval, p-values to two
 #'   significant digits. `summary()` returns the rows whose interval of the
-#'   difference excludes zero, with the same columns, as a data frame of class
+#'   difference excludes zero (of the covariates in `term`, when given), with
+#'   the same columns, as a data frame of class
 #'   `summary.net_transition_effects`; its print gives the number of
 #'   transitions tested, how many intervals exclude zero, rise and fall, and,
 #'   with adjusted p-values, how many are below `alpha`. `plot()` returns invisibly the drawn edges (network: `from`,
@@ -974,6 +979,27 @@ transition_effects <- function(x, term = NULL, values = NULL, iter = 200, level 
   })
 }
 
+# The rows of an effects table for the covariates in `term` (every row when NULL). The
+# contrasts attribute keeps the matching contrasts, so counts and titles stay those of the
+# full table; `[` keeps the other attributes and the class.
+.tr_select_terms <- function(x, term) {
+  if (is.null(term)) return(x)
+  d <- structure(x, class = "data.frame")
+  info <- attr(x, "contrasts")
+  known <- unique(c(info$term, d$term))
+  if (!is.character(term) || !length(term) || anyNA(term) || !all(term %in% known)) {
+    stop(errorCondition(sprintf("`term` must be among the table's covariates: %s.",
+                                paste(known, collapse = ", ")), class = "nestimate_bad_input", call = NULL))
+  }
+  out <- x[d$term %in% term, , drop = FALSE]
+  if (!is.null(info)) {
+    info <- info[info$term %in% term, , drop = FALSE]
+    rownames(info) <- NULL
+    attr(out, "contrasts") <- info
+  }
+  out
+}
+
 # "Transition effects of week: 12 against 1", with the values beside their labels when
 # they differ ("p75 (0.805) against p25 (0.364)").
 .tr_effects_title <- function(part) {
@@ -1039,7 +1065,8 @@ print.net_transition_effects <- function(x, digits = 2L, ...) {
 
 #' @rdname transition_effects
 #' @export
-summary.net_transition_effects <- function(object, alpha = 0.05, ...) {
+summary.net_transition_effects <- function(object, alpha = 0.05, term = NULL, ...) {
+  object <- .tr_select_terms(object, term)
   d <- structure(object, class = "data.frame")
   out <- object[which(d$excludes_zero), , drop = FALSE]
   info <- attr(object, "contrasts")
@@ -1097,9 +1124,10 @@ print.summary.net_transition_effects <- function(x, digits = 2L, ...) {
 #' @export
 plot.net_transition_effects <- function(x, type = c("network", "bars"), width = c("change", "probability"),
                                         minimum = 0.05, show_top = Inf, label_top = 8, top_n = 20,
-                                        title = NULL, ...) {
+                                        title = NULL, term = NULL, ...) {
   type <- match.arg(type)
   width <- match.arg(width)
+  x <- .tr_select_terms(x, term)
   parts <- .tr_split_contrasts(x)
   if (identical(type, "bars")) return(.tr_plot_bars(parts, top_n))
   if (length(parts) == 1L) {

@@ -1,3 +1,7 @@
+# Nestimate 1.3.1
+
+- `plot()` and `summary()` of a `transition_effects()` table take `term =`, which selects one covariate of a table computed for several, so each covariate's change network, bars or summary is drawn or listed by one call.
+
 # Nestimate 1.3.0
 
 - Transition regression accepts character state labels in transition tables and reuses converged maximum-likelihood fits during automatic estimator selection.
