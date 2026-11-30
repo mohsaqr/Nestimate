@@ -29,7 +29,7 @@ transition_effects(
 print(x, digits = 2L, ...)
 
 # S3 method for class 'net_transition_effects'
-summary(object, alpha = 0.05, ...)
+summary(object, alpha = 0.05, term = NULL, ...)
 
 # S3 method for class 'summary.net_transition_effects'
 print(x, digits = 2L, ...)
@@ -44,6 +44,7 @@ plot(
   label_top = 8,
   top_n = 20,
   title = NULL,
+  term = NULL,
   ...
 )
 ```
@@ -62,7 +63,13 @@ plot(
 - term:
 
   Character. The covariate whose effect is reported; the other
-  covariates keep their observed values.
+  covariates keep their observed values. For the
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) and
+  [`summary()`](https://rdrr.io/r/base/summary.html) methods: `NULL`
+  (default) for every covariate of the table, or the covariate(s) whose
+  contrasts are drawn or summarised, so that a table computed for
+  several covariates gives one covariate's change network or bars per
+  call. A name absent from the table raises `nestimate_bad_input`.
 
 - values:
 
@@ -191,10 +198,11 @@ tested and how many intervals exclude zero (also for
 to `digits` decimals (default `2`), each effect beside its interval,
 p-values to two significant digits.
 [`summary()`](https://rdrr.io/r/base/summary.html) returns the rows
-whose interval of the difference excludes zero, with the same columns,
-as a data frame of class `summary.net_transition_effects`; its print
-gives the number of transitions tested, how many intervals exclude zero,
-rise and fall, and, with adjusted p-values, how many are below `alpha`.
+whose interval of the difference excludes zero (of the covariates in
+`term`, when given), with the same columns, as a data frame of class
+`summary.net_transition_effects`; its print gives the number of
+transitions tested, how many intervals exclude zero, rise and fall, and,
+with adjusted p-values, how many are below `alpha`.
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) returns
 invisibly the drawn edges (network: `from`, `to`, `prob_reference`,
 `prob_comparison`, `difference`, `direction`) or a ggplot (bars).

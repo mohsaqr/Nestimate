@@ -1,5 +1,14 @@
 # Changelog
 
+## Nestimate 1.3.1
+
+- [`plot()`](https://rdrr.io/r/graphics/plot.default.html) and
+  [`summary()`](https://rdrr.io/r/base/summary.html) of a
+  [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
+  table take `term =`, which selects one covariate of a table computed
+  for several, so each covariate’s change network, bars or summary is
+  drawn or listed by one call.
+
 ## Nestimate 1.3.0
 
 - Transition regression accepts character state labels in transition
