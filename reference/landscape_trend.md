@@ -5,12 +5,13 @@
 along a second axis and returns the height of every state, with a
 bootstrap interval, at each point of that axis. The axis is either time,
 `along = "phase"`: the landscape is estimated from the transitions
-inside a window of `window` time steps that slides one step at a time;
-or a numeric per-sequence covariate such as a grade, `along = "grade"`:
-at each value of the covariate it comes from the `k` nearest sequences,
-weighted by a tricube kernel (Cleveland 1979). Intervals come from
-resampling whole sequences, and the same resamples serve every window or
-slice. A grouped network gives one trend per group.
+inside a window of time steps that slides one step at a time, by default
+20% of the sequence length (`window = 0.2`); or a numeric per-sequence
+covariate such as a grade, `along = "grade"`: at each value of the
+covariate it comes from the `k` nearest sequences, weighted by a tricube
+kernel (Cleveland 1979). Intervals come from resampling whole sequences,
+and the same resamples serve every window or slice. A grouped network
+gives one trend per group.
 
 Two heights are available. `depth = "stay"` (default) is the depth of
 [`stability_landscape()`](https://pak.dynasite.org/Nestimate/reference/stability_landscape.md),
@@ -35,7 +36,8 @@ landscape_trend(
   along = "phase",
   depth = c("stay", "occupancy"),
   states = NULL,
-  window = 5L,
+  window = 0.2,
+  window_limits = c(3, Inf),
   k = 30L,
   n_grid = 20L,
   iter = 500L,
@@ -45,7 +47,7 @@ landscape_trend(
 )
 
 # S3 method for class 'net_landscape_trend'
-summary(object, ...)
+summary(object, table = c("heights", "flows", "circulation"), ...)
 
 # S3 method for class 'net_landscape_trend'
 print(x, digits = 2, ...)
@@ -53,9 +55,10 @@ print(x, digits = 2, ...)
 # S3 method for class 'net_landscape_trend'
 plot(
   x,
-  type = c("lines", "surface"),
-  theta = 10,
+  type = c("lines", "surface", "circulation", "timeline", "rings", "wheel"),
+  theta = NULL,
   phi = 30,
+  arrows = c("supported", "all", "none"),
   state_colors = NULL,
   ...
 )
@@ -102,9 +105,23 @@ plot(
 
 - window:
 
-  With `along = "phase"`: the time steps per window, at least 2. Default
-  `5`. A window longer than the sequences raises an error of class
-  `nestimate_bad_input`. Not used with a covariate, but still checked.
+  With `along = "phase"`: the time steps per window. A number between 0
+  and 1 is a share of the sequence length (of the shortest group's, for
+  a grouped network, so that every group has the same windows), rounded
+  half up and kept within `window_limits` and below the length, so that
+  at least two windows remain. A whole number of at least 2 is the
+  number of time steps itself, used as given. Default `0.2`: 3 steps for
+  15, 10 for 50. A window longer than the sequences raises an error of
+  class `nestimate_bad_input`. Not used with a covariate, but still
+  checked.
+
+- window_limits:
+
+  With a share `window`: the smallest and the largest window, in time
+  steps. Default `c(3, Inf)`: at least two transitions per sequence in
+  each window, and no upper limit beyond the length minus 1. The
+  smallest must be a whole number of at least 2. Not used with a
+  whole-number `window`.
 
 - k:
 
@@ -144,6 +161,13 @@ plot(
   For the [`summary()`](https://rdrr.io/r/base/summary.html) method: a
   `net_landscape_trend` object.
 
+- table:
+
+  For the [`summary()`](https://rdrr.io/r/base/summary.html) method:
+  `"heights"` (default), the heights described under Value; `"flows"`,
+  the net movements between states; `"circulation"`, the net flux of the
+  stationary chain.
+
 - ...:
 
   Ignored.
@@ -162,12 +186,36 @@ plot(
   [`graphics::persp()`](https://rdrr.io/r/graphics/persp.html) landscape
   with the states across and the second axis in depth, one panel per
   network on a shared height scale, ridges included with
+  `depth = "occupancy"`. Four views add the net movements between states
+  (the `"flows"` table of
+  [`summary()`](https://rdrr.io/r/base/summary.html)), as straight
+  arrows that are thick where they start and thin at the tip, blue
+  towards the last state of `states`, red towards the first:
+  `"timeline"` draws one row of blocks per state (the first state at the
+  bottom), a block per window or slice as thick as the state's height,
+  with the first and last value in a cap at each end; `"rings"` draws
+  the same on concentric rings, the first state inside, clockwise from
+  the top; `"wheel"` is a circular index plot, each wedge a stack of
+  touching blocks in which a block takes its state's share of the wedge,
+  with end caps beside the gap; `"circulation"` (an occupancy trend
+  only) draws the occupancy surface in grey with each cup's floor traced
+  over the second axis and the net circulation (the `"circulation"`
+  table) as arrows over the ridges between neighbouring states. The
+  block size is the cup depth for `depth = "stay"` and the stationary
+  share of time, \\\pi = e^{-\mathrm{potential}}\\, for
   `depth = "occupancy"`.
 
 - theta, phi:
 
-  For `plot(type = "surface")`: the viewing angles. Defaults `10` and
-  `30`.
+  For `plot(type = "surface")` and `plot(type = "circulation")`: the
+  viewing angles. Defaults `10` (`-35` for `"circulation"`) and `30`.
+
+- arrows:
+
+  For the flow views (`"timeline"`, `"rings"`, `"wheel"`,
+  `"circulation"`): `"supported"` (default) draws the movements whose
+  interval excludes 0, none when `iter = 0`; `"all"` draws every
+  movement; `"none"` draws none.
 
 - state_colors:
 
@@ -186,9 +234,11 @@ A `net_landscape_trend` object.
 at the first and the last window or slice and its range, and counts the
 points that could not be estimated;
 [`summary()`](https://rdrr.io/r/base/summary.html) returns the table
-below; [`plot()`](https://rdrr.io/r/graphics/plot.default.html) returns
-a `ggplot` with `type = "lines"`, and with `type = "surface"` draws the
-landscape and returns its input invisibly.
+below, or with `table =` the flows or circulation table;
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) returns a
+`ggplot` with `type = "lines"`, `"timeline"`, `"rings"` and `"wheel"`,
+and with `type = "surface"` or `"circulation"` draws the landscape and
+returns its input invisibly.
 [`print()`](https://rdrr.io/r/base/print.html) returns its input
 invisibly.
 
@@ -214,7 +264,32 @@ The object's fields:
 
 - along, depth, window, k, iter, ci_level:
 
-  The settings used.
+  The settings used; `window` is the number of time steps the windows
+  had.
+
+- window_share, n_positions:
+
+  The share `window` was given as (`NA` for a whole number) and the
+  sequence length it was taken of.
+
+- flows:
+
+  One row per network, position and pair of states, `from` before `to`
+  in `states`: `group`, `along`, `value`, `label`, `from`, `to`, `net`
+  (the share of the position's transitions that is net movement from
+  `from` to `to`, \\(n\_{ij} - n\_{ji}) / N\\; negative when the
+  movement runs the other way), `ci_lower`, `ci_upper` and
+  `excludes_zero` (`NA` when there is no interval, as with `iter = 0`).
+  `summary(x, table = "flows")` returns it.
+
+- circulation:
+
+  The same columns for the net probability flux of the stationary chain,
+  \\\pi_i P\_{ij} - \pi_j P\_{ji}\\ (Wang et al. 2008), between
+  neighbouring states in `states` order and the last and the first:
+  equal on every pair with three states, `NA` when the chain has no
+  unique stationary distribution or a state is never left.
+  `summary(x, table = "circulation")` returns it.
 
 ## Details
 
@@ -282,19 +357,102 @@ net <- build_network(trajectories, method = "relative")
 trend <- landscape_trend(net, along = "phase",
   states = c("Disengaged", "Average", "Active"), iter = 20, seed = 1)
 trend
-#> Stability landscape along time (5-step windows): 3 states, 1 network, 20 resamples
+#> Stability landscape along time (3-step windows, 20% of 15 steps): 3 states, 1 network, 20 resamples
 #> 
 #> Cup depth (log of the expected stay; higher = more stable) at the two ends and its range:
 #>       state first at_first  last at_last  min  max
-#>  Disengaged   1-5     0.72 11-15    0.89 0.42 1.01
-#>     Average   1-5     0.98 11-15    1.10 0.77 1.10
-#>      Active   1-5     1.31 11-15    1.29 1.03 1.32
+#>  Disengaged   1-3     0.62 13-15    1.01 0.32 1.89
+#>     Average   1-3     0.92 13-15    1.21 0.76 1.40
+#>      Active   1-3     1.25 13-15    1.13 1.03 1.45
 # \donttest{
 plot(trend)
 
-occupancy <- landscape_trend(net, depth = "occupancy", window = 6,
+occupancy <- landscape_trend(net, depth = "occupancy",
   states = c("Disengaged", "Average", "Active"), iter = 20, seed = 1)
 plot(occupancy, type = "surface")
+
+summary(trend, table = "flows")
+#>      group along value label       from      to          net      ci_lower
+#> 1  network phase     2   1-3 Disengaged Average  0.003846154 -0.0193916350
+#> 2  network phase     2   1-3 Disengaged  Active -0.011538462 -0.0248944064
+#> 3  network phase     2   1-3    Average  Active  0.007692308 -0.0403336830
+#> 4  network phase     3   2-4 Disengaged Average -0.007751938 -0.0364452203
+#> 5  network phase     3   2-4 Disengaged  Active  0.019379845  0.0056818182
+#> 6  network phase     3   2-4    Average  Active -0.007751938 -0.0277392120
+#> 7  network phase     4   3-5 Disengaged Average -0.003937008 -0.0313979880
+#> 8  network phase     4   3-5 Disengaged  Active  0.007874016 -0.0041081970
+#> 9  network phase     4   3-5    Average  Active -0.015748031 -0.0486572859
+#> 10 network phase     5   4-6 Disengaged Average -0.040000000 -0.0661157025
+#> 11 network phase     5   4-6 Disengaged  Active  0.016000000  0.0019000000
+#> 12 network phase     5   4-6    Average  Active -0.032000000 -0.0537216267
+#> 13 network phase     6   5-7 Disengaged Average  0.004000000 -0.0366666667
+#> 14 network phase     6   5-7 Disengaged  Active  0.008000000 -0.0167270366
+#> 15 network phase     6   5-7    Average  Active -0.020000000 -0.0592220280
+#> 16 network phase     7   6-8 Disengaged Average  0.024096386 -0.0165243983
+#> 17 network phase     7   6-8 Disengaged  Active -0.004016064 -0.0273887712
+#> 18 network phase     7   6-8    Average  Active  0.028112450  0.0018129771
+#> 19 network phase     8   7-9 Disengaged Average -0.020242915 -0.0527608601
+#> 20 network phase     8   7-9 Disengaged  Active -0.012145749 -0.0251282991
+#> 21 network phase     8   7-9    Average  Active -0.016194332 -0.0469873744
+#> 22 network phase     9  8-10 Disengaged Average -0.020408163 -0.0542988772
+#> 23 network phase     9  8-10 Disengaged  Active  0.016326531 -0.0001042168
+#> 24 network phase     9  8-10    Average  Active -0.012244898 -0.0410931755
+#> 25 network phase    10  9-11 Disengaged Average  0.008196721 -0.0269690860
+#> 26 network phase    10  9-11 Disengaged  Active  0.032786885  0.0184206070
+#> 27 network phase    10  9-11    Average  Active -0.016393443 -0.0443594545
+#> 28 network phase    11 10-12 Disengaged Average -0.004115226 -0.0286265791
+#> 29 network phase    11 10-12 Disengaged  Active  0.012345679  0.0000000000
+#> 30 network phase    11 10-12    Average  Active  0.012345679 -0.0293785063
+#> 31 network phase    12 11-13 Disengaged Average  0.016597510 -0.0166603916
+#> 32 network phase    12 11-13 Disengaged  Active  0.008298755  0.0000000000
+#> 33 network phase    12 11-13    Average  Active  0.012448133 -0.0235816489
+#> 34 network phase    13 12-14 Disengaged Average -0.041666667 -0.0772981366
+#> 35 network phase    13 12-14 Disengaged  Active -0.008333333 -0.0256782454
+#> 36 network phase    13 12-14    Average  Active -0.054166667 -0.1101421405
+#> 37 network phase    14 13-15 Disengaged Average -0.054621849 -0.0884030683
+#> 38 network phase    14 13-15 Disengaged  Active  0.033613445  0.0103741078
+#> 39 network phase    14 13-15    Average  Active -0.046218487 -0.0770235656
+#>         ci_upper excludes_zero
+#> 1   0.0363542581         FALSE
+#> 2  -0.0018129771          TRUE
+#> 3   0.0472108277         FALSE
+#> 4   0.0237887597         FALSE
+#> 5   0.0268254551          TRUE
+#> 6   0.0172750911         FALSE
+#> 7   0.0281006911         FALSE
+#> 8   0.0164202133         FALSE
+#> 9   0.0079531082         FALSE
+#> 10 -0.0124956594          TRUE
+#> 11  0.0395402893          TRUE
+#> 12 -0.0041832983          TRUE
+#> 13  0.0209252451         FALSE
+#> 14  0.0296487603         FALSE
+#> 15  0.0105540966         FALSE
+#> 16  0.0588524011         FALSE
+#> 17  0.0144007829         FALSE
+#> 18  0.0573177958          TRUE
+#> 19  0.0104633606         FALSE
+#> 20  0.0003227596         FALSE
+#> 21  0.0373752734         FALSE
+#> 22  0.0272347242         FALSE
+#> 23  0.0355148883         FALSE
+#> 24  0.0175526257         FALSE
+#> 25  0.0508888374         FALSE
+#> 26  0.0471578664          TRUE
+#> 27  0.0064769821         FALSE
+#> 28  0.0231869726         FALSE
+#> 29  0.0229797718         FALSE
+#> 30  0.0685372108         FALSE
+#> 31  0.0379833713         FALSE
+#> 32  0.0168067227         FALSE
+#> 33  0.0464285714         FALSE
+#> 34 -0.0227221074          TRUE
+#> 35  0.0067048570         FALSE
+#> 36 -0.0239837398          TRUE
+#> 37 -0.0273163892          TRUE
+#> 38  0.0596630342          TRUE
+#> 39 -0.0109738386          TRUE
+plot(trend, type = "timeline")
 
 # }
 ```

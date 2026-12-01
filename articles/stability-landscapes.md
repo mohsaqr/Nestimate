@@ -43,6 +43,7 @@ stability is measured here for the states and for each student.
 | Is the chain one connected process? | [`chain_structure()`](https://pak.dynasite.org/Nestimate/reference/chain_structure.md) |
 | Do groups of students live in different landscapes? | [`stability_landscape()`](https://pak.dynasite.org/Nestimate/reference/stability_landscape.md) on a grouped network |
 | Does the stability of each state change over the program? | [`landscape_trend()`](https://pak.dynasite.org/Nestimate/reference/landscape_trend.md) |
+| Which way do students move between states, and when? | `summary(table = "flows")`, `plot(type = "timeline")` |
 | Which state holds the students whose sequences are most stable? | [`landscape_surface()`](https://pak.dynasite.org/Nestimate/reference/landscape_surface.md) |
 | How stable is each student’s sequence? | [`sequence_metrics()`](https://pak.dynasite.org/Nestimate/reference/sequence_metrics.md) |
 
@@ -488,9 +489,12 @@ cluster 3.
 ### Does the stability of each state change over the program?
 
 [`landscape_trend()`](https://pak.dynasite.org/Nestimate/reference/landscape_trend.md)
-estimates the cup depths in a sliding window of five courses (courses
-1-5, 2-6, …, 11-15) and draws one line per state, with intervals from
-resampling students across all windows at once.
+estimates the cup depths in a sliding window of three courses (courses
+1-3, 2-4, …, 13-15) and draws one line per state, with intervals from
+resampling students across all windows at once. The window is 20% of the
+sequence length by default (`window = 0.2`), rounded and kept at three
+time points or more (`window_limits = c(3, Inf)`); a whole number, such
+as `window = 5`, sets the length directly.
 
 ``` r
 
@@ -499,13 +503,13 @@ phase_trend <- landscape_trend(network, along = "phase", states = engagement,
 phase_trend
 ```
 
-    #> Stability landscape along time (5-step windows): 3 states, 1 network, 500 resamples
+    #> Stability landscape along time (3-step windows, 20% of 15 steps): 3 states, 1 network, 500 resamples
     #> 
     #> Cup depth (log of the expected stay; higher = more stable) at the two ends and its range:
     #>       state first at_first  last at_last  min  max
-    #>  Disengaged   1-5     0.72 11-15    0.89 0.42 1.01
-    #>     Average   1-5     0.98 11-15    1.10 0.77 1.10
-    #>      Active   1-5     1.31 11-15    1.29 1.03 1.32
+    #>  Disengaged   1-3     0.62 13-15    1.01 0.32 1.89
+    #>     Average   1-3     0.92 13-15    1.21 0.76 1.40
+    #>      Active   1-3     1.25 13-15    1.13 1.03 1.45
 
 ``` r
 
@@ -514,12 +518,12 @@ plot(phase_trend)
 
 ![](stability-landscapes_files/figure-html/trend-plot-1.png)
 
-The order of the cups holds over the whole program: Active is the
-deepest in every window (between 1.03 and 1.32, a stay of about three
-courses), Average is second and Disengaged the shallowest. Disengaged
-changes the most: its depth falls from 0.72 in courses 1-5 to 0.42 in
-courses 6-10 and rises to 1.01 in courses 10-14, so disengagement holds
-students longest near the end of the program.
+Active is the deepest cup in every window but one (between 1.03 and
+1.45, a stay of about three to four courses), and Average lies between
+0.76 and 1.40. Disengaged changes the most: its depth falls from 0.62 in
+courses 1-3 to 0.32 in courses 6-8, rises to 1.89 in courses 12-14,
+where it is the deepest cup, and ends at 1.01 in courses 13-15.
+Disengagement holds students longest near the end of the program.
 
 ### Does it change differently in each cluster?
 
@@ -530,21 +534,21 @@ cluster_trend <- landscape_trend(cluster_networks, along = "phase",
 cluster_trend
 ```
 
-    #> Stability landscape along time (5-step windows): 3 states, 3 networks, 500 resamples
+    #> Stability landscape along time (3-step windows, 20% of 15 steps): 3 states, 3 networks, 500 resamples
     #> 
     #> Cup depth (log of the expected stay; higher = more stable) at the two ends and its range:
     #>      group      state first at_first  last at_last  min  max
-    #>  Cluster 1 Disengaged   1-5     0.69 11-15    0.00 0.00 1.10
-    #>  Cluster 1    Average   1-5     0.29 11-15    0.33 0.22 0.47
-    #>  Cluster 1     Active   1-5     1.89 11-15    1.58 1.45 1.89
-    #>  Cluster 2 Disengaged   1-5     0.53 11-15    0.86 0.35 0.94
-    #>  Cluster 2    Average   1-5     1.17 11-15    1.38 0.88 1.38
-    #>  Cluster 2     Active   1-5     0.49 11-15    0.64 0.20 0.67
-    #>  Cluster 3 Disengaged   1-5     1.70 11-15     Inf 1.25 2.40
-    #>  Cluster 3    Average   1-5     0.41 11-15      NA 0.41 0.92
-    #>  Cluster 3     Active   1-5     0.69 11-15      NA 0.69 0.69
+    #>  Cluster 1 Disengaged   1-3     0.34 13-15    0.00 0.00 1.25
+    #>  Cluster 1    Average   1-3     0.22 13-15    0.49 0.13 0.73
+    #>  Cluster 1     Active   1-3     1.97 13-15    1.32 1.32 2.18
+    #>  Cluster 2 Disengaged   1-3     0.30 13-15    1.05 0.22 1.76
+    #>  Cluster 2    Average   1-3     1.12 13-15    1.44 0.83 1.68
+    #>  Cluster 2     Active   1-3     0.39 13-15    0.58 0.15 0.69
+    #>  Cluster 3 Disengaged   1-3      Inf 13-15     Inf 0.69 1.79
+    #>  Cluster 3    Average   1-3     0.41 13-15      NA 0.00 0.69
+    #>  Cluster 3     Active   1-3     0.00 13-15      NA 0.00 0.00
     #> 
-    #> 21 values not estimable (state never left, absent, or no stationary distribution).
+    #> 31 values not estimable (state never left, absent, or no stationary distribution).
 
 ``` r
 
@@ -553,14 +557,16 @@ plot(cluster_trend)
 
 ![](stability-landscapes_files/figure-html/cluster-trend-1.png)
 
-In cluster 1, Active is the deep cup in every window (1.45 to 1.89), and
-the Disengaged cup disappears over the program: from 0.69 in courses 1-5
-to 0 in the last windows, where every disengaged course is followed by a
-different state. In cluster 2, Average stays the deep cup and deepens at
-the end (1.17 to 1.38), and Disengaged becomes stickier (0.53 to 0.86).
+In cluster 1, Active is the deep cup in every window (1.32 to 2.18), and
+the Disengaged cup disappears over the program: from 0.34 in courses 1-3
+and 1.25 at its deepest to 0 in the last windows, where every disengaged
+course is followed by a different state. In cluster 2, Average is the
+deep cup (0.83 to 1.68) and deepens at the end (1.12 in courses 1-3,
+1.44 in courses 13-15), Active stays shallow (0.15 to 0.69), and
+Disengaged becomes stickier (0.30 to 1.05, and 1.76 in courses 12-14).
 Cluster 3 runs out of data: its students leave the program, so its later
-windows have no Average or Active courses, and in some windows its
-Disengaged cup is never left (21 such points across the three clusters,
+windows have no Average or Active courses, and in most windows its
+Disengaged cup is never left (31 such points across the three clusters,
 left out of the lines).
 
 ### How does the landscape itself move over the program?
@@ -571,24 +577,23 @@ states run across, the program runs into the picture, and each cup
 becomes a channel. Here a cup sits at $`-\log \pi`$, lower when students
 spend more of the window in the state, and a ridge at $`-\log`$ of the
 probability flux between two states, higher when the switch is rarer
-(Wang, Xu, & Wang, 2008). The windows are six courses long.
+(Wang, Xu, & Wang, 2008). The windows are the default three courses.
 
 ``` r
 
 occupancy_trend <- landscape_trend(network, along = "phase",
-                                   depth = "occupancy", window = 6,
-                                   states = engagement, iter = 500,
-                                   seed = 2026)
+                                   depth = "occupancy", states = engagement,
+                                   iter = 500, seed = 2026)
 occupancy_trend
 ```
 
-    #> Stability landscape along time (6-step windows): 3 states, 1 network, 500 resamples
+    #> Stability landscape along time (3-step windows, 20% of 15 steps): 3 states, 1 network, 500 resamples
     #> 
     #> Cup potential (-log pi; lower = more time in the state) at the two ends and its range:
     #>       state first at_first  last at_last  min  max
-    #>  Disengaged   1-6     1.62 10-15    1.73 1.54 1.79
-    #>     Average   1-6     0.82 10-15    0.79 0.79 0.86
-    #>      Active   1-6     1.02 10-15    1.00 0.89 1.08
+    #>  Disengaged   1-3     1.55 13-15    1.48 0.94 2.25
+    #>     Average   1-3     0.86 13-15    0.86 0.77 0.92
+    #>      Active   1-3     1.00 13-15    1.05 0.75 1.56
 
 ``` r
 
@@ -597,34 +602,36 @@ plot(occupancy_trend, type = "surface")
 
 ![](stability-landscapes_files/figure-html/occupancy-surface-1.png)
 
-For all students the landscape barely moves over the program. Average is
-the lowest channel in every window (0.79 to 0.86), Active a little
-higher (0.89 to 1.08) and Disengaged the highest (1.54 to 1.79).
+For all students, Average is the lowest channel and stays almost level
+over the program (0.77 to 0.92). Active runs close to it (0.75 to 1.56)
+and Disengaged lies highest (0.94 to 2.25). The Disengaged channel moves
+the most: it rises to 2.25 in courses 11-13 and drops to 0.94 in courses
+12-14, level with Average (0.92), while Active rises to 1.56 in the same
+window.
 
 ``` r
 
 cluster_occupancy <- landscape_trend(cluster_networks, along = "phase",
-                                     depth = "occupancy", window = 6,
-                                     states = engagement, iter = 500,
-                                     seed = 2026)
+                                     depth = "occupancy", states = engagement,
+                                     iter = 500, seed = 2026)
 cluster_occupancy
 ```
 
-    #> Stability landscape along time (6-step windows): 3 states, 3 networks, 500 resamples
+    #> Stability landscape along time (3-step windows, 20% of 15 steps): 3 states, 3 networks, 500 resamples
     #> 
     #> Cup potential (-log pi; lower = more time in the state) at the two ends and its range:
     #>      group      state first at_first  last at_last  min  max
-    #>  Cluster 1 Disengaged   1-6     2.44 10-15    3.84 2.44 3.84
-    #>  Cluster 1    Average   1-6     1.95 10-15    1.52 1.42 1.95
-    #>  Cluster 1     Active   1-6     0.26 10-15    0.27 0.26 0.35
-    #>  Cluster 2 Disengaged   1-6     1.52 10-15    1.36 1.32 1.52
-    #>  Cluster 2    Average   1-6     0.45 10-15    0.49 0.45 0.54
-    #>  Cluster 2     Active   1-6     1.95 10-15    2.01 1.76 2.09
-    #>  Cluster 3 Disengaged   1-6     0.31 10-15      NA 0.31 0.31
-    #>  Cluster 3    Average   1-6     1.58 10-15      NA 1.58 1.58
-    #>  Cluster 3     Active   1-6     2.83 10-15      NA 0.00 2.83
+    #>  Cluster 1 Disengaged   1-3     2.27 13-15    3.13 2.27 5.29
+    #>  Cluster 1    Average   1-3     2.42 13-15    1.36 1.12 2.42
+    #>  Cluster 1     Active   1-3     0.21 13-15    0.36 0.16 0.43
+    #>  Cluster 2 Disengaged   1-3     1.65 13-15    1.22 0.82 1.72
+    #>  Cluster 2    Average   1-3     0.40 13-15    0.61 0.40 0.70
+    #>  Cluster 2     Active   1-3     1.98 13-15    1.85 1.47 2.76
+    #>  Cluster 3 Disengaged   1-3     0.00 13-15      NA 0.00 0.00
+    #>  Cluster 3    Average   1-3      Inf 13-15      NA   NA   NA
+    #>  Cluster 3     Active   1-3      Inf 13-15      NA 0.00 0.00
     #> 
-    #> 53 values not estimable (state never left, absent, or no stationary distribution).
+    #> 88 values not estimable (state never left, absent, or no stationary distribution).
 
 ``` r
 
@@ -633,13 +640,168 @@ plot(cluster_occupancy, type = "surface")
 
 ![](stability-landscapes_files/figure-html/cluster-occupancy-surface-1.png)
 
-The clusters’ channels are steady too, but at different states. In
-cluster 1 the Active channel stays low throughout (0.26 to 0.35) while
-the Disengaged ground rises from 2.44 to 3.84: disengagement becomes
-rarer as the program goes on. In cluster 2 the Average channel stays low
-(0.45 to 0.54) and Active stays high (1.76 to 2.09). Cluster 3 can be
-drawn only in its first window: after that its students are disengaged
-or gone, and the chain of a window has no stationary distribution.
+Each cluster has its low channel at a different state. In cluster 1 the
+Active channel stays low throughout (0.16 to 0.43) while the Disengaged
+ground rises from 2.27 in courses 1-3 to 5.29 in courses 10-12 and ends
+at 3.13: disengagement becomes rarer as the program goes on. Its window
+of courses 12-14, a chain with more than one closed class of states, is
+the gap in the surface. In cluster 2 the Average channel stays low (0.40
+to 0.70), Active lies high (1.47 to 2.76) and Disengaged between them
+(0.82 to 1.72). The panel of cluster 3 is marked not estimable: its
+students are disengaged or gone, so each of its windows holds a state of
+infinite potential or a chain with more than one closed class of states.
+
+### Which way do students move between states?
+
+The trend also records the net movement between every pair of states in
+each window: the share of the window’s transitions that runs from one
+state to the other once the movements in the opposite direction are
+subtracted, with an interval from the same resamples of students.
+
+``` r
+
+summary(phase_trend, table = "flows")
+```
+
+    #>      group along value label       from      to          net     ci_lower     ci_upper
+    #> 1  network phase     2   1-3 Disengaged Average  0.003846154 -0.046163405  0.046521341
+    #> 2  network phase     2   1-3 Disengaged  Active -0.011538462 -0.027187208  0.003816794
+    #> 3  network phase     2   1-3    Average  Active  0.007692308 -0.030888031  0.051003522
+    #> 4  network phase     3   2-4 Disengaged Average -0.007751938 -0.036762075  0.018591072
+    #> 5  network phase     3   2-4 Disengaged  Active  0.019379845  0.003906250  0.039223979
+    #> 6  network phase     3   2-4    Average  Active -0.007751938 -0.044597763  0.027032648
+    #> 7  network phase     4   3-5 Disengaged Average -0.003937008 -0.033967235  0.027406247
+    #> 8  network phase     4   3-5 Disengaged  Active  0.007874016 -0.004098361  0.023622047
+    #> 9  network phase     4   3-5    Average  Active -0.015748031 -0.055015439  0.020127530
+    #> 10 network phase     5   4-6 Disengaged Average -0.040000000 -0.067842857 -0.011904762
+    #> 11 network phase     5   4-6 Disengaged  Active  0.016000000 -0.003906250  0.036000000
+    #> 12 network phase     5   4-6    Average  Active -0.032000000 -0.073770492  0.007874016
+    #> 13 network phase     6   5-7 Disengaged Average  0.004000000 -0.028813000  0.039223979
+    #> 14 network phase     6   5-7 Disengaged  Active  0.008000000 -0.014241261  0.030615652
+    #> 15 network phase     6   5-7    Average  Active -0.020000000 -0.067242969  0.028012993
+    #> 16 network phase     7   6-8 Disengaged Average  0.024096386 -0.016773320  0.063624866
+    #> 17 network phase     7   6-8 Disengaged  Active -0.004016064 -0.030283918  0.020122830
+    #> 18 network phase     7   6-8    Average  Active  0.028112450 -0.004032258  0.063527374
+    #> 19 network phase     8   7-9 Disengaged Average -0.020242915 -0.054217539  0.016037463
+    #> 20 network phase     8   7-9 Disengaged  Active -0.012145749 -0.035664706  0.008230453
+    #> 21 network phase     8   7-9    Average  Active -0.016194332 -0.060728745  0.027571615
+    #> 22 network phase     9  8-10 Disengaged Average -0.020408163 -0.057279434  0.020456941
+    #> 23 network phase     9  8-10 Disengaged  Active  0.016326531 -0.008298755  0.039525692
+    #> 24 network phase     9  8-10    Average  Active -0.012244898 -0.058218361  0.028757379
+    #> 25 network phase    10  9-11 Disengaged Average  0.008196721 -0.040322581  0.051234101
+    #> 26 network phase    10  9-11 Disengaged  Active  0.032786885  0.012195122  0.053954029
+    #> 27 network phase    10  9-11    Average  Active -0.016393443 -0.059351433  0.024590164
+    #> 28 network phase    11 10-12 Disengaged Average -0.004115226 -0.039506494  0.031444541
+    #> 29 network phase    11 10-12 Disengaged  Active  0.012345679  0.000000000  0.028577736
+    #> 30 network phase    11 10-12    Average  Active  0.012345679 -0.033234351  0.060045064
+    #> 31 network phase    12 11-13 Disengaged Average  0.016597510 -0.017370759  0.053101673
+    #> 32 network phase    12 11-13 Disengaged  Active  0.008298755  0.000000000  0.021551724
+    #> 33 network phase    12 11-13    Average  Active  0.012448133 -0.028285801  0.056012096
+    #> 34 network phase    13 12-14 Disengaged Average -0.041666667 -0.073205315 -0.012195122
+    #> 35 network phase    13 12-14 Disengaged  Active -0.008333333 -0.025222458  0.008333333
+    #> 36 network phase    13 12-14    Average  Active -0.054166667 -0.089676467 -0.016874377
+    #> 37 network phase    14 13-15 Disengaged Average -0.054621849 -0.089322112 -0.021411082
+    #> 38 network phase    14 13-15 Disengaged  Active  0.033613445  0.012421128  0.057752024
+    #> 39 network phase    14 13-15    Average  Active -0.046218487 -0.082735533 -0.016490375
+    #>    excludes_zero
+    #> 1          FALSE
+    #> 2          FALSE
+    #> 3          FALSE
+    #> 4          FALSE
+    #> 5           TRUE
+    #> 6          FALSE
+    #> 7          FALSE
+    #> 8          FALSE
+    #> 9          FALSE
+    #> 10          TRUE
+    #> 11         FALSE
+    #> 12         FALSE
+    #> 13         FALSE
+    #> 14         FALSE
+    #> 15         FALSE
+    #> 16         FALSE
+    #> 17         FALSE
+    #> 18         FALSE
+    #> 19         FALSE
+    #> 20         FALSE
+    #> 21         FALSE
+    #> 22         FALSE
+    #> 23         FALSE
+    #> 24         FALSE
+    #> 25         FALSE
+    #> 26          TRUE
+    #> 27         FALSE
+    #> 28         FALSE
+    #> 29         FALSE
+    #> 30         FALSE
+    #> 31         FALSE
+    #> 32         FALSE
+    #> 33         FALSE
+    #> 34          TRUE
+    #> 35         FALSE
+    #> 36          TRUE
+    #> 37          TRUE
+    #> 38          TRUE
+    #> 39          TRUE
+
+Eight of the 39 net movements have intervals that exclude zero. A net
+1.9% of the transitions in courses 2-4 and 3.3% in courses 9-11 run from
+Disengaged directly to Active, and 4.0% in courses 4-6 from Average to
+Disengaged. At the end of the program the movement runs down the ladder:
+from Active to Average (5.4% of the transitions in courses 12-14 and
+4.6% in courses 13-15) and from Average to Disengaged (4.2% and 5.5%),
+while 3.4% of the transitions in courses 13-15 still run from Disengaged
+to Active.
+
+``` r
+
+plot(phase_trend, type = "timeline")
+```
+
+![](stability-landscapes_files/figure-html/flow-timeline-1.png)
+
+The timeline draws each state as a row of blocks, one per window, each
+as thick as the state’s cup depth, with the first and last depth in a
+cap at each end. The arrows are the net movements whose intervals
+exclude zero, red towards Disengaged and blue towards Active, thick
+where they start and thin at the tip. The same windows on concentric
+rings, Disengaged inside and the program running clockwise from the top,
+and as a circular index plot, in which each wedge stacks the three
+states and a block takes its state’s share of the window’s total depth:
+
+``` r
+
+plot(phase_trend, type = "rings")
+```
+
+![](stability-landscapes_files/figure-html/flow-rings-1.png)
+
+``` r
+
+plot(phase_trend, type = "wheel")
+```
+
+![](stability-landscapes_files/figure-html/flow-wheel-1.png)
+
+### In which direction does the landscape circulate?
+
+The occupancy trend records the net probability flux of each window’s
+stationary chain between neighbouring states, which with three states is
+the same on every pair (Wang, Xu, & Wang, 2008), and
+`type = "circulation"` draws it over the ridges of the occupancy
+surface, with the floor of each cup traced over the program.
+
+``` r
+
+plot(occupancy_trend, type = "circulation")
+```
+
+![](stability-landscapes_files/figure-html/circulation-1.png)
+
+In every window where the interval of the circulation excludes zero, the
+arrows point the same way: the stationary flow runs from Active to
+Average to Disengaged, and from Disengaged back to Active. Students
+leave engagement one step at a time and return to it in one move.
 
 ## Landscapes across stability measures
 

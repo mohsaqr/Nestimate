@@ -3,7 +3,8 @@
 a second axis and returns the height of every state, with a bootstrap
 interval, at each point of that axis. The axis is either time,
 along = &quot;phase&quot;: the landscape is estimated from the transitions
-inside a window of window time steps that slides one step at a time; or
+inside a window of time steps that slides one step at a time, by default
+20% of the sequence length (window = 0.2); or
 a numeric per-sequence covariate such as a grade, along = &quot;grade&quot;: at
 each value of the covariate it comes from the k nearest sequences,
 weighted by a tricube kernel (Cleveland 1979). Intervals come from
@@ -25,7 +26,8 @@ trend is an association with the covariate, not its effect."><meta property="og:
 a second axis and returns the height of every state, with a bootstrap
 interval, at each point of that axis. The axis is either time,
 along = &quot;phase&quot;: the landscape is estimated from the transitions
-inside a window of window time steps that slides one step at a time; or
+inside a window of time steps that slides one step at a time, by default
+20% of the sequence length (window = 0.2); or
 a numeric per-sequence covariate such as a grade, along = &quot;grade&quot;: at
 each value of the covariate it comes from the k nearest sequences,
 weighted by a tricube kernel (Cleveland 1979). Intervals come from
@@ -51,7 +53,7 @@ trend is an association with the covariate, not its effect."><meta property="og:
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -92,7 +94,8 @@ trend is an association with the covariate, not its effect."><meta property="og:
 a second axis and returns the height of every state, with a bootstrap
 interval, at each point of that axis. The axis is either time,
 <code>along = "phase"</code>: the landscape is estimated from the transitions
-inside a window of <code>window</code> time steps that slides one step at a time; or
+inside a window of time steps that slides one step at a time, by default
+20% of the sequence length (<code>window = 0.2</code>); or
 a numeric per-sequence covariate such as a grade, <code>along = "grade"</code>: at
 each value of the covariate it comes from the <code>k</code> nearest sequences,
 weighted by a tricube kernel (Cleveland 1979). Intervals come from
@@ -120,7 +123,8 @@ trend is an association with the covariate, not its effect.</p>
 <span>  along <span class="op">=</span> <span class="st">"phase"</span>,</span>
 <span>  depth <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"stay"</span>, <span class="st">"occupancy"</span><span class="op">)</span>,</span>
 <span>  states <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  window <span class="op">=</span> <span class="fl">5L</span>,</span>
+<span>  window <span class="op">=</span> <span class="fl">0.2</span>,</span>
+<span>  window_limits <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3</span>, <span class="cn">Inf</span><span class="op">)</span>,</span>
 <span>  k <span class="op">=</span> <span class="fl">30L</span>,</span>
 <span>  n_grid <span class="op">=</span> <span class="fl">20L</span>,</span>
 <span>  iter <span class="op">=</span> <span class="fl">500L</span>,</span>
@@ -130,7 +134,7 @@ trend is an association with the covariate, not its effect.</p>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'net_landscape_trend'</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">object</span>, <span class="va">...</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">object</span>, table <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"heights"</span>, <span class="st">"flows"</span>, <span class="st">"circulation"</span><span class="op">)</span>, <span class="va">...</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'net_landscape_trend'</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">x</span>, digits <span class="op">=</span> <span class="fl">2</span>, <span class="va">...</span><span class="op">)</span></span>
@@ -138,9 +142,10 @@ trend is an association with the covariate, not its effect.</p>
 <span><span class="co"># S3 method for class 'net_landscape_trend'</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span></span>
 <span>  <span class="va">x</span>,</span>
-<span>  type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"lines"</span>, <span class="st">"surface"</span><span class="op">)</span>,</span>
-<span>  theta <span class="op">=</span> <span class="fl">10</span>,</span>
+<span>  type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"lines"</span>, <span class="st">"surface"</span>, <span class="st">"circulation"</span>, <span class="st">"timeline"</span>, <span class="st">"rings"</span>, <span class="st">"wheel"</span><span class="op">)</span>,</span>
+<span>  theta <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  phi <span class="op">=</span> <span class="fl">30</span>,</span>
+<span>  arrows <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"supported"</span>, <span class="st">"all"</span>, <span class="st">"none"</span><span class="op">)</span>,</span>
 <span>  state_colors <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span></code></pre></div>
@@ -185,10 +190,23 @@ repeats a state raises an error of class <code>nestimate_bad_input</code>.</p></
 
 
 <dt id="arg-window">window<a class="anchor" aria-label="anchor" href="#arg-window"></a></dt>
-<dd><p>With <code>along = "phase"</code>: the time steps per window, at least
-2. Default <code>5</code>. A window longer than the sequences raises an error of
-class <code>nestimate_bad_input</code>. Not used with a covariate, but still
-checked.</p></dd>
+<dd><p>With <code>along = "phase"</code>: the time steps per window. A number
+between 0 and 1 is a share of the sequence length (of the shortest
+group's, for a grouped network, so that every group has the same
+windows), rounded half up and kept within <code>window_limits</code> and below the
+length, so that at least two windows remain. A whole number of at least
+2 is the number of time steps itself, used as given. Default <code>0.2</code>: 3
+steps for 15, 10 for 50. A window longer than the sequences raises an
+error of class <code>nestimate_bad_input</code>. Not used with a covariate, but
+still checked.</p></dd>
+
+
+<dt id="arg-window-limits">window_limits<a class="anchor" aria-label="anchor" href="#arg-window-limits"></a></dt>
+<dd><p>With a share <code>window</code>: the smallest and the largest
+window, in time steps. Default <code>c(3, Inf)</code>: at least two transitions per
+sequence in each window, and no upper limit beyond the length minus 1.
+The smallest must be a whole number of at least 2. Not used with a
+whole-number <code>window</code>.</p></dd>
 
 
 <dt id="arg-k">k<a class="anchor" aria-label="anchor" href="#arg-k"></a></dt>
@@ -229,6 +247,12 @@ is called <code>action</code>; such a frame without <code>cols</code> raises an 
 <dd><p>For the <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> method: a <code>net_landscape_trend</code> object.</p></dd>
 
 
+<dt id="arg-table">table<a class="anchor" aria-label="anchor" href="#arg-table"></a></dt>
+<dd><p>For the <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> method: <code>"heights"</code> (default), the
+heights described under Value; <code>"flows"</code>, the net movements between
+states; <code>"circulation"</code>, the net flux of the stationary chain.</p></dd>
+
+
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Ignored.</p></dd>
 
@@ -243,12 +267,36 @@ per state with its interval band, the states told apart by colour,
 point shape, line type and a label at the end of each line;
 <code>"surface"</code> draws a 3D <code><a href="https://rdrr.io/r/graphics/persp.html" class="external-link">graphics::persp()</a></code> landscape with the states
 across and the second axis in depth, one panel per network on a shared
-height scale, ridges included with <code>depth = "occupancy"</code>.</p></dd>
+height scale, ridges included with <code>depth = "occupancy"</code>.
+Four views add the net movements between states (the <code>"flows"</code> table
+of <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code>), as straight arrows that are thick where they start and
+thin at the tip, blue towards the last state of <code>states</code>, red towards
+the first: <code>"timeline"</code> draws one row of blocks per state (the first
+state at the bottom), a block per window or slice as thick as the
+state's height, with the first and last value in a cap at each end;
+<code>"rings"</code> draws the same on concentric rings, the first state inside,
+clockwise from the top; <code>"wheel"</code> is a circular index plot, each wedge a
+stack of touching blocks in which a block takes its state's share of
+the wedge, with end caps beside the gap; <code>"circulation"</code> (an
+occupancy trend only) draws the occupancy surface in grey with each
+cup's floor traced over the second axis and the net circulation (the
+<code>"circulation"</code> table) as arrows over the ridges between neighbouring
+states. The block size is the cup depth for <code>depth = "stay"</code> and the
+stationary share of time, \(\pi = e^{-\mathrm{potential}}\), for
+<code>depth = "occupancy"</code>.</p></dd>
 
 
 <dt id="arg-theta-phi">theta, phi<a class="anchor" aria-label="anchor" href="#arg-theta-phi"></a></dt>
-<dd><p>For <code>plot(type = "surface")</code>: the viewing angles.
-Defaults <code>10</code> and <code>30</code>.</p></dd>
+<dd><p>For <code>plot(type = "surface")</code> and
+<code>plot(type = "circulation")</code>: the viewing angles. Defaults <code>10</code>
+(<code>-35</code> for <code>"circulation"</code>) and <code>30</code>.</p></dd>
+
+
+<dt id="arg-arrows">arrows<a class="anchor" aria-label="anchor" href="#arg-arrows"></a></dt>
+<dd><p>For the flow views (<code>"timeline"</code>, <code>"rings"</code>, <code>"wheel"</code>,
+<code>"circulation"</code>): <code>"supported"</code> (default) draws the movements whose
+interval excludes 0, none when <code>iter = 0</code>; <code>"all"</code> draws every
+movement; <code>"none"</code> draws none.</p></dd>
 
 
 <dt id="arg-state-colors">state_colors<a class="anchor" aria-label="anchor" href="#arg-state-colors"></a></dt>
@@ -265,9 +313,11 @@ that network draws them.</p></dd>
     <p>A <code>net_landscape_trend</code> object. <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> shows each state's
 height at the first and the last window or slice and its range, and
 counts the points that could not be estimated; <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> returns the
-table below; <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> returns a <code>ggplot</code> with <code>type = "lines"</code>, and
-with <code>type = "surface"</code> draws the landscape and returns its input
-invisibly. <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> returns its input invisibly.</p>
+table below, or with <code>table =</code> the flows or circulation table;
+<code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> returns a <code>ggplot</code> with <code>type = "lines"</code>, <code>"timeline"</code>,
+<code>"rings"</code> and <code>"wheel"</code>, and with <code>type = "surface"</code> or
+<code>"circulation"</code> draws the landscape and returns its input invisibly.
+<code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> returns its input invisibly.</p>
 <p><code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> returns a data frame with one row per network, position and
 feature: <code>group</code>, <code>along</code>, <code>value</code> (window centre or covariate value),
 <code>label</code> (window steps or value), <code>feature</code> (<code>"well"</code>, or <code>"ridge"</code> with
@@ -284,7 +334,29 @@ only).</p>
 names (<code>"network"</code> for a single one).</p></dd>
 
 <dt>along, depth, window, k, iter, ci_level</dt>
-<dd><p>The settings used.</p></dd>
+<dd><p>The settings used;
+<code>window</code> is the number of time steps the windows had.</p></dd>
+
+<dt>window_share, n_positions</dt>
+<dd><p>The share <code>window</code> was given as
+(<code>NA</code> for a whole number) and the sequence length it was taken of.</p></dd>
+
+<dt>flows</dt>
+<dd><p>One row per network, position and pair of states, <code>from</code>
+before <code>to</code> in <code>states</code>: <code>group</code>, <code>along</code>, <code>value</code>, <code>label</code>, <code>from</code>,
+<code>to</code>, <code>net</code> (the share of the position's transitions that is net
+movement from <code>from</code> to <code>to</code>, \((n_{ij} - n_{ji}) / N\); negative
+when the movement runs the other way), <code>ci_lower</code>, <code>ci_upper</code> and
+<code>excludes_zero</code> (<code>NA</code> when there is no interval, as with <code>iter = 0</code>).
+<code>summary(x, table = "flows")</code> returns it.</p></dd>
+
+<dt>circulation</dt>
+<dd><p>The same columns for the net probability flux of
+the stationary chain, \(\pi_i P_{ij} - \pi_j P_{ji}\) (Wang et
+al. 2008), between neighbouring states in <code>states</code> order and the
+last and the first: equal on every pair with three states, <code>NA</code> when
+the chain has no unique stationary distribution or a state is
+never left. <code>summary(x, table = "circulation")</code> returns it.</p></dd>
 
 
 </dl></div>
@@ -351,20 +423,103 @@ framework of nonequilibrium networks. <em>PNAS</em>, 105, 12271–12276.</p>
 <span class="r-in"><span><span class="va">trend</span> <span class="op">&lt;-</span> <span class="fu">landscape_trend</span><span class="op">(</span><span class="va">net</span>, along <span class="op">=</span> <span class="st">"phase"</span>,</span></span>
 <span class="r-in"><span>  states <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Disengaged"</span>, <span class="st">"Average"</span>, <span class="st">"Active"</span><span class="op">)</span>, iter <span class="op">=</span> <span class="fl">20</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">trend</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Stability landscape along time (5-step windows): 3 states, 1 network, 20 resamples</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Stability landscape along time (3-step windows, 20% of 15 steps): 3 states, 1 network, 20 resamples</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Cup depth (log of the expected stay; higher = more stable) at the two ends and its range:</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       state first at_first  last at_last  min  max</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  Disengaged   1-5     0.72 11-15    0.89 0.42 1.01</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     Average   1-5     0.98 11-15    1.10 0.77 1.10</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>      Active   1-5     1.31 11-15    1.29 1.03 1.32</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  Disengaged   1-3     0.62 13-15    1.01 0.32 1.89</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     Average   1-3     0.92 13-15    1.21 0.76 1.40</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>      Active   1-3     1.25 13-15    1.13 1.03 1.45</span>
 <span class="r-in"><span><span class="co"># \donttest{</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">trend</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="landscape_trend-1.png" alt="" width="700" height="433"></span>
-<span class="r-in"><span><span class="va">occupancy</span> <span class="op">&lt;-</span> <span class="fu">landscape_trend</span><span class="op">(</span><span class="va">net</span>, depth <span class="op">=</span> <span class="st">"occupancy"</span>, window <span class="op">=</span> <span class="fl">6</span>,</span></span>
+<span class="r-in"><span><span class="va">occupancy</span> <span class="op">&lt;-</span> <span class="fu">landscape_trend</span><span class="op">(</span><span class="va">net</span>, depth <span class="op">=</span> <span class="st">"occupancy"</span>,</span></span>
 <span class="r-in"><span>  states <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Disengaged"</span>, <span class="st">"Average"</span>, <span class="st">"Active"</span><span class="op">)</span>, iter <span class="op">=</span> <span class="fl">20</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">occupancy</span>, type <span class="op">=</span> <span class="st">"surface"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="landscape_trend-2.png" alt="" width="700" height="433"></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">trend</span>, table <span class="op">=</span> <span class="st">"flows"</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>      group along value label       from      to          net      ci_lower</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1  network phase     2   1-3 Disengaged Average  0.003846154 -0.0193916350</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2  network phase     2   1-3 Disengaged  Active -0.011538462 -0.0248944064</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3  network phase     2   1-3    Average  Active  0.007692308 -0.0403336830</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4  network phase     3   2-4 Disengaged Average -0.007751938 -0.0364452203</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5  network phase     3   2-4 Disengaged  Active  0.019379845  0.0056818182</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6  network phase     3   2-4    Average  Active -0.007751938 -0.0277392120</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 7  network phase     4   3-5 Disengaged Average -0.003937008 -0.0313979880</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 8  network phase     4   3-5 Disengaged  Active  0.007874016 -0.0041081970</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 9  network phase     4   3-5    Average  Active -0.015748031 -0.0486572859</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 10 network phase     5   4-6 Disengaged Average -0.040000000 -0.0661157025</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 11 network phase     5   4-6 Disengaged  Active  0.016000000  0.0019000000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 12 network phase     5   4-6    Average  Active -0.032000000 -0.0537216267</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 13 network phase     6   5-7 Disengaged Average  0.004000000 -0.0366666667</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 14 network phase     6   5-7 Disengaged  Active  0.008000000 -0.0167270366</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 15 network phase     6   5-7    Average  Active -0.020000000 -0.0592220280</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 16 network phase     7   6-8 Disengaged Average  0.024096386 -0.0165243983</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 17 network phase     7   6-8 Disengaged  Active -0.004016064 -0.0273887712</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 18 network phase     7   6-8    Average  Active  0.028112450  0.0018129771</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 19 network phase     8   7-9 Disengaged Average -0.020242915 -0.0527608601</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 20 network phase     8   7-9 Disengaged  Active -0.012145749 -0.0251282991</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 21 network phase     8   7-9    Average  Active -0.016194332 -0.0469873744</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 22 network phase     9  8-10 Disengaged Average -0.020408163 -0.0542988772</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 23 network phase     9  8-10 Disengaged  Active  0.016326531 -0.0001042168</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 24 network phase     9  8-10    Average  Active -0.012244898 -0.0410931755</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 25 network phase    10  9-11 Disengaged Average  0.008196721 -0.0269690860</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 26 network phase    10  9-11 Disengaged  Active  0.032786885  0.0184206070</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 27 network phase    10  9-11    Average  Active -0.016393443 -0.0443594545</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 28 network phase    11 10-12 Disengaged Average -0.004115226 -0.0286265791</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 29 network phase    11 10-12 Disengaged  Active  0.012345679  0.0000000000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 30 network phase    11 10-12    Average  Active  0.012345679 -0.0293785063</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 31 network phase    12 11-13 Disengaged Average  0.016597510 -0.0166603916</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 32 network phase    12 11-13 Disengaged  Active  0.008298755  0.0000000000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 33 network phase    12 11-13    Average  Active  0.012448133 -0.0235816489</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 34 network phase    13 12-14 Disengaged Average -0.041666667 -0.0772981366</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 35 network phase    13 12-14 Disengaged  Active -0.008333333 -0.0256782454</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 36 network phase    13 12-14    Average  Active -0.054166667 -0.1101421405</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 37 network phase    14 13-15 Disengaged Average -0.054621849 -0.0884030683</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 38 network phase    14 13-15 Disengaged  Active  0.033613445  0.0103741078</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 39 network phase    14 13-15    Average  Active -0.046218487 -0.0770235656</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         ci_upper excludes_zero</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1   0.0363542581         FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2  -0.0018129771          TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3   0.0472108277         FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4   0.0237887597         FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5   0.0268254551          TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6   0.0172750911         FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 7   0.0281006911         FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 8   0.0164202133         FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 9   0.0079531082         FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 10 -0.0124956594          TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 11  0.0395402893          TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 12 -0.0041832983          TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 13  0.0209252451         FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 14  0.0296487603         FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 15  0.0105540966         FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 16  0.0588524011         FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 17  0.0144007829         FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 18  0.0573177958          TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 19  0.0104633606         FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 20  0.0003227596         FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 21  0.0373752734         FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 22  0.0272347242         FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 23  0.0355148883         FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 24  0.0175526257         FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 25  0.0508888374         FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 26  0.0471578664          TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 27  0.0064769821         FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 28  0.0231869726         FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 29  0.0229797718         FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 30  0.0685372108         FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 31  0.0379833713         FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 32  0.0168067227         FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 33  0.0464285714         FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 34 -0.0227221074          TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 35  0.0067048570         FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 36 -0.0239837398          TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 37 -0.0273163892          TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 38  0.0596630342          TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 39 -0.0109738386          TRUE</span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">trend</span>, type <span class="op">=</span> <span class="st">"timeline"</span><span class="op">)</span></span></span>
+<span class="r-plt img"><img src="landscape_trend-3.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span><span class="co"># }</span></span></span>
 <span class="r-in"><span></span></span>
 </code></pre></div>

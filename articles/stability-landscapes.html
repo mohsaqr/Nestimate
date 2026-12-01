@@ -33,7 +33,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -164,10 +164,17 @@ state?</td>
 <td><code><a href="../reference/landscape_trend.html">landscape_trend()</a></code></td>
 </tr>
 <tr class="odd">
+<td>Which way do students move between states, and when?</td>
+<td>
+<code>summary(table = "flows")</code>,
+<code>plot(type = "timeline")</code>
+</td>
+</tr>
+<tr class="even">
 <td>Which state holds the students whose sequences are most stable?</td>
 <td><code><a href="../reference/landscape_surface.html">landscape_surface()</a></code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>How stable is each student’s sequence?</td>
 <td><code><a href="../reference/sequence_metrics.html">sequence_metrics()</a></code></td>
 </tr>
@@ -560,29 +567,32 @@ cluster 3.</p>
 <h3 id="does-the-stability-of-each-state-change-over-the-program">Does the stability of each state change over the program?<a class="anchor" aria-label="anchor" href="#does-the-stability-of-each-state-change-over-the-program"></a>
 </h3>
 <p><code><a href="../reference/landscape_trend.html">landscape_trend()</a></code> estimates the cup depths in a sliding
-window of five courses (courses 1-5, 2-6, …, 11-15) and draws one line
+window of three courses (courses 1-3, 2-4, …, 13-15) and draws one line
 per state, with intervals from resampling students across all windows at
-once.</p>
+once. The window is 20% of the sequence length by default
+(<code>window = 0.2</code>), rounded and kept at three time points or
+more (<code>window_limits = c(3, Inf)</code>); a whole number, such as
+<code>window = 5</code>, sets the length directly.</p>
 <div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">phase_trend</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/landscape_trend.html">landscape_trend</a></span><span class="op">(</span><span class="va">network</span>, along <span class="op">=</span> <span class="st">"phase"</span>, states <span class="op">=</span> <span class="va">engagement</span>,</span>
 <span>                               iter <span class="op">=</span> <span class="fl">500</span>, seed <span class="op">=</span> <span class="fl">2026</span><span class="op">)</span></span>
 <span><span class="va">phase_trend</span></span></code></pre></div>
-<pre><code><span><span class="co">#&gt; Stability landscape along time (5-step windows): 3 states, 1 network, 500 resamples</span></span>
+<pre><code><span><span class="co">#&gt; Stability landscape along time (3-step windows, 20% of 15 steps): 3 states, 1 network, 500 resamples</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Cup depth (log of the expected stay; higher = more stable) at the two ends and its range:</span></span>
 <span><span class="co">#&gt;       state first at_first  last at_last  min  max</span></span>
-<span><span class="co">#&gt;  Disengaged   1-5     0.72 11-15    0.89 0.42 1.01</span></span>
-<span><span class="co">#&gt;     Average   1-5     0.98 11-15    1.10 0.77 1.10</span></span>
-<span><span class="co">#&gt;      Active   1-5     1.31 11-15    1.29 1.03 1.32</span></span></code></pre>
+<span><span class="co">#&gt;  Disengaged   1-3     0.62 13-15    1.01 0.32 1.89</span></span>
+<span><span class="co">#&gt;     Average   1-3     0.92 13-15    1.21 0.76 1.40</span></span>
+<span><span class="co">#&gt;      Active   1-3     1.25 13-15    1.13 1.03 1.45</span></span></code></pre>
 <div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">phase_trend</span><span class="op">)</span></span></code></pre></div>
 <p><img src="stability-landscapes_files/figure-html/trend-plot-1.png" class="r-plt" alt="" width="1100"></p>
-<p>The order of the cups holds over the whole program: Active is the
-deepest in every window (between 1.03 and 1.32, a stay of about three
-courses), Average is second and Disengaged the shallowest. Disengaged
-changes the most: its depth falls from 0.72 in courses 1-5 to 0.42 in
-courses 6-10 and rises to 1.01 in courses 10-14, so disengagement holds
-students longest near the end of the program.</p>
+<p>Active is the deepest cup in every window but one (between 1.03 and
+1.45, a stay of about three to four courses), and Average lies between
+0.76 and 1.40. Disengaged changes the most: its depth falls from 0.62 in
+courses 1-3 to 0.32 in courses 6-8, rises to 1.89 in courses 12-14,
+where it is the deepest cup, and ends at 1.01 in courses 13-15.
+Disengagement holds students longest near the end of the program.</p>
 </div>
 <div class="section level3">
 <h3 id="does-it-change-differently-in-each-cluster">Does it change differently in each cluster?<a class="anchor" aria-label="anchor" href="#does-it-change-differently-in-each-cluster"></a>
@@ -591,33 +601,35 @@ students longest near the end of the program.</p>
 <code class="sourceCode R"><span><span class="va">cluster_trend</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/landscape_trend.html">landscape_trend</a></span><span class="op">(</span><span class="va">cluster_networks</span>, along <span class="op">=</span> <span class="st">"phase"</span>,</span>
 <span>                                 states <span class="op">=</span> <span class="va">engagement</span>, iter <span class="op">=</span> <span class="fl">500</span>, seed <span class="op">=</span> <span class="fl">2026</span><span class="op">)</span></span>
 <span><span class="va">cluster_trend</span></span></code></pre></div>
-<pre><code><span><span class="co">#&gt; Stability landscape along time (5-step windows): 3 states, 3 networks, 500 resamples</span></span>
+<pre><code><span><span class="co">#&gt; Stability landscape along time (3-step windows, 20% of 15 steps): 3 states, 3 networks, 500 resamples</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Cup depth (log of the expected stay; higher = more stable) at the two ends and its range:</span></span>
 <span><span class="co">#&gt;      group      state first at_first  last at_last  min  max</span></span>
-<span><span class="co">#&gt;  Cluster 1 Disengaged   1-5     0.69 11-15    0.00 0.00 1.10</span></span>
-<span><span class="co">#&gt;  Cluster 1    Average   1-5     0.29 11-15    0.33 0.22 0.47</span></span>
-<span><span class="co">#&gt;  Cluster 1     Active   1-5     1.89 11-15    1.58 1.45 1.89</span></span>
-<span><span class="co">#&gt;  Cluster 2 Disengaged   1-5     0.53 11-15    0.86 0.35 0.94</span></span>
-<span><span class="co">#&gt;  Cluster 2    Average   1-5     1.17 11-15    1.38 0.88 1.38</span></span>
-<span><span class="co">#&gt;  Cluster 2     Active   1-5     0.49 11-15    0.64 0.20 0.67</span></span>
-<span><span class="co">#&gt;  Cluster 3 Disengaged   1-5     1.70 11-15     Inf 1.25 2.40</span></span>
-<span><span class="co">#&gt;  Cluster 3    Average   1-5     0.41 11-15      NA 0.41 0.92</span></span>
-<span><span class="co">#&gt;  Cluster 3     Active   1-5     0.69 11-15      NA 0.69 0.69</span></span>
+<span><span class="co">#&gt;  Cluster 1 Disengaged   1-3     0.34 13-15    0.00 0.00 1.25</span></span>
+<span><span class="co">#&gt;  Cluster 1    Average   1-3     0.22 13-15    0.49 0.13 0.73</span></span>
+<span><span class="co">#&gt;  Cluster 1     Active   1-3     1.97 13-15    1.32 1.32 2.18</span></span>
+<span><span class="co">#&gt;  Cluster 2 Disengaged   1-3     0.30 13-15    1.05 0.22 1.76</span></span>
+<span><span class="co">#&gt;  Cluster 2    Average   1-3     1.12 13-15    1.44 0.83 1.68</span></span>
+<span><span class="co">#&gt;  Cluster 2     Active   1-3     0.39 13-15    0.58 0.15 0.69</span></span>
+<span><span class="co">#&gt;  Cluster 3 Disengaged   1-3      Inf 13-15     Inf 0.69 1.79</span></span>
+<span><span class="co">#&gt;  Cluster 3    Average   1-3     0.41 13-15      NA 0.00 0.69</span></span>
+<span><span class="co">#&gt;  Cluster 3     Active   1-3     0.00 13-15      NA 0.00 0.00</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; 21 values not estimable (state never left, absent, or no stationary distribution).</span></span></code></pre>
+<span><span class="co">#&gt; 31 values not estimable (state never left, absent, or no stationary distribution).</span></span></code></pre>
 <div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">cluster_trend</span><span class="op">)</span></span></code></pre></div>
 <p><img src="stability-landscapes_files/figure-html/cluster-trend-1.png" class="r-plt" alt="" width="1100"></p>
-<p>In cluster 1, Active is the deep cup in every window (1.45 to 1.89),
-and the Disengaged cup disappears over the program: from 0.69 in courses
-1-5 to 0 in the last windows, where every disengaged course is followed
-by a different state. In cluster 2, Average stays the deep cup and
-deepens at the end (1.17 to 1.38), and Disengaged becomes stickier (0.53
-to 0.86). Cluster 3 runs out of data: its students leave the program, so
-its later windows have no Average or Active courses, and in some windows
-its Disengaged cup is never left (21 such points across the three
-clusters, left out of the lines).</p>
+<p>In cluster 1, Active is the deep cup in every window (1.32 to 2.18),
+and the Disengaged cup disappears over the program: from 0.34 in courses
+1-3 and 1.25 at its deepest to 0 in the last windows, where every
+disengaged course is followed by a different state. In cluster 2,
+Average is the deep cup (0.83 to 1.68) and deepens at the end (1.12 in
+courses 1-3, 1.44 in courses 13-15), Active stays shallow (0.15 to
+0.69), and Disengaged becomes stickier (0.30 to 1.05, and 1.76 in
+courses 12-14). Cluster 3 runs out of data: its students leave the
+program, so its later windows have no Average or Active courses, and in
+most windows its Disengaged cup is never left (31 such points across the
+three clusters, left out of the lines).</p>
 </div>
 <div class="section level3">
 <h3 id="how-does-the-landscape-itself-move-over-the-program">How does the landscape itself move over the program?<a class="anchor" aria-label="anchor" href="#how-does-the-landscape-itself-move-over-the-program"></a>
@@ -631,58 +643,196 @@ lower when students spend more of the window in the state, and a ridge
 at
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mi mathvariant="normal">log</mi></mrow><annotation encoding="application/x-tex">-\log</annotation></semantics></math>
 of the probability flux between two states, higher when the switch is
-rarer (Wang, Xu, &amp; Wang, 2008). The windows are six courses
-long.</p>
+rarer (Wang, Xu, &amp; Wang, 2008). The windows are the default three
+courses.</p>
 <div class="sourceCode" id="cb36"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">occupancy_trend</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/landscape_trend.html">landscape_trend</a></span><span class="op">(</span><span class="va">network</span>, along <span class="op">=</span> <span class="st">"phase"</span>,</span>
-<span>                                   depth <span class="op">=</span> <span class="st">"occupancy"</span>, window <span class="op">=</span> <span class="fl">6</span>,</span>
-<span>                                   states <span class="op">=</span> <span class="va">engagement</span>, iter <span class="op">=</span> <span class="fl">500</span>,</span>
-<span>                                   seed <span class="op">=</span> <span class="fl">2026</span><span class="op">)</span></span>
+<span>                                   depth <span class="op">=</span> <span class="st">"occupancy"</span>, states <span class="op">=</span> <span class="va">engagement</span>,</span>
+<span>                                   iter <span class="op">=</span> <span class="fl">500</span>, seed <span class="op">=</span> <span class="fl">2026</span><span class="op">)</span></span>
 <span><span class="va">occupancy_trend</span></span></code></pre></div>
-<pre><code><span><span class="co">#&gt; Stability landscape along time (6-step windows): 3 states, 1 network, 500 resamples</span></span>
+<pre><code><span><span class="co">#&gt; Stability landscape along time (3-step windows, 20% of 15 steps): 3 states, 1 network, 500 resamples</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Cup potential (-log pi; lower = more time in the state) at the two ends and its range:</span></span>
 <span><span class="co">#&gt;       state first at_first  last at_last  min  max</span></span>
-<span><span class="co">#&gt;  Disengaged   1-6     1.62 10-15    1.73 1.54 1.79</span></span>
-<span><span class="co">#&gt;     Average   1-6     0.82 10-15    0.79 0.79 0.86</span></span>
-<span><span class="co">#&gt;      Active   1-6     1.02 10-15    1.00 0.89 1.08</span></span></code></pre>
+<span><span class="co">#&gt;  Disengaged   1-3     1.55 13-15    1.48 0.94 2.25</span></span>
+<span><span class="co">#&gt;     Average   1-3     0.86 13-15    0.86 0.77 0.92</span></span>
+<span><span class="co">#&gt;      Active   1-3     1.00 13-15    1.05 0.75 1.56</span></span></code></pre>
 <div class="sourceCode" id="cb38"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">occupancy_trend</span>, type <span class="op">=</span> <span class="st">"surface"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="stability-landscapes_files/figure-html/occupancy-surface-1.png" class="r-plt" alt="" width="880"></p>
-<p>For all students the landscape barely moves over the program. Average
-is the lowest channel in every window (0.79 to 0.86), Active a little
-higher (0.89 to 1.08) and Disengaged the highest (1.54 to 1.79).</p>
+<p>For all students, Average is the lowest channel and stays almost
+level over the program (0.77 to 0.92). Active runs close to it (0.75 to
+1.56) and Disengaged lies highest (0.94 to 2.25). The Disengaged channel
+moves the most: it rises to 2.25 in courses 11-13 and drops to 0.94 in
+courses 12-14, level with Average (0.92), while Active rises to 1.56 in
+the same window.</p>
 <div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cluster_occupancy</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/landscape_trend.html">landscape_trend</a></span><span class="op">(</span><span class="va">cluster_networks</span>, along <span class="op">=</span> <span class="st">"phase"</span>,</span>
-<span>                                     depth <span class="op">=</span> <span class="st">"occupancy"</span>, window <span class="op">=</span> <span class="fl">6</span>,</span>
-<span>                                     states <span class="op">=</span> <span class="va">engagement</span>, iter <span class="op">=</span> <span class="fl">500</span>,</span>
-<span>                                     seed <span class="op">=</span> <span class="fl">2026</span><span class="op">)</span></span>
+<span>                                     depth <span class="op">=</span> <span class="st">"occupancy"</span>, states <span class="op">=</span> <span class="va">engagement</span>,</span>
+<span>                                     iter <span class="op">=</span> <span class="fl">500</span>, seed <span class="op">=</span> <span class="fl">2026</span><span class="op">)</span></span>
 <span><span class="va">cluster_occupancy</span></span></code></pre></div>
-<pre><code><span><span class="co">#&gt; Stability landscape along time (6-step windows): 3 states, 3 networks, 500 resamples</span></span>
+<pre><code><span><span class="co">#&gt; Stability landscape along time (3-step windows, 20% of 15 steps): 3 states, 3 networks, 500 resamples</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Cup potential (-log pi; lower = more time in the state) at the two ends and its range:</span></span>
 <span><span class="co">#&gt;      group      state first at_first  last at_last  min  max</span></span>
-<span><span class="co">#&gt;  Cluster 1 Disengaged   1-6     2.44 10-15    3.84 2.44 3.84</span></span>
-<span><span class="co">#&gt;  Cluster 1    Average   1-6     1.95 10-15    1.52 1.42 1.95</span></span>
-<span><span class="co">#&gt;  Cluster 1     Active   1-6     0.26 10-15    0.27 0.26 0.35</span></span>
-<span><span class="co">#&gt;  Cluster 2 Disengaged   1-6     1.52 10-15    1.36 1.32 1.52</span></span>
-<span><span class="co">#&gt;  Cluster 2    Average   1-6     0.45 10-15    0.49 0.45 0.54</span></span>
-<span><span class="co">#&gt;  Cluster 2     Active   1-6     1.95 10-15    2.01 1.76 2.09</span></span>
-<span><span class="co">#&gt;  Cluster 3 Disengaged   1-6     0.31 10-15      NA 0.31 0.31</span></span>
-<span><span class="co">#&gt;  Cluster 3    Average   1-6     1.58 10-15      NA 1.58 1.58</span></span>
-<span><span class="co">#&gt;  Cluster 3     Active   1-6     2.83 10-15      NA 0.00 2.83</span></span>
+<span><span class="co">#&gt;  Cluster 1 Disengaged   1-3     2.27 13-15    3.13 2.27 5.29</span></span>
+<span><span class="co">#&gt;  Cluster 1    Average   1-3     2.42 13-15    1.36 1.12 2.42</span></span>
+<span><span class="co">#&gt;  Cluster 1     Active   1-3     0.21 13-15    0.36 0.16 0.43</span></span>
+<span><span class="co">#&gt;  Cluster 2 Disengaged   1-3     1.65 13-15    1.22 0.82 1.72</span></span>
+<span><span class="co">#&gt;  Cluster 2    Average   1-3     0.40 13-15    0.61 0.40 0.70</span></span>
+<span><span class="co">#&gt;  Cluster 2     Active   1-3     1.98 13-15    1.85 1.47 2.76</span></span>
+<span><span class="co">#&gt;  Cluster 3 Disengaged   1-3     0.00 13-15      NA 0.00 0.00</span></span>
+<span><span class="co">#&gt;  Cluster 3    Average   1-3      Inf 13-15      NA   NA   NA</span></span>
+<span><span class="co">#&gt;  Cluster 3     Active   1-3      Inf 13-15      NA 0.00 0.00</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; 53 values not estimable (state never left, absent, or no stationary distribution).</span></span></code></pre>
+<span><span class="co">#&gt; 88 values not estimable (state never left, absent, or no stationary distribution).</span></span></code></pre>
 <div class="sourceCode" id="cb41"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">cluster_occupancy</span>, type <span class="op">=</span> <span class="st">"surface"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="stability-landscapes_files/figure-html/cluster-occupancy-surface-1.png" class="r-plt" alt="" width="1760"></p>
-<p>The clusters’ channels are steady too, but at different states. In
-cluster 1 the Active channel stays low throughout (0.26 to 0.35) while
-the Disengaged ground rises from 2.44 to 3.84: disengagement becomes
-rarer as the program goes on. In cluster 2 the Average channel stays low
-(0.45 to 0.54) and Active stays high (1.76 to 2.09). Cluster 3 can be
-drawn only in its first window: after that its students are disengaged
-or gone, and the chain of a window has no stationary distribution.</p>
+<p>Each cluster has its low channel at a different state. In cluster 1
+the Active channel stays low throughout (0.16 to 0.43) while the
+Disengaged ground rises from 2.27 in courses 1-3 to 5.29 in courses
+10-12 and ends at 3.13: disengagement becomes rarer as the program goes
+on. Its window of courses 12-14, a chain with more than one closed class
+of states, is the gap in the surface. In cluster 2 the Average channel
+stays low (0.40 to 0.70), Active lies high (1.47 to 2.76) and Disengaged
+between them (0.82 to 1.72). The panel of cluster 3 is marked not
+estimable: its students are disengaged or gone, so each of its windows
+holds a state of infinite potential or a chain with more than one closed
+class of states.</p>
+</div>
+<div class="section level3">
+<h3 id="which-way-do-students-move-between-states">Which way do students move between states?<a class="anchor" aria-label="anchor" href="#which-way-do-students-move-between-states"></a>
+</h3>
+<p>The trend also records the net movement between every pair of states
+in each window: the share of the window’s transitions that runs from one
+state to the other once the movements in the opposite direction are
+subtracted, with an interval from the same resamples of students.</p>
+<div class="sourceCode" id="cb42"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">phase_trend</span>, table <span class="op">=</span> <span class="st">"flows"</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">#&gt;      group along value label       from      to          net     ci_lower     ci_upper</span></span>
+<span><span class="co">#&gt; 1  network phase     2   1-3 Disengaged Average  0.003846154 -0.046163405  0.046521341</span></span>
+<span><span class="co">#&gt; 2  network phase     2   1-3 Disengaged  Active -0.011538462 -0.027187208  0.003816794</span></span>
+<span><span class="co">#&gt; 3  network phase     2   1-3    Average  Active  0.007692308 -0.030888031  0.051003522</span></span>
+<span><span class="co">#&gt; 4  network phase     3   2-4 Disengaged Average -0.007751938 -0.036762075  0.018591072</span></span>
+<span><span class="co">#&gt; 5  network phase     3   2-4 Disengaged  Active  0.019379845  0.003906250  0.039223979</span></span>
+<span><span class="co">#&gt; 6  network phase     3   2-4    Average  Active -0.007751938 -0.044597763  0.027032648</span></span>
+<span><span class="co">#&gt; 7  network phase     4   3-5 Disengaged Average -0.003937008 -0.033967235  0.027406247</span></span>
+<span><span class="co">#&gt; 8  network phase     4   3-5 Disengaged  Active  0.007874016 -0.004098361  0.023622047</span></span>
+<span><span class="co">#&gt; 9  network phase     4   3-5    Average  Active -0.015748031 -0.055015439  0.020127530</span></span>
+<span><span class="co">#&gt; 10 network phase     5   4-6 Disengaged Average -0.040000000 -0.067842857 -0.011904762</span></span>
+<span><span class="co">#&gt; 11 network phase     5   4-6 Disengaged  Active  0.016000000 -0.003906250  0.036000000</span></span>
+<span><span class="co">#&gt; 12 network phase     5   4-6    Average  Active -0.032000000 -0.073770492  0.007874016</span></span>
+<span><span class="co">#&gt; 13 network phase     6   5-7 Disengaged Average  0.004000000 -0.028813000  0.039223979</span></span>
+<span><span class="co">#&gt; 14 network phase     6   5-7 Disengaged  Active  0.008000000 -0.014241261  0.030615652</span></span>
+<span><span class="co">#&gt; 15 network phase     6   5-7    Average  Active -0.020000000 -0.067242969  0.028012993</span></span>
+<span><span class="co">#&gt; 16 network phase     7   6-8 Disengaged Average  0.024096386 -0.016773320  0.063624866</span></span>
+<span><span class="co">#&gt; 17 network phase     7   6-8 Disengaged  Active -0.004016064 -0.030283918  0.020122830</span></span>
+<span><span class="co">#&gt; 18 network phase     7   6-8    Average  Active  0.028112450 -0.004032258  0.063527374</span></span>
+<span><span class="co">#&gt; 19 network phase     8   7-9 Disengaged Average -0.020242915 -0.054217539  0.016037463</span></span>
+<span><span class="co">#&gt; 20 network phase     8   7-9 Disengaged  Active -0.012145749 -0.035664706  0.008230453</span></span>
+<span><span class="co">#&gt; 21 network phase     8   7-9    Average  Active -0.016194332 -0.060728745  0.027571615</span></span>
+<span><span class="co">#&gt; 22 network phase     9  8-10 Disengaged Average -0.020408163 -0.057279434  0.020456941</span></span>
+<span><span class="co">#&gt; 23 network phase     9  8-10 Disengaged  Active  0.016326531 -0.008298755  0.039525692</span></span>
+<span><span class="co">#&gt; 24 network phase     9  8-10    Average  Active -0.012244898 -0.058218361  0.028757379</span></span>
+<span><span class="co">#&gt; 25 network phase    10  9-11 Disengaged Average  0.008196721 -0.040322581  0.051234101</span></span>
+<span><span class="co">#&gt; 26 network phase    10  9-11 Disengaged  Active  0.032786885  0.012195122  0.053954029</span></span>
+<span><span class="co">#&gt; 27 network phase    10  9-11    Average  Active -0.016393443 -0.059351433  0.024590164</span></span>
+<span><span class="co">#&gt; 28 network phase    11 10-12 Disengaged Average -0.004115226 -0.039506494  0.031444541</span></span>
+<span><span class="co">#&gt; 29 network phase    11 10-12 Disengaged  Active  0.012345679  0.000000000  0.028577736</span></span>
+<span><span class="co">#&gt; 30 network phase    11 10-12    Average  Active  0.012345679 -0.033234351  0.060045064</span></span>
+<span><span class="co">#&gt; 31 network phase    12 11-13 Disengaged Average  0.016597510 -0.017370759  0.053101673</span></span>
+<span><span class="co">#&gt; 32 network phase    12 11-13 Disengaged  Active  0.008298755  0.000000000  0.021551724</span></span>
+<span><span class="co">#&gt; 33 network phase    12 11-13    Average  Active  0.012448133 -0.028285801  0.056012096</span></span>
+<span><span class="co">#&gt; 34 network phase    13 12-14 Disengaged Average -0.041666667 -0.073205315 -0.012195122</span></span>
+<span><span class="co">#&gt; 35 network phase    13 12-14 Disengaged  Active -0.008333333 -0.025222458  0.008333333</span></span>
+<span><span class="co">#&gt; 36 network phase    13 12-14    Average  Active -0.054166667 -0.089676467 -0.016874377</span></span>
+<span><span class="co">#&gt; 37 network phase    14 13-15 Disengaged Average -0.054621849 -0.089322112 -0.021411082</span></span>
+<span><span class="co">#&gt; 38 network phase    14 13-15 Disengaged  Active  0.033613445  0.012421128  0.057752024</span></span>
+<span><span class="co">#&gt; 39 network phase    14 13-15    Average  Active -0.046218487 -0.082735533 -0.016490375</span></span>
+<span><span class="co">#&gt;    excludes_zero</span></span>
+<span><span class="co">#&gt; 1          FALSE</span></span>
+<span><span class="co">#&gt; 2          FALSE</span></span>
+<span><span class="co">#&gt; 3          FALSE</span></span>
+<span><span class="co">#&gt; 4          FALSE</span></span>
+<span><span class="co">#&gt; 5           TRUE</span></span>
+<span><span class="co">#&gt; 6          FALSE</span></span>
+<span><span class="co">#&gt; 7          FALSE</span></span>
+<span><span class="co">#&gt; 8          FALSE</span></span>
+<span><span class="co">#&gt; 9          FALSE</span></span>
+<span><span class="co">#&gt; 10          TRUE</span></span>
+<span><span class="co">#&gt; 11         FALSE</span></span>
+<span><span class="co">#&gt; 12         FALSE</span></span>
+<span><span class="co">#&gt; 13         FALSE</span></span>
+<span><span class="co">#&gt; 14         FALSE</span></span>
+<span><span class="co">#&gt; 15         FALSE</span></span>
+<span><span class="co">#&gt; 16         FALSE</span></span>
+<span><span class="co">#&gt; 17         FALSE</span></span>
+<span><span class="co">#&gt; 18         FALSE</span></span>
+<span><span class="co">#&gt; 19         FALSE</span></span>
+<span><span class="co">#&gt; 20         FALSE</span></span>
+<span><span class="co">#&gt; 21         FALSE</span></span>
+<span><span class="co">#&gt; 22         FALSE</span></span>
+<span><span class="co">#&gt; 23         FALSE</span></span>
+<span><span class="co">#&gt; 24         FALSE</span></span>
+<span><span class="co">#&gt; 25         FALSE</span></span>
+<span><span class="co">#&gt; 26          TRUE</span></span>
+<span><span class="co">#&gt; 27         FALSE</span></span>
+<span><span class="co">#&gt; 28         FALSE</span></span>
+<span><span class="co">#&gt; 29         FALSE</span></span>
+<span><span class="co">#&gt; 30         FALSE</span></span>
+<span><span class="co">#&gt; 31         FALSE</span></span>
+<span><span class="co">#&gt; 32         FALSE</span></span>
+<span><span class="co">#&gt; 33         FALSE</span></span>
+<span><span class="co">#&gt; 34          TRUE</span></span>
+<span><span class="co">#&gt; 35         FALSE</span></span>
+<span><span class="co">#&gt; 36          TRUE</span></span>
+<span><span class="co">#&gt; 37          TRUE</span></span>
+<span><span class="co">#&gt; 38          TRUE</span></span>
+<span><span class="co">#&gt; 39          TRUE</span></span></code></pre>
+<p>Eight of the 39 net movements have intervals that exclude zero. A net
+1.9% of the transitions in courses 2-4 and 3.3% in courses 9-11 run from
+Disengaged directly to Active, and 4.0% in courses 4-6 from Average to
+Disengaged. At the end of the program the movement runs down the ladder:
+from Active to Average (5.4% of the transitions in courses 12-14 and
+4.6% in courses 13-15) and from Average to Disengaged (4.2% and 5.5%),
+while 3.4% of the transitions in courses 13-15 still run from Disengaged
+to Active.</p>
+<div class="sourceCode" id="cb44"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">phase_trend</span>, type <span class="op">=</span> <span class="st">"timeline"</span><span class="op">)</span></span></code></pre></div>
+<p><img src="stability-landscapes_files/figure-html/flow-timeline-1.png" class="r-plt" alt="" width="1320"></p>
+<p>The timeline draws each state as a row of blocks, one per window,
+each as thick as the state’s cup depth, with the first and last depth in
+a cap at each end. The arrows are the net movements whose intervals
+exclude zero, red towards Disengaged and blue towards Active, thick
+where they start and thin at the tip. The same windows on concentric
+rings, Disengaged inside and the program running clockwise from the top,
+and as a circular index plot, in which each wedge stacks the three
+states and a block takes its state’s share of the window’s total
+depth:</p>
+<div class="sourceCode" id="cb45"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">phase_trend</span>, type <span class="op">=</span> <span class="st">"rings"</span><span class="op">)</span></span></code></pre></div>
+<p><img src="stability-landscapes_files/figure-html/flow-rings-1.png" class="r-plt" alt="" width="880"></p>
+<div class="sourceCode" id="cb46"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">phase_trend</span>, type <span class="op">=</span> <span class="st">"wheel"</span><span class="op">)</span></span></code></pre></div>
+<p><img src="stability-landscapes_files/figure-html/flow-wheel-1.png" class="r-plt" alt="" width="880"></p>
+</div>
+<div class="section level3">
+<h3 id="in-which-direction-does-the-landscape-circulate">In which direction does the landscape circulate?<a class="anchor" aria-label="anchor" href="#in-which-direction-does-the-landscape-circulate"></a>
+</h3>
+<p>The occupancy trend records the net probability flux of each window’s
+stationary chain between neighbouring states, which with three states is
+the same on every pair (Wang, Xu, &amp; Wang, 2008), and
+<code>type = "circulation"</code> draws it over the ridges of the
+occupancy surface, with the floor of each cup traced over the
+program.</p>
+<div class="sourceCode" id="cb47"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">occupancy_trend</span>, type <span class="op">=</span> <span class="st">"circulation"</span><span class="op">)</span></span></code></pre></div>
+<p><img src="stability-landscapes_files/figure-html/circulation-1.png" class="r-plt" alt="" width="880"></p>
+<p>In every window where the interval of the circulation excludes zero,
+the arrows point the same way: the stationary flow runs from Active to
+Average to Disengaged, and from Disengaged back to Active. Students
+leave engagement one step at a time and return to it in one move.</p>
 </div>
 </div>
 <div class="section level2">
@@ -702,7 +852,7 @@ longitudinal entropy, the complexity index, the longest spell, cyclic
 feedback (how often a state recurs two or more courses later) and
 initial-state persistence (the length of the opening spell). The last
 section defines them.</p>
-<div class="sourceCode" id="cb42"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb48"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">surface</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/landscape_surface.html">landscape_surface</a></span><span class="op">(</span><span class="va">network</span>, states <span class="op">=</span> <span class="va">engagement</span>,</span>
 <span>                             measure <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"self_loop_tendency"</span>,</span>
 <span>                                         <span class="st">"longitudinal_entropy"</span>,</span>
@@ -735,7 +885,7 @@ section defines them.</p>
 <span><span class="co">#&gt;  initial_state_persistence     Active 0.07         0.90  0.97          3.19</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Effective sequences per slice: network 5.0-73.0</span></span></code></pre>
-<div class="sourceCode" id="cb44"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb50"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">surface</span>, ncol <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
 <p><img src="stability-landscapes_files/figure-html/surface-plot-1.png" class="r-plt" alt="" width="1650"></p>
 <p>Five of the six measures give the same answer. At the stable end
@@ -756,7 +906,7 @@ as stability rises: Active first, Disengaged second.</p>
 <div class="section level3">
 <h3 id="does-the-same-hold-inside-each-cluster">Does the same hold inside each cluster?<a class="anchor" aria-label="anchor" href="#does-the-same-hold-inside-each-cluster"></a>
 </h3>
-<div class="sourceCode" id="cb45"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb51"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cluster_surface</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/landscape_surface.html">landscape_surface</a></span><span class="op">(</span><span class="va">cluster_networks</span>, states <span class="op">=</span> <span class="va">engagement</span>,</span>
 <span>                                     measure <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"self_loop_tendency"</span>,</span>
 <span>                                                 <span class="st">"longitudinal_entropy"</span><span class="op">)</span><span class="op">)</span></span>
@@ -785,7 +935,7 @@ as stability rises: Active first, Disengaged second.</p>
 <span><span class="co">#&gt;  Cluster 3 longitudinal_entropy     Active 0.00         0.00 0.63          0.70</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Effective sequences per slice: Cluster 1 15.8-26.5, Cluster 2 11.6-27.8, Cluster 3 4.0-8.0</span></span></code></pre>
-<div class="sourceCode" id="cb47"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb53"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">cluster_surface</span><span class="op">)</span></span></code></pre></div>
 <p><img src="stability-landscapes_files/figure-html/cluster-surface-plot-1.png" class="r-plt" alt="" width="1210"></p>
 <p>Within clusters, stability deepens the cluster’s own cup. In cluster
@@ -831,7 +981,7 @@ from the sequence are in different states,
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mo>−</mo><msubsup><mo>∑</mo><mrow><mi>s</mi><mo>=</mo><mn>1</mn></mrow><mi>S</mi></msubsup><msubsup><mi>p</mi><mi>s</mi><mn>2</mn></msubsup></mrow><annotation encoding="application/x-tex">1 - \sum_{s=1}^{S} p_s^2</annotation></semantics></math>.
 Low values mean a sequence concentrated in one state, the mark of a
 strong attractor (Saqr, López-Pernas, &amp; Tikka, 2026).</p>
-<div class="sourceCode" id="cb48"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb54"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">diversity</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sequence_metrics.html">sequence_metrics</a></span><span class="op">(</span><span class="va">trajectories</span>,</span>
 <span>                              indices <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"valid_n"</span>, <span class="st">"unique_states"</span>,</span>
 <span>                                          <span class="st">"longitudinal_entropy"</span>,</span>
@@ -851,7 +1001,7 @@ its last observed course. The typical student visits two of the three
 states. The mean entropy is 0.56 and the mean Simpson diversity 0.38:
 the cohort is more varied than the mostly engaged students Saqr,
 López-Pernas and Tikka (2026) analysed (0.38 and 0.27).</p>
-<div class="sourceCode" id="cb50"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb56"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="fu"><a href="../reference/sequence_metrics.html">sequence_metrics</a></span><span class="op">(</span><span class="va">trajectories</span>,</span>
 <span>                        indices <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"first_state"</span>, <span class="st">"valid_n"</span>,</span>
 <span>                                    <span class="st">"unique_states"</span><span class="op">)</span><span class="op">)</span>,</span>
@@ -890,7 +1040,7 @@ of the opening spell as a share of the sequence,
 the first state, and <code>initial_state_influence_decay</code> the
 share of the first third spent in the first state minus the share of the
 last third, positive when the first state fades.</p>
-<div class="sourceCode" id="cb52"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb58"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="fu"><a href="../reference/sequence_metrics.html">sequence_metrics</a></span><span class="op">(</span><span class="va">trajectories</span>,</span>
 <span>                         indices <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"self_loop_tendency"</span>, <span class="st">"transition_rate"</span>,</span>
 <span>                                     <span class="st">"mean_spell_duration"</span>,</span>
@@ -938,7 +1088,7 @@ sequence and <code>dominant_max_spell</code> its longest spell.
 changes of state that the student makes at least once.
 <code>emergent_state</code> is a state that settles in later in the
 program and outlasts the opening.</p>
-<div class="sourceCode" id="cb54"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb60"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">structure_indices</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sequence_metrics.html">sequence_metrics</a></span><span class="op">(</span><span class="va">trajectories</span>,</span>
 <span>                                      indices <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"dominant_state"</span>,</span>
 <span>                                                  <span class="st">"dominant_proportion"</span>,</span>
@@ -967,7 +1117,7 @@ program and outlasts the opening.</p>
 never less than 40%: every student has an attractor that holds at least
 two courses in five. Students use a third of the possible changes
 (median 0.33, two of six).</p>
-<div class="sourceCode" id="cb56"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb62"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/stats/aggregate.html" class="external-link">aggregate</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span><span class="va">self_loop_tendency</span>, <span class="va">dominant_proportion</span>,</span>
 <span>                <span class="va">longitudinal_entropy</span>, <span class="va">mean_spell_duration</span><span class="op">)</span> <span class="op">~</span> <span class="va">dominant_state</span>,</span>
 <span>          data <span class="op">=</span> <span class="fu"><a href="../reference/sequence_metrics.html">sequence_metrics</a></span><span class="op">(</span><span class="va">trajectories</span><span class="op">)</span>, FUN <span class="op">=</span> <span class="va">median</span><span class="op">)</span></span></code></pre></div>
@@ -990,7 +1140,7 @@ too.</p>
 <p>A complex system is sensitive to its initial conditions (Saqr,
 López-Pernas, &amp; Tikka, 2026): the state a student starts in may
 shape the state they end in.</p>
-<div class="sourceCode" id="cb58"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb64"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">first_last</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="fu"><a href="../reference/sequence_metrics.html">sequence_metrics</a></span><span class="op">(</span><span class="va">trajectories</span>,</span>
 <span>                                     indices <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"first_state"</span>,</span>
 <span>                                                 <span class="st">"last_state"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
@@ -1000,7 +1150,7 @@ shape the state they end in.</p>
 <span><span class="co">#&gt;   Active         26      21          5</span></span>
 <span><span class="co">#&gt;   Average        16      27          7</span></span>
 <span><span class="co">#&gt;   Disengaged      3      14         17</span></span></code></pre>
-<div class="sourceCode" id="cb60"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb66"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/mosaic_plot.html">mosaic_plot</a></span><span class="op">(</span><span class="va">first_last</span>, xlab <span class="op">=</span> <span class="st">"First state"</span>, ylab <span class="op">=</span> <span class="st">"Last state"</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></code></pre></div>
 <p><img src="stability-landscapes_files/figure-html/first-last-1.png" class="r-plt" alt="" width="1100"></p>
 <p>Half the students (70 of 136) end in the state they started in. The
@@ -1018,7 +1168,7 @@ crossings between the extremes less often.</p>
 position, so that time in Active late in the program counts more than
 time in Active at the start (Brzinsky-Fay, 2018); <code>favorable</code>
 names the favourable state.</p>
-<div class="sourceCode" id="cb61"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb67"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="fu"><a href="../reference/sequence_metrics.html">sequence_metrics</a></span><span class="op">(</span><span class="va">trajectories</span>, favorable <span class="op">=</span> <span class="st">"Active"</span>,</span>
 <span>                         indices <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"integrative_potential"</span>,</span>
 <span>                                     <span class="st">"complexity_index"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
