@@ -12,7 +12,8 @@ landscape_trend(
   along = "phase",
   depth = c("stay", "occupancy"),
   states = NULL,
-  window = 5L,
+  window = 0.2,
+  window_limits = c(3, Inf),
   k = 30L,
   n_grid = 20L,
   iter = 500L,
@@ -21,15 +22,16 @@ landscape_trend(
   cols = NULL
 )
 
-\method{summary}{net_landscape_trend}(object, ...)
+\method{summary}{net_landscape_trend}(object, table = c("heights", "flows", "circulation"), ...)
 
 \method{print}{net_landscape_trend}(x, digits = 2, ...)
 
 \method{plot}{net_landscape_trend}(
   x,
-  type = c("lines", "surface"),
-  theta = 10,
+  type = c("lines", "surface", "circulation", "timeline", "rings", "wheel"),
+  theta = NULL,
   phi = 30,
+  arrows = c("supported", "all", "none"),
   state_colors = NULL,
   ...
 )
@@ -61,10 +63,21 @@ above.}
 \code{NULL}, the alphabetical order. A vector that leaves out, adds or
 repeats a state raises an error of class \code{nestimate_bad_input}.}
 
-\item{window}{With \code{along = "phase"}: the time steps per window, at least
-2. Default \code{5}. A window longer than the sequences raises an error of
-class \code{nestimate_bad_input}. Not used with a covariate, but still
-checked.}
+\item{window}{With \code{along = "phase"}: the time steps per window. A number
+between 0 and 1 is a share of the sequence length (of the shortest
+group's, for a grouped network, so that every group has the same
+windows), rounded half up and kept within \code{window_limits} and below the
+length, so that at least two windows remain. A whole number of at least
+2 is the number of time steps itself, used as given. Default \code{0.2}: 3
+steps for 15, 10 for 50. A window longer than the sequences raises an
+error of class \code{nestimate_bad_input}. Not used with a covariate, but
+still checked.}
+
+\item{window_limits}{With a share \code{window}: the smallest and the largest
+window, in time steps. Default \code{c(3, Inf)}: at least two transitions per
+sequence in each window, and no upper limit beyond the length minus 1.
+The smallest must be a whole number of at least 2. Not used with a
+whole-number \code{window}.}
 
 \item{k}{With a covariate: the number of nearest sequences each slice is
 weighted over, at least 5. Default \code{30}, capped at the number of usable
@@ -90,6 +103,10 @@ is called \code{action}; such a frame without \code{cols} raises an error of cla
 
 \item{object}{For the \code{summary()} method: a \code{net_landscape_trend} object.}
 
+\item{table}{For the \code{summary()} method: \code{"heights"} (default), the
+heights described under Value; \code{"flows"}, the net movements between
+states; \code{"circulation"}, the net flux of the stationary chain.}
+
 \item{...}{Ignored.}
 
 \item{digits}{For the \code{print()} method: decimal places. Default \code{2}.}
@@ -99,10 +116,32 @@ per state with its interval band, the states told apart by colour,
 point shape, line type and a label at the end of each line;
 \code{"surface"} draws a 3D \code{\link[graphics:persp]{graphics::persp()}} landscape with the states
 across and the second axis in depth, one panel per network on a shared
-height scale, ridges included with \code{depth = "occupancy"}.}
+height scale, ridges included with \code{depth = "occupancy"}.
+Four views add the net movements between states (the \code{"flows"} table
+of \code{summary()}), as straight arrows that are thick where they start and
+thin at the tip, blue towards the last state of \code{states}, red towards
+the first: \code{"timeline"} draws one row of blocks per state (the first
+state at the bottom), a block per window or slice as thick as the
+state's height, with the first and last value in a cap at each end;
+\code{"rings"} draws the same on concentric rings, the first state inside,
+clockwise from the top; \code{"wheel"} is a circular index plot, each wedge a
+stack of touching blocks in which a block takes its state's share of
+the wedge, with end caps beside the gap; \code{"circulation"} (an
+occupancy trend only) draws the occupancy surface in grey with each
+cup's floor traced over the second axis and the net circulation (the
+\code{"circulation"} table) as arrows over the ridges between neighbouring
+states. The block size is the cup depth for \code{depth = "stay"} and the
+stationary share of time, \eqn{\pi = e^{-\mathrm{potential}}}, for
+\code{depth = "occupancy"}.}
 
-\item{theta, phi}{For \code{plot(type = "surface")}: the viewing angles.
-Defaults \code{10} and \code{30}.}
+\item{theta, phi}{For \code{plot(type = "surface")} and
+\code{plot(type = "circulation")}: the viewing angles. Defaults \code{10}
+(\code{-35} for \code{"circulation"}) and \code{30}.}
+
+\item{arrows}{For the flow views (\code{"timeline"}, \code{"rings"}, \code{"wheel"},
+\code{"circulation"}): \code{"supported"} (default) draws the movements whose
+interval excludes 0, none when \code{iter = 0}; \code{"all"} draws every
+movement; \code{"none"} draws none.}
 
 \item{state_colors}{For the \code{plot()} method: colours for the states, for
 this figure only. Named, \code{c(state = "#0072B2")}, it overrides the states
@@ -115,9 +154,11 @@ that network draws them.}
 A \code{net_landscape_trend} object. \code{print()} shows each state's
 height at the first and the last window or slice and its range, and
 counts the points that could not be estimated; \code{summary()} returns the
-table below; \code{plot()} returns a \code{ggplot} with \code{type = "lines"}, and
-with \code{type = "surface"} draws the landscape and returns its input
-invisibly. \code{print()} returns its input invisibly.
+table below, or with \verb{table =} the flows or circulation table;
+\code{plot()} returns a \code{ggplot} with \code{type = "lines"}, \code{"timeline"},
+\code{"rings"} and \code{"wheel"}, and with \code{type = "surface"} or
+\code{"circulation"} draws the landscape and returns its input invisibly.
+\code{print()} returns its input invisibly.
 
 \code{summary()} returns a data frame with one row per network, position and
 feature: \code{group}, \code{along}, \code{value} (window centre or covariate value),
@@ -133,7 +174,23 @@ The object's fields:
 \item{table}{The table \code{summary()} returns.}
 \item{states, groups}{The states in drawing order and the network
 names (\code{"network"} for a single one).}
-\item{along, depth, window, k, iter, ci_level}{The settings used.}
+\item{along, depth, window, k, iter, ci_level}{The settings used;
+\code{window} is the number of time steps the windows had.}
+\item{window_share, n_positions}{The share \code{window} was given as
+(\code{NA} for a whole number) and the sequence length it was taken of.}
+\item{flows}{One row per network, position and pair of states, \code{from}
+before \code{to} in \code{states}: \code{group}, \code{along}, \code{value}, \code{label}, \code{from},
+\code{to}, \code{net} (the share of the position's transitions that is net
+movement from \code{from} to \code{to}, \eqn{(n_{ij} - n_{ji}) / N}; negative
+when the movement runs the other way), \code{ci_lower}, \code{ci_upper} and
+\code{excludes_zero} (\code{NA} when there is no interval, as with \code{iter = 0}).
+\code{summary(x, table = "flows")} returns it.}
+\item{circulation}{The same columns for the net probability flux of
+the stationary chain, \eqn{\pi_i P_{ij} - \pi_j P_{ji}} (Wang et
+al. 2008), between neighbouring states in \code{states} order and the
+last and the first: equal on every pair with three states, \code{NA} when
+the chain has no unique stationary distribution or a state is
+never left. \code{summary(x, table = "circulation")} returns it.}
 }
 }
 \description{
@@ -141,7 +198,8 @@ names (\code{"network"} for a single one).}
 a second axis and returns the height of every state, with a bootstrap
 interval, at each point of that axis. The axis is either time,
 \code{along = "phase"}: the landscape is estimated from the transitions
-inside a window of \code{window} time steps that slides one step at a time; or
+inside a window of time steps that slides one step at a time, by default
+20\% of the sequence length (\code{window = 0.2}); or
 a numeric per-sequence covariate such as a grade, \code{along = "grade"}: at
 each value of the covariate it comes from the \code{k} nearest sequences,
 weighted by a tricube kernel (Cleveland 1979). Intervals come from
@@ -212,9 +270,11 @@ trend <- landscape_trend(net, along = "phase",
 trend
 \donttest{
 plot(trend)
-occupancy <- landscape_trend(net, depth = "occupancy", window = 6,
+occupancy <- landscape_trend(net, depth = "occupancy",
   states = c("Disengaged", "Average", "Active"), iter = 20, seed = 1)
 plot(occupancy, type = "surface")
+summary(trend, table = "flows")
+plot(trend, type = "timeline")
 }
 
 }

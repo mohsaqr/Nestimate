@@ -1040,6 +1040,18 @@ plot.net_landscape_surface <- function(x, max_stay = 50, theta = 10, phi = 30,
   out[!duplicated(out$x), ]
 }
 
+# The window of time steps along "phase". A whole number is used as given;
+# a share of the sequence length is rounded half up (R's round() goes to the
+# even number) and kept within `limits` and below the length, so that at
+# least two windows remain (one, when the sequences have two positions).
+# The share travels as an attribute for print().
+#' @noRd
+.ls_resolve_window <- function(window, limits, n_pos) {
+  if (window >= 1) return(structure(as.integer(window), share = NA_real_))
+  w <- min(max(floor(window * n_pos + 0.5), limits[1L]), limits[2L], n_pos - 1)
+  structure(as.integer(max(w, 2)), share = window)
+}
+
 #' @noRd
 .ls_trend_slices <- function(states_mat, covariate, states, along, window, k,
                              n_grid, sequence_weights = NULL) {
@@ -1094,7 +1106,8 @@ plot.net_landscape_surface <- function(x, max_stay = 50, theta = 10, phi = 30,
 #' a second axis and returns the height of every state, with a bootstrap
 #' interval, at each point of that axis. The axis is either time,
 #' `along = "phase"`: the landscape is estimated from the transitions
-#' inside a window of `window` time steps that slides one step at a time; or
+#' inside a window of time steps that slides one step at a time, by default
+#' 20% of the sequence length (`window = 0.2`); or
 #' a numeric per-sequence covariate such as a grade, `along = "grade"`: at
 #' each value of the covariate it comes from the `k` nearest sequences,
 #' weighted by a tricube kernel (Cleveland 1979). Intervals come from
@@ -1156,6 +1169,9 @@ plot.net_landscape_surface <- function(x, max_stay = 50, theta = 10, phi = 30,
 #'   `nestimate_not_markov`. For the `print()` and `plot()` methods: a
 #'   `net_landscape_trend` object.
 #' @param object For the `summary()` method: a `net_landscape_trend` object.
+#' @param table For the `summary()` method: `"heights"` (default), the
+#'   heights described under Value; `"flows"`, the net movements between
+#'   states; `"circulation"`, the net flux of the stationary chain.
 #' @param along The axis: `"phase"` (default), or the name of a numeric
 #'   per-sequence covariate. A name that is not a numeric covariate of the
 #'   sequences, a covariate that is the same for every sequence, or one that
@@ -1167,10 +1183,20 @@ plot.net_landscape_surface <- function(x, max_stay = 50, theta = 10, phi = 30,
 #'   `depth = "occupancy"` it also sets which states share a ridge. Default
 #'   `NULL`, the alphabetical order. A vector that leaves out, adds or
 #'   repeats a state raises an error of class `nestimate_bad_input`.
-#' @param window With `along = "phase"`: the time steps per window, at least
-#'   2. Default `5`. A window longer than the sequences raises an error of
-#'   class `nestimate_bad_input`. Not used with a covariate, but still
-#'   checked.
+#' @param window With `along = "phase"`: the time steps per window. A number
+#'   between 0 and 1 is a share of the sequence length (of the shortest
+#'   group's, for a grouped network, so that every group has the same
+#'   windows), rounded half up and kept within `window_limits` and below the
+#'   length, so that at least two windows remain. A whole number of at least
+#'   2 is the number of time steps itself, used as given. Default `0.2`: 3
+#'   steps for 15, 10 for 50. A window longer than the sequences raises an
+#'   error of class `nestimate_bad_input`. Not used with a covariate, but
+#'   still checked.
+#' @param window_limits With a share `window`: the smallest and the largest
+#'   window, in time steps. Default `c(3, Inf)`: at least two transitions per
+#'   sequence in each window, and no upper limit beyond the length minus 1.
+#'   The smallest must be a whole number of at least 2. Not used with a
+#'   whole-number `window`.
 #' @param k With a covariate: the number of nearest sequences each slice is
 #'   weighted over, at least 5. Default `30`, capped at the number of usable
 #'   sequences. Not used with `along = "phase"`, but still checked.
@@ -1193,17 +1219,40 @@ plot.net_landscape_surface <- function(x, max_stay = 50, theta = 10, phi = 30,
 #'   `"surface"` draws a 3D [graphics::persp()] landscape with the states
 #'   across and the second axis in depth, one panel per network on a shared
 #'   height scale, ridges included with `depth = "occupancy"`.
-#' @param theta,phi For `plot(type = "surface")`: the viewing angles.
-#'   Defaults `10` and `30`.
+#'   Four views add the net movements between states (the `"flows"` table
+#'   of `summary()`), as straight arrows that are thick where they start and
+#'   thin at the tip, blue towards the last state of `states`, red towards
+#'   the first: `"timeline"` draws one row of blocks per state (the first
+#'   state at the bottom), a block per window or slice as thick as the
+#'   state's height, with the first and last value in a cap at each end;
+#'   `"rings"` draws the same on concentric rings, the first state inside,
+#'   clockwise from the top; `"wheel"` is a circular index plot, each wedge a
+#'   stack of touching blocks in which a block takes its state's share of
+#'   the wedge, with end caps beside the gap; `"circulation"` (an
+#'   occupancy trend only) draws the occupancy surface in grey with each
+#'   cup's floor traced over the second axis and the net circulation (the
+#'   `"circulation"` table) as arrows over the ridges between neighbouring
+#'   states. The block size is the cup depth for `depth = "stay"` and the
+#'   stationary share of time, \eqn{\pi = e^{-\mathrm{potential}}}, for
+#'   `depth = "occupancy"`.
+#' @param theta,phi For `plot(type = "surface")` and
+#'   `plot(type = "circulation")`: the viewing angles. Defaults `10`
+#'   (`-35` for `"circulation"`) and `30`.
+#' @param arrows For the flow views (`"timeline"`, `"rings"`, `"wheel"`,
+#'   `"circulation"`): `"supported"` (default) draws the movements whose
+#'   interval excludes 0, none when `iter = 0`; `"all"` draws every
+#'   movement; `"none"` draws none.
 #' @param digits For the `print()` method: decimal places. Default `2`.
 #' @param ... Ignored.
 #'
 #' @return A `net_landscape_trend` object. `print()` shows each state's
 #'   height at the first and the last window or slice and its range, and
 #'   counts the points that could not be estimated; `summary()` returns the
-#'   table below; `plot()` returns a `ggplot` with `type = "lines"`, and
-#'   with `type = "surface"` draws the landscape and returns its input
-#'   invisibly. `print()` returns its input invisibly.
+#'   table below, or with `table =` the flows or circulation table;
+#'   `plot()` returns a `ggplot` with `type = "lines"`, `"timeline"`,
+#'   `"rings"` and `"wheel"`, and with `type = "surface"` or
+#'   `"circulation"` draws the landscape and returns its input invisibly.
+#'   `print()` returns its input invisibly.
 #'
 #'   `summary()` returns a data frame with one row per network, position and
 #'   feature: `group`, `along`, `value` (window centre or covariate value),
@@ -1219,7 +1268,23 @@ plot.net_landscape_surface <- function(x, max_stay = 50, theta = 10, phi = 30,
 #'     \item{table}{The table `summary()` returns.}
 #'     \item{states, groups}{The states in drawing order and the network
 #'       names (`"network"` for a single one).}
-#'     \item{along, depth, window, k, iter, ci_level}{The settings used.}
+#'     \item{along, depth, window, k, iter, ci_level}{The settings used;
+#'       `window` is the number of time steps the windows had.}
+#'     \item{window_share, n_positions}{The share `window` was given as
+#'       (`NA` for a whole number) and the sequence length it was taken of.}
+#'     \item{flows}{One row per network, position and pair of states, `from`
+#'       before `to` in `states`: `group`, `along`, `value`, `label`, `from`,
+#'       `to`, `net` (the share of the position's transitions that is net
+#'       movement from `from` to `to`, \eqn{(n_{ij} - n_{ji}) / N}; negative
+#'       when the movement runs the other way), `ci_lower`, `ci_upper` and
+#'       `excludes_zero` (`NA` when there is no interval, as with `iter = 0`).
+#'       `summary(x, table = "flows")` returns it.}
+#'     \item{circulation}{The same columns for the net probability flux of
+#'       the stationary chain, \eqn{\pi_i P_{ij} - \pi_j P_{ji}} (Wang et
+#'       al. 2008), between neighbouring states in `states` order and the
+#'       last and the first: equal on every pair with three states, `NA` when
+#'       the chain has no unique stationary distribution or a state is
+#'       never left. `summary(x, table = "circulation")` returns it.}
 #'   }
 #'
 #' @section Errors:
@@ -1241,9 +1306,11 @@ plot.net_landscape_surface <- function(x, max_stay = 50, theta = 10, phi = 30,
 #' trend
 #' \donttest{
 #' plot(trend)
-#' occupancy <- landscape_trend(net, depth = "occupancy", window = 6,
+#' occupancy <- landscape_trend(net, depth = "occupancy",
 #'   states = c("Disengaged", "Average", "Active"), iter = 20, seed = 1)
 #' plot(occupancy, type = "surface")
+#' summary(trend, table = "flows")
+#' plot(trend, type = "timeline")
 #' }
 #'
 #' @seealso \code{\link{stability_landscape}}, \code{\link{landscape_surface}}
@@ -1262,14 +1329,21 @@ plot.net_landscape_surface <- function(x, max_stay = 50, theta = 10, phi = 30,
 #' @export
 landscape_trend <- function(x, along = "phase",
                             depth = c("stay", "occupancy"), states = NULL,
-                            window = 5L, k = 30L, n_grid = 20L, iter = 500L,
-                            ci_level = 0.95, seed = NULL, cols = NULL) {
+                            window = 0.2, window_limits = c(3, Inf), k = 30L,
+                            n_grid = 20L, iter = 500L, ci_level = 0.95,
+                            seed = NULL, cols = NULL) {
   depth <- match.arg(depth)
   .assert(
     "`along` must be a single string" =
       is.character(along) && length(along) == 1L,
-    "`window` must be a single integer >= 2" =
-      length(window) == 1L && is.numeric(window) && window >= 2,
+    "`window` must be a share between 0 and 1 or a whole number >= 2" =
+      length(window) == 1L && is.numeric(window) && is.finite(window) &&
+      ((window > 0 && window < 1) || (window >= 2 && window %% 1 == 0)),
+    "`window_limits` must be two numbers: a whole number >= 2, then one at least as large" =
+      length(window_limits) == 2L && is.numeric(window_limits) &&
+      !anyNA(window_limits) && is.finite(window_limits[1L]) &&
+      window_limits[1L] >= 2 && window_limits[1L] %% 1 == 0 &&
+      window_limits[2L] >= window_limits[1L],
     "`k` must be a single integer >= 5" =
       length(k) == 1L && is.numeric(k) && k >= 5,
     "`n_grid` must be a single integer >= 2" =
@@ -1305,6 +1379,8 @@ landscape_trend <- function(x, along = "phase",
   # along a covariate a slice needs five sequences, which refuses one already
   if (identical(along, "phase")) .ls_refuse_single(seqs, iter)
   if (!is.null(seed)) .local_seed(seed)
+  n_positions <- min(vapply(seqs, \(s) ncol(s$states), integer(1)))
+  window <- .ls_resolve_window(window, window_limits, n_positions)
   kk <- length(states)
   nxt <- c(seq_len(kk)[-1L], 1L)
   metric <- if (depth == "stay") .ls_depth else .ls_occupancy
@@ -1315,12 +1391,17 @@ landscape_trend <- function(x, along = "phase",
                            s$sequence_weights)
     pooled <- sl$pooled_of(seq_len(sl$n_used))
     est <- vapply(pooled, metric, numeric(n_metric))
-    boot <- lapply(seq_len(iter), \(b) vapply(
-      sl$pooled_of(sample.int(sl$n_used, replace = TRUE)), metric,
-      numeric(n_metric)))
+    # the pooled counts of every resample serve the heights, the net
+    # movements and the circulation alike
+    boot_pooled <- lapply(seq_len(iter), \(b)
+      sl$pooled_of(sample.int(sl$n_used, replace = TRUE)))
+    boot <- lapply(boot_pooled, \(pl) vapply(pl, metric, numeric(n_metric)))
     n_pos <- length(sl$value)
     ci <- vapply(seq_len(n_metric * n_pos), \(cell) .ls_interval(
       vapply(boot, \(bm) bm[cell], numeric(1)), ci_level), numeric(2))
+    extra <- lapply(list(flows = .ls_net_flows, circulation = .ls_circulation),
+                    \(fn) .ls_pair_table(fn, pooled, boot_pooled, states,
+                                          ci_level, g, along, sl))
     n_from <- vapply(pooled, rowSums, numeric(kk))
     out <- data.frame(
       group = g, along = along,
@@ -1340,15 +1421,79 @@ landscape_trend <- function(x, along = "phase",
     } else {
       names(out)[names(out) == "height"] <- "potential"
     }
-    out
+    c(list(table = out), extra)
   }, seqs, covariates, names(parts))
-  structure(list(table = do.call(rbind, c(tabs, make.row.names = FALSE)),
+  stack <- \(what) do.call(rbind, c(lapply(tabs, `[[`, what), make.row.names = FALSE))
+  structure(list(table = stack("table"), flows = stack("flows"),
+                 circulation = stack("circulation"),
                  states = states, along = along, depth = depth,
-                 window = as.integer(window), k = as.integer(k),
+                 window = as.integer(window), window_share = attr(window, "share"),
+                 n_positions = n_positions, k = as.integer(k),
                  iter = as.integer(iter), ci_level = ci_level,
                  groups = names(parts)),
             class = "net_landscape_trend") |>
     .carry_state_colors(x)
+}
+
+# Net movement between every pair of states, i before j in `states`: the
+# share of the pooled transitions that is net movement from i to j,
+# (n_ij - n_ji) / N. Antisymmetric, so one row per pair carries it.
+#' @noRd
+.ls_net_flows <- function(n) {
+  k <- nrow(n)
+  pairs <- which(upper.tri(diag(k)), arr.ind = TRUE)
+  pairs <- pairs[order(pairs[, 1L], pairs[, 2L]), , drop = FALSE]
+  total <- sum(n)
+  value <- if (total > 0) (n[pairs] - n[pairs[, 2:1, drop = FALSE]]) / total else
+    rep(NA_real_, nrow(pairs))
+  list(from = pairs[, 1L], to = pairs[, 2L], value = value)
+}
+
+# Net probability flux of the stationary chain, pi_i P_ij - pi_j P_ji
+# (Wang, Xu & Wang 2008), between neighbouring states in `states` order and
+# the last and the first: the pairs whose ridges the occupancy landscape
+# draws. With three states it is the same on every pair (the circulation).
+# NA when a state is never left or the chain has no unique stationary
+# distribution.
+#' @noRd
+.ls_circulation <- function(n) {
+  k <- nrow(n)
+  nxt <- c(seq_len(k)[-1L], 1L)
+  m <- .ls_n_ridges(k)
+  from <- seq_len(k)[seq_len(m)]
+  to <- nxt[seq_len(m)]
+  out_n <- rowSums(n)
+  pi <- if (all(out_n > 0)) .ls_stationary(n / out_n) else NULL
+  value <- if (is.null(pi)) rep(NA_real_, m) else {
+    P <- n / out_n
+    pi[from] * P[cbind(from, to)] - pi[to] * P[cbind(to, from)]
+  }
+  # a balanced pair gives a flux of 0 only up to rounding (1e-17), which would
+  # put a whole interval on one side of 0
+  value[abs(value) < sqrt(.Machine$double.eps)] <- 0
+  list(from = from, to = to, value = value)
+}
+
+# One table of a pair statistic over the windows or slices of one network:
+# the estimate from the pooled counts and its percentile interval over the
+# resamples.
+#' @noRd
+.ls_pair_table <- function(fn, pooled, boot_pooled, states, ci_level, g, along, sl) {
+  first <- fn(pooled[[1L]])
+  n_pair <- length(first$from)
+  est <- vapply(pooled, \(n) fn(n)$value, numeric(n_pair))
+  boot <- lapply(boot_pooled, \(pl) vapply(pl, \(n) fn(n)$value, numeric(n_pair)))
+  n_pos <- length(sl$value)
+  ci <- vapply(seq_len(n_pair * n_pos), \(cell) .ls_interval(
+    vapply(boot, \(bm) bm[cell], numeric(1)), ci_level), numeric(2))
+  value <- as.vector(est)
+  data.frame(group = g, along = along,
+             value = rep(sl$value, each = n_pair),
+             label = rep(sl$label, each = n_pair),
+             from = rep(states[first$from], times = n_pos),
+             to = rep(states[first$to], times = n_pos),
+             net = value, ci_lower = ci[1, ], ci_upper = ci[2, ],
+             excludes_zero = (ci[1, ] > 0 | ci[2, ] < 0) & is.finite(value))
 }
 
 #' @noRd
@@ -1356,13 +1501,25 @@ landscape_trend <- function(x, along = "phase",
 
 #' @rdname landscape_trend
 #' @export
-summary.net_landscape_trend <- function(object, ...) object$table
+summary.net_landscape_trend <- function(object,
+                                        table = c("heights", "flows", "circulation"),
+                                        ...) {
+  table <- match.arg(table)
+  switch(table, heights = object$table,
+         flows = object$flows %||% .ls_bad("This object predates the flows table; refit it."),
+         circulation = object$circulation %||%
+           .ls_bad("This object predates the circulation table; refit it."))
+}
 
 #' @rdname landscape_trend
 #' @export
 print.net_landscape_trend <- function(x, digits = 2, ...) {
-  axis <- if (identical(x$along, "phase"))
-    sprintf("time (%d-step windows)", x$window) else
+  axis <- if (identical(x$along, "phase")) {
+    share <- x$window_share %||% NA_real_
+    if (is.na(share)) sprintf("time (%d-step windows)", x$window) else
+      sprintf("time (%d-step windows, %s%% of %d steps)", x$window,
+              format(100 * share), x$n_positions)
+  } else
     sprintf("%s (%d nearest sequences per slice)", x$along, x$k)
   cat(sprintf("Stability landscape along %s: %d states, %d network%s, %d resamples\n\n",
               axis, length(x$states), length(x$groups),
@@ -1405,11 +1562,22 @@ print.net_landscape_trend <- function(x, digits = 2, ...) {
 #'   that network draws them.
 #' @rdname landscape_trend
 #' @export
-plot.net_landscape_trend <- function(x, type = c("lines", "surface"),
-                                     theta = 10, phi = 30,
+plot.net_landscape_trend <- function(x, type = c("lines", "surface", "circulation",
+                                                  "timeline", "rings", "wheel"),
+                                     theta = NULL, phi = 30,
+                                     arrows = c("supported", "all", "none"),
                                      state_colors = NULL, ...) {
   type <- match.arg(type)
-  if (type == "surface") return(.ls_trend_surface(x, theta, phi))
+  arrows <- match.arg(arrows)
+  if (type == "surface") return(.ls_trend_surface(x, theta %||% 10, phi))
+  if (type %in% c("circulation", "timeline", "rings", "wheel")) {
+    pal <- .figure_palette(x, x$states, state_colors)
+    return(switch(type,
+      circulation = .ls_plot_circulation(x, theta %||% -35, phi, arrows, pal),
+      timeline = .ls_plot_timeline(x, arrows, pal),
+      rings = .ls_plot_rings(x, arrows, pal),
+      wheel = .ls_plot_wheel(x, arrows, pal)))
+  }
   hc <- .ls_height_col(x)
   tab <- x$table[x$table$feature == "well", ]
   tab$h <- tab[[hc]]
@@ -1479,32 +1647,39 @@ plot.net_landscape_trend <- function(x, type = c("lines", "surface"),
   p
 }
 
+# The surface of one network as persp() takes it: the states across (x),
+# the windows or slices in depth (y) and the height profile (z), cups and
+# ridges joined by .ls_cup_profile() or .ls_profile().
+#' @noRd
+.ls_trend_grid <- function(x, g) {
+  hc <- .ls_height_col(x)
+  kk <- length(x$states)
+  s <- x$table[x$table$group == g, ]
+  values <- sort(unique(s$value))
+  profs <- lapply(values, \(v) {
+    r <- s[s$value == v, ]
+    well <- r[[hc]][r$feature == "well"]
+    if (x$depth == "stay") {
+      d <- ifelse(is.finite(well), well, NA_real_)
+      p <- .ls_cup_profile(d, n = 16L)
+      p$u[is.na(d[pmin(floor(p$x + 0.5) + 1, kk)])] <- NA_real_
+      return(p)
+    }
+    ridge <- rep_len(r[[hc]][r$feature == "ridge"], kk)
+    .ls_profile(seq(-0.5, kk - 0.5, by = 0.5),
+                c(ridge[kk], c(rbind(well, ridge))))
+  })
+  list(x = profs[[1]]$x, y = values,
+       z = vapply(profs, \(p) p$u, numeric(nrow(profs[[1]]))))
+}
+
 # 3D landscape: states across (each once; with occupancy the last-first
 # ridge is the outer wall at both ends), the second axis in depth.
 #' @noRd
 .ls_trend_surface <- function(x, theta, phi) {
   hc <- .ls_height_col(x)
   kk <- length(x$states)
-  surf_of <- function(g) {
-    s <- x$table[x$table$group == g, ]
-    values <- sort(unique(s$value))
-    profs <- lapply(values, \(v) {
-      r <- s[s$value == v, ]
-      well <- r[[hc]][r$feature == "well"]
-      if (x$depth == "stay") {
-        d <- ifelse(is.finite(well), well, NA_real_)
-        p <- .ls_cup_profile(d, n = 16L)
-        p$u[is.na(d[pmin(floor(p$x + 0.5) + 1, kk)])] <- NA_real_
-        return(p)
-      }
-      ridge <- rep_len(r[[hc]][r$feature == "ridge"], kk)
-      .ls_profile(seq(-0.5, kk - 0.5, by = 0.5),
-                  c(ridge[kk], c(rbind(well, ridge))))
-    })
-    list(x = profs[[1]]$x, y = values,
-         z = vapply(profs, \(p) p$u, numeric(nrow(profs[[1]]))))
-  }
-  surfs <- lapply(x$groups, surf_of)
+  surfs <- lapply(x$groups, \(g) .ls_trend_grid(x, g))
   zlim <- range(unlist(lapply(surfs, \(s) s$z)), finite = TRUE)
   if (x$depth == "stay") zlim[2] <- max(zlim[2], 0)
   if (diff(zlim) == 0) zlim <- zlim + c(-0.5, 0.5)   # a flat surface

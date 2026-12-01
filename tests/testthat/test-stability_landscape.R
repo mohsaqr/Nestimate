@@ -195,12 +195,113 @@ test_that("landscape_trend occupancy: cups -log pi and flux ridges", {
                  "Active | Disengaged"))
 })
 
+test_that("landscape_trend window: a share of the length within limits", {
+  net <- build_network(trajectories, method = "relative")
+  default <- landscape_trend(net, iter = 0)
+  expect_identical(default$window, 3L)
+  expect_identical(default$n_positions, 15L)
+  # a share that resolves to 3 steps is the 3-step window itself
+  expect_identical(summary(default),
+                   summary(landscape_trend(net, window = 3, iter = 0)))
+  expect_output(print(default), "3-step windows, 20% of 15 steps")
+  # 0.1 * 15 = 1.5 is lifted to the lower limit, 0.5 * 15 = 7.5 rounds up,
+  # 0.99 * 15 stops at the length minus one, which leaves two windows
+  wins <- vapply(c(0.1, 0.5, 0.99), \(w)
+    landscape_trend(net, window = w, iter = 0)$window, integer(1))
+  expect_identical(wins, c(3L, 8L, 14L))
+  expect_identical(landscape_trend(net, window_limits = c(5, Inf),
+                                   iter = 0)$window, 5L)
+  expect_identical(landscape_trend(net, window = 0.9, window_limits = c(3, 6),
+                                   iter = 0)$window, 6L)
+  # a whole number is used as given, outside the limits too
+  expect_identical(landscape_trend(net, window = 7, window_limits = c(3, 4),
+                                   iter = 0)$window, 7L)
+  expect_true(is.na(landscape_trend(net, window = 7, iter = 0)$window_share))
+  # 50 positions: a 10-step window
+  m <- as.matrix(trajectories)
+  long <- cbind(m, m, m, m[, 1:5])
+  colnames(long) <- paste0("T", 1:50)
+  expect_identical(landscape_trend(as.data.frame(long), iter = 0)$window, 10L)
+  # a grouped network takes the share of its shortest group, for every group
+  grp <- structure(list(A = build_network(trajectories[, 1:10], method = "relative"),
+                        B = net), class = c("netobject_group", "list"))
+  both <- landscape_trend(grp, window = 0.5, iter = 0)
+  expect_identical(c(both$window, both$n_positions), c(5L, 10L))
+  expect_identical(as.vector(table(summary(both)$group)), c(6L, 11L) * 3L)
+})
+
+test_that("landscape_trend flows: net movement of each pair from the window's counts", {
+  net <- build_network(trajectories, method = "relative")
+  st <- c("Disengaged", "Average", "Active")
+  tr <- landscape_trend(net, window = 2, states = st, iter = 0)
+  expect_identical(summary(tr), tr$table)
+  fl <- summary(tr, table = "flows")
+  expect_identical(nrow(fl), 14L * 3L)
+  expect_identical(unique(paste(fl$from, fl$to)),
+                   c("Disengaged Average", "Disengaged Active", "Average Active"))
+  # window 2 at position 1 holds the first transition of every sequence
+  n <- table(factor(trajectories[, 1], st), factor(trajectories[, 2], st))
+  first <- fl[fl$value == 1.5, ]
+  expect_equal(first$net, c(n[1, 2] - n[2, 1], n[1, 3] - n[3, 1], n[2, 3] - n[3, 2]) / sum(n),
+               tolerance = 1e-12)
+  # no resamples: no interval, so excludes_zero is unavailable
+  expect_true(all(is.na(fl$ci_lower)) && all(is.na(fl$excludes_zero)))
+  # the reversed state order turns each movement round
+  back <- summary(landscape_trend(net, window = 2, states = rev(st), iter = 0),
+                  table = "flows")
+  expect_equal(back$net[back$value == 1.5 & back$from == "Active" & back$to == "Disengaged"],
+               -first$net[2], tolerance = 1e-12)
+})
+
+test_that("landscape_trend circulation: the stationary net flux, equal on three states", {
+  net <- build_network(trajectories, method = "relative")
+  st <- c("Disengaged", "Average", "Active")
+  one <- summary(landscape_trend(net, depth = "occupancy", window = 15, states = st,
+                                 iter = 0), table = "circulation")
+  P <- net$weights[st, st]
+  pi <- passage_time(net, states = st)$stationary
+  expect_identical(paste(one$from, one$to),
+                   c("Disengaged Average", "Average Active", "Active Disengaged"))
+  expect_equal(one$net, rep(unname(pi[1] * P[1, 2] - pi[2] * P[2, 1]), 3), tolerance = 1e-10)
+  expect_error(summary(landscape_trend(net, iter = 0), table = "nope"))
+})
+
+test_that("landscape_trend flow plots draw every view and refuse circulation of stays", {
+  skip_on_cran()
+  tr <- landscape_trend(trajectories, iter = 20, seed = 1)
+  invisible(lapply(c("timeline", "rings", "wheel"), \(type) {
+    p <- plot(tr, type = type)
+    expect_s3_class(p, "ggplot")
+    expect_silent(ggplot2::ggplot_build(p))
+    expect_silent(ggplot2::ggplot_build(plot(tr, type = type, arrows = "all")))
+    expect_silent(ggplot2::ggplot_build(plot(tr, type = type, arrows = "none")))
+  }))
+  clusters <- build_network(build_clusters(trajectories, k = 3, seed = 2026))
+  grouped <- landscape_trend(clusters, iter = 10, seed = 1)
+  expect_silent(ggplot2::ggplot_build(plot(grouped, type = "timeline")))
+  expect_silent(ggplot2::ggplot_build(plot(grouped, type = "wheel")))
+  expect_error(plot(tr, type = "circulation"), class = "nestimate_bad_input")
+  occ <- landscape_trend(trajectories, depth = "occupancy", iter = 10, seed = 1)
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  expect_identical(plot(occ, type = "circulation"), occ)
+  expect_identical(plot(occ, type = "circulation", arrows = "all"), occ)
+})
+
 test_that("landscape_trend validates along and window, and scopes the seed", {
   net <- build_network(trajectories, method = "relative")
   expect_error(landscape_trend(net, along = "grade", iter = 0),
                class = "nestimate_bad_input")
   expect_error(landscape_trend(net, window = 16, iter = 0),
                class = "nestimate_bad_input")
+  bad_windows <- list(0, 1, 2.5, -0.1, "a", c(0.2, 0.3), NA_real_)
+  invisible(lapply(bad_windows, \(w)
+    expect_error(landscape_trend(net, window = w, iter = 0),
+                 class = "nestimate_bad_input")))
+  bad_limits <- list(c(1, 5), c(5, 3), c(NA, 3), c(2.5, 4), 3, c(Inf, Inf))
+  invisible(lapply(bad_limits, \(l)
+    expect_error(landscape_trend(net, window_limits = l, iter = 0),
+                 class = "nestimate_bad_input")))
   set.seed(7)
   before <- .Random.seed
   a <- summary(landscape_trend(net, iter = 10, seed = 3))

@@ -1,3 +1,8 @@
+# Nestimate 1.3.2
+
+- `landscape_trend()` sizes its windows by the sequence length: `window = 0.2` (the new default) is 20% of the length, rounded and kept within the new `window_limits = c(3, Inf)` and below the length, so 15 time points give 3-step windows and 50 give 10. A whole number still sets the window directly. The default was a fixed 5 steps, whose overlapping windows averaged course-to-course changes away. `print()` reports the window and the share it came from.
+- `landscape_trend()` records the net movement between every pair of states in each window or slice, and the net flux of each window's stationary chain, with intervals from the same resamples: `summary(x, table = "flows")` and `summary(x, table = "circulation")`. Four new views draw them, with straight tapered arrows for the movements whose interval excludes 0 (`arrows = "all"` or `"none"`): `plot(x, type = "timeline")` (one row of blocks per state, as thick as its height, with start and end caps), `"rings"` (the same on concentric rings), `"wheel"` (a circular index plot) and `"circulation"` (the occupancy surface with each cup's floor traced and the circulation over its ridges). The heights and their intervals are unchanged.
+
 # Nestimate 1.3.1
 
 - `plot()` and `summary()` of a `transition_effects()` table take `term =`, which selects one covariate of a table computed for several, so each covariate's change network, bars or summary is drawn or listed by one call.

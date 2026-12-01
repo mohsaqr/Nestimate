@@ -64,11 +64,11 @@
   labelled <- e$direction %in% c("rises", "falls") & rank(-abs(e$difference), ties.method = "first") <= label_top
   loop <- e$from == e$to
   # loops have no direction to follow: splot labels them; the other labels are drawn below
-  loop_label <- ifelse(labelled & loop, sprintf("%.2f → %.2f", e$prob_reference, e$prob_comparison), "")
+  loop_label <- ifelse(labelled & loop, sprintf("%.2f \u2192 %.2f", e$prob_reference, e$prob_comparison), "")
   g <- cograph::splot(w, tna_styling = TRUE, minimum = 0, edge_color = colour, edge_style = style,
                       edge_labels = loop_label, edge_label_style = "none", edge_start_length = 0,
                       edge_label_color = colour, edge_label_fontface = "bold", edge_label_size = 0.55,
-                      title = title %||% sprintf("%s: %s → %s", x$term[1], x$reference[1], x$comparison[1]),
+                      title = title %||% sprintf("%s: %s \u2192 %s", x$term[1], x$reference[1], x$comparison[1]),
                       ...)
   .tr_labels_along_edges(g, e, labelled & !loop, colour)
   rownames(e) <- NULL
@@ -100,8 +100,8 @@
   flip <- angle > 90 | angle < -90
   angle[flip] <- angle[flip] - sign(angle[flip]) * 180
   d <- e[which, , drop = FALSE]
-  label <- ifelse(flip, sprintf("%.2f ← %.2f", d$prob_comparison, d$prob_reference),
-                  sprintf("%.2f → %.2f", d$prob_reference, d$prob_comparison))
+  label <- ifelse(flip, sprintf("%.2f \u2190 %.2f", d$prob_comparison, d$prob_reference),
+                  sprintf("%.2f \u2192 %.2f", d$prob_reference, d$prob_comparison))
   halo <- expand.grid(hx = c(-1, 0, 1), hy = c(-1, 0, 1))
   nudge_x <- graphics::strwidth("0", cex = 0.85) * 0.12
   nudge_y <- graphics::strheight("0", cex = 0.85) * 0.12
