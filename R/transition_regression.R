@@ -357,7 +357,8 @@ transition_data <- function(net, covariate_data = NULL, by = NULL, session_progr
 #'   `plot()` method, `...` is passed to `cograph::splot()`.
 #' @param term,value For the `plot()` method: the covariate and its value(s),
 #'   as in [predicted_network()]. With `term` and no `value`, the networks at
-#'   its two default values are drawn side by side.
+#'   its two default values are drawn side by side. Up to four networks
+#'   share one row; pass `nrow` or `ncol` for another layout.
 #'
 #' @return An object of class `net_transition_regression`: a list with `fits`
 #'   (one fitted model per current state), `transitions` (the table that was
@@ -470,6 +471,114 @@ print.net_transition_regression <- function(x, ...) {
   invisible(x)
 }
 
+# The unpenalised multinomial log-likelihood of each origin state at its estimates: the sum
+# over its transitions of the log fitted probability of the destination that occurred. It
+# is read from the predictions, so it means the same under every estimator (the deviance
+# nnet reports for a penalised row includes the penalty).
+.tr_loglik_rows <- function(x) {
+  states <- levels(x$transitions$from)
+  vapply(states, function(s) {
+    d <- x$transitions[x$transitions$from == s, , drop = FALSE]
+    if (!nrow(d) || isTRUE(x$fits[[s]]$empty)) return(0)
+    p <- .tr_predict_row(x$fits[[s]], d, states)
+    sum(log(p[cbind(seq_len(nrow(d)), match(as.character(d$to), states))]))
+  }, numeric(1))
+}
+
+.tr_penalised_rows <- function(x) {
+  fit <- summary(x)
+  fit$from[fit$estimator %in% c("penalized", "firth")]
+}
+
+#' Likelihood and coefficients of a transition regression
+#'
+#' `logLik()` gives the multinomial log-likelihood of the fitted model, summed
+#' over the origin states; `AIC()` and `BIC()` are computed from it. `nobs()`
+#' gives the number of transitions and `coef()` the coefficients as one tidy
+#' table.
+#'
+#' The log-likelihood is the sum, over the transitions, of the log fitted
+#' probability of the destination that occurred. It is unpenalised under every
+#' estimator, so models whose origin states use different estimators are on
+#' one scale. Its `df` counts every estimated coefficient. For an origin state
+#' fitted with the penalised or the bias-reduced estimator that count
+#' overstates the model's freedom, so `AIC()` and `BIC()` are then approximate:
+#' `logLik()` warns with class `nestimate_penalized_df` and names the states.
+#' Transitions of one actor are not independent; `BIC()` uses the number of
+#' transitions as the sample size, which favours larger models more than the
+#' number of actors would. Compare models whose conclusions matter with a
+#' method that respects the clustering.
+#'
+#' @param object A `net_transition_regression` from [transition_regression()].
+#' @param ... Unused.
+#'
+#' @return `logLik()`: an object of class `logLik` with attributes `df` (the
+#'   number of coefficients) and `nobs` (the number of transitions). `nobs()`:
+#'   an integer. `coef()`: a data frame with one row per coefficient and columns
+#'   `from` (origin state), `to` (destination), `baseline` (the destination the
+#'   logit is taken against), `term` and `estimate` (on the logit scale);
+#'   origin states with a single destination have no rows.
+#'
+#' @examples
+#' net <- build_ftna(group_regulation_long, action = "Action", actor = "Actor",
+#'                   time = "Time")
+#' fit <- transition_regression(net, covariates = "progress", actor = "Group")
+#' logLik(fit)
+#' AIC(fit)
+#' head(coef(fit))
+#'
+#' @seealso [transition_regression()]
+#' @importFrom stats logLik nobs coef
+#' @export
+logLik.net_transition_regression <- function(object, ...) {
+  .tr_check_fit(object)
+  penalised <- .tr_penalised_rows(object)
+  if (length(penalised)) {
+    warning(warningCondition(sprintf(
+      "The degrees of freedom count every coefficient, also of the penalised origin states (%s): AIC and BIC are approximate.",
+      paste(penalised, collapse = ", ")), class = "nestimate_penalized_df"))
+  }
+  structure(sum(.tr_loglik_rows(object)), df = sum(summary(object)$parameters),
+            nobs = nrow(object$transitions), class = "logLik")
+}
+
+#' @rdname logLik.net_transition_regression
+#' @export
+nobs.net_transition_regression <- function(object, ...) {
+  .tr_check_fit(object)
+  nrow(object$transitions)
+}
+
+#' @rdname logLik.net_transition_regression
+#' @export
+coef.net_transition_regression <- function(object, ...) {
+  .tr_check_fit(object)
+  rows <- lapply(names(object$fits), function(s) {
+    f <- object$fits[[s]]
+    if (isTRUE(f$empty) || !is.null(f$single)) return(NULL)
+    cf <- .tr_coef(f)
+    # two destinations: a named vector for the second against the first
+    if (is.null(dim(cf))) cf <- matrix(cf, nrow = 1L, dimnames = list(f$lev[2L], names(cf)))
+    data.frame(from = s, to = rep(rownames(cf), times = ncol(cf)), baseline = f$lev[1L],
+               term = rep(colnames(cf), each = nrow(cf)), estimate = as.vector(cf))
+  })
+  out <- do.call(rbind, rows)
+  if (is.null(out)) {
+    out <- data.frame(from = character(0), to = character(0), baseline = character(0),
+                      term = character(0), estimate = numeric(0))
+  }
+  rownames(out) <- NULL
+  out
+}
+
+# coef() dispatches to nnet's (or brglm2's) method, which is registered only once its
+# namespace is loaded: for a fit restored with readRDS() or from a knitr cache in a new
+# session, stats::coef() would otherwise fall through to the default and return NULL
+.tr_coef <- function(fit) {
+  loadNamespace(if (inherits(fit, "brmultinom")) "brglm2" else "nnet")
+  stats::coef(fit)
+}
+
 #' @rdname transition_regression
 #' @export
 summary.net_transition_regression <- function(object, ...) {
@@ -481,7 +590,7 @@ summary.net_transition_regression <- function(object, ...) {
     targets = vapply(fits, function(f) if (isTRUE(f$empty)) 0L else if (!is.null(f$single)) 1L else
       length(f$lev), integer(1)),
     parameters = vapply(fits, function(f) if (isTRUE(f$empty) || !is.null(f$single)) 0L else
-      length(stats::coef(f)), integer(1)),
+      length(.tr_coef(f)), integer(1)),
     deviance = vapply(fits, function(f) if (isTRUE(f$empty)) NA_real_ else if (!is.null(f$single)) 0 else
       f$deviance, numeric(1)),
     estimator = vapply(fits, function(f) {
@@ -499,7 +608,15 @@ plot.net_transition_regression <- function(x, term = NULL, value = NULL, ...) {
     stop(errorCondition("plot() of a transition regression needs the cograph package.",
                         class = "nestimate_missing_package", call = NULL))
   }
-  plot(predicted_network(x, term = term, value = value), ...)
+  nets <- predicted_network(x, term = term, value = value)
+  passed <- list(...)
+  # several networks share one row (up to four) unless the caller lays them out
+  if (inherits(nets, "netobject_group") && is.null(passed$nrow) && is.null(passed$ncol)) {
+    grid <- .tr_grid(length(nets))
+    passed$nrow <- grid[1]
+    passed$ncol <- grid[2]
+  }
+  do.call(plot, c(list(nets), passed))
   invisible(x)
 }
 
@@ -742,9 +859,9 @@ predicted_network <- function(x, term = NULL, value = NULL) {
 #'   methods: a table from `transition_effects()`, or its `summary()` for
 #'   `print()`.
 #' @param term Character. The covariate whose effect is reported; the other
-#'   covariates keep their observed values. For the `plot()` and `summary()`
-#'   methods: `NULL` (default) for every covariate of the table, or the
-#'   covariate(s) whose contrasts are drawn or summarised, so that a table
+#'   covariates keep their observed values. For the `plot()`, `summary()` and
+#'   `as.data.frame()` methods: `NULL` (default) for every covariate of the
+#'   table, or the covariate(s) whose contrasts are drawn or listed, so that a table
 #'   computed for several covariates gives one covariate's change network or
 #'   bars per call. A name absent from the table raises `nestimate_bad_input`.
 #' @param values `NULL` (default) or two values: the reference, then the
@@ -767,6 +884,19 @@ predicted_network <- function(x, term = NULL, value = NULL) {
 #'   discovery rate over the tested transitions, whose values are never larger
 #'   than Benjamini-Hochberg's. When the upper tail is empty, the adjustment
 #'   uses Benjamini-Hochberg.
+#' @param min_resamples Number between 1 and `iter`. An interval is reported
+#'   only when at least this many bootstrap draws gave a usable value for the
+#'   transition; a draw is not usable for an origin state that was absent from
+#'   the resample or whose refit did not converge. Otherwise the interval is
+#'   missing, the direction is `"unavailable"`, and a warning of class
+#'   `nestimate_few_resamples` says how many. Default: half of `iter`.
+#' @param what For `as.data.frame()`: `"effects"` (default) the table of
+#'   contrasts, or `"support"`, one row per origin state with what its
+#'   intervals rest on: `transitions`, `actors` (the resampled units with a
+#'   departure from the state), `estimator`, `converged`, `nonconverged_refits`
+#'   (bootstrap refits of the state that did not converge and were left out),
+#'   `tested` (transitions tested per contrast) and `min_resamples` (the fewest
+#'   usable draws among them).
 #' @param digits For the `print()` method: decimals shown. Default `2`.
 #' @param sort Logical. `TRUE` (default) sorts by the size of the difference;
 #'   `FALSE` by transition.
@@ -781,8 +911,14 @@ predicted_network <- function(x, term = NULL, value = NULL) {
 #' @param alpha For the `summary()` method: the level at which adjusted
 #'   p-values are counted. Default `0.05`.
 #' @param type For the `plot()` method: `"network"` (default) draws the change
-#'   network with `cograph::splot()`, `"bars"` the differences with their
-#'   intervals as a ggplot.
+#'   network with `cograph::splot()`; the others return a ggplot. `"bars"`
+#'   draws the differences with their intervals. `"dumbbell"` draws one row
+#'   per transition whose interval excludes zero, from its probability at the
+#'   reference value (open circle) to its probability at the comparison value
+#'   (filled circle), with the difference beside it; several contrasts are
+#'   stacked on one probability scale. `"terms"` draws the same transitions
+#'   under every covariate of the table, each difference with its interval,
+#'   and needs at least two contrasts.
 #' @param width For `type = "network"`: `"change"` (default) draws only the
 #'   transitions whose interval excludes zero, with width by the size of the
 #'   change; `"probability"` draws every transition, width by probability, the
@@ -790,9 +926,16 @@ predicted_network <- function(x, term = NULL, value = NULL) {
 #' @param minimum For `type = "network"`: transitions below this probability
 #'   at both values are not drawn. Default `0.05`.
 #' @param show_top,label_top For `type = "network"`: the number of largest
-#'   changes drawn (default all) and labelled (default 8).
-#' @param top_n For `type = "bars"`: the number of largest differences drawn.
-#'   Default `20`.
+#'   changes drawn and labelled (default all).
+#' @param label_with For `type = "network"`: what the edge labels show.
+#'   `"difference"` (default) the signed difference in probability, comparison
+#'   minus reference, such as `-0.13`; `"probabilities"` the two predicted
+#'   probabilities, reference first, such as `0.24 -> 0.12`.
+#' @param key Logical. For `type = "network"`: `TRUE` (default) draws a key
+#'   under the network that says what the colours, the line types and the
+#'   labels mean.
+#' @param top_n For `type = "bars"`, `"dumbbell"` and `"terms"`: the number
+#'   of largest differences drawn. Default `20`.
 #' @param title For `type = "network"`: the title; by default the covariate and
 #'   its two values.
 #' @param ... For the `plot()` method with `type = "network"`: passed to
@@ -818,13 +961,22 @@ predicted_network <- function(x, term = NULL, value = NULL) {
 #'   the same columns, as a data frame of class
 #'   `summary.net_transition_effects`; its print gives the number of
 #'   transitions tested, how many intervals exclude zero, rise and fall, and,
-#'   with adjusted p-values, how many are below `alpha`. `plot()` returns invisibly the drawn edges (network: `from`,
+#'   with adjusted p-values, how many are below `alpha`. `as.data.frame()`
+#'   returns every tested transition (of the covariates in `term`, when
+#'   given) as a plain data frame with the same columns and `direction` after
+#'   `excludes_zero`: `"rises"` or `"falls"` when the interval lies above or
+#'   below zero, `"unclear"` when it includes zero, `"unavailable"` without an
+#'   interval. `plot()` returns invisibly the drawn edges (network: `from`,
 #'   `to`, `prob_reference`, `prob_comparison`, `difference`, `direction`) or
-#'   a ggplot (bars).
+#'   a ggplot (bars, dumbbell, terms). Several change networks, up to four,
+#'   are drawn in one row.
 #'
 #' @details In the change network, blue solid edges rise from the reference to
-#'   the comparison value and red dashed edges fall; each label gives the two
-#'   probabilities with an arrow that follows the edge. The transitions of one
+#'   the comparison value and red dashed edges fall, as the key under the
+#'   network says. Each label gives the signed difference in probability, or
+#'   with `label_with = "probabilities"` the two probabilities, reference
+#'   first; it sits beside its edge, away from nodes and other labels where
+#'   the edge leaves room. The transitions of one
 #'   row are dependent, since their probabilities sum to one, so `p_adjusted`
 #'   is a network-wide benchmark rather than an exact error rate.
 #'
@@ -851,10 +1003,16 @@ predicted_network <- function(x, term = NULL, value = NULL) {
 #' @seealso [transition_regression()], [predicted_network()], [effects_agreement()]
 #' @export
 transition_effects <- function(x, term = NULL, values = NULL, iter = 200, level = 0.95, min_probability = 0.05,
-                               adjust = c("interval", "storey", "none"), sort = TRUE, cores = 1L) {
+                               adjust = c("interval", "storey", "none"), sort = TRUE, cores = 1L,
+                               min_resamples = ceiling(iter / 2)) {
   .tr_check_fit(x)
   adjust <- match.arg(adjust)
   .tr_check_cores(iter, cores, level)
+  if (!is.numeric(min_resamples) || length(min_resamples) != 1L || !is.finite(min_resamples) ||
+      min_resamples < 1 || min_resamples > iter) {
+    stop(errorCondition("`min_resamples` must be a single number between 1 and `iter`.",
+                        class = "nestimate_bad_input", call = NULL))
+  }
   terms <- term %||% x$covariates
   if (!length(terms)) {
     stop(errorCondition("The model has no covariates, so there is no effect to report.",
@@ -875,18 +1033,30 @@ transition_effects <- function(x, term = NULL, values = NULL, iter = 200, level 
     fits <- .tr_fit_rows(tr, x$covariates, x$estimator)
     pairs <- lapply(specs, function(sp) list(a = .tr_marginal_matrix(fits, tr, sp$ref),
                                              b = .tr_marginal_matrix(fits, tr, sp$cmp)))
-    list(difference = lapply(pairs, function(pr) pr$b - pr$a),
-         ratio = lapply(pairs, function(pr) .tr_ratio(pr$b, pr$a)),
-         nonconverged = sum(!.tr_converged(fits)))
+    # a row whose refit did not converge contributes nothing to this draw
+    bad <- !.tr_converged(fits)
+    list(difference = lapply(pairs, function(pr) .tr_blank_rows(pr$b - pr$a, bad)),
+         ratio = lapply(pairs, function(pr) .tr_blank_rows(.tr_ratio(pr$b, pr$a), bad)),
+         nonconverged = sum(bad), nonconverged_from = bad)
   })
   pooled <- prop.table(table(x$transitions$from, x$transitions$to), 1)
   states <- rownames(point[[1L]]$a)
   parts <- Map(function(sp, pt, j) {
     boot <- simplify2array(lapply(draws, function(d) d$difference[[j]]))
     boot_ratio <- simplify2array(lapply(draws, function(d) d$ratio[[j]]))
-    .tr_contrast_rows(sp, pt, boot, boot_ratio, level, states, pooled, min_probability, j, adjust)
+    .tr_contrast_rows(sp, pt, boot, boot_ratio, level, states, pooled, min_probability, j, adjust,
+                      min_resamples)
   }, specs, point, seq_along(specs))
   out <- do.call(rbind, unname(parts))
+  # a contrast with no point estimate (a level absent from an origin state) is unavailable
+  # by construction, not for want of draws
+  few <- sum(out$resamples < min_resamples & !is.na(out$difference))
+  if (few > 0L) {
+    warning(warningCondition(sprintf(
+      "%d tested contrasts rest on fewer than %d usable bootstrap draws; their intervals are reported as unavailable. See as.data.frame(x, what = \"support\").",
+      few, as.integer(min_resamples)), class = "nestimate_few_resamples"))
+  }
+  support <- .tr_support(x, draws, out, states)
   reported <- switch(adjust, interval = character(0), none = "p", storey = c("p", "p_adjusted"))
   keys <- if (sort) list(out$contrast, -abs(out$difference), out$from, out$to) else
     list(out$contrast, out$from, out$to)
@@ -902,8 +1072,38 @@ transition_effects <- function(x, term = NULL, values = NULL, iter = 200, level 
   attr(out, "level") <- level
   # one row per contrast, with the whole table's counts: print() of head() still reports them
   attr(out, "contrasts") <- contrasts
+  attr(out, "support") <- support
   class(out) <- c("net_transition_effects", "data.frame")
   out
+}
+
+# Rows (origin states) flagged in `bad` are set to missing: a refit that did not converge
+# gives no usable prediction for that state in that draw.
+.tr_blank_rows <- function(m, bad) {
+  drop <- intersect(names(bad)[bad], rownames(m))
+  if (length(drop)) m[drop, ] <- NA_real_
+  m
+}
+
+# What the intervals of each origin state rest on: its transitions, the resampled units
+# (actors) that contribute a departure from it, its estimator, the bootstrap refits that
+# did not converge, and the fewest usable draws among its tested transitions.
+.tr_support <- function(x, draws, out, states) {
+  fit <- summary(x)
+  from <- as.character(x$transitions$from)
+  actors <- vapply(states, function(s) length(unique(x$transitions[[x$actor]][from == s])), integer(1))
+  failed <- Reduce(`+`, lapply(draws, function(d) as.integer(d$nonconverged_from[states] %in% TRUE)),
+                   integer(length(states)))
+  fewest <- vapply(states, function(s) {
+    v <- out$resamples[out$from == s]
+    if (length(v)) as.integer(min(v)) else NA_integer_
+  }, integer(1))
+  data.frame(from = states, transitions = fit$transitions[match(states, fit$from)], actors = actors,
+             estimator = fit$estimator[match(states, fit$from)],
+             converged = fit$converged[match(states, fit$from)],
+             nonconverged_refits = failed, tested = as.integer(table(factor(out$from, levels = states))) %/%
+               max(1L, length(unique(out$contrast))),
+             min_resamples = fewest, row.names = NULL)
 }
 
 # A probability of 0 at the reference has no ratio.
@@ -922,7 +1122,8 @@ transition_effects <- function(x, term = NULL, values = NULL, iter = 200, level 
   }), recursive = FALSE)
 }
 
-.tr_contrast_rows <- function(sp, pt, boot, boot_ratio, level, states, pooled, min_probability, j, adjust) {
+.tr_contrast_rows <- function(sp, pt, boot, boot_ratio, level, states, pooled, min_probability, j, adjust,
+                              min_resamples = 1) {
   a <- (1 - level) / 2
   out <- data.frame(from = rep(states, times = length(states)), to = rep(states, each = length(states)),
                     term = sp$term, reference = sp$reference, comparison = sp$comparison,
@@ -940,6 +1141,9 @@ transition_effects <- function(x, term = NULL, values = NULL, iter = 200, level 
   if (adjust != "interval") {
     out$p <- as.vector(apply(boot, c(1, 2), .tr_boot_p))[tested]
   }
+  # an interval on too few usable draws is not reported
+  few <- out$resamples < min_resamples
+  out[few, c("lower", "upper", "ratio_lower", "ratio_upper")] <- NA_real_
   unavailable <- is.na(out$difference) | is.na(out$lower) | is.na(out$upper)
   out$excludes_zero <- ifelse(unavailable, NA, out$lower > 0 | out$upper < 0)
   # the false discovery rate is taken over the transitions of one contrast, one network
@@ -1122,21 +1326,28 @@ print.summary.net_transition_effects <- function(x, digits = 2L, ...) {
 
 #' @rdname transition_effects
 #' @export
-plot.net_transition_effects <- function(x, type = c("network", "bars"), width = c("change", "probability"),
-                                        minimum = 0.05, show_top = Inf, label_top = 8, top_n = 20,
-                                        title = NULL, term = NULL, ...) {
+plot.net_transition_effects <- function(x, type = c("network", "bars", "dumbbell", "terms"),
+                                        width = c("change", "probability"),
+                                        minimum = 0.05, show_top = Inf, label_top = Inf, top_n = 20,
+                                        title = NULL, term = NULL,
+                                        label_with = c("difference", "probabilities"), key = TRUE, ...) {
   type <- match.arg(type)
   width <- match.arg(width)
+  label_with <- match.arg(label_with)
+  if (!isTRUE(key) && !isFALSE(key)) {
+    stop(errorCondition("`key` must be TRUE or FALSE.", class = "nestimate_bad_input", call = NULL))
+  }
   x <- .tr_select_terms(x, term)
   parts <- .tr_split_contrasts(x)
   if (identical(type, "bars")) return(.tr_plot_bars(parts, top_n))
+  if (identical(type, "dumbbell")) return(.tr_plot_dumbbell(parts, top_n))
+  if (identical(type, "terms")) return(.tr_plot_terms(parts, top_n))
   if (length(parts) == 1L) {
     return(.tr_plot_change(x, width = width, minimum = minimum, show_top = show_top, label_top = label_top,
-                           title = title, ...))
+                           title = title, label_with = label_with, key = key, ...))
   }
   # one change network per contrast, side by side; par() is restored afterwards
-  n_col <- ceiling(sqrt(length(parts)))
-  old <- graphics::par(mfrow = c(ceiling(length(parts) / n_col), n_col))
+  old <- graphics::par(mfrow = .tr_grid(length(parts)))
   on.exit(graphics::par(old), add = TRUE)
   drawn <- lapply(parts, function(part) {
     if (identical(width, "change") && !any(part$excludes_zero, na.rm = TRUE)) {
@@ -1146,10 +1357,42 @@ plot.net_transition_effects <- function(x, type = c("network", "bars"), width = 
       return(NULL)
     }
     e <- .tr_plot_change(part, width = width, minimum = minimum, show_top = show_top, label_top = label_top,
-                         title = NULL, ...)
+                         title = NULL, label_with = label_with, key = key, ...)
     if (nrow(e)) cbind(term = part$term[1], reference = part$reference[1], comparison = part$comparison[1], e)
   })
   invisible(do.call(rbind, drawn))
+}
+
+# The verdict of each row of an effects table: "rises" or "falls" when the interval of the
+# difference lies above or below zero, "unclear" when it includes zero, "unavailable"
+# when no interval could be computed.
+.tr_direction <- function(d) {
+  ifelse(is.na(d$excludes_zero), "unavailable",
+         ifelse(d$excludes_zero & d$lower > 0, "rises", ifelse(d$excludes_zero & d$upper < 0, "falls", "unclear")))
+}
+
+#' @rdname transition_effects
+#' @param row.names,optional For the `as.data.frame()` method: ignored; the
+#'   rows are numbered.
+#' @export
+as.data.frame.net_transition_effects <- function(x, row.names = NULL, optional = FALSE, term = NULL,
+                                                 what = c("effects", "support"), ...) {
+  what <- match.arg(what)
+  if (identical(what, "support")) {
+    support <- attr(x, "support")
+    if (is.null(support)) {
+      stop(errorCondition("This table carries no bootstrap support. Read it from the table as transition_effects() returned it (before subset()), computed with this version.",
+                          class = "nestimate_bad_input", call = NULL))
+    }
+    return(support)
+  }
+  x <- .tr_select_terms(x, term)
+  d <- structure(x, class = "data.frame")
+  if (!all(.tr_effect_columns %in% names(d))) return(d)
+  after <- match("excludes_zero", names(d))
+  out <- data.frame(d[seq_len(after)], direction = .tr_direction(d), d[-seq_len(after)], row.names = NULL)
+  attributes(out) <- attributes(out)[c("names", "row.names", "class")]
+  out
 }
 
 #' Agreement of two transition effects tables
@@ -1292,7 +1535,18 @@ print.net_effects_agreement <- function(x, digits = 2L, ...) {
 #' @param object For the `summary()` method: an object of class
 #'   `net_transition_curve`.
 #' @param top_n For the `plot()` method: the number of transitions that change
-#'   most, drawn as lines. Default `4`.
+#'   most that are drawn. Default `4`.
+#' @param type For the `plot()` method: `"lines"` (default) draws the
+#'   transitions in one panel; `"panels"` draws one panel per transition, on
+#'   its own scale, blue and solid when its change over the range rises, red
+#'   and dashed when it falls, grey and dotted when the interval of the change
+#'   includes zero; `"composition"` draws, for each origin state in `from`,
+#'   where its departures go along the covariate, as stacked areas that sum to
+#'   one.
+#' @param from For `type = "composition"`: the origin state(s) drawn, one
+#'   panel each. `NULL` (default) takes the origin states of the `top_n`
+#'   transitions that change most. A name that is not an origin state of the
+#'   curve raises `nestimate_bad_input`.
 #' @param digits For the `print()` methods: decimals shown. Default `2`.
 #' @param ... Ignored.
 #'
@@ -1305,8 +1559,11 @@ print.net_effects_agreement <- function(x, digits = 2L, ...) {
 #'   bootstrap, and `excludes_zero`, sorted by the size of the change, as a data
 #'   frame of class `summary.net_transition_curve`; its print gives each change
 #'   with its interval, to `digits` decimals. `plot()` returns a ggplot:
-#'   one line per transition, told apart by colour, line type, point shape and
-#'   a label at its end.
+#'   one line per transition, told apart by colour, line type and point shape
+#'   (`"lines"`), one panel per transition (`"panels"`), or one panel of
+#'   stacked areas per origin state (`"composition"`), in which the seven most
+#'   probable next states keep their own colour and the rest are summed as
+#'   "other".
 #'
 #' @details The covariate enters the logit linearly, so each curve is a smooth
 #'   trend: it shows how far a transition moves across the range and how wide
@@ -1346,7 +1603,12 @@ transition_curve <- function(x, term, at = NULL, iter = 200, level = 0.95, cores
   draws <- .tr_boot_draws(iter, cores, function() {
     tr <- .tr_resample(x$transitions, x$actor)
     fits <- .tr_fit_rows(tr, x$covariates, x$estimator)
-    list(value = curves(fits, tr), nonconverged = sum(!.tr_converged(fits)))
+    # a row whose refit did not converge contributes nothing to this draw; the rows of
+    # `value` run over the origin states within each destination
+    bad <- !.tr_converged(fits)
+    value <- curves(fits, tr)
+    value[rep(states %in% names(bad)[bad], times = length(states)), ] <- NA_real_
+    list(value = value, nonconverged = sum(bad))
   })
   boot <- simplify2array(lapply(draws, function(d) d$value))
   a <- (1 - level) / 2
@@ -1441,7 +1703,10 @@ print.summary.net_transition_curve <- function(x, digits = 2L, ...) {
 
 #' @rdname transition_curve
 #' @export
-plot.net_transition_curve <- function(x, top_n = 4, ...) {
+plot.net_transition_curve <- function(x, top_n = 4, type = c("lines", "panels", "composition"), from = NULL, ...) {
+  type <- match.arg(type)
+  if (identical(type, "panels")) return(.tr_curve_panels(x, top_n))
+  if (identical(type, "composition")) return(.tr_curve_composition(x, from, top_n))
   changes <- summary(x)
   edges <- utils::head(paste(changes$from, "\u2192", changes$to), top_n)
   d <- structure(x, class = "data.frame")
@@ -1453,8 +1718,9 @@ plot.net_transition_curve <- function(x, top_n = 4, ...) {
     ticks <- pretty(values, n = 6)
     ticks[ticks >= min(values) & ticks <= max(values)]
   }
-  colours <- .okabe_ito[c(1, 2, 3, 5, 6, 7, 8, 9)]
-  colours <- rep(colours, length.out = length(edges))
+  # colours, shapes and line types are recycled at different lengths, so every line of a
+  # long list keeps its own combination
+  colours <- rep(.okabe_ito[c(1, 2, 3, 5, 6, 7, 8, 9)], length.out = length(edges))
   ggplot2::ggplot(d, ggplot2::aes(x = value, y = probability, colour = edge,
                                   linetype = edge, shape = edge)) +
     ggplot2::geom_ribbon(ggplot2::aes(ymin = lower, ymax = upper, fill = edge),
@@ -1463,6 +1729,8 @@ plot.net_transition_curve <- function(x, top_n = 4, ...) {
     ggplot2::geom_point(size = 2) +
     ggplot2::scale_colour_manual(values = colours) +
     ggplot2::scale_fill_manual(values = colours, guide = "none") +
+    ggplot2::scale_shape_manual(values = rep(.tr_shapes, length.out = length(edges))) +
+    ggplot2::scale_linetype_manual(values = rep(.tr_linetypes, length.out = length(edges))) +
     ggplot2::scale_x_continuous(breaks = axis_breaks, expand = ggplot2::expansion(mult = 0.02)) +
     ggplot2::labs(x = x$term[1], y = "Transition probability",
                   colour = NULL, linetype = NULL, shape = NULL) +

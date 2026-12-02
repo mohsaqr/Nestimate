@@ -66,7 +66,8 @@ by the number that ends their id.}
 
 \item{term, value}{For the \code{plot()} method: the covariate and its value(s),
 as in \code{\link[=predicted_network]{predicted_network()}}. With \code{term} and no \code{value}, the networks at
-its two default values are drawn side by side.}
+its two default values are drawn side by side. Up to four networks
+share one row; pass \code{nrow} or \code{ncol} for another layout.}
 }
 \value{
 An object of class \code{net_transition_regression}: a list with \code{fits}

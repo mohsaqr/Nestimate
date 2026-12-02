@@ -217,6 +217,9 @@ reference:
     desc: Regress the next state on covariates, one multinomial logit per current state
     contents:
       - transition_regression
+      - logLik.net_transition_regression
+      - transition_cv
+      - simulate.net_transition_regression
       - transition_data
       - transition_effects
       - predicted_network

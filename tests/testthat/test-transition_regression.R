@@ -360,6 +360,10 @@ test_that("plot(term = ) draws one covariate's change network and bars", {
   expect_true(inherits(bars, "ggplot"))
   expect_identical(unique(bars$data$term), "x")
   expect_true(inherits(bars$facet, "FacetNull"))
+  # a star marks exactly the intervals that exclude zero, and the fill names the two values
+  expect_identical(bars$data$star == "*", bars$data$excludes_zero %in% TRUE)
+  expect_identical(levels(bars$data$direction),
+                   sprintf("higher at %s", c(bars$data$comparison[1], bars$data$reference[1])))
   expect_error(plot(both, term = "nope"), class = "nestimate_bad_input")
   testthat::skip_if_not_installed("cograph")
   grDevices::pdf(NULL)
@@ -394,4 +398,292 @@ test_that("bootstrap settings and curve output describe the intervals computed",
   curve <- transition_curve(fit, "x", at = c(0, 0.5, 1), level = 0.8, iter = 2)
   expect_output(print(summary(curve)), "80% interval")
   expect_true(all(is.na(summary(subset(curve, value <= 0.5))$lower)))
+})
+
+test_that("as.data.frame() of an effects table is plain, complete and says the direction", {
+  fit <- transition_regression(.tr_net(), covariates = c("grp", "x"))
+  set.seed(13)
+  both <- transition_effects(fit, iter = 4, sort = FALSE)
+  d <- as.data.frame(both)
+  expect_identical(class(d), "data.frame")
+  expect_identical(nrow(d), nrow(both))
+  expect_identical(names(d)[match("excludes_zero", names(d)) + 1L], "direction")
+  expect_identical(setdiff(names(d), names(both)), "direction")
+  expect_null(attr(d, "contrasts"))
+  # invariant: the direction agrees with the interval it is read from
+  expect_true(all(d$lower[d$direction == "rises"] > 0))
+  expect_true(all(d$upper[d$direction == "falls"] < 0))
+  expect_true(all(d$lower[d$direction == "unclear"] <= 0 & d$upper[d$direction == "unclear"] >= 0))
+  # invariant: one covariate's table is that covariate's part of the whole table
+  d_x <- as.data.frame(both, term = "x")
+  expect_equal(d_x, d[d$term == "x", ], ignore_attr = TRUE)
+  expect_error(as.data.frame(both, term = "nope"), class = "nestimate_bad_input")
+})
+
+test_that("the direction of an effect is read from its interval", {
+  d <- data.frame(excludes_zero = c(TRUE, TRUE, FALSE, NA), lower = c(0.1, -0.3, -0.1, NA),
+                  upper = c(0.2, -0.1, 0.1, NA))
+  expect_identical(.tr_direction(d), c("rises", "falls", "unclear", "unavailable"))
+})
+
+test_that("change network labels are signed differences or reference-first probabilities", {
+  e <- data.frame(prob_reference = c(0.24, 0.21), prob_comparison = c(0.12, 0.29), difference = c(-0.12, 0.08))
+  expect_identical(.tr_change_labels(e, "difference"), c("-0.12", "+0.08"))
+  expect_identical(.tr_change_labels(e, "probabilities"), c("0.24 \u2192 0.12", "0.21 \u2192 0.29"))
+  # invariant: the sign of the label is the sign of the difference
+  expect_identical(substr(.tr_change_labels(e, "difference"), 1, 1), ifelse(e$difference < 0, "-", "+"))
+})
+
+test_that("the change network draws with either label, with and without its key", {
+  testthat::skip_on_cran()
+  testthat::skip_if_not_installed("cograph")
+  fit <- transition_regression(.tr_net(), covariates = "grp")
+  set.seed(5)
+  e <- transition_effects(fit, term = "grp", values = c("a", "b"), iter = 4)
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  drawn <- plot(e, width = "probability")
+  # the labels and the key change what is drawn, never which edges are returned
+  expect_equal(plot(e, width = "probability", label_with = "probabilities"), drawn)
+  expect_equal(plot(e, width = "probability", key = FALSE), drawn)
+  expect_equal(plot(e, width = "probability", label_top = 1), drawn)
+  expect_error(plot(e, key = "yes"), class = "nestimate_bad_input")
+  expect_error(plot(e, label_with = "arrows"))
+})
+
+test_that("the dumbbell draws the supported transitions from reference to comparison", {
+  fit <- transition_regression(.tr_net(), covariates = c("grp", "x"))
+  set.seed(13)
+  both <- transition_effects(fit, iter = 30, sort = FALSE)
+  d <- as.data.frame(both)
+  skip_if(!any(d$direction != "unclear"), "no interval excludes zero in the toy data")
+  g <- plot(both, type = "dumbbell")
+  expect_true(inherits(g, "ggplot"))
+  # invariant: only transitions whose interval excludes zero, at their two probabilities
+  expect_true(all(g$data$direction %in% c("rises", "falls")))
+  expect_identical(nrow(g$data), sum(d$direction != "unclear"))
+  drawn <- merge(g$data[c("term", "from", "to", "prob_reference", "prob_comparison")], d,
+                 by = c("term", "from", "to"), suffixes = c("_drawn", ""))
+  expect_equal(drawn$prob_reference_drawn, drawn$prob_reference)
+  expect_equal(drawn$prob_comparison_drawn, drawn$prob_comparison)
+  # the caption names the two values when every contrast drawn compares the same two
+  one <- plot(both, type = "dumbbell", term = "x")
+  expect_true(grepl(sprintf("Open circle: %s. Filled circle: %s.", one$data$reference[1],
+                            one$data$comparison[1]), one$labels$caption, fixed = TRUE))
+  # every row carries its signed difference, at the end of the row further right
+  expect_identical(one$data$label, sprintf("%+.2f", one$data$difference))
+  expect_equal(one$data$label_at, pmax(one$data$prob_reference, one$data$prob_comparison))
+  expect_true(all((g$data$prob_comparison > g$data$prob_reference) == (g$data$direction == "rises")))
+  one <- plot(both, type = "dumbbell", term = "x")
+  expect_identical(unique(one$data$term), "x")
+  expect_no_warning(ggplot2::ggplot_build(g))
+})
+
+test_that("the dumbbell says so when no interval excludes zero", {
+  fit <- transition_regression(.tr_net(), covariates = "x")
+  set.seed(13)
+  e <- transition_effects(fit, iter = 4)
+  e$excludes_zero <- FALSE
+  expect_error(plot(e, type = "dumbbell"), class = "nestimate_bad_input")
+})
+
+test_that("type = \"terms\" compares the covariates on the same transitions", {
+  fit <- transition_regression(.tr_net(), covariates = c("grp", "x"))
+  set.seed(13)
+  both <- transition_effects(fit, iter = 4, sort = FALSE)
+  g <- plot(both, type = "terms", top_n = 3)
+  expect_true(inherits(g, "ggplot"))
+  expect_identical(nlevels(droplevels(g$data$edge)), 3L)
+  # invariant: every drawn transition appears once per covariate
+  expect_true(all(table(g$data$edge, g$data$contrast)[levels(droplevels(g$data$edge)), ] == 1L))
+  expect_no_warning(ggplot2::ggplot_build(g))
+  expect_error(plot(both, type = "terms", term = "x"), class = "nestimate_bad_input")
+})
+
+test_that("curves draw as lines beyond six, as panels and as compositions", {
+  fit <- transition_regression(.tr_net(), covariates = c("grp", "x"))
+  set.seed(4)
+  cv <- transition_curve(fit, term = "x", at = c(0, 0.5, 1), iter = 4)
+  n_edges <- nrow(summary(cv))
+  lines <- plot(cv, top_n = n_edges)
+  # more lines than ggplot's six default shapes: no shape may be dropped
+  expect_no_warning(built <- ggplot2::ggplot_build(lines))
+  expect_false(anyNA(built$data[[3]]$shape))
+  panels <- plot(cv, type = "panels", top_n = 3)
+  expect_true(inherits(panels, "ggplot"))
+  expect_identical(nlevels(panels$data$edge), 3L)
+  expect_true(all(panels$data$direction %in% c("rises", "falls", "unclear")))
+  expect_no_warning(ggplot2::ggplot_build(panels))
+  comp <- plot(cv, type = "composition", from = "A")
+  expect_true(inherits(comp, "ggplot"))
+  # invariant: the shares of one origin state at one value sum to one
+  totals <- stats::aggregate(probability ~ from + value, data = comp$data, FUN = sum)
+  expect_equal(totals$probability, rep(1, nrow(totals)), tolerance = 1e-6)
+  expect_true(inherits(plot(cv, type = "composition"), "ggplot"))
+  expect_error(plot(cv, type = "composition", from = "nope"), class = "nestimate_bad_input")
+  expect_error(plot(cv, type = "composition", from = 1), class = "nestimate_bad_input")
+})
+
+test_that("up to four networks share one row", {
+  expect_identical(.tr_grid(1L), c(1, 1))
+  expect_identical(.tr_grid(3L), c(1, 3))
+  expect_identical(.tr_grid(4L), c(1, 4))
+  expect_identical(.tr_grid(5L), c(2, 3))
+  # invariant: the grid always holds every network
+  sizes <- seq_len(12)
+  expect_true(all(vapply(sizes, function(n) prod(.tr_grid(n)) >= n, logical(1))))
+})
+
+
+test_that("the support table says what each origin state's intervals rest on", {
+  fit <- transition_regression(.tr_net(), covariates = c("grp", "x"))
+  set.seed(13)
+  both <- transition_effects(fit, iter = 12, sort = FALSE)
+  support <- as.data.frame(both, what = "support")
+  expect_s3_class(support, "data.frame")
+  expect_identical(names(support), c("from", "transitions", "actors", "estimator", "converged",
+                                     "nonconverged_refits", "tested", "min_resamples"))
+  expect_identical(support$from, attr(both, "states"))
+  # invariants: no more usable draws than draws, no more failures than draws, and the
+  # fewest usable draws of a state is the smallest `resamples` among its transitions
+  d <- as.data.frame(both)
+  expect_true(all(support$min_resamples <= 12L, na.rm = TRUE))
+  expect_true(all(support$nonconverged_refits >= 0L & support$nonconverged_refits <= 12L))
+  expect_true(all(support$actors >= 1L & support$actors <= length(unique(fit$transitions[[fit$actor]]))))
+  fewest <- tapply(d$resamples, factor(d$from, levels = support$from), min)
+  expect_equal(unname(as.integer(fewest)), support$min_resamples)
+  expect_identical(sum(support$tested) * length(unique(paste(d$term, d$comparison))), nrow(d))
+  expect_error(transition_effects(fit, iter = 4, min_resamples = 5), class = "nestimate_bad_input")
+  expect_error(transition_effects(fit, iter = 4, min_resamples = 0), class = "nestimate_bad_input")
+  expect_error(as.data.frame(subset(both, term == "x"), what = "support"), class = "nestimate_bad_input")
+})
+
+test_that("rows of non-converged refits are left out of a draw, and thin intervals are withheld", {
+  m <- matrix(0.25, 2, 2, dimnames = list(c("A", "B"), c("A", "B")))
+  blanked <- Nestimate:::.tr_blank_rows(m, c(A = FALSE, B = TRUE))
+  expect_true(all(is.na(blanked["B", ])))
+  expect_identical(blanked["A", ], m["A", ])
+  expect_identical(Nestimate:::.tr_blank_rows(m, c(A = FALSE, B = FALSE)), m)
+  # three draws, the second unusable for origin B: its transitions rest on two draws
+  boot <- array(c(0.1, 0.2, 0.1, 0.2,  0.3, NA, 0.3, NA,  0.2, 0.4, 0.2, 0.4), dim = c(2, 2, 3))
+  spec <- list(term = "x", reference = "lo", comparison = "hi")
+  point <- list(a = m, b = m + 0.1)
+  pooled <- m * 2
+  rows <- function(min_resamples) Nestimate:::.tr_contrast_rows(spec, point, boot, boot + 1, 0.95, c("A", "B"),
+                                                                pooled, 0.05, 1L, "interval", min_resamples)
+  kept <- rows(2)
+  expect_identical(kept$resamples, c(3L, 2L, 3L, 2L))
+  expect_false(anyNA(kept$lower))
+  withheld <- rows(3)
+  expect_identical(is.na(withheld$lower), withheld$from == "B")
+  expect_identical(is.na(withheld$excludes_zero), withheld$from == "B")
+})
+
+test_that("logLik is the unpenalised multinomial log-likelihood under every estimator", {
+  net <- .tr_net()
+  ml <- transition_regression(net, covariates = c("grp", "x"), estimator = "multinom")
+  fit_table <- summary(ml)
+  ll <- logLik(ml)
+  expect_s3_class(ll, "logLik")
+  # maximum likelihood: nnet's deviance is -2 log-likelihood
+  expect_equal(as.numeric(ll), -sum(fit_table$deviance) / 2, tolerance = 1e-8)
+  expect_identical(attr(ll, "df"), sum(fit_table$parameters))
+  expect_identical(attr(ll, "nobs"), nrow(ml$transitions))
+  expect_identical(nobs(ml), nrow(ml$transitions))
+  expect_equal(AIC(ml), sum(fit_table$deviance) + 2 * sum(fit_table$parameters), tolerance = 1e-8)
+  expect_equal(BIC(ml), sum(fit_table$deviance) + log(nobs(ml)) * sum(fit_table$parameters), tolerance = 1e-8)
+  # invariant: adding covariates cannot lower a maximised likelihood
+  null <- transition_regression(net, estimator = "multinom")
+  expect_gte(as.numeric(ll), as.numeric(logLik(null)) - 1e-6)
+  # penalised: nnet's deviance carries the penalty, 2 * decay * sum(beta^2); logLik does not
+  pen <- transition_regression(net, covariates = c("grp", "x"), estimator = "penalized")
+  expect_warning(ll_pen <- logLik(pen), class = "nestimate_penalized_df")
+  penalty <- 2 * Nestimate:::.tr_penalty_decay * sum(coef(pen)$estimate^2)
+  expect_equal(-2 * as.numeric(ll_pen) + penalty, sum(summary(pen)$deviance), tolerance = 1e-6)
+  expect_lte(as.numeric(ll_pen), as.numeric(ll) + 1e-6)
+})
+
+test_that("coef() is one tidy row per coefficient", {
+  fit <- transition_regression(.tr_net(), covariates = c("grp", "x"), estimator = "multinom")
+  cf <- coef(fit)
+  expect_identical(names(cf), c("from", "to", "baseline", "term", "estimate"))
+  expect_identical(nrow(cf), sum(summary(fit)$parameters))
+  expect_false(anyNA(cf$estimate))
+  expect_false(any(cf$to == cf$baseline))
+  expect_false(anyDuplicated(cf[c("from", "to", "term")]) > 0L)
+  expect_error(Nestimate:::coef.net_transition_regression(list()), class = "nestimate_bad_input")
+})
+
+test_that("transition_cv scores models on actors left out of the fit", {
+  net <- .tr_net()
+  plain <- transition_regression(net, estimator = "multinom")
+  rich <- transition_regression(net, covariates = c("grp", "x"), estimator = "multinom")
+  tr <- plain$transitions
+  actor <- as.character(tr[[plain$actor]])
+  n_actors <- length(unique(actor))
+  # leave one actor out: the split is fixed whatever the seed, so the log loss of the model
+  # without covariates is a hand value, the proportion among the other actors' departures
+  set.seed(3)
+  loo <- transition_cv(plain, rich, folds = n_actors, iter = 50)
+  expect_identical(names(loo), c("model", "parameters", "transitions", "actors", "log_loss", "floored",
+                                 "difference", "lower", "upper", "excludes_zero"))
+  expect_identical(loo$model, c("plain", "rich"))
+  pair <- paste(tr$from, tr$to)
+  all_pair <- table(pair)
+  all_from <- table(as.character(tr$from))
+  own_pair <- table(paste(actor, pair))
+  own_from <- table(paste(actor, tr$from))
+  numerator <- as.vector(all_pair[pair]) - as.vector(own_pair[paste(actor, pair)])
+  denominator <- as.vector(all_from[as.character(tr$from)]) - as.vector(own_from[paste(actor, tr$from)])
+  by_hand <- ifelse(denominator > 0, numerator / denominator, 0)
+  expect_equal(loo$log_loss[1], mean(-log(pmax(by_hand, 1e-6))), tolerance = 1e-6)
+  expect_identical(loo$floored[1], sum(by_hand < 1e-6))
+  expect_identical(loo$transitions, rep(nrow(tr), 2L))
+  expect_identical(loo$actors, rep(n_actors, 2L))
+  # the reference has no interval; the difference is the gap between the two log losses
+  expect_true(is.na(loo$lower[1]) && is.na(loo$excludes_zero[1]))
+  expect_equal(loo$difference, loo$log_loss - loo$log_loss[1])
+  expect_lte(loo$lower[2], loo$upper[2])
+  # invariant: a model compared with itself differs by nothing in every resample
+  set.seed(3)
+  same <- transition_cv(a = plain, b = plain, folds = 3, iter = 50)
+  expect_identical(same$model, c("a", "b"))
+  expect_equal(same$difference, c(0, 0))
+  expect_equal(c(same$lower[2], same$upper[2]), c(0, 0))
+  expect_false(same$excludes_zero[2])
+  expect_error(transition_cv(plain), class = "nestimate_bad_input")
+  expect_error(transition_cv(plain, list()), class = "nestimate_bad_input")
+  other <- transition_regression(build_ftna(.tr_toy()[-seq_len(40), ], action = "state", actor = "id",
+                                            order = "step"))
+  expect_error(transition_cv(plain, other), class = "nestimate_bad_input")
+  expect_error(transition_cv(plain, rich, folds = 1))
+})
+
+test_that("simulate() draws chained sequences from the fitted probabilities", {
+  fit <- transition_regression(.tr_net(), covariates = c("grp", "x"), estimator = "multinom")
+  tr <- fit$transitions
+  set.seed(99)
+  before <- stats::runif(1)
+  set.seed(99)
+  drawn <- simulate(fit, nsim = 3, seed = 5)
+  # the session's random state is restored: the next draw is the one it would have been
+  expect_identical(stats::runif(1), before)
+  expect_identical(names(drawn), c("sim", "sequence", "position", "from", "to", "grp", "x"))
+  expect_identical(nrow(drawn), 3L * nrow(tr))
+  expect_identical(drawn, simulate(fit, nsim = 3, seed = 5))
+  one <- drawn[drawn$sim == 1L, ]
+  # every sequence starts where the observed one started and each state is the next origin
+  sorted <- tr[order(tr$sequence, tr$position), ]
+  expect_identical(as.character(one$from[!duplicated(one$sequence)]),
+                   as.character(sorted$from[!duplicated(sorted$sequence)]))
+  inside <- one$sequence[-1L] == one$sequence[-nrow(one)]
+  expect_identical(as.character(one$to[-nrow(one)][inside]), as.character(one$from[-1L][inside]))
+  # calibration: without covariates the simulated proportions approach the TNA weights
+  plain <- transition_regression(.tr_net(), estimator = "multinom")
+  many <- simulate(plain, nsim = 300, seed = 1)
+  simulated <- prop.table(table(many$from, many$to), 1)
+  fitted <- unclass(predicted_network(plain)$weights)
+  expect_lt(max(abs(simulated[rownames(fitted), colnames(fitted)] - fitted)), 0.02)
+  expect_error(simulate(fit, nsim = 0))
+  expect_error(Nestimate:::simulate.net_transition_regression(list()), class = "nestimate_bad_input")
 })

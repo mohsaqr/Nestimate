@@ -16,7 +16,13 @@ transition_curve(x, term, at = NULL, iter = 200, level = 0.95, cores = 1L)
 
 \method{print}{summary.net_transition_curve}(x, digits = 2L, ...)
 
-\method{plot}{net_transition_curve}(x, top_n = 4, ...)
+\method{plot}{net_transition_curve}(
+  x,
+  top_n = 4,
+  type = c("lines", "panels", "composition"),
+  from = NULL,
+  ...
+)
 }
 \arguments{
 \item{x}{A \code{net_transition_regression}. For the \code{print()} and \code{plot()}
@@ -47,7 +53,20 @@ have.}
 \code{net_transition_curve}.}
 
 \item{top_n}{For the \code{plot()} method: the number of transitions that change
-most, drawn as lines. Default \code{4}.}
+most that are drawn. Default \code{4}.}
+
+\item{type}{For the \code{plot()} method: \code{"lines"} (default) draws the
+transitions in one panel; \code{"panels"} draws one panel per transition, on
+its own scale, blue and solid when its change over the range rises, red
+and dashed when it falls, grey and dotted when the interval of the change
+includes zero; \code{"composition"} draws, for each origin state in \code{from},
+where its departures go along the covariate, as stacked areas that sum to
+one.}
+
+\item{from}{For \code{type = "composition"}: the origin state(s) drawn, one
+panel each. \code{NULL} (default) takes the origin states of the \code{top_n}
+transitions that change most. A name that is not an origin state of the
+curve raises \code{nestimate_bad_input}.}
 }
 \value{
 An object of class \code{net_transition_curve}, a data frame with one row
@@ -59,8 +78,11 @@ of \code{at}), \code{change}, its percentile interval \code{lower}, \code{upper}
 bootstrap, and \code{excludes_zero}, sorted by the size of the change, as a data
 frame of class \code{summary.net_transition_curve}; its print gives each change
 with its interval, to \code{digits} decimals. \code{plot()} returns a ggplot:
-one line per transition, told apart by colour, line type, point shape and
-a label at its end.
+one line per transition, told apart by colour, line type and point shape
+(\code{"lines"}), one panel per transition (\code{"panels"}), or one panel of
+stacked areas per origin state (\code{"composition"}), in which the seven most
+probable next states keep their own colour and the rest are summed as
+"other".
 }
 \description{
 The probability of every transition that a \code{\link[=transition_regression]{transition_regression()}}

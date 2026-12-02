@@ -3,7 +3,7 @@
 # circular index plot. All draw the windows (or slices) of one fitted trend:
 # the blocks come from its heights, the arrows from its flows table.
 
-utils::globalVariables(c("x", "y", "label", "side", "half", "pos", "direction",
+utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "direction",
                          "id", "hjust"))
 
 # Blocks of a trend: one row per network, position and state, with the size
@@ -12,11 +12,49 @@ utils::globalVariables(c("x", "y", "label", "side", "half", "pos", "direction",
 #' @noRd
 .ls_flow_blocks <- function(x) {
   s <- x$table[x$table$feature == "well", ]
-  positions <- sort(unique(s$value))
   size <- if (x$depth == "stay") s$depth else exp(-s$potential)
   data.frame(group = s$group, value = s$value, label = s$label, state = s$state,
-             lane = match(s$state, x$states), pos = match(s$value, positions),
+             lane = match(s$state, x$states), pos = .ls_positions(s$group, s$value),
              size = ifelse(is.finite(size), size, NA_real_))
+}
+
+# Positions along the second axis, numbered within each network: networks
+# traced along a covariate each have a grid of their own.
+#' @noRd
+.ls_positions <- function(group, value) {
+  as.integer(stats::ave(value, group, FUN = \(v) match(v, sort(unique(v)))))
+}
+
+# The first and the last position of every network, for the end caps: a
+# network with fewer windows ends earlier.
+#' @noRd
+.ls_end_rows <- function(b) {
+  last <- stats::ave(b$pos, b$group, FUN = max)
+  out <- b[b$pos == 1L | b$pos == last, , drop = FALSE]
+  out$end <- ifelse(out$pos == 1L, "first", "last")
+  out
+}
+
+# Labels of the positions of every network; `shared` when every network has
+# the same label at every position, so that one axis serves all panels.
+#' @noRd
+.ls_position_labels <- function(b) {
+  labels <- unique(b[order(b$group, b$pos), c("group", "pos", "label")])
+  per_pos <- tapply(labels$label, labels$pos, \(l) length(unique(l)))
+  list(labels = labels, shared = all(per_pos == 1L))
+}
+
+# Sectors of a set of blocks, or an empty frame when no block has a size.
+#' @noRd
+.ls_sectors <- function(r_in, r_out, theta, half_width, state, group) {
+  if (!length(r_in)) {
+    return(data.frame(x = numeric(0), y = numeric(0), id = integer(0),
+                      state = character(0), group = character(0)))
+  }
+  do.call(rbind, Map(\(r0, r1, th, id, st, g)
+    data.frame(.ls_sector(r0, r1, th - half_width, th + half_width),
+               id = id, state = st, group = g),
+    r_in, r_out, theta, seq_along(r_in), state, group))
 }
 
 # Arrows of a trend: one row per network, position and pair with a net
@@ -25,12 +63,14 @@ utils::globalVariables(c("x", "y", "label", "side", "half", "pos", "direction",
 .ls_flow_arrows <- function(x, arrows) {
   f <- x$flows
   if (is.null(f)) .ls_bad("This object predates the flows table; refit it.")
-  positions <- sort(unique(x$table$value))
+  wells <- x$table[x$table$feature == "well", ]
+  lookup <- unique(data.frame(key = paste(wells$group, wells$value),
+                              pos = .ls_positions(wells$group, wells$value)))
   f <- f[is.finite(f$net) & f$net != 0, ]
   from <- match(f$from, x$states)
   to <- match(f$to, x$states)
   up <- f$net > 0
-  out <- data.frame(group = f$group, pos = match(f$value, positions),
+  out <- data.frame(group = f$group, pos = lookup$pos[match(paste(f$group, f$value), lookup$key)],
                     source = ifelse(up, from, to), target = ifelse(up, to, from),
                     size = abs(f$net), supported = f$excludes_zero %in% TRUE)
   switch(arrows, supported = out[out$supported, ], all = out, none = out[0, ])
@@ -52,6 +92,23 @@ utils::globalVariables(c("x", "y", "label", "side", "half", "pos", "direction",
 
 # Outline of a straight arrow from (x, y0) to the tip at (x, y1), tapering
 # from half-width h0 at its start to a thin shaft, with an arrowhead.
+# The state and direction colours; with nothing drawn the scale gets fixed
+# limits, or ggplot warns that no value matches.
+#' @noRd
+.ls_fill_scale <- function(fill, empty) {
+  ggplot2::scale_fill_manual(values = fill, breaks = names(fill),
+                             limits = if (empty) names(fill) else NULL, name = NULL)
+}
+
+# Half-thickness of each block on a scale where the largest fills `share` of
+# the row; 0 for every block when no size is positive.
+#' @noRd
+.ls_half <- function(size, share) {
+  top <- suppressWarnings(max(size, na.rm = TRUE))
+  if (!is.finite(top) || top <= 0) return(ifelse(is.finite(size), 0, NA_real_))
+  share * size / top
+}
+
 #' @noRd
 .ls_tapered_arrow <- function(x, y0, y1, h0) {
   s <- sign(y1 - y0)
@@ -140,7 +197,7 @@ utils::globalVariables(c("x", "y", "label", "side", "half", "pos", "direction",
   row_gap <- 1.2
   b <- .ls_flow_blocks(x)
   b$y <- b$lane * row_gap
-  b$half <- 0.45 * row_gap * b$size / max(b$size, na.rm = TRUE)
+  b$half <- .ls_half(b$size, 0.45 * row_gap)
   half_at <- function(g, lane, p) {
     h <- b$half[match(paste(g, lane, p), paste(b$group, b$lane, b$pos))]
     ifelse(is.finite(h), h, 0)
@@ -161,13 +218,17 @@ utils::globalVariables(c("x", "y", "label", "side", "half", "pos", "direction",
                      x = rep(c(-0.1, n_pos + 1.1), length(x$groups)))
   y_low <- row_gap - 0.55 * row_gap
   y_high <- kk * row_gap + 0.55 * row_gap
-  ends <- b[b$pos %in% c(1L, n_pos), ]
-  ends$x <- ifelse(ends$pos == 1L, -0.1, n_pos + 1.1)
+  ends <- .ls_end_rows(b)
+  ends$x <- ifelse(ends$end == "first", -0.1, n_pos + 1.1)
   ends$label <- ifelse(is.finite(ends$size), sprintf("%.2f", round(ends$size, 2) + 0), "")
   b$state <- factor(b$state, levels = x$states)
   ends$state <- factor(ends$state, levels = x$states)
   fill <- .ls_flow_fill(x, pal)
-  labels <- unique(b[order(b$pos), c("pos", "label")])
+  # one axis when the networks share their positions; otherwise each panel
+  # carries its own labels under its bottom row
+  pl <- .ls_position_labels(b)
+  axis_labels <- unique(pl$labels[, c("pos", "label")])
+  panel_labels <- if (pl$shared) pl$labels[0, ] else pl$labels
   ggplot2::ggplot() +
     ggplot2::geom_rect(data = b, ggplot2::aes(xmin = pos - 0.47, xmax = pos + 0.47,
                                               ymin = y - half, ymax = y + half, fill = state),
@@ -181,12 +242,15 @@ utils::globalVariables(c("x", "y", "label", "side", "half", "pos", "direction",
                        vjust = 0, size = 3.6, fontface = "bold", colour = "grey25") +
     ggplot2::geom_text(data = ends, ggplot2::aes(x, y, label = label, colour = state),
                        size = 3.4, fontface = "bold", show.legend = FALSE) +
+    ggplot2::geom_text(data = panel_labels, ggplot2::aes(pos, label = label), y = y_low,
+                       vjust = 1, size = 3, colour = "grey30") +
     .ls_facets(x, ncol = 1L) +
     ggplot2::scale_y_continuous(breaks = seq_len(kk) * row_gap, labels = x$states,
                                 expand = ggplot2::expansion(add = c(0.1, 0.45))) +
-    ggplot2::scale_x_continuous(breaks = labels$pos, labels = labels$label,
+    ggplot2::scale_x_continuous(breaks = if (pl$shared) axis_labels$pos else NULL,
+                                labels = if (pl$shared) axis_labels$label else NULL,
                                 expand = ggplot2::expansion(add = 0.2)) +
-    ggplot2::scale_fill_manual(values = fill, breaks = names(fill), name = NULL) +
+    .ls_fill_scale(fill, empty = !nrow(shapes) && !any(is.finite(b$size) & b$size > 0)) +
     ggplot2::scale_colour_manual(values = pal, guide = "none") +
     ggplot2::coord_fixed(ratio = 1) +
     ggplot2::labs(x = if (identical(x$along, "phase")) sprintf(
@@ -220,13 +284,11 @@ utils::globalVariables(c("x", "y", "label", "side", "half", "pos", "direction",
   n_pos <- max(b$pos)
   ang <- .ls_circle_angles(n_pos, gap = 2)
   b$r <- inner + (b$lane - 1) * ring_gap
-  b$half <- 0.45 * ring_gap * b$size / max(b$size, na.rm = TRUE)
+  b$half <- .ls_half(b$size, 0.45 * ring_gap)
   b$theta <- ang$angle[b$pos]
   shown <- b[is.finite(b$half) & b$half > 0, ]
-  sectors <- do.call(rbind, Map(\(r, h, th, id, state, group)
-    data.frame(.ls_sector(r - h, r + h, th - 0.47 * ang$slot, th + 0.47 * ang$slot),
-               id = id, state = state, group = group),
-    shown$r, shown$half, shown$theta, seq_len(nrow(shown)), shown$state, shown$group))
+  sectors <- .ls_sectors(shown$r - shown$half, shown$r + shown$half, shown$theta,
+                         0.47 * ang$slot, shown$state, shown$group)
   half_at <- function(g, lane, p) {
     h <- b$half[match(paste(g, lane, p), paste(b$group, b$lane, b$pos))]
     ifelse(is.finite(h), h, 0)
@@ -242,12 +304,13 @@ utils::globalVariables(c("x", "y", "label", "side", "half", "pos", "direction",
   }
   shapes <- .ls_arrow_polygons(a, .ls_radial_arrow)
   outer_r <- inner + (kk - 1) * ring_gap + 0.45 * ring_gap + 0.45
-  labels <- unique(b[order(b$pos), c("pos", "label")])
-  position_labels <- data.frame(.ls_polar(outer_r, ang$angle[labels$pos]), label = labels$label)
+  labels <- .ls_position_labels(b)$labels
+  position_labels <- data.frame(.ls_polar(outer_r, ang$angle[labels$pos]), label = labels$label,
+                                group = labels$group)
   # the state names and their first and last values sit in the gap at the top:
   # the first position is right of the gap, the last left of it
-  ends <- b[b$pos %in% c(1L, n_pos), ]
-  ends$side <- ifelse(ends$pos == 1L, 1, -1)
+  ends <- .ls_end_rows(b)
+  ends$side <- ifelse(ends$end == "first", 1, -1)
   ends <- cbind(ends, .ls_polar(ends$r, 0, ends$side * 0.08))
   ends$label <- ifelse(is.finite(ends$size), sprintf("%.2f", round(ends$size, 2) + 0), "")
   names_d <- data.frame(x = 0, y = inner + (seq_len(kk) - 1) * ring_gap + 0.45 * ring_gap + 0.08,
@@ -271,7 +334,7 @@ utils::globalVariables(c("x", "y", "label", "side", "half", "pos", "direction",
     ggplot2::geom_text(data = end_words, ggplot2::aes(x, y, label = label, hjust = hjust),
                        size = 3, colour = "grey40") +
     .ls_facets(x) +
-    ggplot2::scale_fill_manual(values = fill, breaks = names(fill), name = NULL) +
+    .ls_fill_scale(fill, empty = !nrow(shapes) && !any(is.finite(b$size) & b$size > 0)) +
     ggplot2::scale_colour_manual(values = pal, guide = "none") +
     ggplot2::coord_fixed() +
     ggplot2::labs(caption = .ls_flow_caption(x, arrows, paste(
@@ -292,7 +355,8 @@ utils::globalVariables(c("x", "y", "label", "side", "half", "pos", "direction",
   span <- 2.8
   b <- .ls_flow_blocks(x)
   n_pos <- max(b$pos)
-  ang <- .ls_circle_angles(n_pos, gap = 0.6, reserved = 1)
+  # the gap at the top holds the state names
+  ang <- .ls_circle_angles(n_pos, gap = 2, reserved = 1)
   b <- b[order(b$group, b$pos, b$lane), ]
   height <- ifelse(is.finite(b$size), b$size, 0)
   total <- stats::ave(height, b$group, b$pos, FUN = sum)
@@ -302,10 +366,8 @@ utils::globalVariables(c("x", "y", "label", "side", "half", "pos", "direction",
   b$r_mid <- (b$r_in + b$r_out) / 2
   b$theta <- ang$angle[b$pos]
   shown <- b[b$share > 0, ]
-  sectors <- do.call(rbind, Map(\(r0, r1, th, id, state, group)
-    data.frame(.ls_sector(r0, r1, th - 0.5 * ang$slot, th + 0.5 * ang$slot),
-               id = id, state = state, group = group),
-    shown$r_in, shown$r_out, shown$theta, seq_len(nrow(shown)), shown$state, shown$group))
+  sectors <- .ls_sectors(shown$r_in, shown$r_out, shown$theta, 0.5 * ang$slot,
+                         shown$state, shown$group)
   mid_at <- function(g, lane, p) b$r_mid[match(paste(g, lane, p), paste(b$group, b$lane, b$pos))]
   a <- .ls_flow_arrows(x, arrows)
   if (nrow(a)) {
@@ -328,8 +390,8 @@ utils::globalVariables(c("x", "y", "label", "side", "half", "pos", "direction",
     rep(cap_theta, length(x$groups))))
   cap_names <- data.frame(group = rep(x$groups, each = 2L), label = rep(end_names, length(x$groups)),
                           .ls_polar(inner + span + 0.3, rep(cap_theta, length(x$groups))))
-  ends <- b[b$pos %in% c(1L, n_pos), ]
-  ends$side <- ifelse(ends$pos == 1L, 1L, 2L)
+  ends <- .ls_end_rows(b)
+  ends$side <- ifelse(ends$end == "first", 1L, 2L)
   ends$label <- ifelse(is.finite(ends$size), sprintf("%.2f", round(ends$size, 2) + 0), "")
   ends$r <- ifelse(ends$share > 0, ends$r_mid, ends$r_in)
   # values of thin blocks would overlap in a cap: keep them apart, inside out
@@ -340,12 +402,17 @@ utils::globalVariables(c("x", "y", "label", "side", "half", "pos", "direction",
                   init = max(e$r[1L], inner + gap / 2))
     e
   }))
+  # the state names in the gap, level with their values in the start cap, so
+  # that each block is named and not told apart by colour alone
+  names_d <- ends[ends$side == 1L, c("group", "state", "r")]
+  names_d$x <- 0
   ends <- cbind(ends, .ls_polar(ends$r, cap_theta[ends$side]))
-  labels <- unique(b[order(b$pos), c("pos", "label")])
+  labels <- .ls_position_labels(b)$labels
   position_labels <- data.frame(.ls_polar(inner + span + 0.3, ang$angle[labels$pos]),
-                                label = labels$label)
+                                label = labels$label, group = labels$group)
   sectors$state <- factor(sectors$state, levels = x$states)
   ends$state <- factor(ends$state, levels = x$states)
+  names_d$state <- factor(names_d$state, levels = x$states)
   fill <- .ls_flow_fill(x, pal)
   ggplot2::ggplot() +
     ggplot2::geom_polygon(data = caps, ggplot2::aes(x, y, group = id), fill = "grey92",
@@ -360,8 +427,10 @@ utils::globalVariables(c("x", "y", "label", "side", "half", "pos", "direction",
                        fontface = "bold", colour = "grey25") +
     ggplot2::geom_text(data = ends, ggplot2::aes(x, y, label = label, colour = state), size = 2.8,
                        fontface = "bold", show.legend = FALSE) +
+    ggplot2::geom_text(data = names_d, ggplot2::aes(x, r, label = state, colour = state), size = 2.7,
+                       show.legend = FALSE) +
     .ls_facets(x) +
-    ggplot2::scale_fill_manual(values = fill, breaks = names(fill), name = NULL) +
+    .ls_fill_scale(fill, empty = !nrow(shapes) && !any(is.finite(b$size) & b$size > 0)) +
     ggplot2::scale_colour_manual(values = pal, guide = "none") +
     ggplot2::coord_fixed() +
     ggplot2::labs(caption = .ls_flow_caption(x, arrows, paste0(
@@ -386,13 +455,23 @@ utils::globalVariables(c("x", "y", "label", "side", "half", "pos", "direction",
   if (is.null(circ)) .ls_bad("This object predates the circulation table; refit it.")
   kk <- length(x$states)
   grids <- lapply(x$groups, \(g) .ls_trend_grid(x, g))
-  zlim <- range(unlist(lapply(grids, \(s) s$z)), finite = TRUE)
+  heights <- unlist(lapply(grids, \(s) s$z))
+  zlim <- if (any(is.finite(heights))) range(heights, finite = TRUE) else c(0, 1)
   if (diff(zlim) == 0) zlim <- zlim + c(-0.5, 0.5)   # a flat surface
   old_par <- graphics::par(mfrow = c(1L, length(grids)), mar = c(2, 3, 3, 3))
   on.exit(graphics::par(old_par), add = TRUE)
   ylab <- if (identical(x$along, "phase")) "Time step (window centre)" else x$along
   shapes_pch <- rep_len(c(21, 22, 24, 23, 25), kk)
   invisible(Map(\(s, g) {
+    # a surface needs two positions with a height, as in plot(type = "surface")
+    if (length(s$y) < 2L || !any(is.finite(s$z))) {
+      graphics::plot.new()
+      graphics::title(main = if (length(x$groups) > 1L) g else "")
+      graphics::text(0.5, 0.5, cex = 0.9, labels = sprintf(
+        "Not estimable:\nfewer than two %s with a value for every state.",
+        if (identical(x$along, "phase")) "windows" else "slices"))
+      return(NULL)
+    }
     pm <- graphics::persp(s$x, s$y, s$z, zlim = zlim, theta = theta, phi = phi,
                           col = grDevices::adjustcolor("grey90", 0.9), border = "grey70",
                           lwd = 0.3, shade = 0.2, ticktype = "detailed", nticks = 4,

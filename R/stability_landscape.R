@@ -1277,14 +1277,17 @@ plot.net_landscape_surface <- function(x, max_stay = 50, theta = 10, phi = 30,
 #'       `to`, `net` (the share of the position's transitions that is net
 #'       movement from `from` to `to`, \eqn{(n_{ij} - n_{ji}) / N}; negative
 #'       when the movement runs the other way), `ci_lower`, `ci_upper` and
-#'       `excludes_zero` (`NA` when there is no interval, as with `iter = 0`).
+#'       `excludes_zero` (`NA` when there is no interval, as with `iter = 0`)
+#'       and `resamples` (the resamples the interval rests on).
 #'       `summary(x, table = "flows")` returns it.}
 #'     \item{circulation}{The same columns for the net probability flux of
 #'       the stationary chain, \eqn{\pi_i P_{ij} - \pi_j P_{ji}} (Wang et
 #'       al. 2008), between neighbouring states in `states` order and the
 #'       last and the first: equal on every pair with three states, `NA` when
 #'       the chain has no unique stationary distribution or a state is
-#'       never left. `summary(x, table = "circulation")` returns it.}
+#'       never left; `resamples` counts the resamples with a value, so an
+#'       interval resting on few of them shows. `summary(x, table =
+#'       "circulation")` returns it.}
 #'   }
 #'
 #' @section Errors:
@@ -1484,8 +1487,12 @@ landscape_trend <- function(x, along = "phase",
   est <- vapply(pooled, \(n) fn(n)$value, numeric(n_pair))
   boot <- lapply(boot_pooled, \(pl) vapply(pl, \(n) fn(n)$value, numeric(n_pair)))
   n_pos <- length(sl$value)
-  ci <- vapply(seq_len(n_pair * n_pos), \(cell) .ls_interval(
-    vapply(boot, \(bm) bm[cell], numeric(1)), ci_level), numeric(2))
+  # the interval and the number of resamples it rests on (a resample whose
+  # chain has no stationary distribution gives no circulation)
+  ci <- vapply(seq_len(n_pair * n_pos), \(cell) {
+    draws <- vapply(boot, \(bm) bm[cell], numeric(1))
+    c(.ls_interval(draws, ci_level), sum(!is.na(draws)))
+  }, numeric(3))
   value <- as.vector(est)
   data.frame(group = g, along = along,
              value = rep(sl$value, each = n_pair),
@@ -1493,7 +1500,8 @@ landscape_trend <- function(x, along = "phase",
              from = rep(states[first$from], times = n_pos),
              to = rep(states[first$to], times = n_pos),
              net = value, ci_lower = ci[1, ], ci_upper = ci[2, ],
-             excludes_zero = (ci[1, ] > 0 | ci[2, ] < 0) & is.finite(value))
+             excludes_zero = (ci[1, ] > 0 | ci[2, ] < 0) & is.finite(value),
+             resamples = as.integer(ci[3, ]))
 }
 
 #' @noRd

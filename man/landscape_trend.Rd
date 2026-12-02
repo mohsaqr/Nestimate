@@ -183,14 +183,16 @@ before \code{to} in \code{states}: \code{group}, \code{along}, \code{value}, \co
 \code{to}, \code{net} (the share of the position's transitions that is net
 movement from \code{from} to \code{to}, \eqn{(n_{ij} - n_{ji}) / N}; negative
 when the movement runs the other way), \code{ci_lower}, \code{ci_upper} and
-\code{excludes_zero} (\code{NA} when there is no interval, as with \code{iter = 0}).
+\code{excludes_zero} (\code{NA} when there is no interval, as with \code{iter = 0})
+and \code{resamples} (the resamples the interval rests on).
 \code{summary(x, table = "flows")} returns it.}
 \item{circulation}{The same columns for the net probability flux of
 the stationary chain, \eqn{\pi_i P_{ij} - \pi_j P_{ji}} (Wang et
 al. 2008), between neighbouring states in \code{states} order and the
 last and the first: equal on every pair with three states, \code{NA} when
 the chain has no unique stationary distribution or a state is
-never left. \code{summary(x, table = "circulation")} returns it.}
+never left; \code{resamples} counts the resamples with a value, so an
+interval resting on few of them shows. \code{summary(x, table = "circulation")} returns it.}
 }
 }
 \description{

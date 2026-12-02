@@ -6,6 +6,7 @@
 \alias{summary.net_transition_effects}
 \alias{print.summary.net_transition_effects}
 \alias{plot.net_transition_effects}
+\alias{as.data.frame.net_transition_effects}
 \title{Effect of a covariate on every transition}
 \usage{
 transition_effects(
@@ -17,7 +18,8 @@ transition_effects(
   min_probability = 0.05,
   adjust = c("interval", "storey", "none"),
   sort = TRUE,
-  cores = 1L
+  cores = 1L,
+  min_resamples = ceiling(iter/2)
 )
 
 \method{print}{net_transition_effects}(x, digits = 2L, ...)
@@ -28,14 +30,25 @@ transition_effects(
 
 \method{plot}{net_transition_effects}(
   x,
-  type = c("network", "bars"),
+  type = c("network", "bars", "dumbbell", "terms"),
   width = c("change", "probability"),
   minimum = 0.05,
   show_top = Inf,
-  label_top = 8,
+  label_top = Inf,
   top_n = 20,
   title = NULL,
   term = NULL,
+  label_with = c("difference", "probabilities"),
+  key = TRUE,
+  ...
+)
+
+\method{as.data.frame}{net_transition_effects}(
+  x,
+  row.names = NULL,
+  optional = FALSE,
+  term = NULL,
+  what = c("effects", "support"),
   ...
 )
 }
@@ -45,9 +58,9 @@ methods: a table from \code{transition_effects()}, or its \code{summary()} for
 \code{print()}.}
 
 \item{term}{Character. The covariate whose effect is reported; the other
-covariates keep their observed values. For the \code{plot()} and \code{summary()}
-methods: \code{NULL} (default) for every covariate of the table, or the
-covariate(s) whose contrasts are drawn or summarised, so that a table
+covariates keep their observed values. For the \code{plot()}, \code{summary()} and
+\code{as.data.frame()} methods: \code{NULL} (default) for every covariate of the
+table, or the covariate(s) whose contrasts are drawn or listed, so that a table
 computed for several covariates gives one covariate's change network or
 bars per call. A name absent from the table raises \code{nestimate_bad_input}.}
 
@@ -86,6 +99,13 @@ result for the same \code{cores}; the session's generator is restored
 afterwards. Parallel draws use forked processes, which Windows does not
 have.}
 
+\item{min_resamples}{Number between 1 and \code{iter}. An interval is reported
+only when at least this many bootstrap draws gave a usable value for the
+transition; a draw is not usable for an origin state that was absent from
+the resample or whose refit did not converge. Otherwise the interval is
+missing, the direction is \code{"unavailable"}, and a warning of class
+\code{nestimate_few_resamples} says how many. Default: half of \code{iter}.}
+
 \item{digits}{For the \code{print()} method: decimals shown. Default \code{2}.}
 
 \item{...}{For the \code{plot()} method with \code{type = "network"}: passed to
@@ -98,8 +118,14 @@ have.}
 p-values are counted. Default \code{0.05}.}
 
 \item{type}{For the \code{plot()} method: \code{"network"} (default) draws the change
-network with \code{cograph::splot()}, \code{"bars"} the differences with their
-intervals as a ggplot.}
+network with \code{cograph::splot()}; the others return a ggplot. \code{"bars"}
+draws the differences with their intervals. \code{"dumbbell"} draws one row
+per transition whose interval excludes zero, from its probability at the
+reference value (open circle) to its probability at the comparison value
+(filled circle), with the difference beside it; several contrasts are
+stacked on one probability scale. \code{"terms"} draws the same transitions
+under every covariate of the table, each difference with its interval,
+and needs at least two contrasts.}
 
 \item{width}{For \code{type = "network"}: \code{"change"} (default) draws only the
 transitions whose interval excludes zero, with width by the size of the
@@ -110,13 +136,33 @@ ones whose interval includes zero grey and dotted.}
 at both values are not drawn. Default \code{0.05}.}
 
 \item{show_top, label_top}{For \code{type = "network"}: the number of largest
-changes drawn (default all) and labelled (default 8).}
+changes drawn and labelled (default all).}
 
-\item{top_n}{For \code{type = "bars"}: the number of largest differences drawn.
-Default \code{20}.}
+\item{top_n}{For \code{type = "bars"}, \code{"dumbbell"} and \code{"terms"}: the number
+of largest differences drawn. Default \code{20}.}
 
 \item{title}{For \code{type = "network"}: the title; by default the covariate and
 its two values.}
+
+\item{label_with}{For \code{type = "network"}: what the edge labels show.
+\code{"difference"} (default) the signed difference in probability, comparison
+minus reference, such as \code{-0.13}; \code{"probabilities"} the two predicted
+probabilities, reference first, such as \code{0.24 -> 0.12}.}
+
+\item{key}{Logical. For \code{type = "network"}: \code{TRUE} (default) draws a key
+under the network that says what the colours, the line types and the
+labels mean.}
+
+\item{row.names, optional}{For the \code{as.data.frame()} method: ignored; the
+rows are numbered.}
+
+\item{what}{For \code{as.data.frame()}: \code{"effects"} (default) the table of
+contrasts, or \code{"support"}, one row per origin state with what its
+intervals rest on: \code{transitions}, \code{actors} (the resampled units with a
+departure from the state), \code{estimator}, \code{converged}, \code{nonconverged_refits}
+(bootstrap refits of the state that did not converge and were left out),
+\code{tested} (transitions tested per contrast) and \code{min_resamples} (the fewest
+usable draws among them).}
 }
 \value{
 An object of class \code{net_transition_effects}, a data frame with one
@@ -139,9 +185,15 @@ difference excludes zero (of the covariates in \code{term}, when given), with
 the same columns, as a data frame of class
 \code{summary.net_transition_effects}; its print gives the number of
 transitions tested, how many intervals exclude zero, rise and fall, and,
-with adjusted p-values, how many are below \code{alpha}. \code{plot()} returns invisibly the drawn edges (network: \code{from},
+with adjusted p-values, how many are below \code{alpha}. \code{as.data.frame()}
+returns every tested transition (of the covariates in \code{term}, when
+given) as a plain data frame with the same columns and \code{direction} after
+\code{excludes_zero}: \code{"rises"} or \code{"falls"} when the interval lies above or
+below zero, \code{"unclear"} when it includes zero, \code{"unavailable"} without an
+interval. \code{plot()} returns invisibly the drawn edges (network: \code{from},
 \code{to}, \code{prob_reference}, \code{prob_comparison}, \code{difference}, \code{direction}) or
-a ggplot (bars).
+a ggplot (bars, dumbbell, terms). Several change networks, up to four,
+are drawn in one row.
 }
 \description{
 The difference and the ratio between the networks a \code{\link[=transition_regression]{transition_regression()}}
@@ -154,8 +206,11 @@ units with replacement, refits the model and recomputes the difference.
 }
 \details{
 In the change network, blue solid edges rise from the reference to
-the comparison value and red dashed edges fall; each label gives the two
-probabilities with an arrow that follows the edge. The transitions of one
+the comparison value and red dashed edges fall, as the key under the
+network says. Each label gives the signed difference in probability, or
+with \code{label_with = "probabilities"} the two probabilities, reference
+first; it sits beside its edge, away from nodes and other labels where
+the edge leaves room. The transitions of one
 row are dependent, since their probabilities sum to one, so \code{p_adjusted}
 is a network-wide benchmark rather than an exact error rate.
 }

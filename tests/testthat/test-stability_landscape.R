@@ -288,6 +288,62 @@ test_that("landscape_trend flow plots draw every view and refuse circulation of 
   expect_identical(plot(occ, type = "circulation", arrows = "all"), occ)
 })
 
+test_that("landscape_trend flow tables count the resamples behind each interval", {
+  net <- build_network(trajectories, method = "relative")
+  tr <- landscape_trend(net, iter = 10, seed = 1)
+  fl <- summary(tr, table = "flows")
+  expect_identical(fl$resamples, rep(10L, nrow(fl)))
+  ci <- summary(tr, table = "circulation")
+  expect_true(all(ci$resamples <= 10L & ci$resamples >= 0L))
+  expect_identical(summary(landscape_trend(net, iter = 0), table = "flows")$resamples,
+                   rep(0L, nrow(fl)))
+})
+
+test_that("landscape_trend flow views: positions and end caps follow each network", {
+  set.seed(4)
+  df <- data.frame(trajectories, grade = round(stats::rnorm(138, 70, 10), 1),
+                   cl = rep(c("X", "Y"), 69))
+  g2 <- suppressMessages(build_network(df, method = "relative", group = "cl"))
+  along_grade <- landscape_trend(g2, along = "grade", n_grid = 5, iter = 0)
+  b <- .ls_flow_blocks(along_grade)
+  # each network has a grid of its own, numbered 1 to n_grid
+  expect_identical(lapply(split(b$pos, b$group), \(p) sort(unique(p))),
+                   list(X = 1:5, Y = 1:5))
+  expect_false(.ls_position_labels(b)$shared)
+  arrows <- .ls_flow_arrows(along_grade, "all")
+  expect_true(all(arrows$pos %in% 1:5))
+  # a network with fewer windows ends earlier, and its end cap holds its own last window
+  net <- build_network(trajectories, method = "relative")
+  grp <- structure(list(A = build_network(trajectories[, 1:10], method = "relative"),
+                        B = net), class = c("netobject_group", "list"))
+  ends <- .ls_end_rows(.ls_flow_blocks(landscape_trend(grp, window = 0.5, iter = 0)))
+  last <- ends[ends$end == "last", ]
+  expect_identical(vapply(split(last$pos, last$group), max, integer(1)), c(A = 6L, B = 11L))
+  expect_identical(as.vector(table(ends$group)), c(6L, 6L))
+})
+
+test_that("landscape_trend flow views draw one window and blocks of size 0", {
+  skip_on_cran()
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  one <- landscape_trend(trajectories, depth = "occupancy", window = 15, iter = 0)
+  expect_identical(plot(one, type = "circulation"), one)
+  # no state is ever repeated: every cup depth is 0, so no block has a size
+  cycle <- as.data.frame(t(vapply(1:60, \(i) rep(c("A", "B", "C"), 3)[(i %% 3) + 1:6],
+                                  character(6))))
+  names(cycle) <- paste0("T", 1:6)
+  flat <- landscape_trend(cycle, iter = 5, seed = 1)
+  invisible(lapply(c("timeline", "rings", "wheel"), \(type)
+    expect_silent(ggplot2::ggplot_build(plot(flat, type = type)))))
+  set.seed(4)
+  df <- data.frame(trajectories, grade = round(stats::rnorm(138, 70, 10), 1),
+                   cl = rep(c("X", "Y"), 69))
+  g2 <- suppressMessages(build_network(df, method = "relative", group = "cl"))
+  along_grade <- landscape_trend(g2, along = "grade", n_grid = 5, iter = 0)
+  invisible(lapply(c("timeline", "rings", "wheel"), \(type)
+    expect_silent(ggplot2::ggplot_build(plot(along_grade, type = type, arrows = "all")))))
+})
+
 test_that("landscape_trend validates along and window, and scopes the seed", {
   net <- build_network(trajectories, method = "relative")
   expect_error(landscape_trend(net, along = "grade", iter = 0),
