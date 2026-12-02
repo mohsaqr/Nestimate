@@ -45,7 +45,9 @@ jobs:
           # (csum/summarize_clusters/summarize_network) absent from the CRAN
           # cograph, so install cograph from GitHub here (kept out of
           # DESCRIPTION to leave the package CRAN-clean — no Remotes field).
-          extra-packages: any::pkgdown, any::quarto, sonsoleslp/cograph, local::.
+          # dev cograph suggests centiserve, which left CRAN in December 2026;
+          # `=?ignore` lets the dependency solver proceed without it.
+          extra-packages: any::pkgdown, any::quarto, sonsoleslp/cograph, centiserve=?ignore, local::.
           needs: website
 
       - name: Render articles verbosely (surface quarto errors)

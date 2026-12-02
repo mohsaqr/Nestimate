@@ -1,3 +1,7 @@
+# Nestimate 1.3.6
+
+- The package site builds again: a suggested package of the development version of cograph left CRAN and stopped the build after 1.3.2.
+
 # Nestimate 1.3.5
 
 - `plot(type = "dumbbell")` of a `transition_effects()` table: the title gives the values compared beside their labels (`50.6 (p25)`), each row's number carries the interval of the difference, the probability axis starts at zero, and the labels have room at the right edge.
