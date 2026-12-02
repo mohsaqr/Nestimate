@@ -1,5 +1,143 @@
 # Changelog
 
+## Nestimate 1.3.6
+
+- The package site builds again: a suggested package of the development
+  version of cograph left CRAN and stopped the build after 1.3.2.
+
+## Nestimate 1.3.5
+
+- `plot(type = "dumbbell")` of a
+  [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
+  table: the title gives the values compared beside their labels
+  (`50.6 (p25)`), each row’s number carries the interval of the
+  difference, the probability axis starts at zero, and the labels have
+  room at the right edge.
+
+## Nestimate 1.3.4
+
+- [`transition_regression()`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
+  gains `mixed = TRUE`: the regression with random intercepts per
+  `actor` and per `unit` within an actor (for example per student and
+  per chat) for every next state. It is fitted with glmmTMB, a suggested
+  package, and the call says how to install it when it is missing.
+  [`summary()`](https://rdrr.io/r/base/summary.html) gives the standard
+  deviations of the random intercepts per origin state, and
+  [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
+  reads the fit into the same table as for the default fit, with
+  intervals from draws of the fixed effects, so the same plots apply.
+  Covariates must be constant within a sequence. The model is a Poisson
+  surrogate of the multinomial mixed logit: in simulation its contrasts
+  were close to the truth, while the standard deviations of the random
+  intercepts need many departures per unit and came out too small, so
+  they are lower bounds.
+- `transition_effects(adjust = )` takes `TRUE` or `FALSE` (default):
+  `TRUE` reports the bootstrap p-value and Storey’s adjusted value. The
+  types `"storey"` and `"none"` are still accepted, as is `"interval"`
+  for `FALSE`.
+
+## Nestimate 1.3.3
+
+- [`landscape_trend()`](https://pak.dynasite.org/Nestimate/reference/landscape_trend.md)
+  flow views: a trend with one window draws a “not estimable” panel in
+  `plot(type = "circulation")` instead of a persp error; blocks that all
+  have size 0 draw empty rings and wheels; networks traced along a
+  covariate number their positions within each network, and each
+  network’s end caps hold its own last window; the wheel names the
+  states beside the start cap.
+- The flows and circulation tables gain `resamples`, the resamples each
+  interval rests on.
+- The change network of
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) of a
+  [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
+  table labels each edge with the signed difference in probability
+  (`-0.13`), so a fall cannot be read as a rise;
+  `label_with = "probabilities"` gives the two probabilities, which now
+  always read reference first (the arrow used to turn with the edge,
+  `0.12 <- 0.24`). A key under the network says what the colours, the
+  line types and the labels mean (`key = FALSE` omits it). Every drawn
+  change is labelled by default (`label_top = Inf`, was 8), and a label
+  moves along its edge when a node or another label is in the way.
+- [`plot()`](https://rdrr.io/r/graphics/plot.default.html) of a
+  [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
+  table gains two views. `type = "dumbbell"` draws one row per
+  transition whose interval excludes zero, from its probability at the
+  reference value to its probability at the comparison value, so level,
+  direction and size are read together. `type = "terms"` draws the same
+  transitions under every covariate of the table, each difference with
+  its interval.
+- [`plot()`](https://rdrr.io/r/graphics/plot.default.html) of a
+  [`transition_curve()`](https://pak.dynasite.org/Nestimate/reference/transition_curve.md)
+  gains `type = "panels"` (one panel per transition, on its own scale,
+  coloured by whether its change rises, falls or is unclear) and
+  `type = "composition"` (for each origin state in `from`, where its
+  departures go along the covariate, as stacked areas that sum to one).
+- `plot(curve, top_n = )` with more than six lines no longer drops point
+  shapes with a warning. `plot(fit, term = , value = )` and
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) of several
+  change networks lay up to four networks in one row instead of a square
+  grid. The bars of one contrast are titled with the covariate.
+- `plot(type = "bars")` of a
+  [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
+  table marks each interval that excludes zero with a star, and its
+  legend names the values compared (`higher at p75`, `higher at p25`)
+  instead of “the comparison” and “the reference”. `type = "dumbbell"`
+  is redrawn to be read at page width: an open circle at the reference
+  value and a filled circle at the comparison value joined by a solid
+  bar (no arrow heads, no dashed lines), the signed difference printed
+  beside each row, several contrasts stacked one above the other on one
+  probability scale, and a caption naming the two values.
+- [`summary()`](https://rdrr.io/r/base/summary.html) of a
+  [`transition_regression()`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
+  fit restored with [`readRDS()`](https://rdrr.io/r/base/readRDS.html)
+  or from a knitr cache reported 0 parameters for every origin state
+  when the fitting package had not been loaded in the session; it now
+  reports the coefficient counts.
+- [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
+  and
+  [`transition_curve()`](https://pak.dynasite.org/Nestimate/reference/transition_curve.md)
+  leave an origin state out of a bootstrap draw when its refit did not
+  converge, instead of using its predictions.
+  [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
+  gains `min_resamples` (default half of `iter`): an interval resting on
+  fewer usable draws is reported as unavailable, with a warning of class
+  `nestimate_few_resamples`. `as.data.frame(x, what = "support")`
+  returns one row per origin state with its transitions, the resampled
+  units that contribute a departure, the estimator, the refits that did
+  not converge and the fewest usable draws among its tested transitions.
+- A
+  [`transition_regression()`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
+  fit gains [`logLik()`](https://rdrr.io/r/stats/logLik.html),
+  [`nobs()`](https://rdrr.io/r/stats/nobs.html) and
+  [`coef()`](https://rdrr.io/r/stats/coef.html), so
+  [`AIC()`](https://rdrr.io/r/stats/AIC.html) and
+  [`BIC()`](https://rdrr.io/r/stats/AIC.html) work. The log-likelihood
+  is read from the fitted probabilities and is unpenalised under every
+  estimator (the deviance of a penalised origin state includes its
+  penalty); [`logLik()`](https://rdrr.io/r/stats/logLik.html) warns with
+  class `nestimate_penalized_df` when penalised origin states make the
+  degrees of freedom, and so AIC and BIC, approximate.
+  [`coef()`](https://rdrr.io/r/stats/coef.html) returns one row per
+  coefficient (`from`, `to`, `baseline`, `term`, `estimate`).
+- New
+  [`transition_cv()`](https://pak.dynasite.org/Nestimate/reference/transition_cv.md)
+  compares transition regressions on actors left out of the fit: every
+  model is refitted without one fold of actors and scored by its log
+  loss on their transitions, and the difference from the first model is
+  given with an interval from resampling actors. It respects the
+  clustering that [`AIC()`](https://rdrr.io/r/stats/AIC.html) and
+  [`BIC()`](https://rdrr.io/r/stats/AIC.html) ignore.
+- New [`simulate()`](https://rdrr.io/r/stats/simulate.html) method for a
+  [`transition_regression()`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
+  fit: sequences that keep the first state, length and covariates of the
+  observed ones, with every following state drawn from the fitted
+  probabilities at that step. Returns one row per simulated transition.
+- [`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html) of a
+  [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
+  table returns every tested transition as a plain data frame, with
+  `direction` (`"rises"`, `"falls"`, `"unclear"`, `"unavailable"`) and
+  `term =` to keep one covariate.
+
 ## Nestimate 1.3.2
 
 - [`landscape_trend()`](https://pak.dynasite.org/Nestimate/reference/landscape_trend.md)

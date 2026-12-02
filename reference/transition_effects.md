@@ -20,9 +20,10 @@ transition_effects(
   iter = 200,
   level = 0.95,
   min_probability = 0.05,
-  adjust = c("interval", "storey", "none"),
+  adjust = FALSE,
   sort = TRUE,
-  cores = 1L
+  cores = 1L,
+  min_resamples = ceiling(iter/2)
 )
 
 # S3 method for class 'net_transition_effects'
@@ -37,14 +38,26 @@ print(x, digits = 2L, ...)
 # S3 method for class 'net_transition_effects'
 plot(
   x,
-  type = c("network", "bars"),
+  type = c("network", "bars", "dumbbell", "terms"),
   width = c("change", "probability"),
   minimum = 0.05,
   show_top = Inf,
-  label_top = 8,
+  label_top = Inf,
   top_n = 20,
   title = NULL,
   term = NULL,
+  label_with = c("difference", "probabilities"),
+  key = TRUE,
+  ...
+)
+
+# S3 method for class 'net_transition_effects'
+as.data.frame(
+  x,
+  row.names = NULL,
+  optional = FALSE,
+  term = NULL,
+  what = c("effects", "support"),
   ...
 )
 ```
@@ -64,12 +77,14 @@ plot(
 
   Character. The covariate whose effect is reported; the other
   covariates keep their observed values. For the
-  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) and
-  [`summary()`](https://rdrr.io/r/base/summary.html) methods: `NULL`
-  (default) for every covariate of the table, or the covariate(s) whose
-  contrasts are drawn or summarised, so that a table computed for
-  several covariates gives one covariate's change network or bars per
-  call. A name absent from the table raises `nestimate_bad_input`.
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html),
+  [`summary()`](https://rdrr.io/r/base/summary.html) and
+  [`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html)
+  methods: `NULL` (default) for every covariate of the table, or the
+  covariate(s) whose contrasts are drawn or listed, so that a table
+  computed for several covariates gives one covariate's change network
+  or bars per call. A name absent from the table raises
+  `nestimate_bad_input`.
 
 - values:
 
@@ -100,12 +115,14 @@ plot(
 
 - adjust:
 
-  What the table reports beside the interval: `"interval"` (default) the
-  interval only; `"none"` adds `p`, the two-sided bootstrap p-value;
-  `"storey"` adds `p` and `p_adjusted`, Storey's adaptive false
-  discovery rate over the tested transitions, whose values are never
-  larger than Benjamini-Hochberg's. When the upper tail is empty, the
-  adjustment uses Benjamini-Hochberg.
+  Whether, and how, the table adjusts for the number of transitions
+  tested. `FALSE` (default): the interval only. `TRUE`: adds `p`, the
+  two-sided bootstrap p-value, and `p_adjusted`, Storey's adaptive false
+  discovery rate over the tested transitions of a contrast, whose values
+  are never larger than Benjamini-Hochberg's (when the upper tail is
+  empty, the adjustment uses Benjamini-Hochberg). A type may be named
+  instead: `"storey"` is the same as `TRUE`, and `"none"` adds the
+  unadjusted `p` only.
 
 - sort:
 
@@ -121,6 +138,16 @@ plot(
   reproduces the result for the same `cores`; the session's generator is
   restored afterwards. Parallel draws use forked processes, which
   Windows does not have.
+
+- min_resamples:
+
+  Number between 1 and `iter`. An interval is reported only when at
+  least this many bootstrap draws gave a usable value for the
+  transition; a draw is not usable for an origin state that was absent
+  from the resample or whose refit did not converge. Otherwise the
+  interval is missing, the direction is `"unavailable"`, and a warning
+  of class `nestimate_few_resamples` says how many. Default: half of
+  `iter`.
 
 - digits:
 
@@ -148,8 +175,15 @@ plot(
 
   For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
   method: `"network"` (default) draws the change network with
-  [`cograph::splot()`](https://sonsoles.me/cograph/reference/splot.html),
-  `"bars"` the differences with their intervals as a ggplot.
+  [`cograph::splot()`](https://sonsoles.me/cograph/reference/splot.html);
+  the others return a ggplot. `"bars"` draws the differences with their
+  intervals. `"dumbbell"` draws one row per transition whose interval
+  excludes zero, from its probability at the reference value (open
+  circle) to its probability at the comparison value (filled circle),
+  with the difference beside it; several contrasts are stacked on one
+  probability scale. `"terms"` draws the same transitions under every
+  covariate of the table, each difference with its interval, and needs
+  at least two contrasts.
 
 - width:
 
@@ -165,18 +199,47 @@ plot(
 
 - show_top, label_top:
 
-  For `type = "network"`: the number of largest changes drawn (default
-  all) and labelled (default 8).
+  For `type = "network"`: the number of largest changes drawn and
+  labelled (default all).
 
 - top_n:
 
-  For `type = "bars"`: the number of largest differences drawn. Default
-  `20`.
+  For `type = "bars"`, `"dumbbell"` and `"terms"`: the number of largest
+  differences drawn. Default `20`.
 
 - title:
 
   For `type = "network"`: the title; by default the covariate and its
   two values.
+
+- label_with:
+
+  For `type = "network"`: what the edge labels show. `"difference"`
+  (default) the signed difference in probability, comparison minus
+  reference, such as `-0.13`; `"probabilities"` the two predicted
+  probabilities, reference first, such as `0.24 -> 0.12`.
+
+- key:
+
+  Logical. For `type = "network"`: `TRUE` (default) draws a key under
+  the network that says what the colours, the line types and the labels
+  mean.
+
+- row.names, optional:
+
+  For the [`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html)
+  method: ignored; the rows are numbered.
+
+- what:
+
+  For [`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html):
+  `"effects"` (default) the table of contrasts, or `"support"`, one row
+  per origin state with what its intervals rest on: `transitions`,
+  `actors` (the resampled units with a departure from the state),
+  `estimator`, `converged`, `nonconverged_refits` (bootstrap refits of
+  the state that did not converge and were left out), `tested`
+  (transitions tested per contrast) and `min_resamples` (the fewest
+  usable draws among them).
 
 ## Value
 
@@ -189,8 +252,8 @@ per tested transition: `from`, `to`, `term`, `reference`, `comparison`,
 transition is at the comparison value), `ratio_lower`, `ratio_upper`
 (its percentile interval from the same resamples; a resample whose
 reference probability is 0 has no ratio), `p` and `p_adjusted` (with
-`adjust` `"none"` or `"storey"`) and `resamples` (draws in which the
-contrast could be computed).
+`adjust` `TRUE`, `"none"` or `"storey"`) and `resamples` (draws in which
+the contrast could be computed).
 [`print()`](https://rdrr.io/r/base/print.html) names the covariate and
 its two values once, above the table, gives the number of transitions
 tested and how many intervals exclude zero (also for
@@ -203,18 +266,35 @@ whose interval of the difference excludes zero (of the covariates in
 `summary.net_transition_effects`; its print gives the number of
 transitions tested, how many intervals exclude zero, rise and fall, and,
 with adjusted p-values, how many are below `alpha`.
-[`plot()`](https://rdrr.io/r/graphics/plot.default.html) returns
-invisibly the drawn edges (network: `from`, `to`, `prob_reference`,
-`prob_comparison`, `difference`, `direction`) or a ggplot (bars).
+[`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html) returns
+every tested transition (of the covariates in `term`, when given) as a
+plain data frame with the same columns and `direction` after
+`excludes_zero`: `"rises"` or `"falls"` when the interval lies above or
+below zero, `"unclear"` when it includes zero, `"unavailable"` without
+an interval. [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
+returns invisibly the drawn edges (network: `from`, `to`,
+`prob_reference`, `prob_comparison`, `difference`, `direction`) or a
+ggplot (bars, dumbbell, terms). Several change networks, up to four, are
+drawn in one row.
 
 ## Details
 
 In the change network, blue solid edges rise from the reference to the
-comparison value and red dashed edges fall; each label gives the two
-probabilities with an arrow that follows the edge. The transitions of
-one row are dependent, since their probabilities sum to one, so
-`p_adjusted` is a network-wide benchmark rather than an exact error
-rate.
+comparison value and red dashed edges fall, as the key under the network
+says. Each label gives the signed difference in probability, or with
+`label_with = "probabilities"` the two probabilities, reference first;
+it sits beside its edge, away from nodes and other labels where the edge
+leaves room. The transitions of one row are dependent, since their
+probabilities sum to one, so `p_adjusted` is a network-wide benchmark
+rather than an exact error rate.
+
+## Mixed fits
+
+`x` may also be a fit of `transition_regression(mixed = TRUE)`. The
+table has the same columns; the probabilities hold the random effects at
+zero, and the intervals and the p-values come from `iter` draws of the
+fixed effects from their estimated sampling distribution, not from a
+bootstrap. `cores` and `min_resamples` are not used.
 
 ## References
 

@@ -19,7 +19,7 @@ units with replacement, refits the model and recomputes the difference."><meta p
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.6</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -74,9 +74,10 @@ units with replacement, refits the model and recomputes the difference.</p>
 <span>  iter <span class="op">=</span> <span class="fl">200</span>,</span>
 <span>  level <span class="op">=</span> <span class="fl">0.95</span>,</span>
 <span>  min_probability <span class="op">=</span> <span class="fl">0.05</span>,</span>
-<span>  adjust <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"interval"</span>, <span class="st">"storey"</span>, <span class="st">"none"</span><span class="op">)</span>,</span>
+<span>  adjust <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  sort <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  cores <span class="op">=</span> <span class="fl">1L</span></span>
+<span>  cores <span class="op">=</span> <span class="fl">1L</span>,</span>
+<span>  min_resamples <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">ceiling</a></span><span class="op">(</span><span class="va">iter</span><span class="op">/</span><span class="fl">2</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'net_transition_effects'</span></span>
@@ -91,14 +92,26 @@ units with replacement, refits the model and recomputes the difference.</p>
 <span><span class="co"># S3 method for class 'net_transition_effects'</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span></span>
 <span>  <span class="va">x</span>,</span>
-<span>  type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"network"</span>, <span class="st">"bars"</span><span class="op">)</span>,</span>
+<span>  type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"network"</span>, <span class="st">"bars"</span>, <span class="st">"dumbbell"</span>, <span class="st">"terms"</span><span class="op">)</span>,</span>
 <span>  width <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"change"</span>, <span class="st">"probability"</span><span class="op">)</span>,</span>
 <span>  minimum <span class="op">=</span> <span class="fl">0.05</span>,</span>
 <span>  show_top <span class="op">=</span> <span class="cn">Inf</span>,</span>
-<span>  label_top <span class="op">=</span> <span class="fl">8</span>,</span>
+<span>  label_top <span class="op">=</span> <span class="cn">Inf</span>,</span>
 <span>  top_n <span class="op">=</span> <span class="fl">20</span>,</span>
 <span>  title <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  term <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  label_with <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"difference"</span>, <span class="st">"probabilities"</span><span class="op">)</span>,</span>
+<span>  key <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  <span class="va">...</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S3 method for class 'net_transition_effects'</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span></span>
+<span>  <span class="va">x</span>,</span>
+<span>  row.names <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  optional <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  term <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  what <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"effects"</span>, <span class="st">"support"</span><span class="op">)</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -115,9 +128,9 @@ methods: a table from <code>transition_effects()</code>, or its <code><a href="h
 
 <dt id="arg-term">term<a class="anchor" aria-label="anchor" href="#arg-term"></a></dt>
 <dd><p>Character. The covariate whose effect is reported; the other
-covariates keep their observed values. For the <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> and <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code>
-methods: <code>NULL</code> (default) for every covariate of the table, or the
-covariate(s) whose contrasts are drawn or summarised, so that a table
+covariates keep their observed values. For the <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code>, <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> and
+<code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code> methods: <code>NULL</code> (default) for every covariate of the
+table, or the covariate(s) whose contrasts are drawn or listed, so that a table
 computed for several covariates gives one covariate's change network or
 bars per call. A name absent from the table raises <code>nestimate_bad_input</code>.</p></dd>
 
@@ -149,12 +162,14 @@ Gentleman &amp; Huber 2010). Default <code>0.05</code>.</p></dd>
 
 
 <dt id="arg-adjust">adjust<a class="anchor" aria-label="anchor" href="#arg-adjust"></a></dt>
-<dd><p>What the table reports beside the interval: <code>"interval"</code>
-(default) the interval only; <code>"none"</code> adds <code>p</code>, the two-sided bootstrap
-p-value; <code>"storey"</code> adds <code>p</code> and <code>p_adjusted</code>, Storey's adaptive false
-discovery rate over the tested transitions, whose values are never larger
-than Benjamini-Hochberg's. When the upper tail is empty, the adjustment
-uses Benjamini-Hochberg.</p></dd>
+<dd><p>Whether, and how, the table adjusts for the number of
+transitions tested. <code>FALSE</code> (default): the interval only. <code>TRUE</code>: adds
+<code>p</code>, the two-sided bootstrap p-value, and <code>p_adjusted</code>, Storey's adaptive
+false discovery rate over the tested transitions of a contrast, whose
+values are never larger than Benjamini-Hochberg's (when the upper tail is
+empty, the adjustment uses Benjamini-Hochberg). A type may be named
+instead: <code>"storey"</code> is the same as <code>TRUE</code>, and <code>"none"</code> adds the
+unadjusted <code>p</code> only.</p></dd>
 
 
 <dt id="arg-sort">sort<a class="anchor" aria-label="anchor" href="#arg-sort"></a></dt>
@@ -169,6 +184,15 @@ session's random state, so <code><a href="https://rdrr.io/r/base/Random.html" cl
 result for the same <code>cores</code>; the session's generator is restored
 afterwards. Parallel draws use forked processes, which Windows does not
 have.</p></dd>
+
+
+<dt id="arg-min-resamples">min_resamples<a class="anchor" aria-label="anchor" href="#arg-min-resamples"></a></dt>
+<dd><p>Number between 1 and <code>iter</code>. An interval is reported
+only when at least this many bootstrap draws gave a usable value for the
+transition; a draw is not usable for an origin state that was absent from
+the resample or whose refit did not converge. Otherwise the interval is
+missing, the direction is <code>"unavailable"</code>, and a warning of class
+<code>nestimate_few_resamples</code> says how many. Default: half of <code>iter</code>.</p></dd>
 
 
 <dt id="arg-digits">digits<a class="anchor" aria-label="anchor" href="#arg-digits"></a></dt>
@@ -192,8 +216,14 @@ p-values are counted. Default <code>0.05</code>.</p></dd>
 
 <dt id="arg-type">type<a class="anchor" aria-label="anchor" href="#arg-type"></a></dt>
 <dd><p>For the <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> method: <code>"network"</code> (default) draws the change
-network with <code><a href="https://sonsoles.me/cograph/reference/splot.html" class="external-link">cograph::splot()</a></code>, <code>"bars"</code> the differences with their
-intervals as a ggplot.</p></dd>
+network with <code><a href="https://sonsoles.me/cograph/reference/splot.html" class="external-link">cograph::splot()</a></code>; the others return a ggplot. <code>"bars"</code>
+draws the differences with their intervals. <code>"dumbbell"</code> draws one row
+per transition whose interval excludes zero, from its probability at the
+reference value (open circle) to its probability at the comparison value
+(filled circle), with the difference beside it; several contrasts are
+stacked on one probability scale. <code>"terms"</code> draws the same transitions
+under every covariate of the table, each difference with its interval,
+and needs at least two contrasts.</p></dd>
 
 
 <dt id="arg-width">width<a class="anchor" aria-label="anchor" href="#arg-width"></a></dt>
@@ -210,17 +240,45 @@ at both values are not drawn. Default <code>0.05</code>.</p></dd>
 
 <dt id="arg-show-top-label-top">show_top, label_top<a class="anchor" aria-label="anchor" href="#arg-show-top-label-top"></a></dt>
 <dd><p>For <code>type = "network"</code>: the number of largest
-changes drawn (default all) and labelled (default 8).</p></dd>
+changes drawn and labelled (default all).</p></dd>
 
 
 <dt id="arg-top-n">top_n<a class="anchor" aria-label="anchor" href="#arg-top-n"></a></dt>
-<dd><p>For <code>type = "bars"</code>: the number of largest differences drawn.
-Default <code>20</code>.</p></dd>
+<dd><p>For <code>type = "bars"</code>, <code>"dumbbell"</code> and <code>"terms"</code>: the number
+of largest differences drawn. Default <code>20</code>.</p></dd>
 
 
 <dt id="arg-title">title<a class="anchor" aria-label="anchor" href="#arg-title"></a></dt>
 <dd><p>For <code>type = "network"</code>: the title; by default the covariate and
 its two values.</p></dd>
+
+
+<dt id="arg-label-with">label_with<a class="anchor" aria-label="anchor" href="#arg-label-with"></a></dt>
+<dd><p>For <code>type = "network"</code>: what the edge labels show.
+<code>"difference"</code> (default) the signed difference in probability, comparison
+minus reference, such as <code>-0.13</code>; <code>"probabilities"</code> the two predicted
+probabilities, reference first, such as <code>0.24 -&gt; 0.12</code>.</p></dd>
+
+
+<dt id="arg-key">key<a class="anchor" aria-label="anchor" href="#arg-key"></a></dt>
+<dd><p>Logical. For <code>type = "network"</code>: <code>TRUE</code> (default) draws a key
+under the network that says what the colours, the line types and the
+labels mean.</p></dd>
+
+
+<dt id="arg-row-names-optional">row.names, optional<a class="anchor" aria-label="anchor" href="#arg-row-names-optional"></a></dt>
+<dd><p>For the <code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code> method: ignored; the
+rows are numbered.</p></dd>
+
+
+<dt id="arg-what">what<a class="anchor" aria-label="anchor" href="#arg-what"></a></dt>
+<dd><p>For <code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code>: <code>"effects"</code> (default) the table of
+contrasts, or <code>"support"</code>, one row per origin state with what its
+intervals rest on: <code>transitions</code>, <code>actors</code> (the resampled units with a
+departure from the state), <code>estimator</code>, <code>converged</code>, <code>nonconverged_refits</code>
+(bootstrap refits of the state that did not converge and were left out),
+<code>tested</code> (transitions tested per contrast) and <code>min_resamples</code> (the fewest
+usable draws among them).</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -234,7 +292,7 @@ minus reference), <code>lower</code>, <code>upper</code> (percentile interval),
 as likely the transition is at the comparison value), <code>ratio_lower</code>,
 <code>ratio_upper</code> (its percentile interval from the same resamples; a resample
 whose reference probability is 0 has no ratio), <code>p</code> and <code>p_adjusted</code>
-(with <code>adjust</code> <code>"none"</code> or
+(with <code>adjust</code> <code>TRUE</code>, <code>"none"</code> or
 <code>"storey"</code>) and <code>resamples</code> (draws in which the contrast could be
 computed). <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> names the covariate and its two values once, above
 the table, gives the number of transitions tested and how many intervals
@@ -245,17 +303,35 @@ difference excludes zero (of the covariates in <code>term</code>, when given), w
 the same columns, as a data frame of class
 <code>summary.net_transition_effects</code>; its print gives the number of
 transitions tested, how many intervals exclude zero, rise and fall, and,
-with adjusted p-values, how many are below <code>alpha</code>. <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> returns invisibly the drawn edges (network: <code>from</code>,
+with adjusted p-values, how many are below <code>alpha</code>. <code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code>
+returns every tested transition (of the covariates in <code>term</code>, when
+given) as a plain data frame with the same columns and <code>direction</code> after
+<code>excludes_zero</code>: <code>"rises"</code> or <code>"falls"</code> when the interval lies above or
+below zero, <code>"unclear"</code> when it includes zero, <code>"unavailable"</code> without an
+interval. <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> returns invisibly the drawn edges (network: <code>from</code>,
 <code>to</code>, <code>prob_reference</code>, <code>prob_comparison</code>, <code>difference</code>, <code>direction</code>) or
-a ggplot (bars).</p>
+a ggplot (bars, dumbbell, terms). Several change networks, up to four,
+are drawn in one row.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>In the change network, blue solid edges rise from the reference to
-the comparison value and red dashed edges fall; each label gives the two
-probabilities with an arrow that follows the edge. The transitions of one
+the comparison value and red dashed edges fall, as the key under the
+network says. Each label gives the signed difference in probability, or
+with <code>label_with = "probabilities"</code> the two probabilities, reference
+first; it sits beside its edge, away from nodes and other labels where
+the edge leaves room. The transitions of one
 row are dependent, since their probabilities sum to one, so <code>p_adjusted</code>
 is a network-wide benchmark rather than an exact error rate.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="mixed-fits">Mixed fits<a class="anchor" aria-label="anchor" href="#mixed-fits"></a></h2>
+    <p><code>x</code> may also be a fit of
+<code>transition_regression(mixed = TRUE)</code>. The table has the same columns; the
+probabilities hold the random effects at zero, and the intervals and the
+p-values come from <code>iter</code> draws of the fixed effects from their estimated
+sampling distribution, not from a bootstrap. <code>cores</code> and <code>min_resamples</code>
+are not used.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>

@@ -13,7 +13,7 @@ bootstrap as transition_effects()."><meta property="og:image" content="https://p
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.6</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -70,7 +70,13 @@ bootstrap as <code><a href="transition_effects.html">transition_effects()</a></c
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">x</span>, digits <span class="op">=</span> <span class="fl">2L</span>, <span class="va">...</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'net_transition_curve'</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">x</span>, top_n <span class="op">=</span> <span class="fl">4</span>, <span class="va">...</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span></span>
+<span>  <span class="va">x</span>,</span>
+<span>  top_n <span class="op">=</span> <span class="fl">4</span>,</span>
+<span>  type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"lines"</span>, <span class="st">"panels"</span>, <span class="st">"composition"</span><span class="op">)</span>,</span>
+<span>  from <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  <span class="va">...</span></span>
+<span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -124,7 +130,24 @@ have.</p></dd>
 
 <dt id="arg-top-n">top_n<a class="anchor" aria-label="anchor" href="#arg-top-n"></a></dt>
 <dd><p>For the <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> method: the number of transitions that change
-most, drawn as lines. Default <code>4</code>.</p></dd>
+most that are drawn. Default <code>4</code>.</p></dd>
+
+
+<dt id="arg-type">type<a class="anchor" aria-label="anchor" href="#arg-type"></a></dt>
+<dd><p>For the <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> method: <code>"lines"</code> (default) draws the
+transitions in one panel; <code>"panels"</code> draws one panel per transition, on
+its own scale, blue and solid when its change over the range rises, red
+and dashed when it falls, grey and dotted when the interval of the change
+includes zero; <code>"composition"</code> draws, for each origin state in <code>from</code>,
+where its departures go along the covariate, as stacked areas that sum to
+one.</p></dd>
+
+
+<dt id="arg-from">from<a class="anchor" aria-label="anchor" href="#arg-from"></a></dt>
+<dd><p>For <code>type = "composition"</code>: the origin state(s) drawn, one
+panel each. <code>NULL</code> (default) takes the origin states of the <code>top_n</code>
+transitions that change most. A name that is not an origin state of the
+curve raises <code>nestimate_bad_input</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -138,8 +161,11 @@ of <code>at</code>), <code>change</code>, its percentile interval <code>lower</c
 bootstrap, and <code>excludes_zero</code>, sorted by the size of the change, as a data
 frame of class <code>summary.net_transition_curve</code>; its print gives each change
 with its interval, to <code>digits</code> decimals. <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> returns a ggplot:
-one line per transition, told apart by colour, line type, point shape and
-a label at its end.</p>
+one line per transition, told apart by colour, line type and point shape
+(<code>"lines"</code>), one panel per transition (<code>"panels"</code>), or one panel of
+stacked areas per origin state (<code>"composition"</code>), in which the seven most
+probable next states keep their own colour and the rest are summed as
+"other".</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>

@@ -279,7 +279,8 @@ The object's fields:
   (the share of the position's transitions that is net movement from
   `from` to `to`, \\(n\_{ij} - n\_{ji}) / N\\; negative when the
   movement runs the other way), `ci_lower`, `ci_upper` and
-  `excludes_zero` (`NA` when there is no interval, as with `iter = 0`).
+  `excludes_zero` (`NA` when there is no interval, as with `iter = 0`)
+  and `resamples` (the resamples the interval rests on).
   `summary(x, table = "flows")` returns it.
 
 - circulation:
@@ -288,8 +289,9 @@ The object's fields:
   \\\pi_i P\_{ij} - \pi_j P\_{ji}\\ (Wang et al. 2008), between
   neighbouring states in `states` order and the last and the first:
   equal on every pair with three states, `NA` when the chain has no
-  unique stationary distribution or a state is never left.
-  `summary(x, table = "circulation")` returns it.
+  unique stationary distribution or a state is never left; `resamples`
+  counts the resamples with a value, so an interval resting on few of
+  them shows. `summary(x, table = "circulation")` returns it.
 
 ## Details
 
@@ -412,46 +414,46 @@ summary(trend, table = "flows")
 #> 37 network phase    14 13-15 Disengaged Average -0.054621849 -0.0884030683
 #> 38 network phase    14 13-15 Disengaged  Active  0.033613445  0.0103741078
 #> 39 network phase    14 13-15    Average  Active -0.046218487 -0.0770235656
-#>         ci_upper excludes_zero
-#> 1   0.0363542581         FALSE
-#> 2  -0.0018129771          TRUE
-#> 3   0.0472108277         FALSE
-#> 4   0.0237887597         FALSE
-#> 5   0.0268254551          TRUE
-#> 6   0.0172750911         FALSE
-#> 7   0.0281006911         FALSE
-#> 8   0.0164202133         FALSE
-#> 9   0.0079531082         FALSE
-#> 10 -0.0124956594          TRUE
-#> 11  0.0395402893          TRUE
-#> 12 -0.0041832983          TRUE
-#> 13  0.0209252451         FALSE
-#> 14  0.0296487603         FALSE
-#> 15  0.0105540966         FALSE
-#> 16  0.0588524011         FALSE
-#> 17  0.0144007829         FALSE
-#> 18  0.0573177958          TRUE
-#> 19  0.0104633606         FALSE
-#> 20  0.0003227596         FALSE
-#> 21  0.0373752734         FALSE
-#> 22  0.0272347242         FALSE
-#> 23  0.0355148883         FALSE
-#> 24  0.0175526257         FALSE
-#> 25  0.0508888374         FALSE
-#> 26  0.0471578664          TRUE
-#> 27  0.0064769821         FALSE
-#> 28  0.0231869726         FALSE
-#> 29  0.0229797718         FALSE
-#> 30  0.0685372108         FALSE
-#> 31  0.0379833713         FALSE
-#> 32  0.0168067227         FALSE
-#> 33  0.0464285714         FALSE
-#> 34 -0.0227221074          TRUE
-#> 35  0.0067048570         FALSE
-#> 36 -0.0239837398          TRUE
-#> 37 -0.0273163892          TRUE
-#> 38  0.0596630342          TRUE
-#> 39 -0.0109738386          TRUE
+#>         ci_upper excludes_zero resamples
+#> 1   0.0363542581         FALSE        20
+#> 2  -0.0018129771          TRUE        20
+#> 3   0.0472108277         FALSE        20
+#> 4   0.0237887597         FALSE        20
+#> 5   0.0268254551          TRUE        20
+#> 6   0.0172750911         FALSE        20
+#> 7   0.0281006911         FALSE        20
+#> 8   0.0164202133         FALSE        20
+#> 9   0.0079531082         FALSE        20
+#> 10 -0.0124956594          TRUE        20
+#> 11  0.0395402893          TRUE        20
+#> 12 -0.0041832983          TRUE        20
+#> 13  0.0209252451         FALSE        20
+#> 14  0.0296487603         FALSE        20
+#> 15  0.0105540966         FALSE        20
+#> 16  0.0588524011         FALSE        20
+#> 17  0.0144007829         FALSE        20
+#> 18  0.0573177958          TRUE        20
+#> 19  0.0104633606         FALSE        20
+#> 20  0.0003227596         FALSE        20
+#> 21  0.0373752734         FALSE        20
+#> 22  0.0272347242         FALSE        20
+#> 23  0.0355148883         FALSE        20
+#> 24  0.0175526257         FALSE        20
+#> 25  0.0508888374         FALSE        20
+#> 26  0.0471578664          TRUE        20
+#> 27  0.0064769821         FALSE        20
+#> 28  0.0231869726         FALSE        20
+#> 29  0.0229797718         FALSE        20
+#> 30  0.0685372108         FALSE        20
+#> 31  0.0379833713         FALSE        20
+#> 32  0.0168067227         FALSE        20
+#> 33  0.0464285714         FALSE        20
+#> 34 -0.0227221074          TRUE        20
+#> 35  0.0067048570         FALSE        20
+#> 36 -0.0239837398          TRUE        20
+#> 37 -0.0273163892          TRUE        20
+#> 38  0.0596630342          TRUE        20
+#> 39 -0.0109738386          TRUE        20
 plot(trend, type = "timeline")
 
 # }

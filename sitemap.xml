@@ -110,6 +110,7 @@
 <url><loc>https://pak.dynasite.org/Nestimate/reference/learning_activities.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/list_estimators.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/loading_stability.html</loc></url>
+<url><loc>https://pak.dynasite.org/Nestimate/reference/logLik.net_transition_regression.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/long-data.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/long_to_wide.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/macro_network.html</loc></url>
@@ -160,6 +161,7 @@
 <url><loc>https://pak.dynasite.org/Nestimate/reference/set_state_colors.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/simplicial_degree.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/simplicial_features.html</loc></url>
+<url><loc>https://pak.dynasite.org/Nestimate/reference/simulate.net_transition_regression.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/srl_strategies.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/stability_landscape.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/state_colors.html</loc></url>
@@ -168,6 +170,7 @@
 <url><loc>https://pak.dynasite.org/Nestimate/reference/subtract_networks.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/trajectories.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/transition_curve.html</loc></url>
+<url><loc>https://pak.dynasite.org/Nestimate/reference/transition_cv.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/transition_data.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/transition_effects.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/transition_entropy.html</loc></url>

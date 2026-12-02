@@ -53,7 +53,7 @@ trend is an association with the covariate, not its effect."><meta property="og:
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.6</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -347,7 +347,8 @@ before <code>to</code> in <code>states</code>: <code>group</code>, <code>along</
 <code>to</code>, <code>net</code> (the share of the position's transitions that is net
 movement from <code>from</code> to <code>to</code>, \((n_{ij} - n_{ji}) / N\); negative
 when the movement runs the other way), <code>ci_lower</code>, <code>ci_upper</code> and
-<code>excludes_zero</code> (<code>NA</code> when there is no interval, as with <code>iter = 0</code>).
+<code>excludes_zero</code> (<code>NA</code> when there is no interval, as with <code>iter = 0</code>)
+and <code>resamples</code> (the resamples the interval rests on).
 <code>summary(x, table = "flows")</code> returns it.</p></dd>
 
 <dt>circulation</dt>
@@ -356,7 +357,8 @@ the stationary chain, \(\pi_i P_{ij} - \pi_j P_{ji}\) (Wang et
 al. 2008), between neighbouring states in <code>states</code> order and the
 last and the first: equal on every pair with three states, <code>NA</code> when
 the chain has no unique stationary distribution or a state is
-never left. <code>summary(x, table = "circulation")</code> returns it.</p></dd>
+never left; <code>resamples</code> counts the resamples with a value, so an
+interval resting on few of them shows. <code>summary(x, table = "circulation")</code> returns it.</p></dd>
 
 
 </dl></div>
@@ -478,46 +480,46 @@ framework of nonequilibrium networks. <em>PNAS</em>, 105, 12271–12276.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 37 network phase    14 13-15 Disengaged Average -0.054621849 -0.0884030683</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 38 network phase    14 13-15 Disengaged  Active  0.033613445  0.0103741078</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 39 network phase    14 13-15    Average  Active -0.046218487 -0.0770235656</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>         ci_upper excludes_zero</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1   0.0363542581         FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2  -0.0018129771          TRUE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3   0.0472108277         FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4   0.0237887597         FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5   0.0268254551          TRUE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 6   0.0172750911         FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 7   0.0281006911         FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 8   0.0164202133         FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 9   0.0079531082         FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 10 -0.0124956594          TRUE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 11  0.0395402893          TRUE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 12 -0.0041832983          TRUE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 13  0.0209252451         FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 14  0.0296487603         FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 15  0.0105540966         FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 16  0.0588524011         FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 17  0.0144007829         FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 18  0.0573177958          TRUE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 19  0.0104633606         FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 20  0.0003227596         FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 21  0.0373752734         FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 22  0.0272347242         FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 23  0.0355148883         FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 24  0.0175526257         FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 25  0.0508888374         FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 26  0.0471578664          TRUE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 27  0.0064769821         FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 28  0.0231869726         FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 29  0.0229797718         FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 30  0.0685372108         FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 31  0.0379833713         FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 32  0.0168067227         FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 33  0.0464285714         FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 34 -0.0227221074          TRUE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 35  0.0067048570         FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 36 -0.0239837398          TRUE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 37 -0.0273163892          TRUE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 38  0.0596630342          TRUE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 39 -0.0109738386          TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         ci_upper excludes_zero resamples</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1   0.0363542581         FALSE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2  -0.0018129771          TRUE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3   0.0472108277         FALSE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4   0.0237887597         FALSE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5   0.0268254551          TRUE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6   0.0172750911         FALSE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 7   0.0281006911         FALSE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 8   0.0164202133         FALSE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 9   0.0079531082         FALSE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 10 -0.0124956594          TRUE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 11  0.0395402893          TRUE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 12 -0.0041832983          TRUE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 13  0.0209252451         FALSE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 14  0.0296487603         FALSE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 15  0.0105540966         FALSE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 16  0.0588524011         FALSE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 17  0.0144007829         FALSE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 18  0.0573177958          TRUE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 19  0.0104633606         FALSE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 20  0.0003227596         FALSE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 21  0.0373752734         FALSE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 22  0.0272347242         FALSE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 23  0.0355148883         FALSE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 24  0.0175526257         FALSE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 25  0.0508888374         FALSE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 26  0.0471578664          TRUE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 27  0.0064769821         FALSE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 28  0.0231869726         FALSE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 29  0.0229797718         FALSE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 30  0.0685372108         FALSE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 31  0.0379833713         FALSE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 32  0.0168067227         FALSE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 33  0.0464285714         FALSE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 34 -0.0227221074          TRUE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 35  0.0067048570         FALSE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 36 -0.0239837398          TRUE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 37 -0.0273163892          TRUE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 38  0.0596630342          TRUE        20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 39 -0.0109738386          TRUE        20</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">trend</span>, type <span class="op">=</span> <span class="st">"timeline"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="landscape_trend-3.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span><span class="co"># }</span></span></span>

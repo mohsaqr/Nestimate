@@ -703,46 +703,46 @@ summary(phase_trend, table = "flows")
     #> 37 network phase    14 13-15 Disengaged Average -0.054621849 -0.089322112 -0.021411082
     #> 38 network phase    14 13-15 Disengaged  Active  0.033613445  0.012421128  0.057752024
     #> 39 network phase    14 13-15    Average  Active -0.046218487 -0.082735533 -0.016490375
-    #>    excludes_zero
-    #> 1          FALSE
-    #> 2          FALSE
-    #> 3          FALSE
-    #> 4          FALSE
-    #> 5           TRUE
-    #> 6          FALSE
-    #> 7          FALSE
-    #> 8          FALSE
-    #> 9          FALSE
-    #> 10          TRUE
-    #> 11         FALSE
-    #> 12         FALSE
-    #> 13         FALSE
-    #> 14         FALSE
-    #> 15         FALSE
-    #> 16         FALSE
-    #> 17         FALSE
-    #> 18         FALSE
-    #> 19         FALSE
-    #> 20         FALSE
-    #> 21         FALSE
-    #> 22         FALSE
-    #> 23         FALSE
-    #> 24         FALSE
-    #> 25         FALSE
-    #> 26          TRUE
-    #> 27         FALSE
-    #> 28         FALSE
-    #> 29         FALSE
-    #> 30         FALSE
-    #> 31         FALSE
-    #> 32         FALSE
-    #> 33         FALSE
-    #> 34          TRUE
-    #> 35         FALSE
-    #> 36          TRUE
-    #> 37          TRUE
-    #> 38          TRUE
-    #> 39          TRUE
+    #>    excludes_zero resamples
+    #> 1          FALSE       500
+    #> 2          FALSE       500
+    #> 3          FALSE       500
+    #> 4          FALSE       500
+    #> 5           TRUE       500
+    #> 6          FALSE       500
+    #> 7          FALSE       500
+    #> 8          FALSE       500
+    #> 9          FALSE       500
+    #> 10          TRUE       500
+    #> 11         FALSE       500
+    #> 12         FALSE       500
+    #> 13         FALSE       500
+    #> 14         FALSE       500
+    #> 15         FALSE       500
+    #> 16         FALSE       500
+    #> 17         FALSE       500
+    #> 18         FALSE       500
+    #> 19         FALSE       500
+    #> 20         FALSE       500
+    #> 21         FALSE       500
+    #> 22         FALSE       500
+    #> 23         FALSE       500
+    #> 24         FALSE       500
+    #> 25         FALSE       500
+    #> 26          TRUE       500
+    #> 27         FALSE       500
+    #> 28         FALSE       500
+    #> 29         FALSE       500
+    #> 30         FALSE       500
+    #> 31         FALSE       500
+    #> 32         FALSE       500
+    #> 33         FALSE       500
+    #> 34          TRUE       500
+    #> 35         FALSE       500
+    #> 36          TRUE       500
+    #> 37          TRUE       500
+    #> 38          TRUE       500
+    #> 39          TRUE       500
 
 Eight of the 39 net movements have intervals that exclude zero. A net
 1.9% of the transitions in courses 2-4 and 3.3% in courses 9-11 run from

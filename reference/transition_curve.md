@@ -22,7 +22,13 @@ summary(object, ...)
 print(x, digits = 2L, ...)
 
 # S3 method for class 'net_transition_curve'
-plot(x, top_n = 4, ...)
+plot(
+  x,
+  top_n = 4,
+  type = c("lines", "panels", "composition"),
+  from = NULL,
+  ...
+)
 ```
 
 ## Arguments
@@ -81,8 +87,25 @@ plot(x, top_n = 4, ...)
 - top_n:
 
   For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
-  method: the number of transitions that change most, drawn as lines.
+  method: the number of transitions that change most that are drawn.
   Default `4`.
+
+- type:
+
+  For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
+  method: `"lines"` (default) draws the transitions in one panel;
+  `"panels"` draws one panel per transition, on its own scale, blue and
+  solid when its change over the range rises, red and dashed when it
+  falls, grey and dotted when the interval of the change includes zero;
+  `"composition"` draws, for each origin state in `from`, where its
+  departures go along the covariate, as stacked areas that sum to one.
+
+- from:
+
+  For `type = "composition"`: the origin state(s) drawn, one panel each.
+  `NULL` (default) takes the origin states of the `top_n` transitions
+  that change most. A name that is not an origin state of the curve
+  raises `nestimate_bad_input`.
 
 ## Value
 
@@ -97,8 +120,11 @@ its percentile interval `lower`, `upper` from the same bootstrap, and
 class `summary.net_transition_curve`; its print gives each change with
 its interval, to `digits` decimals.
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) returns a
-ggplot: one line per transition, told apart by colour, line type, point
-shape and a label at its end.
+ggplot: one line per transition, told apart by colour, line type and
+point shape (`"lines"`), one panel per transition (`"panels"`), or one
+panel of stacked areas per origin state (`"composition"`), in which the
+seven most probable next states keep their own colour and the rest are
+summed as "other".
 
 ## Details
 
