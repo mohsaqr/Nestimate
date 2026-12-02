@@ -1,3 +1,7 @@
+# Nestimate 1.3.5
+
+- `plot(type = "dumbbell")` of a `transition_effects()` table: the title gives the values compared beside their labels (`50.6 (p25)`), each row's number carries the interval of the difference, the probability axis starts at zero, and the labels have room at the right edge.
+
 # Nestimate 1.3.4
 
 - `transition_regression()` gains `mixed = TRUE`: the regression with random intercepts per `actor` and per `unit` within an actor (for example per student and per chat) for every next state. It is fitted with glmmTMB, a suggested package, and the call says how to install it when it is missing. `summary()` gives the standard deviations of the random intercepts per origin state, and `transition_effects()` reads the fit into the same table as for the default fit, with intervals from draws of the fixed effects, so the same plots apply. Covariates must be constant within a sequence. The model is a Poisson surrogate of the multinomial mixed logit: in simulation its contrasts were close to the truth, while the standard deviations of the random intercepts need many departures per unit and came out too small, so they are lower bounds.

@@ -470,8 +470,13 @@ test_that("the dumbbell draws the supported transitions from reference to compar
   one <- plot(both, type = "dumbbell", term = "x")
   expect_true(grepl(sprintf("Open circle: %s. Filled circle: %s.", one$data$reference[1],
                             one$data$comparison[1]), one$labels$caption, fixed = TRUE))
-  # every row carries its signed difference, at the end of the row further right
-  expect_identical(one$data$label, sprintf("%+.2f", one$data$difference))
+  # every row carries its signed difference with its interval, at the end of the row further right
+  expect_identical(one$data$label, sprintf("%+.2f [%.2f, %.2f]", one$data$difference, one$data$lower,
+                                           one$data$upper))
+  expect_true(grepl("with its 95% interval", one$labels$caption, fixed = TRUE))
+  # the title gives the values compared beside their labels, and probabilities are read from zero
+  expect_true(grepl("(p25)", one$labels$title, fixed = TRUE) && grepl("(p75)", one$labels$title, fixed = TRUE))
+  expect_identical(ggplot2::layer_scales(one)$x$limits[1], 0)
   expect_equal(one$data$label_at, pmax(one$data$prob_reference, one$data$prob_comparison))
   expect_true(all((g$data$prob_comparison > g$data$prob_reference) == (g$data$direction == "rises")))
   one <- plot(both, type = "dumbbell", term = "x")

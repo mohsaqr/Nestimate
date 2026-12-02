@@ -59,8 +59,16 @@
 # so each has the full width and every panel shares one probability scale.
 .tr_plot_dumbbell <- function(parts, top_n) {
   d <- do.call(rbind, lapply(parts, function(part) {
+    info <- attr(part, "contrast")
+    level <- attr(part, "level")
     part <- structure(part, class = "data.frame")
     part$direction <- .tr_direction(part)
+    # the two values compared, each with its label when the label is not the value ("50.6 (p25)")
+    values <- if (is.null(info)) c(part$reference[1], part$comparison[1]) else c(info$reference_value, info$comparison_value)
+    labels <- c(part$reference[1], part$comparison[1])
+    shown <- ifelse(labels == values, labels, sprintf("%s (%s)", values, labels))
+    part$panel <- sprintf("%s: %s \u2192 %s", part$term, shown[1], shown[2])
+    part$level <- level %||% NA_real_
     part <- part[part$direction %in% c("rises", "falls"), , drop = FALSE]
     part[rank(-abs(part$difference), ties.method = "first") <= top_n, , drop = FALSE]
   }))
@@ -74,28 +82,30 @@
   ends <- if (shared) c(d$reference[1], d$comparison[1]) else c("the reference value", "the comparison value")
   words <- c(rises = sprintf("higher at %s", ends[2]), falls = sprintf("lower at %s", ends[2]))
   # the facets follow the order of the contrasts in the table
-  d$panel <- sprintf("%s: %s \u2192 %s", d$term, d$reference, d$comparison)
   d$panel <- factor(d$panel, levels = unique(d$panel))
   # each facet keeps its own order of edges (largest rise on top): the factor is prefixed by the panel
   d <- d[order(as.integer(d$panel), d$difference), , drop = FALSE]
   d$edge <- paste(d$panel, paste(d$from, "\u2192", d$to), sep = "\r")
   d$edge <- factor(d$edge, levels = unique(d$edge))
   d$direction <- factor(d$direction, levels = c("rises", "falls"))
-  d$label <- sprintf("%+.2f", d$difference)
+  # the difference with its interval, so that a wide interval is not read as a sure change
+  d$label <- sprintf("%+.2f [%.2f, %.2f]", d$difference, d$lower, d$upper)
   d$label_at <- pmax(d$prob_reference, d$prob_comparison)
+  coverage <- if (length(unique(d$level)) == 1L && !is.na(d$level[1])) sprintf("%s%% ", format(100 * d$level[1])) else ""
   g <- ggplot2::ggplot(d, ggplot2::aes(y = edge, colour = direction)) +
     ggplot2::geom_segment(ggplot2::aes(x = prob_reference, xend = prob_comparison, yend = edge),
                           linewidth = 2, alpha = 0.45, lineend = "round", show.legend = FALSE) +
     ggplot2::geom_point(ggplot2::aes(x = prob_reference), shape = 21, fill = "white", size = 3.2, stroke = 1.2,
                         show.legend = FALSE) +
     ggplot2::geom_point(ggplot2::aes(x = prob_comparison), shape = 16, size = 3.4) +
-    ggplot2::geom_text(ggplot2::aes(x = label_at, label = label), hjust = -0.4, size = 3.6, show.legend = FALSE) +
-    ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = c(0.04, 0.1))) +
+    ggplot2::geom_text(ggplot2::aes(x = label_at, label = label), hjust = -0.12, size = 3.4, show.legend = FALSE) +
+    # probabilities are read from zero; room on the right for the labels
+    ggplot2::scale_x_continuous(limits = c(0, NA), expand = ggplot2::expansion(mult = c(0.02, 0.34))) +
     ggplot2::scale_y_discrete(labels = function(v) sub("^.*\r", "", v)) +
     ggplot2::scale_colour_manual(values = .tr_change_colours[c("rises", "falls")], labels = words, drop = FALSE) +
     ggplot2::labs(x = "Transition probability", y = NULL, colour = NULL,
-                  caption = sprintf("Open circle: %s. Filled circle: %s. Number: the difference, %s minus %s.",
-                                    ends[1], ends[2], ends[2], ends[1]),
+                  caption = sprintf("Open circle: %s. Filled circle: %s.\nNumber: the difference, %s minus %s, with its %sinterval.",
+                                    ends[1], ends[2], ends[2], ends[1], coverage),
                   title = if (single) as.character(d$panel[1]) else NULL) +
     ggplot2::theme_minimal(base_size = 13) +
     ggplot2::theme(legend.position = "bottom", panel.grid.minor = ggplot2::element_blank(),
