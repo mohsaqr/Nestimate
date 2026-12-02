@@ -1,3 +1,8 @@
+# Nestimate 1.3.4
+
+- `transition_regression()` gains `mixed = TRUE`: the regression with random intercepts per `actor` and per `unit` within an actor (for example per student and per chat) for every next state. It is fitted with glmmTMB, a suggested package, and the call says how to install it when it is missing. `summary()` gives the standard deviations of the random intercepts per origin state, and `transition_effects()` reads the fit into the same table as for the default fit, with intervals from draws of the fixed effects, so the same plots apply. Covariates must be constant within a sequence. The model is a Poisson surrogate of the multinomial mixed logit: in simulation its contrasts were close to the truth, while the standard deviations of the random intercepts need many departures per unit and came out too small, so they are lower bounds.
+- `transition_effects(adjust = )` takes `TRUE` or `FALSE` (default): `TRUE` reports the bootstrap p-value and Storey's adjusted value. The types `"storey"` and `"none"` are still accepted, as is `"interval"` for `FALSE`.
+
 # Nestimate 1.3.3
 
 - `landscape_trend()` flow views: a trend with one window draws a "not estimable" panel in `plot(type = "circulation")` instead of a persp error; blocks that all have size 0 draw empty rings and wheels; networks traced along a covariate number their positions within each network, and each network's end caps hold its own last window; the wheel names the states beside the start cap.

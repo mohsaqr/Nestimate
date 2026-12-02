@@ -687,3 +687,137 @@ test_that("simulate() draws chained sequences from the fitted probabilities", {
   expect_error(simulate(fit, nsim = 0))
   expect_error(Nestimate:::simulate.net_transition_regression(list()), class = "nestimate_bad_input")
 })
+
+test_that("mixed = TRUE fits random intercepts and is read by transition_effects", {
+  testthat::skip_if_not_installed("glmmTMB", "1.1.9")
+  testthat::skip_on_cran()
+  net <- .tr_net()
+  fit <- transition_regression(net, covariates = c("grp", "x"), actor = "student", mixed = TRUE)
+  expect_s3_class(fit, "net_transition_mixed")
+  expect_output(print(fit), "Mixed transition regression")
+  fit_table <- summary(fit)
+  expect_identical(names(fit_table), c("from", "transitions", "units", "converged", "warnings", "sd_actor",
+                                       "sd_unit", "share_actor", "share_unit"))
+  expect_identical(sum(fit_table$transitions), nrow(fit$transitions))
+  # every origin state of the toy data has several next states, so every one is fitted
+  expect_true(all(is.finite(fit_table$sd_actor) & is.finite(fit_table$sd_unit)))
+  expect_true(all(fit_table$sd_actor >= 0 & fit_table$sd_unit >= 0))
+  expect_true(all(fit_table$share_actor + fit_table$share_unit < 1))
+  # the sequence is the default unit
+  expect_equal(summary(update(fit, unit = "sequence")), fit_table)
+  set.seed(4)
+  effects <- transition_effects(fit, iter = 300, sort = FALSE, min_probability = 0)
+  expect_s3_class(effects, "net_transition_effects")
+  d <- as.data.frame(effects)
+  expect_true(all(c("prob_reference", "prob_comparison", "difference", "lower", "upper", "direction",
+                    "resamples") %in% names(d)))
+  expect_true(all(d$resamples == 300L))
+  expect_true(all(d$lower <= d$upper))
+  # invariant: the standardised probabilities of an origin state sum to one at either value
+  x_rows <- d[d$term == "x", ]
+  expect_equal(as.vector(tapply(x_rows$prob_reference, x_rows$from, sum)), rep(1, length(unique(x_rows$from))),
+               tolerance = 1e-8)
+  expect_equal(as.vector(tapply(x_rows$prob_comparison, x_rows$from, sum)), rep(1, length(unique(x_rows$from))),
+               tolerance = 1e-8)
+  # invariant: swapping the two values changes the sign of every difference
+  set.seed(4)
+  forward <- transition_effects(fit, term = "x", values = c(0.2, 0.8), iter = 50, sort = FALSE)
+  set.seed(4)
+  backward <- transition_effects(fit, term = "x", values = c(0.8, 0.2), iter = 50, sort = FALSE)
+  expect_equal(forward$difference, -backward$difference)
+  # calibration: the toy data have no actor effect, so the mixed contrasts stay near the
+  # contrasts of the regression without random effects
+  pooled <- transition_regression(net, covariates = c("grp", "x"), estimator = "multinom")
+  set.seed(4)
+  reference <- as.data.frame(transition_effects(pooled, term = "x", values = c(0.2, 0.8), iter = 4, sort = FALSE))
+  both <- merge(as.data.frame(forward), reference, by = c("from", "to"), suffixes = c("_mixed", "_pooled"))
+  expect_gt(nrow(both), 0L)
+  expect_lt(max(abs(both$difference_mixed - both$difference_pooled)), 0.1)
+  expect_true(inherits(plot(effects, type = "bars", term = "x"), "ggplot"))
+  mixed <- function(...) transition_regression(net, ..., mixed = TRUE)
+  expect_error(mixed(covariates = "position", actor = "student"), class = "nestimate_bad_input")
+  expect_error(mixed(covariates = "x", actor = "nobody"), class = "nestimate_bad_input")
+  expect_error(mixed(covariates = "x"), class = "nestimate_bad_input")
+  expect_error(mixed(actor = "student"), class = "nestimate_bad_input")
+  expect_error(transition_effects(fit, term = "nope"), class = "nestimate_bad_input")
+  # the other readers of a fit say that they do not read a mixed fit
+  expect_error(predicted_network(fit), class = "nestimate_bad_input")
+  expect_error(transition_curve(fit, term = "x"), class = "nestimate_bad_input")
+})
+
+test_that("a mixed fit handles levels an origin state never sees, one unit per actor and one state", {
+  testthat::skip_if_not_installed("glmmTMB", "1.1.9")
+  testthat::skip_on_cran()
+  set.seed(21)
+  # three groups; state C is never left by group g3, so g3 has no estimate from C
+  one <- function(i) {
+    g <- c("g1", "g2", "g3")[(i %% 3L) + 1L]
+    s <- character(10)
+    s[1] <- "A"
+    for (t in 2:10) {   # sequential by construction: each state depends on the previous one
+      s[t] <- switch(s[t - 1], A = sample(c("B", "C"), 1), B = sample(c("A", "C"), 1),
+                     C = if (g == "g3") "C" else sample(c("A", "B"), 1))
+    }
+    if (g == "g3") s <- s[seq_len(match("C", s, nomatch = 10L))]
+    data.frame(id = i, step = seq_along(s), state = s, grp = g, total = i %% 4, student = (i %% 20L) + 1L)
+  }
+  d <- do.call(rbind, lapply(seq_len(60), one))
+  net <- build_ftna(d, action = "state", actor = "id", order = "step")
+  fit <- transition_regression(net, covariates = "grp", actor = "student", mixed = TRUE)
+  set.seed(2)
+  effects <- as.data.frame(transition_effects(fit, iter = 30, sort = FALSE))
+  from_c <- effects[effects$from == "C", ]
+  expect_true(all(from_c$direction[from_c$comparison == "g3"] == "unavailable"))
+  expect_true(all(is.na(from_c$difference[from_c$comparison == "g3"])))
+  expect_false(anyNA(effects$difference[effects$comparison == "g2"]))
+  # a covariate whose name starts like the internal next-state column is still a covariate
+  named <- transition_regression(net, covariates = "total", actor = "student", mixed = TRUE)
+  set.seed(2)
+  expect_false(anyNA(transition_effects(named, iter = 20)$lower))
+  # one unit per actor: one grouping, so only the actor's intercept is fitted
+  single <- transition_regression(net, covariates = "grp", actor = "id", mixed = TRUE)
+  expect_true(all(is.na(summary(single)$sd_unit)))
+  expect_true(all(is.finite(summary(single)$sd_actor)))
+  # a sequence must belong to one unit
+  expect_error(transition_regression(net, covariates = "grp", actor = "student", unit = "position", mixed = TRUE),
+               class = "nestimate_bad_input")
+  # one state only: nothing to fit, and the table is still returned
+  alone <- data.frame(sequence = rep(1:6, each = 3), from = "A", to = "A", x = rep(1:6, each = 3),
+                      who = rep(1:3, each = 6))
+  lonely <- transition_regression(alone, covariates = "x", actor = "who", mixed = TRUE)
+  set.seed(2)
+  alone_effects <- transition_effects(lonely, iter = 10)
+  expect_identical(nrow(alone_effects), 1L)
+  expect_equal(alone_effects$difference, 0)
+})
+
+test_that("mixed = TRUE asks for glmmTMB when it is missing, and its arguments are checked", {
+  net <- .tr_net()
+  testthat::local_mocked_bindings(.tr_has_package = function(package, version = "0") FALSE)
+  expect_error(transition_regression(net, covariates = "x", actor = "student", mixed = TRUE),
+               class = "nestimate_missing_package")
+  expect_error(transition_regression(net, covariates = "x", actor = "student", mixed = TRUE), "install.packages")
+  expect_error(transition_regression(net, covariates = "x", mixed = "yes"), class = "nestimate_bad_input")
+  expect_error(transition_regression(net, covariates = "x", unit = "sequence"), class = "nestimate_bad_input")
+})
+
+test_that("adjust takes TRUE, FALSE or a type", {
+  fit <- transition_regression(.tr_net(), covariates = c("grp", "x"))
+  run <- function(a) {
+    set.seed(3)
+    transition_effects(fit, term = "grp", values = c("a", "b"), iter = 4, adjust = a)
+  }
+  expect_identical(names(run(FALSE)), names(run("interval")))
+  expect_false(any(c("p", "p_adjusted") %in% names(run(FALSE))))
+  expect_identical(run(TRUE), run("storey"))
+  expect_true(all(c("p", "p_adjusted") %in% names(run(TRUE))))
+  # the default is the interval only
+  set.seed(3)
+  expect_identical(transition_effects(fit, term = "grp", values = c("a", "b"), iter = 4), run(FALSE))
+  expect_error(run("BH"), class = "nestimate_bad_input")
+  expect_error(run(NA), class = "nestimate_bad_input")
+  expect_error(run(c("storey", "none")), class = "nestimate_bad_input")
+  # as when the argument was matched by match.arg(): NULL is the default, a type may be abbreviated
+  expect_identical(run(NULL), run(FALSE))
+  expect_identical(run("s"), run(TRUE))
+})

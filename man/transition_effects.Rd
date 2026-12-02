@@ -16,7 +16,7 @@ transition_effects(
   iter = 200,
   level = 0.95,
   min_probability = 0.05,
-  adjust = c("interval", "storey", "none"),
+  adjust = FALSE,
   sort = TRUE,
   cores = 1L,
   min_resamples = ceiling(iter/2)
@@ -82,12 +82,14 @@ Names given to the values label the table and the plots.}
 The filter does not look at the contrast (independent filtering, Bourgon,
 Gentleman & Huber 2010). Default \code{0.05}.}
 
-\item{adjust}{What the table reports beside the interval: \code{"interval"}
-(default) the interval only; \code{"none"} adds \code{p}, the two-sided bootstrap
-p-value; \code{"storey"} adds \code{p} and \code{p_adjusted}, Storey's adaptive false
-discovery rate over the tested transitions, whose values are never larger
-than Benjamini-Hochberg's. When the upper tail is empty, the adjustment
-uses Benjamini-Hochberg.}
+\item{adjust}{Whether, and how, the table adjusts for the number of
+transitions tested. \code{FALSE} (default): the interval only. \code{TRUE}: adds
+\code{p}, the two-sided bootstrap p-value, and \code{p_adjusted}, Storey's adaptive
+false discovery rate over the tested transitions of a contrast, whose
+values are never larger than Benjamini-Hochberg's (when the upper tail is
+empty, the adjustment uses Benjamini-Hochberg). A type may be named
+instead: \code{"storey"} is the same as \code{TRUE}, and \code{"none"} adds the
+unadjusted \code{p} only.}
 
 \item{sort}{Logical. \code{TRUE} (default) sorts by the size of the difference;
 \code{FALSE} by transition.}
@@ -174,7 +176,7 @@ minus reference), \code{lower}, \code{upper} (percentile interval),
 as likely the transition is at the comparison value), \code{ratio_lower},
 \code{ratio_upper} (its percentile interval from the same resamples; a resample
 whose reference probability is 0 has no ratio), \code{p} and \code{p_adjusted}
-(with \code{adjust} \code{"none"} or
+(with \code{adjust} \code{TRUE}, \code{"none"} or
 \code{"storey"}) and \code{resamples} (draws in which the contrast could be
 computed). \code{print()} names the covariate and its two values once, above
 the table, gives the number of transitions tested and how many intervals
@@ -214,6 +216,15 @@ the edge leaves room. The transitions of one
 row are dependent, since their probabilities sum to one, so \code{p_adjusted}
 is a network-wide benchmark rather than an exact error rate.
 }
+\section{Mixed fits}{
+ \code{x} may also be a fit of
+\code{transition_regression(mixed = TRUE)}. The table has the same columns; the
+probabilities hold the random effects at zero, and the intervals and the
+p-values come from \code{iter} draws of the fixed effects from their estimated
+sampling distribution, not from a bootstrap. \code{cores} and \code{min_resamples}
+are not used.
+}
+
 \examples{
 net <- build_ftna(group_regulation_long, action = "Action", actor = "Actor",
                   time = "Time")
