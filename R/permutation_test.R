@@ -1379,6 +1379,9 @@ permutation <- function(x, y = NULL,
     }
     ids <- vapply(merged, function(x) x[[1L]], character(1L))
   }
+  if (.is_onehot_params(net$params) && length(ids) != n_rows) {
+    ids <- .onehot_block_ids(net, ids, block, label)
+  }
   if (length(ids) != n_rows) {
     stop(errorCondition(
       sprintf(paste0("`actor = \"%s\"` has %d values but %s has %d sequences; ",
@@ -1387,6 +1390,39 @@ permutation <- function(x, y = NULL,
       class = "nestimate_actor_misaligned", call = NULL))
   }
   as.character(ids)
+}
+
+#' One block id per unit of a one-hot network
+#'
+#' One-hot rows are time points; the counter makes one unit per value of the
+#' network's own `actor` (`.precompute_per_sequence_onehot()`), in the order
+#' the values first appear. The block column is read per row and must be
+#' constant within each unit.
+#' @noRd
+.onehot_block_ids <- function(net, ids, block, label) {
+  unit_cols <- .param_get(net$params, "actor")
+  column <- function(nm) {
+    if (is.data.frame(net$metadata) && nm %in% names(net$metadata)) net$metadata[[nm]] else net$data[[nm]]
+  }
+  found <- vapply(unit_cols, function(nm) length(column(nm)) == length(ids), logical(1))
+  if (!all(found)) return(ids)
+  key <- if (is.null(unit_cols)) {
+    rep("1", length(ids))
+  } else if (length(unit_cols) == 1L) {
+    as.character(column(unit_cols))
+  } else {
+    as.character(interaction(lapply(stats::setNames(unit_cols, unit_cols), column), drop = TRUE))
+  }
+  per_unit <- split(as.character(ids), factor(key, levels = unique(key)))
+  if (any(lengths(lapply(per_unit, unique)) != 1L)) {
+    stop(errorCondition(
+      sprintf(paste0("`actor = \"%s\"` changes within a unit of %s; the units of a ",
+                     "one-hot network are its own `actor` (%s), and each must belong ",
+                     "to one `%s`."),
+              block, label, paste(unit_cols %||% "one sequence", collapse = ", "), block),
+      class = "nestimate_actor_misaligned", call = NULL))
+  }
+  vapply(per_unit, `[[`, character(1), 1L, USE.NAMES = FALSE)
 }
 
 #' Precompute the blocked permutation scheme

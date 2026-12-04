@@ -3,6 +3,8 @@
 \name{certainty}
 \alias{certainty}
 \alias{print.net_certainty}
+\alias{summary.net_certainty}
+\alias{summary.net_certainty_group}
 \title{Estimate the Bayesian certainty of transition network edges}
 \usage{
 certainty(
@@ -11,10 +13,16 @@ certainty(
   ci_level = 0.05,
   inference = c("stability", "threshold"),
   consistency_range = c(0.75, 1.25),
-  edge_threshold = NULL
+  edge_threshold = NULL,
+  actor = NULL,
+  min_actors = 3L
 )
 
 \method{print}{net_certainty}(x, ...)
+
+\method{summary}{net_certainty}(object, table = c("edges", "states"), ...)
+
+\method{summary}{net_certainty_group}(object, table = c("edges", "states"), ...)
 }
 \arguments{
 \item{x}{The network: a \code{netobject} built with \code{\link[=build_network]{build_network()}} using
@@ -48,7 +56,29 @@ in either order. Default \code{c(0.75, 1.25)}.}
 must exceed. Default \code{NULL}: the 10th percentile of the non-zero
 weights. Ignored for \code{"stability"}.}
 
+\item{actor}{The column identifying the actor each sequence belongs to
+(for example \code{"Actor"} or \code{"Group"}), looked up in the network's
+metadata and then in its sequence data. Default \code{NULL}: every transition
+treated as independent. Naming the column that identifies the sequences
+nests the transitions in sequences. A hierarchical fit that does not
+converge warns with class \code{nestimate_no_converge}.}
+
+\item{min_actors}{With \code{actor}: the fewest actors leaving a state for its
+design effect to be estimated; a state with fewer keeps design effect 1.
+Default \code{3}.}
+
 \item{...}{For the \code{print()} method: ignored.}
+
+\item{object}{For the \code{summary()} method: a \code{net_certainty} object.}
+
+\item{table}{For the \code{summary()} method: \code{"edges"} (default), one row per
+non-zero edge as described under Value; \code{"states"}, with \code{actor}, one row
+per state: \code{state}, \code{transitions}, \code{units} (actors leaving the state),
+\code{alpha} (the concentration of the actors' own probabilities around the
+state's average; large when actors are alike), \code{design_effect},
+\code{effective_transitions} (\code{transitions / design_effect}), \code{nested} (\code{FALSE}
+where fewer than \code{min_actors} actors leave the state, which is then
+treated as independent) and \code{converged}.}
 }
 \value{
 For a \code{netobject}: a \code{net_certainty} object (class
@@ -59,18 +89,22 @@ count of certain edges and the settings;
 \code{\link[=summary]{summary()}} returns one row per non-zero edge with columns \code{from},
 \code{to}, \code{weight}, \code{mean}, \code{sd}, \code{p_value}, \code{sig}, \code{ci_lower} and
 \code{ci_upper}, plus \code{cr_lower} and \code{cr_upper} (the band) for
-\code{inference = "stability"}; \code{cograph::splot()} draws it. The object has
+\code{inference = "stability"}, and with \code{actor} a column \code{nested} (\code{FALSE}
+for the edges of a state left by fewer than \code{min_actors} actors); \code{cograph::splot()} draws it. The object has
 the fields of a \code{\link[=bootstrap_network]{bootstrap_network()}} result: \code{original} (the input
 network), \code{mean}, \code{sd}, \code{p_values}, \code{significant} (the weights of the
 certain edges, zero elsewhere), \code{ci_lower}, \code{ci_upper}, \code{cr_lower},
 \code{cr_upper} (matrices), \code{summary}, \code{model} (the network of certain edges
 only), \code{method}, \code{params}, \code{ci_level}, \code{inference},
 \code{consistency_range} and \code{edge_threshold}, plus \code{prior},
-\code{ci_method = "analytic"} and \code{iter = NA} (no iterations).
+\code{ci_method = "analytic"}, \code{iter = NA} (no iterations), \code{actor},
+\code{min_actors} and \code{design_effect} (\code{NULL} without \code{actor}; read it with
+\code{summary(x, table = "states")}).
 
 For a \code{netobject_group}: a named list of those objects, one per
-network, a \code{net_certainty_group}, printed and summarised as a \code{net_bootstrap_group}
-(\code{\link[=summary]{summary()}} stacks the per-network tables with a \code{group} column).
+network, a \code{net_certainty_group}, printed as a \code{net_bootstrap_group};
+\code{\link[=summary]{summary()}} stacks the per-network tables, edges or (with
+\code{table = "states"}) states, with a \code{group} column first.
 
 The \code{print()} method returns its input invisibly.
 }
@@ -92,10 +126,28 @@ mass outside a band around its weight (\code{consistency_range}) is below
 Certainty says how precisely the observed counts pin an edge down, not
 whether the edge survives resampling the sequences (\code{\link[=bootstrap_network]{bootstrap_network()}})
 or holds across split halves (\code{\link[=network_reliability]{network_reliability()}}). Certainty and
-bootstrap stability agree on homogeneous data. Certainty treats every
-transition as independent, so it is over-confident when the sequences come
-from a mixture of latent classes, the more so the longer they are; use
-\code{\link[=bootstrap_network]{bootstrap_network()}} there.
+bootstrap stability agree on homogeneous data. Without \code{actor}, certainty
+treats every transition as independent, so it is over-confident when the
+actors differ (a mixture of latent classes), the more so the more
+transitions each contributes. With \code{actor}, each state's counts are
+scaled to their effective size: a hierarchical Dirichlet-multinomial over
+the actors estimates how alike they are (the concentration
+\eqn{\alpha}), and the counts are divided by the design effect
+\eqn{\sum_u n_u (n_u + \alpha) / ((1 + \alpha) \sum_u n_u)}, where
+\eqn{n_u} are the actors' departures from the state. The scaled counts
+keep the observed proportions but carry less evidence, so the intervals
+reflect the effective number of transitions. Against the smaller counts
+the prior weighs more: with a large design effect and many states the
+posterior mean moves toward \eqn{1/k} and an interval can even narrow.
+When the actors are alike the design effect is near 1 and nothing
+changes. Two approximations: \eqn{\alpha} is a point estimate (posterior
+mode), so its own uncertainty is not carried into the intervals; and the
+formula takes each actor's number of departures as fixed, while in a
+Markov chain an actor's habits also change how often it returns to a
+state, which can make the design effect too large or too small. A state
+left by fewer than \code{min_actors} actors is not nested: its intervals treat
+every transition as independent, as without \code{actor}, and its edges are
+marked \code{nested = FALSE} in \code{\link[=summary]{summary()}}.
 }
 \details{
 Nothing is resampled: the posterior quantities are Beta means, variances
@@ -109,6 +161,13 @@ net <- build_network(seqs, method = "relative")
 cert <- certainty(net)
 cert
 summary(cert)
+
+# students nested in teams: intervals widen with how much teams differ
+teams <- build_network(group_regulation_long, method = "relative",
+                       action = "Action", actor = "Actor", time = "Time")
+nested <- certainty(teams, actor = "Group")
+nested
+summary(nested, table = "states")
 
 }
 \references{

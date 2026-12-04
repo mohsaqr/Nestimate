@@ -254,6 +254,44 @@ transition_data <- function(net, covariate_data = NULL, by = NULL, session_progr
   if (inherits(f, "brmultinom")) isTRUE(f$converged) else identical(as.integer(f$convergence), 0L)
 }, logical(1))
 
+# Within-between decomposition (Curran & Bauer 2011; Bell & Jones 2015): each column in
+# `vars` becomes `<v>_between`, the actor's mean (each of its sequences weighted equally,
+# a sequence by its own mean), and `<v>_within`, the deviation from that mean. The two
+# replace `v` in `covariates`, in its place. Computed once on the data that is fitted, so
+# a resampled actor keeps its mean and every refit reads the same columns.
+.tr_within_between <- function(trans, covariates, vars, actor) {
+  bad <- function(msg) stop(errorCondition(msg, class = "nestimate_bad_input", call = NULL))
+  if (is.null(vars)) return(list(transitions = trans, covariates = covariates))
+  if (!is.character(vars) || !length(vars) || anyDuplicated(vars)) {
+    bad("`within_between` must name covariates, each once.")
+  }
+  outside <- setdiff(vars, covariates)
+  if (length(outside)) {
+    bad(sprintf("`within_between` names columns that are not in `covariates`: %s.", paste(outside, collapse = ", ")))
+  }
+  numeric_vars <- vapply(vars, function(v) is.numeric(trans[[v]]), logical(1))
+  if (!all(numeric_vars)) {
+    bad(sprintf("`within_between` needs numeric covariates: %s is not.", paste(vars[!numeric_vars], collapse = ", ")))
+  }
+  new_names <- as.vector(rbind(paste0(vars, "_between"), paste0(vars, "_within")))
+  taken <- intersect(new_names, names(trans))
+  if (length(taken)) {
+    bad(sprintf("`within_between` would overwrite the column(s) %s; rename them first.", paste(taken, collapse = ", ")))
+  }
+  # Centred over the rows each origin's model weights: the actor's departures from that
+  # origin. Centring over sequences instead lets an actor whose departure counts move with
+  # the covariate put a between-actor difference into the within slope.
+  actor_key <- as.character(trans[[actor]])
+  origin_key <- as.character(trans$from)
+  parts <- lapply(vars, function(v) {
+    between <- stats::ave(trans[[v]], actor_key, origin_key)
+    list(between, trans[[v]] - between)
+  })
+  trans[new_names] <- unlist(parts, recursive = FALSE)
+  expanded <- lapply(covariates, function(cv) if (cv %in% vars) paste0(cv, c("_between", "_within")) else cv)
+  list(transitions = trans, covariates = unlist(expanded))
+}
+
 # "auto": maximum likelihood, refitted penalized where it does not converge or a slope
 # exceeds `max_slope` in absolute value (separation). Chosen once on the full data and
 # reused by every bootstrap refit.
@@ -361,6 +399,18 @@ transition_data <- function(net, covariate_data = NULL, by = NULL, session_progr
 #' @param unit With `mixed = TRUE`: the column naming the level nested in
 #'   `actor` (for example the chat of a student). `NULL` (default) uses the
 #'   sequence.
+#' @param within_between Character or `NULL` (default). Numeric covariates,
+#'   also named in `covariates`, to split into a between part and a within
+#'   part (Curran & Bauer, 2011; Bell & Jones, 2015). Each such covariate `v`
+#'   is replaced by `v_between`, the mean of `v` over the actor's departures
+#'   from the origin state, and `v_within`, the deviation from that mean. Each
+#'   origin state's model weights departures, so the mean is taken over the
+#'   same rows the model reads, and differs between origin states. `v_between`
+#'   compares actors; `v_within` compares an actor with itself, free of stable
+#'   differences between actors. With `actor = NULL` the sequence stands in
+#'   for the actor. Read the two parts with `term = "v_between"` or
+#'   `term = "v_within"` in [transition_effects()], [predicted_network()] and
+#'   [transition_curve()]. The new column names must be free.
 #' @param object,... For the `summary()` method: an object of class
 #'   `net_transition_regression` or `net_transition_mixed`; further arguments
 #'   are ignored. For the
@@ -447,6 +497,14 @@ transition_data <- function(net, covariate_data = NULL, by = NULL, session_progr
 #' logit model with random effects. \emph{The American Statistician}, 55(2),
 #' 89-95.
 #'
+#' Curran, P. J., & Bauer, D. J. (2011). The disaggregation of within-person
+#' and between-person effects in longitudinal models of change. \emph{Annual
+#' Review of Psychology}, 62, 583-619. \doi{10.1146/annurev.psych.093008.100356}
+#'
+#' Bell, A., & Jones, K. (2015). Explaining fixed effects: Random effects
+#' modeling of time-series cross-sectional and panel data. \emph{Political
+#' Science Research and Methods}, 3(1), 133-153. \doi{10.1017/psrm.2014.7}
+#'
 #' Chung, Y., Rabe-Hesketh, S., Dorie, V., Gelman, A., & Liu, J. (2013). A
 #' nondegenerate penalized likelihood estimator for variance parameters in
 #' multilevel models. \emph{Psychometrika}, 78(4), 685-709.
@@ -458,6 +516,10 @@ transition_data <- function(net, covariate_data = NULL, by = NULL, session_progr
 #'                              actor = "Group")
 #' fit
 #' summary(fit)
+#' # progress split into each group's mean and the deviation from it
+#' split <- transition_regression(net, covariates = "progress", actor = "Group",
+#'                                within_between = "progress")
+#' summary(split)
 #' \donttest{
 #' # random intercepts per group and per sequence within a group, on 30 groups
 #' if (requireNamespace("glmmTMB", quietly = TRUE)) {
@@ -477,7 +539,8 @@ transition_data <- function(net, covariate_data = NULL, by = NULL, session_progr
 transition_regression <- function(x, covariates = NULL, actor = NULL,
                                   estimator = c("auto", "penalized", "firth", "multinom"),
                                   drop_missing = FALSE, covariate_data = NULL, by = NULL,
-                                  session_progress = NULL, mixed = FALSE, unit = NULL) {
+                                  session_progress = NULL, mixed = FALSE, unit = NULL,
+                                  within_between = NULL) {
   if (!isTRUE(mixed) && !isFALSE(mixed)) {
     stop(errorCondition("`mixed` must be TRUE or FALSE.", class = "nestimate_bad_input", call = NULL))
   }
@@ -485,7 +548,8 @@ transition_regression <- function(x, covariates = NULL, actor = NULL,
     stop(errorCondition("`unit` is read only with `mixed = TRUE`.", class = "nestimate_bad_input", call = NULL))
   }
   if (isTRUE(mixed)) {
-    fit <- .tm_fit(x, covariates, actor, unit, drop_missing, covariate_data, by, session_progress)
+    fit <- .tm_fit(x, covariates, actor, unit, drop_missing, covariate_data, by, session_progress,
+                   within_between)
     # the call is kept so that update(fit, covariates = ...) refits with one argument changed
     fit$call <- match.call()
     return(fit)
@@ -528,6 +592,8 @@ transition_regression <- function(x, covariates = NULL, actor = NULL,
   if (anyNA(trans[[actor]])) {
     stop(errorCondition("`actor` has missing ids.", class = "nestimate_bad_input", call = NULL))
   }
+  wb <- .tr_within_between(trans, covariates, within_between, actor)
+  trans <- wb$transitions; covariates <- wb$covariates
   if (!nrow(trans) || anyNA(trans$from) || anyNA(trans$to)) {
     stop(errorCondition("The transition table must contain at least one row and no missing states.",
                         class = "nestimate_bad_input", call = NULL))

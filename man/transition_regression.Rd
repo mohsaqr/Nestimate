@@ -23,7 +23,8 @@ transition_regression(
   by = NULL,
   session_progress = NULL,
   mixed = FALSE,
-  unit = NULL
+  unit = NULL,
+  within_between = NULL
 )
 
 \method{print}{net_transition_regression}(x, ...)
@@ -83,6 +84,19 @@ used, \code{covariates} must be given and be constant within a sequence, and
 \item{unit}{With \code{mixed = TRUE}: the column naming the level nested in
 \code{actor} (for example the chat of a student). \code{NULL} (default) uses the
 sequence.}
+
+\item{within_between}{Character or \code{NULL} (default). Numeric covariates,
+also named in \code{covariates}, to split into a between part and a within
+part (Curran & Bauer, 2011; Bell & Jones, 2015). Each such covariate \code{v}
+is replaced by \code{v_between}, the mean of \code{v} over the actor's departures
+from the origin state, and \code{v_within}, the deviation from that mean. Each
+origin state's model weights departures, so the mean is taken over the
+same rows the model reads, and differs between origin states. \code{v_between}
+compares actors; \code{v_within} compares an actor with itself, free of stable
+differences between actors. With \code{actor = NULL} the sequence stands in
+for the actor. Read the two parts with \code{term = "v_between"} or
+\code{term = "v_within"} in \code{\link[=transition_effects]{transition_effects()}}, \code{\link[=predicted_network]{predicted_network()}} and
+\code{\link[=transition_curve]{transition_curve()}}. The new column names must be free.}
 
 \item{term, value}{For the \code{plot()} method: the covariate and its value(s),
 as in \code{\link[=predicted_network]{predicted_network()}}. With \code{term} and no \code{value}, the networks at
@@ -172,6 +186,10 @@ fit <- transition_regression(net, covariates = c("Achiever", "progress"),
                              actor = "Group")
 fit
 summary(fit)
+# progress split into each group's mean and the deviation from it
+split <- transition_regression(net, covariates = "progress", actor = "Group",
+                               within_between = "progress")
+summary(split)
 \donttest{
 # random intercepts per group and per sequence within a group, on 30 groups
 if (requireNamespace("glmmTMB", quietly = TRUE)) {
@@ -199,6 +217,14 @@ Baker, S. G. (1994). The multinomial-Poisson transformation.
 Chen, Z., & Kuo, L. (2001). A note on the estimation of the multinomial
 logit model with random effects. \emph{The American Statistician}, 55(2),
 89-95.
+
+Curran, P. J., & Bauer, D. J. (2011). The disaggregation of within-person
+and between-person effects in longitudinal models of change. \emph{Annual
+Review of Psychology}, 62, 583-619. \doi{10.1146/annurev.psych.093008.100356}
+
+Bell, A., & Jones, K. (2015). Explaining fixed effects: Random effects
+modeling of time-series cross-sectional and panel data. \emph{Political
+Science Research and Methods}, 3(1), 133-153. \doi{10.1017/psrm.2014.7}
 
 Chung, Y., Rabe-Hesketh, S., Dorie, V., Gelman, A., & Liu, J. (2013). A
 nondegenerate penalized likelihood estimator for variance parameters in

@@ -12,7 +12,8 @@
 # random effects are integrated out with the sequence intercepts held fixed, so a
 # sequence's total also informs them. Maximum a posteriori with weak priors (.tm_priors).
 .tm_fit <- function(x, covariates, actor, unit = NULL, drop_missing = FALSE,
-                    covariate_data = NULL, by = NULL, session_progress = NULL) {
+                    covariate_data = NULL, by = NULL, session_progress = NULL,
+                    within_between = NULL) {
   bad <- function(msg) stop(errorCondition(msg, class = "nestimate_bad_input", call = NULL))
   if (!.tr_has_package("glmmTMB", "1.1.9")) {
     stop(errorCondition(paste0(
@@ -63,6 +64,10 @@
     bad(sprintf("With `mixed = TRUE`, covariates must be constant within a sequence: %s varies. Fit it with `mixed = FALSE`.",
                 paste(covariates[varies], collapse = ", ")))
   }
+  # checked before the split: centred per actor and origin, the parts stay constant within a
+  # sequence among one origin's departures, which is what each origin's model reads
+  wb <- .tr_within_between(trans, covariates, within_between, actor)
+  trans <- wb$transitions; covariates <- wb$covariates
   states <- unique(c(if (is.factor(trans$from)) levels(trans$from) else as.character(trans$from),
                      if (is.factor(trans$to)) levels(trans$to) else as.character(trans$to)))
   trans$from <- factor(trans$from, levels = states)

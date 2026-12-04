@@ -36,10 +36,28 @@
 #' Certainty says how precisely the observed counts pin an edge down, not
 #' whether the edge survives resampling the sequences ([bootstrap_network()])
 #' or holds across split halves ([network_reliability()]). Certainty and
-#' bootstrap stability agree on homogeneous data. Certainty treats every
-#' transition as independent, so it is over-confident when the sequences come
-#' from a mixture of latent classes, the more so the longer they are; use
-#' [bootstrap_network()] there.
+#' bootstrap stability agree on homogeneous data. Without `actor`, certainty
+#' treats every transition as independent, so it is over-confident when the
+#' actors differ (a mixture of latent classes), the more so the more
+#' transitions each contributes. With `actor`, each state's counts are
+#' scaled to their effective size: a hierarchical Dirichlet-multinomial over
+#' the actors estimates how alike they are (the concentration
+#' \eqn{\alpha}), and the counts are divided by the design effect
+#' \eqn{\sum_u n_u (n_u + \alpha) / ((1 + \alpha) \sum_u n_u)}, where
+#' \eqn{n_u} are the actors' departures from the state. The scaled counts
+#' keep the observed proportions but carry less evidence, so the intervals
+#' reflect the effective number of transitions. Against the smaller counts
+#' the prior weighs more: with a large design effect and many states the
+#' posterior mean moves toward \eqn{1/k} and an interval can even narrow.
+#' When the actors are alike the design effect is near 1 and nothing
+#' changes. Two approximations: \eqn{\alpha} is a point estimate (posterior
+#' mode), so its own uncertainty is not carried into the intervals; and the
+#' formula takes each actor's number of departures as fixed, while in a
+#' Markov chain an actor's habits also change how often it returns to a
+#' state, which can make the design effect too large or too small. A state
+#' left by fewer than `min_actors` actors is not nested: its intervals treat
+#' every transition as independent, as without `actor`, and its edges are
+#' marked `nested = FALSE` in [summary()].
 #'
 #' @details
 #' Nothing is resampled: the posterior quantities are Beta means, variances
@@ -71,6 +89,15 @@
 #' @param edge_threshold For `inference = "threshold"`: the weight an edge
 #'   must exceed. Default `NULL`: the 10th percentile of the non-zero
 #'   weights. Ignored for `"stability"`.
+#' @param actor The column identifying the actor each sequence belongs to
+#'   (for example `"Actor"` or `"Group"`), looked up in the network's
+#'   metadata and then in its sequence data. Default `NULL`: every transition
+#'   treated as independent. Naming the column that identifies the sequences
+#'   nests the transitions in sequences. A hierarchical fit that does not
+#'   converge warns with class `nestimate_no_converge`.
+#' @param min_actors With `actor`: the fewest actors leaving a state for its
+#'   design effect to be estimated; a state with fewer keeps design effect 1.
+#'   Default `3`.
 #'
 #' @return For a `netobject`: a `net_certainty` object (class
 #'   `c("net_certainty", "net_bootstrap")`), so the `net_bootstrap` methods
@@ -80,18 +107,22 @@
 #'   [summary()] returns one row per non-zero edge with columns `from`,
 #'   `to`, `weight`, `mean`, `sd`, `p_value`, `sig`, `ci_lower` and
 #'   `ci_upper`, plus `cr_lower` and `cr_upper` (the band) for
-#'   `inference = "stability"`; `cograph::splot()` draws it. The object has
+#'   `inference = "stability"`, and with `actor` a column `nested` (`FALSE`
+#'   for the edges of a state left by fewer than `min_actors` actors); `cograph::splot()` draws it. The object has
 #'   the fields of a [bootstrap_network()] result: `original` (the input
 #'   network), `mean`, `sd`, `p_values`, `significant` (the weights of the
 #'   certain edges, zero elsewhere), `ci_lower`, `ci_upper`, `cr_lower`,
 #'   `cr_upper` (matrices), `summary`, `model` (the network of certain edges
 #'   only), `method`, `params`, `ci_level`, `inference`,
 #'   `consistency_range` and `edge_threshold`, plus `prior`,
-#'   `ci_method = "analytic"` and `iter = NA` (no iterations).
+#'   `ci_method = "analytic"`, `iter = NA` (no iterations), `actor`,
+#'   `min_actors` and `design_effect` (`NULL` without `actor`; read it with
+#'   `summary(x, table = "states")`).
 #'
 #'   For a `netobject_group`: a named list of those objects, one per
-#'   network, a `net_certainty_group`, printed and summarised as a `net_bootstrap_group`
-#'   ([summary()] stacks the per-network tables with a `group` column).
+#'   network, a `net_certainty_group`, printed as a `net_bootstrap_group`;
+#'   [summary()] stacks the per-network tables, edges or (with
+#'   `table = "states"`) states, with a `group` column first.
 #'
 #' @examples
 #' seqs <- data.frame(V1 = c("A","B","A","C","B"), V2 = c("B","C","B","A","C"),
@@ -100,6 +131,13 @@
 #' cert <- certainty(net)
 #' cert
 #' summary(cert)
+#'
+#' # students nested in teams: intervals widen with how much teams differ
+#' teams <- build_network(group_regulation_long, method = "relative",
+#'                        action = "Action", actor = "Actor", time = "Time")
+#' nested <- certainty(teams, actor = "Group")
+#' nested
+#' summary(nested, table = "states")
 #'
 #' @seealso \code{\link{bootstrap_network}}, \code{\link{bayes_compare}},
 #'   \code{\link{network_reliability}}
@@ -114,9 +152,11 @@ certainty <- function(x,
                       ci_level = 0.05,
                       inference = c("stability", "threshold"),
                       consistency_range = c(0.75, 1.25),
-                      edge_threshold = NULL) {
+                      edge_threshold = NULL,
+                      actor = NULL,
+                      min_actors = 3L) {
   # a tna model or group_tna is rebuilt as a Nestimate network (R/tna_input.R)
-  x <- .tna_input(x, "certainty()", need_data = TRUE)
+  x <- .tna_input(x, "certainty()", need_data = TRUE, actor = actor)
   inference <- match.arg(inference)
 
   # ---- netobject_group dispatch ----
@@ -124,7 +164,8 @@ certainty <- function(x,
     results <- lapply(x, function(net) {
       certainty(net, prior = prior, ci_level = ci_level, inference = inference,
                 consistency_range = consistency_range,
-                edge_threshold = edge_threshold)
+                edge_threshold = edge_threshold, actor = actor,
+                min_actors = min_actors)
     })
     class(results) <- c("net_certainty_group", "net_bootstrap_group", "list")
     return(results)
@@ -141,6 +182,15 @@ certainty <- function(x,
     is.numeric(consistency_range), length(consistency_range) == 2,
     all(consistency_range > 0)
   )
+  if (!is.null(actor) && (!is.character(actor) || length(actor) != 1L || is.na(actor))) {
+    stop(errorCondition("`actor` must be NULL or a single column name.",
+                        class = "nestimate_bad_input", call = NULL))
+  }
+  if (!is.numeric(min_actors) || length(min_actors) != 1L || !is.finite(min_actors) ||
+      min_actors < 2) {
+    stop(errorCondition("`min_actors` must be a single number of at least 2.",
+                        class = "nestimate_bad_input", call = NULL))
+  }
 
   method <- .resolve_method_alias(x$method)
   if (method != "relative") {
@@ -171,6 +221,13 @@ certainty <- function(x,
   counts <- x$frequency_matrix[states, states, drop = FALSE]
   W <- x$weights[states, states, drop = FALSE]
   dn <- list(states, states)
+
+  # ---- Nested in actors: each row's counts scaled to its effective size ----
+  design <- NULL
+  if (!is.null(actor)) {
+    design <- .ct_design_effects(x, states, actor, prior, min_actors)
+    counts <- counts / design$design_effect
+  }
 
   # ---- Beta posterior per edge (Dirichlet rows) ----
   a <- counts + prior
@@ -211,6 +268,9 @@ certainty <- function(x,
     stats = stats, original_matrix = W, states = states,
     directed = x$directed, ci_level = ci_level, inference = inference
   )
+  if (!is.null(design)) {
+    summary_df$nested <- design$nested[match(summary_df$from, design$state)]
+  }
   pruned_edges <- .extract_edges_from_matrix(significant, directed = x$directed)
   model <- list(
     weights = significant, nodes = x$nodes, edges = pruned_edges,
@@ -243,7 +303,10 @@ certainty <- function(x,
     consistency_range = consistency_range,
     edge_threshold    = edge_threshold,
     ci_method         = "analytic",
-    prior             = prior
+    prior             = prior,
+    actor             = actor,
+    min_actors        = min_actors,
+    design_effect     = design
   )
   class(result) <- c("net_certainty", "net_bootstrap")
   .declare_source_fill(result, x)
@@ -290,6 +353,20 @@ print.net_certainty <- function(x, ...) {
   cat(sprintf("Certainty (Dirichlet)  [%s | %s]\n", label, dir_label))
   cat(sprintf("  Prior      : Dirichlet(%.2f)  |  Nodes : %d\n",
               x$prior, x$original$n_nodes))
+  if (!is.null(x$actor)) {
+    de <- x$design_effect
+    nested <- de$nested
+    cat(sprintf("  Nested in  : %s  |  Design effect %s  |  %d of %d states nested\n",
+                x$actor,
+                if (any(nested)) sprintf("%.2f to %.2f", min(de$design_effect[nested]),
+                                         max(de$design_effect[nested])) else "1 (none nested)",
+                sum(nested), nrow(de)))
+    left <- de$state[!nested & de$transitions > 0]
+    if (length(left)) {
+      cat(sprintf("  Not nested : %s (fewer than %d actors; transitions taken as independent)\n",
+                  paste(left, collapse = ", "), x$min_actors))
+    }
+  }
   cat(sprintf("  Edges      : %d certain / %d total\n", n_sig, n_orig))
   cat(sprintf("  CI         : %s  |  Inference: %s", ci_pct, x$inference))
   if (x$inference == "stability") {
@@ -300,4 +377,75 @@ print.net_certainty <- function(x, ...) {
   }
   cat("\n")
   invisible(x)
+}
+
+
+#' @rdname certainty
+#' @param object For the `summary()` method: a `net_certainty` object.
+#' @param table For the `summary()` method: `"edges"` (default), one row per
+#'   non-zero edge as described under Value; `"states"`, with `actor`, one row
+#'   per state: `state`, `transitions`, `units` (actors leaving the state),
+#'   `alpha` (the concentration of the actors' own probabilities around the
+#'   state's average; large when actors are alike), `design_effect`,
+#'   `effective_transitions` (`transitions / design_effect`), `nested` (`FALSE`
+#'   where fewer than `min_actors` actors leave the state, which is then
+#'   treated as independent) and `converged`.
+#' @export
+summary.net_certainty <- function(object, table = c("edges", "states"), ...) {
+  table <- match.arg(table)
+  if (identical(table, "edges")) return(NextMethod())
+  if (is.null(object$design_effect)) {
+    stop(errorCondition(
+      "`table = \"states\"` needs a certainty nested in actors: rerun with `actor`.",
+      class = "nestimate_bad_input", call = NULL))
+  }
+  object$design_effect
+}
+
+#' @rdname certainty
+#' @export
+summary.net_certainty_group <- function(object, table = c("edges", "states"), ...) {
+  table <- match.arg(table)
+  do.call(rbind, lapply(names(object), function(nm) {
+    df <- summary(object[[nm]], table = table)
+    df$group <- nm
+    df[c("group", setdiff(names(df), "group"))]
+  }))
+}
+
+#' Design effect of every state for certainty(actor = )
+#'
+#' For each state, the actors' outgoing counts are fitted with the
+#' hierarchical Dirichlet-multinomial (`.bc_fit_hdm()`, shared with
+#' bayes_compare(actor = )), whose concentration `alpha` measures how alike
+#' the actors are. Under that model the pooled proportion has variance
+#' `p (1 - p) / N_eff`, with design effect
+#' `sum(n_u (n_u + alpha)) / ((1 + alpha) * sum(n_u))`
+#' (`1 + (n - 1) / (1 + alpha)` for equal sizes `n`). A state left by fewer
+#' than `min_actors` actors keeps design effect 1.
+#' @noRd
+.ct_design_effects <- function(x, states, actor, prior, min_actors) {
+  k <- length(states)
+  u <- .bc_unit_counts(x, states, actor, "the network", caller = "certainty()")
+  rows <- lapply(seq_len(k), function(r) {
+    N <- u$units[, (r - 1L) * k + seq_len(k), drop = FALSE]
+    n_u <- rowSums(N)
+    n_u <- n_u[n_u > 0]
+    out <- data.frame(state = states[r], transitions = sum(n_u), units = length(n_u),
+                      alpha = NA_real_, design_effect = 1, effective_transitions = sum(n_u),
+                      nested = FALSE, converged = NA, stringsAsFactors = FALSE)
+    if (length(n_u) < min_actors) return(out)
+    f <- .bc_fit_hdm(N, a0 = prior)
+    deff <- sum(n_u * (n_u + f$alpha)) / ((1 + f$alpha) * sum(n_u))
+    out$alpha <- f$alpha
+    out$design_effect <- deff
+    out$effective_transitions <- sum(n_u) / deff
+    out$nested <- TRUE
+    out$converged <- f$converged
+    out
+  })
+  design <- do.call(rbind, rows)
+  .bc_warn_no_converge(states, design$nested & !design$converged %in% TRUE, "concentration",
+                       "the network")
+  design
 }

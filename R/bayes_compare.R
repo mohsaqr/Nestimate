@@ -1161,12 +1161,12 @@ summary.net_bayes_group <- function(object, ...) {
 #' actors), columns the k x k cells in row-major order: column
 #' `(i - 1) * k + j` holds the moves `i -> j`.
 #' @noRd
-.bc_unit_counts <- function(net, nodes, actor, label) {
+.bc_unit_counts <- function(net, nodes, actor, label, caller = "bayes_compare()") {
   if (!is.data.frame(net$data) || nrow(net$data) == 0L) {
     stop(errorCondition(sprintf(paste(
-      "bayes_compare() needs the sequences behind %s for this comparison",
+      "%s needs the sequences behind %s for this comparison",
       "(the frequency model, or `actor`). Pass the netobject that",
-      "build_network() returned."), label),
+      "build_network() returned."), caller, label),
       class = "nestimate_bad_input", call = NULL))
   }
   d <- .resampling_transition_data(net$data, net$metadata, net$params)
@@ -1175,7 +1175,7 @@ summary.net_bayes_group <- function(object, ...) {
   if (any(abs(tr - round(tr)) > 1e-8)) {
     stop(errorCondition(sprintf(paste(
       "The transitions of %s are weighted, not counted (`weighted = TRUE`);",
-      "bayes_compare() needs whole-number transition counts."), label),
+      "%s needs whole-number transition counts."), label, caller),
       class = "nestimate_bad_input", call = NULL))
   }
   total <- matrix(colSums(tr), k, k, byrow = TRUE, dimnames = list(nodes, nodes))
@@ -1380,13 +1380,13 @@ MASS_ginv <- function(X, tol = sqrt(.Machine$double.eps)) {
 #' Warn when a hierarchical fit did not converge
 #'
 #' `not_converged`: one logical per state; `part`: which model ("choice",
-#' "volume"); `group`: "x" or "y". Warns once, naming the states, with class
+#' "volume", "concentration"); `group`: how the network is named in the message. Warns once, naming the states, with class
 #' `nestimate_no_converge`.
 #' @noRd
 .bc_warn_no_converge <- function(nodes, not_converged, part, group) {
   if (!any(not_converged)) return(invisible(FALSE))
   warning(warningCondition(sprintf(
-    "The hierarchical %s model of `%s` did not converge for %s; the intervals of these states are unreliable.",
+    "The hierarchical %s model of %s did not converge for %s; the intervals of these states are unreliable.",
     part, group, paste(nodes[not_converged], collapse = ", ")),
     class = "nestimate_no_converge", call = NULL))
   invisible(TRUE)
@@ -1426,8 +1426,8 @@ MASS_ginv <- function(X, tol = sqrt(.Machine$double.eps)) {
   s <- settings
   chx <- .bc_choice_draws(ux$units, k, s$prior, s$draws, s$min_actors)
   chy <- .bc_choice_draws(uy$units, k, s$prior, s$draws, s$min_actors)
-  .bc_warn_no_converge(nodes, chx$not_converged, "choice", "x")
-  .bc_warn_no_converge(nodes, chy$not_converged, "choice", "y")
+  .bc_warn_no_converge(nodes, chx$not_converged, "choice", "`x`")
+  .bc_warn_no_converge(nodes, chy$not_converged, "choice", "`y`")
   D <- chx$mu - chy$mu
   sm <- .bc_summarise(D, s$ci, ref = 0)
 
@@ -1557,10 +1557,10 @@ MASS_ginv <- function(X, tol = sqrt(.Machine$double.eps)) {
     Lx <- vx$L; Ly <- vy$L
     chx <- .bc_choice_draws(ux$units, k, s$prior, draws, s$min_actors)
     chy <- .bc_choice_draws(uy$units, k, s$prior, draws, s$min_actors)
-    .bc_warn_no_converge(nodes, vx$not_converged, "volume", "x")
-    .bc_warn_no_converge(nodes, vy$not_converged, "volume", "y")
-    .bc_warn_no_converge(nodes, chx$not_converged, "choice", "x")
-    .bc_warn_no_converge(nodes, chy$not_converged, "choice", "y")
+    .bc_warn_no_converge(nodes, vx$not_converged, "volume", "`x`")
+    .bc_warn_no_converge(nodes, vy$not_converged, "volume", "`y`")
+    .bc_warn_no_converge(nodes, chx$not_converged, "choice", "`x`")
+    .bc_warn_no_converge(nodes, chy$not_converged, "choice", "`y`")
     mux <- chx$mu; muy <- chy$mu
     kappa_tab <- data.frame(state = nodes, kappa_x = vx$kappa, kappa_y = vy$kappa,
                             dispersion_x = vx$dispersion, dispersion_y = vy$dispersion,

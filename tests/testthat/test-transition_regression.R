@@ -826,3 +826,97 @@ test_that("adjust takes TRUE, FALSE or a type", {
   expect_identical(run(NULL), run(FALSE))
   expect_identical(run("s"), run(TRUE))
 })
+
+test_that("within_between splits a covariate into the actor's mean over each origin's departures", {
+  # student s1 leaves A at z = 1 (sequence 1) and z = 6 (sequence 2): mean 3.5; leaves B at z = 3
+  # student s2 leaves A and B at z = 5
+  tr <- data.frame(sequence = c(1, 1, 2, 3, 3), from = c("A", "B", "A", "A", "B"),
+                   to = c("B", "A", "B", "B", "A"), student = c("s1", "s1", "s1", "s2", "s2"),
+                   z = c(1, 3, 6, 5, 5))
+  wb <- Nestimate:::.tr_within_between(tr, c("g", "z"), "z", "student")
+  expect_identical(wb$covariates, c("g", "z_between", "z_within"))
+  expect_equal(wb$transitions$z_between, c(3.5, 3, 3.5, 5, 5))
+  expect_equal(wb$transitions$z_within, c(-2.5, 0, 2.5, 0, 0))
+  # invariant: the parts add up to the covariate, and the within part averages 0 per actor and origin
+  expect_equal(wb$transitions$z_between + wb$transitions$z_within, tr$z)
+  expect_equal(as.vector(tapply(wb$transitions$z_within, paste(tr$student, tr$from), sum)), c(0, 0, 0, 0))
+  # with the sequence as the actor, each sequence's own departures
+  ws <- Nestimate:::.tr_within_between(tr, "z", "z", "sequence")
+  expect_equal(ws$transitions$z_between, c(1, 3, 6, 5, 5))
+})
+
+test_that("within_between keeps a between-actor difference out of the within slope", {
+  # two actors, z = 0 or 1 within each; each actor goes to C at its own fixed rate
+  # (a1 10%, a2 90%) whatever z is, but its number of departures moves with z
+  one <- function(sequence, actor, z, to_b, to_c) {
+    data.frame(sequence = sequence, from = "A", to = rep(c("B", "C"), c(to_b, to_c)),
+               actor = actor, z = z)
+  }
+  tr <- rbind(one(1, "a1", 0, 81, 9), one(2, "a1", 1, 9, 1),
+              one(3, "a2", 0, 1, 9), one(4, "a2", 1, 9, 81))
+  fit <- transition_regression(tr, covariates = "z", actor = "actor", within_between = "z")
+  slope <- subset(coef(fit), term == "z_within")
+  expect_equal(slope$estimate, 0, tolerance = 1e-3)
+  # centring over sequences instead would give a within slope of about -3
+})
+
+test_that("within_between fits the same model as the two columns built by hand", {
+  d <- .tr_toy()
+  d$z <- d$x + 0.5 * (d$grp == "b") + 0.1 * d$id
+  net <- .tr_net(d)
+  fit <- transition_regression(net, covariates = c("grp", "z"), actor = "student",
+                               within_between = "z")
+  expect_identical(fit$covariates, c("grp", "z_between", "z_within"))
+  tr <- transition_data(net)
+  tr$zb <- ave(tr$z, as.character(tr$student), as.character(tr$from))
+  tr$zw <- tr$z - tr$zb
+  by_hand <- transition_regression(tr, covariates = c("grp", "zb", "zw"), actor = "student")
+  expect_equal(unname(as.numeric(logLik(fit))), unname(as.numeric(logLik(by_hand))))
+  co <- coef(fit); ch <- coef(by_hand)
+  expect_equal(co$estimate, ch$estimate)
+  # the parts are read by the effect verbs like any covariate
+  e <- transition_effects(fit, term = "z_within", iter = 2, min_resamples = 1)
+  expect_true(all(as.data.frame(e)$term == "z_within"))
+})
+
+test_that("within_between refuses what it cannot split", {
+  d <- .tr_toy()
+  d$z <- d$x
+  net <- .tr_net(d)
+  expect_error(transition_regression(net, covariates = "grp", actor = "student",
+                                     within_between = "grp"),
+               class = "nestimate_bad_input")
+  expect_error(transition_regression(net, covariates = "z", actor = "student",
+                                     within_between = "x"),
+               class = "nestimate_bad_input")
+  d$z_within <- 1
+  expect_error(transition_regression(.tr_net(d), covariates = "z", actor = "student",
+                                     within_between = "z"),
+               class = "nestimate_bad_input")
+})
+
+test_that("within_between centres only the rows that are fitted", {
+  d <- .tr_toy()
+  d$z <- d$x
+  tr <- transition_data(.tr_net(d))
+  tr$sequence <- factor(tr$sequence)
+  drop_seq <- levels(tr$sequence)[1]
+  tr$z[tr$sequence == drop_seq] <- NA      # one sequence left out: an unused factor level
+  expect_message(fit <- transition_regression(tr, covariates = "z", actor = "student",
+                                              within_between = "z", drop_missing = TRUE),
+                 "Left out")
+  kept <- fit$transitions
+  expect_false(anyNA(kept$z_between))
+  expect_equal(kept$z_between, ave(kept$z, as.character(kept$student), as.character(kept$from)))
+})
+
+test_that("within_between reaches the mixed model", {
+  testthat::skip_on_cran()
+  testthat::skip_if_not_installed("glmmTMB", "1.1.9")
+  d <- .tr_toy()
+  d$z <- d$x + 0.5 * (d$grp == "b")
+  fit <- transition_regression(.tr_net(d), covariates = "z", actor = "student",
+                               within_between = "z", mixed = TRUE)
+  expect_true(inherits(fit, "net_transition_mixed"))
+  expect_identical(fit$covariates, c("z_between", "z_within"))
+})
