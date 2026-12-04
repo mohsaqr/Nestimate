@@ -169,3 +169,36 @@ test_that("the rate, split, co-occurrence and sensitivity plots draw", {
   expect_error(plot(co), class = "nestimate_bad_input")
   expect_no_error(print(plot(sens)))
 })
+
+test_that("a hierarchical fit that does not converge warns", {
+  d <- rbind(cbind(.bc_seqs()$x, g = "x", team = rep(c("t1", "t2", "t3"), 2)),
+             cbind(.bc_seqs()$y, g = "y", team = rep(c("t4", "t5"), 2)))
+  nets <- build_network(d, method = "frequency", group = "g")
+  # converged fits: no warning
+  expect_no_warning(bayes_compare(nets, actor = "team", min_actors = 2,
+                                  draws = 100, seed = 1))
+  fit_nb <- Nestimate:::.bc_fit_nb
+  fit_hdm <- Nestimate:::.bc_fit_hdm
+  local_mocked_bindings(
+    .bc_fit_nb = function(...) utils::modifyList(fit_nb(...), list(converged = FALSE)),
+    .bc_fit_hdm = function(...) utils::modifyList(fit_hdm(...), list(converged = FALSE))
+  )
+  collect <- function(expr) {
+    seen <- character(0)
+    withCallingHandlers(expr, nestimate_no_converge = function(w) {
+      seen <<- c(seen, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    })
+    seen
+  }
+  # rates: volume and choice, in each network
+  w <- collect(bayes_compare(nets, actor = "team", min_actors = 2,
+                             draws = 100, seed = 1))
+  expect_length(w, 4L)
+  expect_true(all(grepl("did not converge for A, B, C", w, fixed = TRUE)))
+  # proportions: choice, in each network
+  rel <- build_network(d, method = "relative", group = "g")
+  w <- collect(bayes_compare(rel, actor = "team", min_actors = 2,
+                             draws = 100, seed = 1))
+  expect_length(w, 2L)
+})

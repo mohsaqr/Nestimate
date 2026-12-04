@@ -1,3 +1,7 @@
+# Nestimate 1.3.8
+
+- `bayes_compare(actor = )`: a hierarchical fit (the negative binomial for volume, the Dirichlet-Multinomial for choice) that does not converge now warns with class `nestimate_no_converge`, naming the model, the network and the states. It used to pass unreported.
+
 # Nestimate 1.3.7
 
 - `bayes_compare()` on frequency networks fits a Gamma-Poisson rate model (Johnston & Jendoubi, 2026): each transition's rate is the volume of moves out of its state times the choice of where they go, and edges are compared as rate ratios with credible intervals. **Results for frequency networks change**: the estimates, intervals and flagged edges differ from 1.3.6, the result gains class `net_bayes_rate`, the fields `mean_threshold` and `bound_threshold` and the summary column `ci_width` are gone for frequency networks, and `summary()` gains `ratio`, `volume_ratio`, `choice_ratio` and their intervals. Relative networks give the same results as 1.3.6.

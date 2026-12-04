@@ -117,7 +117,9 @@
 #'   networks' metadata and then in their sequence data, as in
 #'   [permutation()]. Default `NULL`: every transition treated as
 #'   independent. With `actor`, the sequences are treated as nested in
-#'   actors. The same actor may appear in both networks.
+#'   actors. The same actor may appear in both networks. A hierarchical fit
+#'   that does not converge warns with class `nestimate_no_converge`, naming
+#'   the states and the network.
 #' @param exposure Frequency networks only: what the counts are a rate of.
 #'   `"sequences"` (default) gives moves per sequence; `"transitions"` moves
 #'   per move observed (each edge's share of all moves); `"actors"` moves per
@@ -1331,7 +1333,7 @@ MASS_ginv <- function(X, tol = sqrt(.Machine$double.eps)) {
   H <- stats::optimHess(opt$par, nlp)
   V <- tryCatch(solve(H), error = function(e) MASS_ginv(H))
   list(par = opt$par, V = .bc_make_pd(V), Lambda = exp(opt$par[1L]),
-       kappa = exp(opt$par[2L]))
+       kappa = exp(opt$par[2L]), converged = opt$convergence == 0L)
 }
 
 #' Pearson dispersion ratio of a Poisson fit (1 = Poisson holds)
@@ -1353,12 +1355,14 @@ MASS_ginv <- function(X, tol = sqrt(.Machine$double.eps)) {
   mu <- matrix(NA_real_, k * k, draws); icc <- matrix(NA_real_, k, draws)
   fallback <- logical(k); alpha <- rep(NA_real_, k)
   mu_hat <- matrix(NA_real_, k, k); actors <- integer(k)
+  not_converged <- logical(k)
   for (r in seq_len(k)) {
     cols <- (r - 1L) * k + seq_len(k)
     N <- U[, cols, drop = FALSE]
     actors[r] <- sum(rowSums(N) > 0)
     if (actors[r] >= min_actors) {
       f <- .bc_fit_hdm(N, a0 = prior)
+      not_converged[r] <- !f$converged
       d <- .bc_hdm_draws(f, draws)
       mu[cols, ] <- d$mu; icc[r, ] <- d$icc
       alpha[r] <- f$alpha; mu_hat[r, ] <- f$mu
@@ -1370,7 +1374,22 @@ MASS_ginv <- function(X, tol = sqrt(.Machine$double.eps)) {
     }
   }
   list(mu = mu, icc = icc, fallback = fallback, alpha = alpha,
-       mu_hat = mu_hat, actors = actors)
+       mu_hat = mu_hat, actors = actors, not_converged = not_converged)
+}
+
+#' Warn when a hierarchical fit did not converge
+#'
+#' `not_converged`: one logical per state; `part`: which model ("choice",
+#' "volume"); `group`: "x" or "y". Warns once, naming the states, with class
+#' `nestimate_no_converge`.
+#' @noRd
+.bc_warn_no_converge <- function(nodes, not_converged, part, group) {
+  if (!any(not_converged)) return(invisible(FALSE))
+  warning(warningCondition(sprintf(
+    "The hierarchical %s model of `%s` did not converge for %s; the intervals of these states are unreliable.",
+    part, group, paste(nodes[not_converged], collapse = ", ")),
+    class = "nestimate_no_converge", call = NULL))
+  invisible(TRUE)
 }
 
 #' Each actor's own transition probabilities (partially pooled posterior means)
@@ -1407,6 +1426,8 @@ MASS_ginv <- function(X, tol = sqrt(.Machine$double.eps)) {
   s <- settings
   chx <- .bc_choice_draws(ux$units, k, s$prior, s$draws, s$min_actors)
   chy <- .bc_choice_draws(uy$units, k, s$prior, s$draws, s$min_actors)
+  .bc_warn_no_converge(nodes, chx$not_converged, "choice", "x")
+  .bc_warn_no_converge(nodes, chy$not_converged, "choice", "y")
   D <- chx$mu - chy$mu
   sm <- .bc_summarise(D, s$ci, ref = 0)
 
@@ -1513,7 +1534,7 @@ MASS_ginv <- function(X, tol = sqrt(.Machine$double.eps)) {
   } else {
     hier_volume <- function(u, e) {
       out <- matrix(NA_real_, k, draws); kap <- rep(NA_real_, k)
-      fb <- logical(k); dsp <- rep(NA_real_, k)
+      fb <- logical(k); dsp <- rep(NA_real_, k); nc <- logical(k)
       for (r in seq_len(k)) {
         cols <- (r - 1L) * k + seq_len(k)
         js <- cols[support[cols]]
@@ -1522,6 +1543,7 @@ MASS_ginv <- function(X, tol = sqrt(.Machine$double.eps)) {
         dsp[r] <- .bc_dispersion(m, e)
         if (sum(m > 0) >= s$min_actors) {
           f <- .bc_fit_nb(m, e)
+          nc[r] <- !f$converged
           P <- .bc_laplace_draws(f$par, f$V, draws)
           out[r, ] <- exp(P[1L, ]); kap[r] <- f$kappa
         } else {
@@ -1529,12 +1551,16 @@ MASS_ginv <- function(X, tol = sqrt(.Machine$double.eps)) {
           fb[r] <- TRUE
         }
       }
-      list(L = out, kappa = kap, fallback = fb, dispersion = dsp)
+      list(L = out, kappa = kap, fallback = fb, dispersion = dsp, not_converged = nc)
     }
     vx <- hier_volume(ux, ex$unit_x); vy <- hier_volume(uy, ex$unit_y)
     Lx <- vx$L; Ly <- vy$L
     chx <- .bc_choice_draws(ux$units, k, s$prior, draws, s$min_actors)
     chy <- .bc_choice_draws(uy$units, k, s$prior, draws, s$min_actors)
+    .bc_warn_no_converge(nodes, vx$not_converged, "volume", "x")
+    .bc_warn_no_converge(nodes, vy$not_converged, "volume", "y")
+    .bc_warn_no_converge(nodes, chx$not_converged, "choice", "x")
+    .bc_warn_no_converge(nodes, chy$not_converged, "choice", "y")
     mux <- chx$mu; muy <- chy$mu
     kappa_tab <- data.frame(state = nodes, kappa_x = vx$kappa, kappa_y = vy$kappa,
                             dispersion_x = vx$dispersion, dispersion_y = vy$dispersion,

@@ -66,7 +66,9 @@ with a \code{netobject_group} as \code{x}, every pair of its groups is compared.
 networks' metadata and then in their sequence data, as in
 \code{\link[=permutation]{permutation()}}. Default \code{NULL}: every transition treated as
 independent. With \code{actor}, the sequences are treated as nested in
-actors. The same actor may appear in both networks.}
+actors. The same actor may appear in both networks. A hierarchical fit
+that does not converge warns with class \code{nestimate_no_converge}, naming
+the states and the network.}
 
 \item{exposure}{Frequency networks only: what the counts are a rate of.
 \code{"sequences"} (default) gives moves per sequence; \code{"transitions"} moves
