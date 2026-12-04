@@ -1,3 +1,11 @@
+# Nestimate 1.3.7
+
+- `bayes_compare()` on frequency networks fits a Gamma-Poisson rate model (Johnston & Jendoubi, 2026): each transition's rate is the volume of moves out of its state times the choice of where they go, and edges are compared as rate ratios with credible intervals. **Results for frequency networks change**: the estimates, intervals and flagged edges differ from 1.3.6, the result gains class `net_bayes_rate`, the fields `mean_threshold` and `bound_threshold` and the summary column `ci_width` are gone for frequency networks, and `summary()` gains `ratio`, `volume_ratio`, `choice_ratio` and their intervals. Relative networks give the same results as 1.3.6.
+- `bayes_compare()` gains `actor`, a hierarchical comparison with units nested in actors (a Dirichlet-Multinomial for relative networks and a negative binomial for frequency networks, both by Laplace approximation), and `exposure`, `ratio_threshold`, `ratio_bound`, `min_count` and `min_actors`. `plot(type = "split")` draws the volume, choice and rate panels of a frequency comparison.
+- New `bayes_cooccurrence()`: a Bayesian comparison of two groups' co-occurrence networks as lift ratios, standardised for unit size, with a Bayesian bootstrap over actors when `actor` is given. `cooccurrence_pair()` gives the 2 x 2 tables behind one pair.
+- New `bayes_sensitivity()`: reruns a Bayesian comparison with one setting changed at a time and reports which edges stay, leave or join the credible set.
+- The nodes of every Bayesian comparison plot are filled with the states' own colours (`state_colors()`, `state_colors =` for one figure); blue and red mark direction on the edges only. A state whose volume or prevalence differs credibly shows its ratio under its name.
+
 # Nestimate 1.3.6
 
 - The package site builds again: a suggested package of the development version of cograph left CRAN and stopped the build after 1.3.2.

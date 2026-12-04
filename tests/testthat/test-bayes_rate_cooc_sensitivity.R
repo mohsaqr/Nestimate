@@ -1,0 +1,171 @@
+# Rate comparison (frequency networks), co-occurrence comparison and
+# sensitivity reruns (Johnston & Jendoubi, 2026). Tiny data: every check here
+# runs in well under a second.
+
+.bc_seqs <- function() {
+  list(
+    x = data.frame(V1 = c("A", "B", "C", "A", "B", "A"),
+                   V2 = c("B", "C", "A", "B", "A", "C"),
+                   V3 = c("C", "A", "B", "C", "C", "B")),
+    y = data.frame(V1 = c("A", "C", "B", "A"),
+                   V2 = c("C", "B", "A", "A"),
+                   V3 = c("B", "A", "C", "B"))
+  )
+}
+
+.bc_cooc_data <- function() {
+  data.frame(
+    unit = rep(1:12, each = 3), grp = rep(c("g1", "g2"), each = 18),
+    code = c("A", "B", "C", "A", "B", "D", "A", "C", "D", "B", "C", "D",
+             "A", "B", "C", "A", "B", "B", "A", "D", "C", "B", "D", "D",
+             "C", "D", "A", "B", "C", "A", "D", "D", "C", "A", "C", "B"))
+}
+
+test_that("frequency networks get the rate comparison", {
+  s <- .bc_seqs()
+  n1 <- build_network(s$x, method = "frequency")
+  n2 <- build_network(s$y, method = "frequency")
+  b <- bayes_compare(n1, n2, draws = 300, seed = 1)
+  expect_true(inherits(b, "net_bayes_rate"))
+  expect_true(inherits(b, "net_bayes"))
+  expect_true(inherits(b, "net_permutation"))
+  sm <- summary(b)
+  expect_true(is.data.frame(sm))
+  expect_true(all(c("ratio", "ratio_lower", "ratio_upper", "volume_ratio",
+                    "choice_ratio", "rare", "sig") %in% names(sm)))
+  expect_true(all(sm$ratio_lower <= sm$ratio & sm$ratio <= sm$ratio_upper))
+  expect_identical(b$exposure$type, "sequences")
+  expect_equal(c(b$exposure$x, b$exposure$y), c(6, 4))
+})
+
+test_that("the volume posterior mean is the Gamma closed form", {
+  # Lambda_i ~ Gamma(moves_i + prior * edges supported_i, exposure)
+  s <- .bc_seqs()
+  n1 <- build_network(s$x, method = "frequency")
+  n2 <- build_network(s$y, method = "frequency")
+  b <- bayes_compare(n1, n2, draws = 20000, seed = 1)
+  nodes <- b$volume$state
+  cx <- n1$frequency_matrix[nodes, nodes]
+  cy <- n2$frequency_matrix[nodes, nodes]
+  supported <- rowSums((cx + cy) > 0)
+  expected_x <- (rowSums(cx) + b$prior * supported) / b$exposure$x
+  expected_y <- (rowSums(cy) + b$prior * supported) / b$exposure$y
+  expect_equal(b$volume$moves_x, unname(rowSums(cx)))
+  expect_equal(b$volume$rate_x, unname(expected_x), tolerance = 0.02)
+  expect_equal(b$volume$rate_y, unname(expected_y), tolerance = 0.02)
+})
+
+test_that("a network compared with itself shows no credible difference", {
+  n1 <- build_network(.bc_seqs()$x, method = "frequency")
+  b <- bayes_compare(n1, n1, draws = 300, seed = 1)
+  expect_false(any(b$sig))
+  expect_false(any(b$volume$sig))
+})
+
+test_that("swapping x and y inverts the volume ratio", {
+  s <- .bc_seqs()
+  n1 <- build_network(s$x, method = "frequency")
+  n2 <- build_network(s$y, method = "frequency")
+  a <- bayes_compare(n1, n2, draws = 20000, seed = 1)
+  b <- bayes_compare(n2, n1, draws = 20000, seed = 1)
+  expect_equal(a$volume$ratio, 1 / b$volume$ratio, tolerance = 0.03)
+})
+
+test_that("relative networks keep the Dirichlet comparison", {
+  s <- .bc_seqs()
+  n1 <- build_network(s$x, method = "relative")
+  n2 <- build_network(s$y, method = "relative")
+  b <- bayes_compare(n1, n2, draws = 200, seed = 1)
+  expect_false(inherits(b, "net_bayes_rate"))
+  expect_false(isTRUE(b$hierarchical))
+  expect_true(all(c("mean_threshold", "bound_threshold") %in% names(b)))
+})
+
+test_that("bayes_cooccurrence returns a tidy summary", {
+  co <- bayes_cooccurrence(.bc_cooc_data(), field = "code", by = "unit",
+                           group = "grp", draws = 200, seed = 1)
+  expect_true(inherits(co, "net_bayes_cooc"))
+  sm <- summary(co)
+  expect_true(is.data.frame(sm))
+  expect_equal(nrow(sm), choose(4, 2))
+  expect_true(all(c("a", "b", "both_x", "both_y", "lift_x", "lift_y",
+                    "ratio", "ratio_lower", "ratio_upper", "sig") %in% names(sm)))
+  expect_true(all(sm$ratio_lower <= sm$ratio & sm$ratio <= sm$ratio_upper))
+})
+
+test_that("cooccurrence_pair reports the hand-computed shares and lift", {
+  co <- bayes_cooccurrence(.bc_cooc_data(), field = "code", by = "unit",
+                           group = "grp", draws = 200, seed = 1)
+  sm <- summary(co)
+  ab <- subset(sm, a == "A" & b == "B")
+  # g1: units 1-6; A and B both in units 1, 2, 5, 6
+  expect_equal(ab$both_x, 4)
+  expect_equal(ab$share_x, 4 / 6)
+  p <- cooccurrence_pair(co, "A", "B")
+  expect_true(inherits(p, "net_bayes_cooc_pair"))
+  out <- capture.output(print(p))
+  # unadjusted lift g1 = (4/6) / ((5/6) * (5/6)) = 0.96
+  expect_true(any(grepl("Lift, unadjusted 0.960", out, fixed = TRUE)))
+})
+
+test_that("bayes_cooccurrence refuses a missing column", {
+  expect_error(
+    bayes_cooccurrence(.bc_cooc_data(), field = "nope", by = "unit", group = "grp"),
+    class = "nestimate_bad_input")
+})
+
+test_that("bayes_sensitivity reruns one setting at a time", {
+  s <- .bc_seqs()
+  n1 <- build_network(s$x, method = "relative")
+  n2 <- build_network(s$y, method = "relative")
+  fit <- bayes_compare(n1, n2, draws = 200, seed = 1)
+  sens <- bayes_sensitivity(fit, prior = c(0.5, 1))
+  expect_true(inherits(sens, "net_bayes_sensitivity"))
+  sm <- summary(sens)
+  expect_true(is.data.frame(sm))
+  expect_identical(sm$run, c("original", "prior = 0.5", "prior = 1"))
+  # the original's own value reproduces the original
+  expect_equal(sm$removed[2L], 0)
+  expect_equal(sm$added[2L], 0)
+})
+
+test_that("bayes_sensitivity takes a grouped comparison of two groups", {
+  d <- rbind(cbind(.bc_seqs()$x, g = "x"), cbind(.bc_seqs()$y, g = "y"))
+  nets <- build_network(d, method = "relative", group = "g")
+  fit <- bayes_compare(nets, draws = 200, seed = 1)
+  sens <- bayes_sensitivity(fit, prior = 1)
+  expect_true(inherits(sens, "net_bayes_sensitivity"))
+})
+
+test_that("bayes_sensitivity refuses unknown settings and wrong input", {
+  s <- .bc_seqs()
+  fit <- bayes_compare(build_network(s$x, method = "relative"),
+                       build_network(s$y, method = "relative"),
+                       draws = 200, seed = 1)
+  expect_error(bayes_sensitivity(fit, bogus = 1), class = "nestimate_bad_input")
+  expect_error(bayes_sensitivity(fit), class = "nestimate_bad_input")
+  expect_error(bayes_sensitivity(list(), prior = 1), class = "nestimate_bad_input")
+})
+
+test_that("the rate, split, co-occurrence and sensitivity plots draw", {
+  skip_on_cran()
+  skip_if_not_installed("cograph")
+  s <- .bc_seqs()
+  b <- bayes_compare(build_network(s$x, method = "frequency"),
+                     build_network(s$y, method = "frequency"),
+                     draws = 200, seed = 1)
+  co <- bayes_cooccurrence(.bc_cooc_data(), field = "code", by = "unit",
+                           group = "grp", draws = 200, seed = 1)
+  fit <- bayes_compare(build_network(s$x, method = "relative"),
+                       build_network(s$y, method = "relative"),
+                       draws = 200, seed = 1)
+  sens <- bayes_sensitivity(fit, prior = c(0.5, 1))
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  # tiny data: nothing is credible, so draw every edge
+  expect_no_error(plot(b, significant_only = FALSE))
+  expect_no_error(plot(b, type = "split"))
+  expect_no_error(plot(co, significant_only = FALSE))
+  expect_error(plot(co), class = "nestimate_bad_input")
+  expect_no_error(print(plot(sens)))
+})

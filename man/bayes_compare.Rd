@@ -8,24 +8,37 @@
 \alias{print.net_bayes_group}
 \alias{plot.net_bayes_group}
 \alias{summary.net_bayes_group}
-\title{Compare two transition networks with a Bayesian Dirichlet model}
+\title{Compare two transition networks with Bayesian models}
 \usage{
 bayes_compare(
   x,
   y = NULL,
+  actor = NULL,
+  exposure = "sequences",
   prior = 0.5,
   draws = 10000L,
   ci = 0.95,
   mean_threshold = 0.01,
   bound_threshold = 0.001,
+  ratio_threshold = 1.1,
+  ratio_bound = 1.02,
+  min_count = 5L,
+  min_actors = 3L,
   seed = NULL
 )
 
 \method{print}{net_bayes}(x, ...)
 
-\method{summary}{net_bayes}(object, ...)
+\method{summary}{net_bayes}(object, what = c("edges", "volume", "icc"), ...)
 
-\method{plot}{net_bayes}(x, significant_only = TRUE, title = NULL, ...)
+\method{plot}{net_bayes}(
+  x,
+  type = c("network", "split"),
+  significant_only = TRUE,
+  title = NULL,
+  state_colors = NULL,
+  ...
+)
 
 \method{print}{net_bayes_group}(x, ...)
 
@@ -46,171 +59,211 @@ network from its own sequences (see \code{\link[=as_netobject]{as_netobject()}})
 and \code{plot()} methods: a \code{net_bayes} or a \code{net_bayes_group}.}
 
 \item{y}{The second network, of the same kind as \code{x}. Default \code{NULL}:
-with a \code{netobject_group} as \code{x}, every pair of its groups is compared.
-With two \code{netobject_group}s, the groups sharing a name are compared,
-and an error is raised when none do.}
+with a \code{netobject_group} as \code{x}, every pair of its groups is compared.}
 
-\item{prior}{The Dirichlet concentration added to every cell of the
-count matrices, a positive number. Default \code{0.5}, the Jeffreys prior;
-\code{1} gives a uniform (Laplace) prior. Every cell gets it, so a
-transition observed in neither network still has a small posterior
-probability.}
+\item{actor}{The column identifying the actor each sequence belongs to
+(for example \code{"Actor"}, \code{"student"} or \code{"project"}), looked up in the
+networks' metadata and then in their sequence data, as in
+\code{\link[=permutation]{permutation()}}. Default \code{NULL}: every transition treated as
+independent. With \code{actor}, the sequences are treated as nested in
+actors. The same actor may appear in both networks.}
 
-\item{draws}{The number of Monte Carlo posterior draws behind the
-credible intervals, at least 2. Default \code{10000}. For edge-betweenness
-networks the betweenness is recomputed on every draw, so time grows
-with \code{draws}.}
+\item{exposure}{Frequency networks only: what the counts are a rate of.
+\code{"sequences"} (default) gives moves per sequence; \code{"transitions"} moves
+per move observed (each edge's share of all moves); \code{"actors"} moves per
+actor (needs \code{actor}); or a numeric vector \code{c(x, y)} of exposures. With
+\code{actor}, the per-actor exposure is the actor's number of sequences (or
+moves, or 1). The rate ratios depend on this choice: it decides the
+question being asked.}
 
-\item{ci}{The mass of the equal-tailed credible interval, a number
-between 0 and 1. Default \code{0.95}.}
+\item{prior}{The Dirichlet concentration (relative) or Gamma shape
+(frequency) added to every count. Default \code{0.5}, the Jeffreys prior.}
 
-\item{mean_threshold}{The absolute posterior mean difference an edge
-must exceed to be flagged as credibly different. Default \code{0.01}, on
-the transition-probability scale.}
+\item{draws}{The number of posterior draws behind the credible intervals,
+at least 2. Default \code{10000}.}
 
-\item{bound_threshold}{The absolute value the interval bound nearest
-zero must exceed for an edge to be flagged. It guards against
-differences that are detectable but negligibly small. Default \code{0.001}.}
+\item{ci}{The mass of the equal-tailed credible interval. Default \code{0.95}.}
+
+\item{mean_threshold}{Relative networks: the absolute mean difference an
+edge must exceed to be flagged. Default \code{0.01}.}
+
+\item{bound_threshold}{Relative networks: the absolute value the interval
+bound nearest zero must exceed. Default \code{0.001}.}
+
+\item{ratio_threshold}{Frequency networks: the rate ratio an edge must be
+beyond (above it, or below its inverse) to be flagged. Default \code{1.1}.}
+
+\item{ratio_bound}{Frequency networks: the value the interval bound
+nearest 1 must be beyond. Default \code{1.02}.}
+
+\item{min_count}{Frequency networks: the fewest moves on an edge in
+\emph{each} group for it to be flagged. With very few moves in one group
+the ratio is set mostly by the prior; such edges are reported with
+\code{rare = TRUE} and not flagged. Default \code{5}.}
+
+\item{min_actors}{With \code{actor}: the fewest actors leaving a state, in each
+group, for that state to be fitted as nested; a state with fewer is
+fitted as independent. Default \code{3}.}
 
 \item{seed}{An integer that makes the draws reproducible; the session's
-own random stream is left as it was.
-Default \code{NULL}. For a group, it is set again before each comparison.}
+own random stream is left as it was. Default \code{NULL}.}
 
-\item{...}{For \code{plot()}: further arguments for \code{cograph::splot()} when
-cograph is installed (such as \code{weight_digits}, the digits the drawn
-differences are rounded to, default 2, or \code{edge_label_digits}, the
-digits of the edge labels, default 3); otherwise
-ignored. The \code{print()} and \code{summary()} methods ignore it.}
+\item{...}{For \code{plot()} with \code{type = "network"}: further arguments for
+\code{cograph::splot()} when cograph is installed. Otherwise ignored.}
 
 \item{object}{For \code{summary()}: a \code{net_bayes} or \code{net_bayes_group}.}
 
-\item{significant_only}{For \code{plot()}: whether to draw only the edges
-flagged as credibly different. Default \code{TRUE}. When no edge is left to
-draw, an error suggests \code{significant_only = FALSE}.}
+\item{what}{For \code{summary()}: \code{"edges"} (default), \code{"volume"} (frequency
+networks: one row per state) or \code{"icc"} (with \code{actor}: one row per
+state).}
 
-\item{title}{For \code{plot()}: the plot title. Default \code{NULL}, which gives
-\code{"Bayesian network difference"} (with cograph) or a title naming the
-posterior mean difference (without it).}
+\item{type}{For \code{plot()}: \code{"network"} (default) draws the difference
+network with \code{cograph::splot()}; \code{"split"} (frequency networks) draws it
+as three networks side by side: volume on the nodes, choice on the
+edges, and the rate ratio, their product.}
+
+\item{significant_only}{For \code{plot()}: whether to draw only the flagged
+edges. Default \code{TRUE}.}
+
+\item{title}{For \code{plot()}: the plot title. Default \code{NULL}, a title naming
+the comparison.}
+
+\item{state_colors}{For \code{plot()}: colours for the states, a named vector
+as in \code{\link[=set_state_colors]{set_state_colors()}}. Default \code{NULL}: the colours of the network
+\code{x}, so each state is drawn as in every other figure. Changes this
+figure only.}
 }
 \value{
 A \code{net_bayes} object (class
-\code{c("net_bayes", "netdifference", "net_permutation")}), or, for a
-\code{netobject_group} input, a \code{net_bayes_group}: a list of \code{net_bayes}
-objects named by comparison (\code{"A vs B"}), or by group name when two
-groups are compared. \code{print()} shows the method, the prior, draws,
-interval and thresholds, and the numbers of nodes, of edges compared
-and of edges credibly different (for a group, it lists the
-comparisons); \code{\link[=summary]{summary()}} returns one row per edge observed in
-at least one network (for a group, with a \code{comparison} column); and
-\code{plot()} draws the difference network. A \code{net_bayes} carries the same
-fields as a \code{\link[=permutation]{permutation()}} result, so it is accepted wherever a
-\code{net_permutation} is, and also carries a difference matrix for the
-\code{netdifference} verbs (\code{\link[=as_netdifference]{as_netdifference()}}, cograph's difference
-plots). Its fields:
+\code{c("net_bayes", "netdifference", "net_permutation")}; for frequency
+networks also \code{"net_bayes_rate"}), or a \code{net_bayes_group} for a group
+input. It carries the fields of a \code{\link[=permutation]{permutation()}} result, so it is
+accepted wherever a \code{net_permutation} is. Its fields:
 \describe{
 \item{x, y}{The two input networks.}
-\item{diff}{Posterior mean difference matrix (\code{prob_x - prob_y});
-the analogue of the permutation test's observed difference.}
-\item{difference_matrix}{The same matrix as \code{diff}, for cograph's
-\code{netdifference} helpers.}
-\item{diff_sig}{The difference where \code{sig} is \code{TRUE}, else 0.}
-\item{p_values}{The two-sided Bayesian p-equivalent, in the field a
-\code{net_permutation} consumer reads as p-values (see
-\code{p_bayes}).}
-\item{effect_size}{Posterior mean difference over its posterior
-standard deviation (0 where that is 0).}
-\item{ci_lower, ci_upper}{Credible-interval bound matrices.}
-\item{p_difference}{Probability of direction: the share of posterior
-mass on the dominant side of zero, in \eqn{[0.5, 1]}.}
-\item{p_bayes}{The same matrix as \code{p_values}: the two-sided
-Bayesian p-\emph{equivalent}
-\eqn{2(1-\mathrm{p\_difference})}{2 * (1 - p_difference)}. It
-summarises posterior mass, not a frequentist tail probability, so it
-is not a p-value and should not be reported as one.}
-\item{prob_x, prob_y}{Posterior mean transition-probability matrices
-(posterior mean betweenness for edge-betweenness input).}
-\item{sig}{Logical matrix: the interval excludes zero and the mean
-and nearest bound exceed their thresholds.}
-\item{summary}{The per-edge table that \code{summary()} returns, with
-the columns of a \code{net_permutation} summary (\code{from},
-\code{to}, \code{weight_x}, \code{weight_y}, \code{diff},
-\code{effect_size}, \code{p_value}, \code{sig}) plus
-\code{count_x}, \code{count_y}, \code{ci_lower}, \code{ci_upper},
-\code{ci_width} and \code{p_difference}.}
-\item{method, iter, alpha, paired, adjust}{Permutation-compatible
-settings (\code{iter = draws}, \code{alpha = 1 - ci},
-\code{paired = FALSE}, \code{adjust = "none"}); \code{method} is
-\code{"edge_betweenness"} for edge-betweenness input.}
-\item{prior, draws, ci, mean_threshold, bound_threshold}{The Bayesian
+\item{diff}{Relative: posterior mean difference in transition
+probability. Frequency: posterior median log rate ratio (so the
+difference verbs and plots read positive as higher in \code{x}).}
+\item{difference_matrix, diff_sig}{\code{diff}, and \code{diff} where flagged.}
+\item{ci_lower, ci_upper}{Interval bounds on the scale of \code{diff} (for
+frequency networks, of the log rate ratio), so every consumer of a
+\code{net_permutation} reads \code{diff} and its interval on one scale.}
+\item{ratio, ratio_lower, ratio_upper}{Frequency only: the posterior
+median rate ratio and its interval.}
+\item{p_difference, p_values, p_bayes, effect_size}{Probability of
+direction, the two-sided Bayesian p-equivalent \eqn{2(1 - p_d)} (not a
+p-value), and the posterior mean over its posterior sd.}
+\item{prob_x, prob_y}{Relative: posterior mean transition probabilities
+(with \code{actor}, of the average actor). Frequency: posterior mean rates.}
+\item{volume}{Frequency only: one row per state with the volume ratio
+and its interval.}
+\item{sig}{Logical matrix of flagged edges.}
+\item{summary}{One row per edge observed in either network.}
+\item{hierarchical, actor, n_actors, icc, kappa, fallback, pooled}{With
+\code{actor}: \code{TRUE}, the actor column, the numbers of actors, the ICC per
+state and group (relative), the shape per state and group (frequency),
+the states fitted as independent instead (too few actors), and the
+independent comparison of the same networks, for reference.}
+\item{actor_networks}{With \code{actor}, relative: each actor's own
+transition probabilities (posterior means, partially pooled), as a
+list with \code{x} and \code{y}, each an actors x states x states array.}
+\item{method, iter, alpha, paired, adjust, prior, draws, ci, ...}{The
 settings.}
-\item{observed_diff, source_method, edge_betweenness}{For
-edge-betweenness input only: the plug-in difference, the source
-networks' method and the betweenness settings.}
 }
 
 For the \code{print()} methods: the input, invisibly. For \code{summary()}:
-the per-edge data frame described under the \code{summary} field; for a
-\code{net_bayes_group}, the tables of every comparison stacked, with a
-\code{comparison} column first. For \code{plot()}: with cograph installed, it
-draws the difference network with \code{cograph::splot()}, each edge
-labelled with its posterior mean difference and credible interval,
-blue (\verb{#4A6FE3}) where \code{x} is higher and red (\verb{#D33F6A}) where \code{y} is
-(\code{edge_positive_color} and \code{edge_negative_color} change them), and
-returns the \code{cograph_network} invisibly; without cograph, it returns a
-\code{ggplot} chord diagram in which colour gives the direction of the
-difference and width its size. For a \code{net_bayes_group}, \code{plot()} draws
-every comparison in turn, each titled with its name, and returns their
-results in a list named by comparison, invisibly; a group of one
-comparison returns that comparison's result.
+the per-edge data frame described under the \code{summary} field (with
+\code{what = "volume"} or \code{"icc"}, those tables); for a \code{net_bayes_group},
+the tables of every comparison stacked, with a \code{comparison} column
+first. For \code{plot()} with \code{type = "network"} (the default) or \code{"split"}:
+with cograph installed, it draws the difference network with
+\code{cograph::splot()}, each edge labelled with its estimate and credible
+interval, blue (\verb{#4A6FE3}) where \code{x} is higher and red (\verb{#D33F6A}) where
+\code{y} is (\code{edge_positive_color} and \code{edge_negative_color} change them),
+with the nodes in the states' own colours (\code{\link[=state_colors]{state_colors()}}). For
+frequency networks, a state whose volume differs credibly shows its
+volume ratio (\code{x / y}) under its name. It
+returns the \code{cograph_network} invisibly; without cograph, it returns
+a \code{ggplot} chord diagram in which colour gives the direction of the
+difference and width its size. For a \code{net_bayes_group}, \code{plot()} draws every comparison in
+turn, each titled with its name, and returns their results in a list
+named by comparison, invisibly; a group of one comparison returns that
+comparison's result.
 }
 \description{
 \code{bayes_compare()} compares two transition networks edge by edge and
-returns, for every transition, the posterior mean difference in
-transition probability, a credible interval, and the probability that
-the difference lies on its side of zero. The transitions out of each
-state are modelled as a multinomial draw with a Dirichlet prior on the
-transition probabilities, so the posterior for the transitions out of
-state \eqn{i} is \eqn{\mathrm{Dirichlet}(c_i + \alpha)}{Dirichlet(c_i +
-alpha)}, where \eqn{c_i} are the observed outgoing counts and
-\eqn{\alpha}{alpha} is \code{prior}. Each edge probability is then marginally
-Beta-distributed: the posterior mean difference has a closed form, and
-the credible interval comes from Monte Carlo draws. It takes two networks
-estimated by \code{\link[=build_network]{build_network()}} with method \code{"relative"} or \code{"frequency"}
-(for either, the difference is in transition probabilities estimated from
-the counts), a group of networks, or two edge-betweenness networks from
-\code{\link[=net_edge_betweenness]{net_edge_betweenness()}} (see
-\emph{Details}). An \code{mcml} object raises an error of class
-\code{nestimate_bad_input}: its layers hold different states and carry no
-transition counts.
+returns, for every transition, a posterior estimate of the difference
+between the groups, a credible interval, and the probability that the
+difference lies on its side of no difference. The model follows the
+network type:
 
-The comparison complements \code{\link[=permutation]{permutation()}}: the permutation test asks
-whether a difference is more extreme than chance, and this comparison
-gives the plausible range of the difference and how precisely the counts
-estimate it. An edge whose source state has few outgoing transitions gets
-a wide interval even when its row-normalised probabilities look far
-apart. An edge is flagged as credibly different when its interval
-excludes zero and its mean and nearest bound pass \code{mean_threshold} and
-\code{bound_threshold}; the thresholds are conventions, and no correction is
-made for comparing many edges at once. The reported \code{p_value} (the
-Bayesian p-equivalent \eqn{2(1 - p_d)}{2 * (1 - pd)}, with \eqn{p_d}{pd}
-the probability of direction) summarises posterior mass and is not a
-frequentist p-value. The model treats every transition as an independent
-draw, so it does not account for transitions being nested in sequences,
-which a permutation of sequences with \code{\link[=permutation]{permutation()}} respects.
+\describe{
+\item{Relative networks (\code{"relative"}, TNA)}{The transitions out of each
+state are a multinomial draw with a Dirichlet prior (the
+Dirichlet-Multinomial, DM). Groups are compared on the difference in
+transition probabilities, \code{prob_x - prob_y}.}
+\item{Frequency networks (\code{"frequency"}, FTNA)}{The count of each
+transition is Poisson given its rate per unit of \code{exposure}, with a
+Gamma prior (Gamma-Poisson). Groups are compared on the rate ratio.
+Every rate is the product of the rate of leaving the source state
+(its \emph{volume}) and the share of those moves going to the target
+(the \emph{choice}), so every rate ratio splits exactly into a volume
+ratio and a choice ratio. The choice part is the DM.}
+}
+
+Without \code{actor}, every transition counts as an independent draw from one
+network per group. With \code{actor}, the comparison allows for sequences
+nested in actors (students, teams, projects): each actor has its own
+network, scattered around the group network, and the groups are compared
+on the average actor. How alike the actors are is estimated from the data
+and reported as an intraclass correlation (ICC); when they are alike the
+nested and independent results coincide, and when they are not the
+nested intervals widen to reflect it and heavy users no longer dominate
+the group network. (Statistically, the nested models are hierarchical and
+the independent ones pooled.)
 }
 \details{
-For two \code{net_edge_betweenness} objects (source method \code{"relative"}
-only), edge betweenness is a nonlinear function of the whole transition
-matrix, so Beta marginals do not apply. Instead the full transition
-matrix is drawn from each network's row-wise Dirichlet posterior and edge
-betweenness is recomputed on every draw, the Bayesian analogue of
-\code{\link[=permutation]{permutation()}} on edge-betweenness networks. The result summarises the
-posterior of \eqn{EB(x) - EB(y)}: \code{diff} is the posterior mean
-difference, \code{prob_x} and \code{prob_y} the posterior mean betweenness
-matrices, and \code{observed_diff} the plug-in difference of the two input
-networks. Both inputs must use the same \code{invert} setting, and
-\code{mean_threshold} and \code{bound_threshold} are then on the betweenness
-scale.
+\strong{Pooled relative (DM).} The posterior for the transitions out of
+state \eqn{i} is \eqn{\mathrm{Dirichlet}(c_i + \alpha)}{Dirichlet(c_i +
+alpha)}, where \eqn{c_i} are the observed outgoing counts and
+\eqn{\alpha}{alpha} is \code{prior}. Each edge probability is marginally Beta;
+the interval comes from Monte Carlo draws. An edge is flagged when its
+interval excludes zero and its mean and nearest bound pass
+\code{mean_threshold} and \code{bound_threshold}.
+
+\strong{Pooled frequency (Gamma-Poisson).} The rate of \eqn{i \to j}{i -> j}
+has posterior \eqn{\mathrm{Gamma}(n_{ij} + \alpha, E)}{Gamma(n_ij + alpha, E)},
+with \eqn{E} the group's exposure and \eqn{\alpha}{alpha} = \code{prior} (0.5
+gives the Jeffreys prior for a Poisson rate). Transitions seen in neither
+network are left out. An edge is flagged when its interval excludes 1, its
+ratio is beyond \code{ratio_threshold} (or below its inverse), its nearest bound
+is beyond \code{ratio_bound}, and each group has at least \code{min_count} moves on it.
+
+\strong{Hierarchical relative (with \code{actor}).} Actor \eqn{a}'s moves out of
+state \eqn{r} are multinomial with the actor's own probabilities, which are
+Dirichlet around the group probabilities \eqn{\mu_r} with concentration
+\eqn{\alpha_r}; the ICC is \eqn{1 / (1 + \alpha_r)}. Priors: \eqn{\mu_r}
+Dirichlet(\code{prior}), and \eqn{\log \alpha_r \sim N(\log 20, 1.5^2)}{log
+alpha_r ~ N(log 20, 1.5^2)} (centred on an ICC of 0.05).
+
+\strong{Hierarchical frequency (with \code{actor}).} Actor \eqn{a}'s moves out
+of \eqn{r} are Poisson with the actor's own rate, which is Gamma around the
+group rate \eqn{\Lambda_r} with shape \eqn{\kappa_r} (a negative binomial
+once the actor rates are integrated out). Edges combine this volume with
+the hierarchical DM's choice. Priors: \eqn{\log \Lambda_r \sim N(0, 5^2)},
+\eqn{\log \kappa_r \sim N(\log 10, 2^2)}.
+
+Both hierarchical models are fitted state by state, with the actors' own
+networks integrated out, by posterior mode and a Laplace (normal)
+approximation (Tierney & Kadane, 1986). A state with fewer than
+\code{min_actors} actors that leave it in a group falls back to the pooled model
+for that state; \verb{$fallback} lists them.
+
+For a \code{netobject_group}, every pair of groups is compared. For two
+\code{net_edge_betweenness} objects (source method \code{"relative"} only), full
+transition matrices are drawn from each network's Dirichlet posterior and
+edge betweenness is recomputed on every draw; \code{actor} is not available
+there.
 }
 \examples{
 s1 <- data.frame(V1 = c("A","B","C"), V2 = c("B","C","A"))
@@ -218,6 +271,14 @@ s2 <- data.frame(V1 = c("A","C","B"), V2 = c("C","B","A"))
 n1 <- build_network(s1, method = "relative")
 n2 <- build_network(s2, method = "relative")
 bayes_compare(n1, n2, draws = 200, seed = 1)
+
+\donttest{
+nets <- build_network(group_regulation_long, method = "tna",
+                      action = "Action", actor = "Actor", time = "Time",
+                      group = "Achiever")
+bayes_compare(nets, seed = 1)                    # independent
+bayes_compare(nets, actor = "Group", seed = 1)   # nested in teams
+}
 
 }
 \references{
@@ -230,10 +291,14 @@ Rubin, D. B. (2013). \emph{Bayesian Data Analysis} (3rd ed.). CRC Press.
 Jeffreys, H. (1946). An invariant form for the prior probability in
 estimation problems. \emph{Proceedings of the Royal Society of London A},
 186(1007), 453-461.
+
+Tierney, L., & Kadane, J. B. (1986). Accurate approximations for posterior
+moments and marginal densities. \emph{Journal of the American Statistical
+Association}, 81(393), 82-86.
 }
 \seealso{
 \code{\link{permutation}} for the frequentist complement;
+\code{\link{bayes_cooccurrence}} for co-occurrence networks;
 \code{\link{certainty}} for single-network posterior edge intervals;
-\code{\link{subtract_networks}} and \code{\link{as_netdifference}} for the
-difference verbs; \code{\link{build_network}}
+\code{\link{build_network}}
 }

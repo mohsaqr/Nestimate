@@ -38,12 +38,17 @@ reference:
 
   - title: Bayesian Inference
     desc: >
-      Dirichlet-Multinomial posterior inference for transition networks.
+      Posterior inference for transition, frequency and co-occurrence networks.
       `certainty()` is the closed-form counterpart of `bootstrap_network()`;
-      `bayes_compare()` is the complement of `permutation()`.
+      `bayes_compare()` is the complement of `permutation()`;
+      `bayes_cooccurrence()` compares co-occurrence networks and
+      `bayes_sensitivity()` reruns a comparison under other settings.
     contents:
       - certainty
       - bayes_compare
+      - bayes_cooccurrence
+      - cooccurrence_pair
+      - bayes_sensitivity
       - subtract_networks
       - as_netdifference
 

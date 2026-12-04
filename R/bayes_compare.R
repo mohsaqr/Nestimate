@@ -1,12 +1,21 @@
-# ---- Bayesian Dirichlet-Multinomial Network Comparison ----
+# ---- Bayesian Network Comparison ----
 #
 # A Bayesian complement to permutation() for differential analysis of
-# transition networks. Where the permutation test returns a binary
-# significance decision and a point estimate, this models the outgoing
-# transitions from each state as a Dirichlet-Multinomial process and
-# returns, for every edge, a posterior mean difference and a credible
-# interval that quantify both the magnitude and the precision of the
-# difference directly from the transition counts.
+# transition networks. Each network type gets the model that matches how its
+# weights are built:
+#
+#   relative   Dirichlet-Multinomial (DM) on each row of transition counts;
+#              groups compared on next-step proportions.
+#   frequency  Gamma-Poisson on the counts per unit of exposure; groups
+#              compared on rates, each rate split exactly into volume (how
+#              often a state is left) x choice (where the move goes; the DM).
+#
+# With `actor`, both become hierarchical: every actor (a student, a team, a
+# project) has its own network, scattered around the group network, which is
+# then the average actor. The relative model becomes a hierarchical DM and the
+# frequency volume a negative binomial. Both reduce to the pooled models when
+# actors are alike. Group-level parameters are fitted by posterior mode with a
+# Laplace approximation (Tierney & Kadane, 1986), so no MCMC is needed.
 #
 # Reference: Johnston, L. & Jendoubi, T. (2026). How Delivery Mode Reshapes
 # Resource Engagement: A Bayesian Differential Network Analysis. TNA Workshop
@@ -14,56 +23,82 @@
 # The Jeffreys prior (alpha = 0.5) is non-informative and standard for
 # categorical data (Jeffreys 1946).
 
-#' Compare two transition networks with a Bayesian Dirichlet model
+#' Compare two transition networks with Bayesian models
 #'
 #' @description
 #' `bayes_compare()` compares two transition networks edge by edge and
-#' returns, for every transition, the posterior mean difference in
-#' transition probability, a credible interval, and the probability that
-#' the difference lies on its side of zero. The transitions out of each
-#' state are modelled as a multinomial draw with a Dirichlet prior on the
-#' transition probabilities, so the posterior for the transitions out of
-#' state \eqn{i} is \eqn{\mathrm{Dirichlet}(c_i + \alpha)}{Dirichlet(c_i +
-#' alpha)}, where \eqn{c_i} are the observed outgoing counts and
-#' \eqn{\alpha}{alpha} is `prior`. Each edge probability is then marginally
-#' Beta-distributed: the posterior mean difference has a closed form, and
-#' the credible interval comes from Monte Carlo draws. It takes two networks
-#' estimated by [build_network()] with method `"relative"` or `"frequency"`
-#' (for either, the difference is in transition probabilities estimated from
-#' the counts), a group of networks, or two edge-betweenness networks from
-#' \code{\link[=net_edge_betweenness]{net_edge_betweenness()}} (see
-#' *Details*). An `mcml` object raises an error of class
-#' `nestimate_bad_input`: its layers hold different states and carry no
-#' transition counts.
+#' returns, for every transition, a posterior estimate of the difference
+#' between the groups, a credible interval, and the probability that the
+#' difference lies on its side of no difference. The model follows the
+#' network type:
 #'
-#' The comparison complements [permutation()]: the permutation test asks
-#' whether a difference is more extreme than chance, and this comparison
-#' gives the plausible range of the difference and how precisely the counts
-#' estimate it. An edge whose source state has few outgoing transitions gets
-#' a wide interval even when its row-normalised probabilities look far
-#' apart. An edge is flagged as credibly different when its interval
-#' excludes zero and its mean and nearest bound pass `mean_threshold` and
-#' `bound_threshold`; the thresholds are conventions, and no correction is
-#' made for comparing many edges at once. The reported `p_value` (the
-#' Bayesian p-equivalent \eqn{2(1 - p_d)}{2 * (1 - pd)}, with \eqn{p_d}{pd}
-#' the probability of direction) summarises posterior mass and is not a
-#' frequentist p-value. The model treats every transition as an independent
-#' draw, so it does not account for transitions being nested in sequences,
-#' which a permutation of sequences with [permutation()] respects.
+#' \describe{
+#'   \item{Relative networks (`"relative"`, TNA)}{The transitions out of each
+#'     state are a multinomial draw with a Dirichlet prior (the
+#'     Dirichlet-Multinomial, DM). Groups are compared on the difference in
+#'     transition probabilities, `prob_x - prob_y`.}
+#'   \item{Frequency networks (`"frequency"`, FTNA)}{The count of each
+#'     transition is Poisson given its rate per unit of `exposure`, with a
+#'     Gamma prior (Gamma-Poisson). Groups are compared on the rate ratio.
+#'     Every rate is the product of the rate of leaving the source state
+#'     (its \emph{volume}) and the share of those moves going to the target
+#'     (the \emph{choice}), so every rate ratio splits exactly into a volume
+#'     ratio and a choice ratio. The choice part is the DM.}
+#' }
+#'
+#' Without `actor`, every transition counts as an independent draw from one
+#' network per group. With `actor`, the comparison allows for sequences
+#' nested in actors (students, teams, projects): each actor has its own
+#' network, scattered around the group network, and the groups are compared
+#' on the average actor. How alike the actors are is estimated from the data
+#' and reported as an intraclass correlation (ICC); when they are alike the
+#' nested and independent results coincide, and when they are not the
+#' nested intervals widen to reflect it and heavy users no longer dominate
+#' the group network. (Statistically, the nested models are hierarchical and
+#' the independent ones pooled.)
 #'
 #' @details
-#' For two `net_edge_betweenness` objects (source method `"relative"`
-#' only), edge betweenness is a nonlinear function of the whole transition
-#' matrix, so Beta marginals do not apply. Instead the full transition
-#' matrix is drawn from each network's row-wise Dirichlet posterior and edge
-#' betweenness is recomputed on every draw, the Bayesian analogue of
-#' [permutation()] on edge-betweenness networks. The result summarises the
-#' posterior of \eqn{EB(x) - EB(y)}: `diff` is the posterior mean
-#' difference, `prob_x` and `prob_y` the posterior mean betweenness
-#' matrices, and `observed_diff` the plug-in difference of the two input
-#' networks. Both inputs must use the same `invert` setting, and
-#' `mean_threshold` and `bound_threshold` are then on the betweenness
-#' scale.
+#' \strong{Pooled relative (DM).} The posterior for the transitions out of
+#' state \eqn{i} is \eqn{\mathrm{Dirichlet}(c_i + \alpha)}{Dirichlet(c_i +
+#' alpha)}, where \eqn{c_i} are the observed outgoing counts and
+#' \eqn{\alpha}{alpha} is `prior`. Each edge probability is marginally Beta;
+#' the interval comes from Monte Carlo draws. An edge is flagged when its
+#' interval excludes zero and its mean and nearest bound pass
+#' `mean_threshold` and `bound_threshold`.
+#'
+#' \strong{Pooled frequency (Gamma-Poisson).} The rate of \eqn{i \to j}{i -> j}
+#' has posterior \eqn{\mathrm{Gamma}(n_{ij} + \alpha, E)}{Gamma(n_ij + alpha, E)},
+#' with \eqn{E} the group's exposure and \eqn{\alpha}{alpha} = `prior` (0.5
+#' gives the Jeffreys prior for a Poisson rate). Transitions seen in neither
+#' network are left out. An edge is flagged when its interval excludes 1, its
+#' ratio is beyond `ratio_threshold` (or below its inverse), its nearest bound
+#' is beyond `ratio_bound`, and each group has at least `min_count` moves on it.
+#'
+#' \strong{Hierarchical relative (with `actor`).} Actor \eqn{a}'s moves out of
+#' state \eqn{r} are multinomial with the actor's own probabilities, which are
+#' Dirichlet around the group probabilities \eqn{\mu_r} with concentration
+#' \eqn{\alpha_r}; the ICC is \eqn{1 / (1 + \alpha_r)}. Priors: \eqn{\mu_r}
+#' Dirichlet(`prior`), and \eqn{\log \alpha_r \sim N(\log 20, 1.5^2)}{log
+#' alpha_r ~ N(log 20, 1.5^2)} (centred on an ICC of 0.05).
+#'
+#' \strong{Hierarchical frequency (with `actor`).} Actor \eqn{a}'s moves out
+#' of \eqn{r} are Poisson with the actor's own rate, which is Gamma around the
+#' group rate \eqn{\Lambda_r} with shape \eqn{\kappa_r} (a negative binomial
+#' once the actor rates are integrated out). Edges combine this volume with
+#' the hierarchical DM's choice. Priors: \eqn{\log \Lambda_r \sim N(0, 5^2)},
+#' \eqn{\log \kappa_r \sim N(\log 10, 2^2)}.
+#'
+#' Both hierarchical models are fitted state by state, with the actors' own
+#' networks integrated out, by posterior mode and a Laplace (normal)
+#' approximation (Tierney & Kadane, 1986). A state with fewer than
+#' `min_actors` actors that leave it in a group falls back to the pooled model
+#' for that state; `$fallback` lists them.
+#'
+#' For a `netobject_group`, every pair of groups is compared. For two
+#' `net_edge_betweenness` objects (source method `"relative"` only), full
+#' transition matrices are drawn from each network's Dirichlet posterior and
+#' edge betweenness is recomputed on every draw; `actor` is not available
+#' there.
 #'
 #' @param x The first network: a `netobject` estimated with `"relative"` or
 #'   `"frequency"` or one of their aliases, a `netobject_group`, or a
@@ -77,82 +112,77 @@
 #'   and `plot()` methods: a `net_bayes` or a `net_bayes_group`.
 #' @param y The second network, of the same kind as `x`. Default `NULL`:
 #'   with a `netobject_group` as `x`, every pair of its groups is compared.
-#'   With two `netobject_group`s, the groups sharing a name are compared,
-#'   and an error is raised when none do.
-#' @param prior The Dirichlet concentration added to every cell of the
-#'   count matrices, a positive number. Default `0.5`, the Jeffreys prior;
-#'   `1` gives a uniform (Laplace) prior. Every cell gets it, so a
-#'   transition observed in neither network still has a small posterior
-#'   probability.
-#' @param draws The number of Monte Carlo posterior draws behind the
-#'   credible intervals, at least 2. Default `10000`. For edge-betweenness
-#'   networks the betweenness is recomputed on every draw, so time grows
-#'   with `draws`.
-#' @param ci The mass of the equal-tailed credible interval, a number
-#'   between 0 and 1. Default `0.95`.
-#' @param mean_threshold The absolute posterior mean difference an edge
-#'   must exceed to be flagged as credibly different. Default `0.01`, on
-#'   the transition-probability scale.
-#' @param bound_threshold The absolute value the interval bound nearest
-#'   zero must exceed for an edge to be flagged. It guards against
-#'   differences that are detectable but negligibly small. Default `0.001`.
+#' @param actor The column identifying the actor each sequence belongs to
+#'   (for example `"Actor"`, `"student"` or `"project"`), looked up in the
+#'   networks' metadata and then in their sequence data, as in
+#'   [permutation()]. Default `NULL`: every transition treated as
+#'   independent. With `actor`, the sequences are treated as nested in
+#'   actors. The same actor may appear in both networks.
+#' @param exposure Frequency networks only: what the counts are a rate of.
+#'   `"sequences"` (default) gives moves per sequence; `"transitions"` moves
+#'   per move observed (each edge's share of all moves); `"actors"` moves per
+#'   actor (needs `actor`); or a numeric vector `c(x, y)` of exposures. With
+#'   `actor`, the per-actor exposure is the actor's number of sequences (or
+#'   moves, or 1). The rate ratios depend on this choice: it decides the
+#'   question being asked.
+#' @param prior The Dirichlet concentration (relative) or Gamma shape
+#'   (frequency) added to every count. Default `0.5`, the Jeffreys prior.
+#' @param draws The number of posterior draws behind the credible intervals,
+#'   at least 2. Default `10000`.
+#' @param ci The mass of the equal-tailed credible interval. Default `0.95`.
+#' @param mean_threshold Relative networks: the absolute mean difference an
+#'   edge must exceed to be flagged. Default `0.01`.
+#' @param bound_threshold Relative networks: the absolute value the interval
+#'   bound nearest zero must exceed. Default `0.001`.
+#' @param ratio_threshold Frequency networks: the rate ratio an edge must be
+#'   beyond (above it, or below its inverse) to be flagged. Default `1.1`.
+#' @param ratio_bound Frequency networks: the value the interval bound
+#'   nearest 1 must be beyond. Default `1.02`.
+#' @param min_count Frequency networks: the fewest moves on an edge in
+#'   \emph{each} group for it to be flagged. With very few moves in one group
+#'   the ratio is set mostly by the prior; such edges are reported with
+#'   `rare = TRUE` and not flagged. Default `5`.
+#' @param min_actors With `actor`: the fewest actors leaving a state, in each
+#'   group, for that state to be fitted as nested; a state with fewer is
+#'   fitted as independent. Default `3`.
 #' @param seed An integer that makes the draws reproducible; the session's
-#'   own random stream is left as it was.
-#'   Default `NULL`. For a group, it is set again before each comparison.
+#'   own random stream is left as it was. Default `NULL`.
 #'
 #' @return A `net_bayes` object (class
-#'   `c("net_bayes", "netdifference", "net_permutation")`), or, for a
-#'   `netobject_group` input, a `net_bayes_group`: a list of `net_bayes`
-#'   objects named by comparison (`"A vs B"`), or by group name when two
-#'   groups are compared. `print()` shows the method, the prior, draws,
-#'   interval and thresholds, and the numbers of nodes, of edges compared
-#'   and of edges credibly different (for a group, it lists the
-#'   comparisons); [summary()] returns one row per edge observed in
-#'   at least one network (for a group, with a `comparison` column); and
-#'   `plot()` draws the difference network. A `net_bayes` carries the same
-#'   fields as a [permutation()] result, so it is accepted wherever a
-#'   `net_permutation` is, and also carries a difference matrix for the
-#'   `netdifference` verbs ([as_netdifference()], cograph's difference
-#'   plots). Its fields:
+#'   `c("net_bayes", "netdifference", "net_permutation")`; for frequency
+#'   networks also `"net_bayes_rate"`), or a `net_bayes_group` for a group
+#'   input. It carries the fields of a [permutation()] result, so it is
+#'   accepted wherever a `net_permutation` is. Its fields:
 #' \describe{
 #'   \item{x, y}{The two input networks.}
-#'   \item{diff}{Posterior mean difference matrix (\code{prob_x - prob_y});
-#'     the analogue of the permutation test's observed difference.}
-#'   \item{difference_matrix}{The same matrix as \code{diff}, for cograph's
-#'     \code{netdifference} helpers.}
-#'   \item{diff_sig}{The difference where \code{sig} is \code{TRUE}, else 0.}
-#'   \item{p_values}{The two-sided Bayesian p-equivalent, in the field a
-#'     \code{net_permutation} consumer reads as p-values (see
-#'     \code{p_bayes}).}
-#'   \item{effect_size}{Posterior mean difference over its posterior
-#'     standard deviation (0 where that is 0).}
-#'   \item{ci_lower, ci_upper}{Credible-interval bound matrices.}
-#'   \item{p_difference}{Probability of direction: the share of posterior
-#'     mass on the dominant side of zero, in \eqn{[0.5, 1]}.}
-#'   \item{p_bayes}{The same matrix as \code{p_values}: the two-sided
-#'     Bayesian p-\emph{equivalent}
-#'     \eqn{2(1-\mathrm{p\_difference})}{2 * (1 - p_difference)}. It
-#'     summarises posterior mass, not a frequentist tail probability, so it
-#'     is not a p-value and should not be reported as one.}
-#'   \item{prob_x, prob_y}{Posterior mean transition-probability matrices
-#'     (posterior mean betweenness for edge-betweenness input).}
-#'   \item{sig}{Logical matrix: the interval excludes zero and the mean
-#'     and nearest bound exceed their thresholds.}
-#'   \item{summary}{The per-edge table that \code{summary()} returns, with
-#'     the columns of a \code{net_permutation} summary (\code{from},
-#'     \code{to}, \code{weight_x}, \code{weight_y}, \code{diff},
-#'     \code{effect_size}, \code{p_value}, \code{sig}) plus
-#'     \code{count_x}, \code{count_y}, \code{ci_lower}, \code{ci_upper},
-#'     \code{ci_width} and \code{p_difference}.}
-#'   \item{method, iter, alpha, paired, adjust}{Permutation-compatible
-#'     settings (\code{iter = draws}, \code{alpha = 1 - ci},
-#'     \code{paired = FALSE}, \code{adjust = "none"}); \code{method} is
-#'     \code{"edge_betweenness"} for edge-betweenness input.}
-#'   \item{prior, draws, ci, mean_threshold, bound_threshold}{The Bayesian
+#'   \item{diff}{Relative: posterior mean difference in transition
+#'     probability. Frequency: posterior median log rate ratio (so the
+#'     difference verbs and plots read positive as higher in `x`).}
+#'   \item{difference_matrix, diff_sig}{`diff`, and `diff` where flagged.}
+#'   \item{ci_lower, ci_upper}{Interval bounds on the scale of `diff` (for
+#'     frequency networks, of the log rate ratio), so every consumer of a
+#'     `net_permutation` reads `diff` and its interval on one scale.}
+#'   \item{ratio, ratio_lower, ratio_upper}{Frequency only: the posterior
+#'     median rate ratio and its interval.}
+#'   \item{p_difference, p_values, p_bayes, effect_size}{Probability of
+#'     direction, the two-sided Bayesian p-equivalent \eqn{2(1 - p_d)} (not a
+#'     p-value), and the posterior mean over its posterior sd.}
+#'   \item{prob_x, prob_y}{Relative: posterior mean transition probabilities
+#'     (with `actor`, of the average actor). Frequency: posterior mean rates.}
+#'   \item{volume}{Frequency only: one row per state with the volume ratio
+#'     and its interval.}
+#'   \item{sig}{Logical matrix of flagged edges.}
+#'   \item{summary}{One row per edge observed in either network.}
+#'   \item{hierarchical, actor, n_actors, icc, kappa, fallback, pooled}{With
+#'     `actor`: `TRUE`, the actor column, the numbers of actors, the ICC per
+#'     state and group (relative), the shape per state and group (frequency),
+#'     the states fitted as independent instead (too few actors), and the
+#'     independent comparison of the same networks, for reference.}
+#'   \item{actor_networks}{With `actor`, relative: each actor's own
+#'     transition probabilities (posterior means, partially pooled), as a
+#'     list with `x` and `y`, each an actors x states x states array.}
+#'   \item{method, iter, alpha, paired, adjust, prior, draws, ci, ...}{The
 #'     settings.}
-#'   \item{observed_diff, source_method, edge_betweenness}{For
-#'     edge-betweenness input only: the plug-in difference, the source
-#'     networks' method and the betweenness settings.}
 #' }
 #'
 #' @examples
@@ -161,6 +191,14 @@
 #' n1 <- build_network(s1, method = "relative")
 #' n2 <- build_network(s2, method = "relative")
 #' bayes_compare(n1, n2, draws = 200, seed = 1)
+#'
+#' \donttest{
+#' nets <- build_network(group_regulation_long, method = "tna",
+#'                       action = "Action", actor = "Actor", time = "Time",
+#'                       group = "Achiever")
+#' bayes_compare(nets, seed = 1)                    # independent
+#' bayes_compare(nets, actor = "Group", seed = 1)   # nested in teams
+#' }
 #'
 #' @references
 #' Johnston, L. & Jendoubi, T. (2026). How Delivery Mode Reshapes Resource
@@ -173,27 +211,43 @@
 #' estimation problems. \emph{Proceedings of the Royal Society of London A},
 #' 186(1007), 453-461.
 #'
+#' Tierney, L., & Kadane, J. B. (1986). Accurate approximations for posterior
+#' moments and marginal densities. \emph{Journal of the American Statistical
+#' Association}, 81(393), 82-86.
+#'
 #' @seealso \code{\link{permutation}} for the frequentist complement;
+#'   \code{\link{bayes_cooccurrence}} for co-occurrence networks;
 #'   \code{\link{certainty}} for single-network posterior edge intervals;
-#'   \code{\link{subtract_networks}} and \code{\link{as_netdifference}} for the
-#'   difference verbs; \code{\link{build_network}}
-#' @importFrom stats rbeta quantile
+#'   \code{\link{build_network}}
+#' @importFrom stats rbeta rgamma rnorm quantile optim optimHess dnbinom dnorm median sd
 #' @export
 bayes_compare <- function(x, y = NULL,
+                          actor = NULL,
+                          exposure = "sequences",
                           prior = 0.5,
                           draws = 10000L,
                           ci = 0.95,
                           mean_threshold = 0.01,
                           bound_threshold = 0.001,
+                          ratio_threshold = 1.1,
+                          ratio_bound = 1.02,
+                          min_count = 5L,
+                          min_actors = 3L,
                           seed = NULL) {
   # a tna model or group_tna is rebuilt as a Nestimate network (R/tna_input.R)
-  x <- .tna_input(x, "bayes_compare()", need_data = TRUE)
-  if (!is.null(y)) y <- .tna_input(y, "bayes_compare()", need_data = TRUE)
+  x <- .tna_input(x, "bayes_compare()", need_data = TRUE, actor = actor)
+  if (!is.null(y)) y <- .tna_input(y, "bayes_compare()", need_data = TRUE, actor = actor)
 
-  # ---- mcml: refused. Its layers (macro + one per cluster) hold different
-  # states and carry no transition counts, so no comparison can run. ----
   if (inherits(x, "mcml") || inherits(y, "mcml")) {
     .stop_mcml_input("bayes_compare()", "compares two transition networks")
+  }
+
+  pass <- function(a, b) {
+    bayes_compare(a, b, actor = actor, exposure = exposure, prior = prior,
+                  draws = draws, ci = ci, mean_threshold = mean_threshold,
+                  bound_threshold = bound_threshold,
+                  ratio_threshold = ratio_threshold, ratio_bound = ratio_bound,
+                  min_count = min_count, min_actors = min_actors, seed = seed)
   }
 
   # ---- Single netobject_group: all-pairs comparisons ----
@@ -206,9 +260,7 @@ bayes_compare <- function(x, y = NULL,
     }
     pairs <- utils::combn(length(grp_names), 2L)
     results <- lapply(seq_len(ncol(pairs)), function(k) {
-      bayes_compare(x[[pairs[1L, k]]], x[[pairs[2L, k]]], prior = prior,
-                    draws = draws, ci = ci, mean_threshold = mean_threshold,
-                    bound_threshold = bound_threshold, seed = seed)
+      pass(x[[pairs[1L, k]]], x[[pairs[2L, k]]])
     })
     names(results) <- vapply(seq_len(ncol(pairs)), function(k) {
       paste(grp_names[pairs[1L, k]], "vs", grp_names[pairs[2L, k]])
@@ -224,11 +276,7 @@ bayes_compare <- function(x, y = NULL,
       stop(errorCondition("No matching group names between x and y.",
         class = "nestimate_bad_input", call = NULL))
     }
-    results <- lapply(common, function(nm) {
-      bayes_compare(x[[nm]], y[[nm]], prior = prior, draws = draws, ci = ci,
-                    mean_threshold = mean_threshold,
-                    bound_threshold = bound_threshold, seed = seed)
-    })
+    results <- lapply(common, function(nm) pass(x[[nm]], y[[nm]]))
     names(results) <- common
     class(results) <- c("net_bayes_group", "list")
     return(results)
@@ -241,6 +289,11 @@ bayes_compare <- function(x, y = NULL,
   # ---- Edge-betweenness dispatch: posterior draws of the source networks ----
   if (inherits(x, "net_edge_betweenness") ||
       inherits(y, "net_edge_betweenness")) {
+    if (!is.null(actor)) {
+      stop(errorCondition(
+        "`actor` is not available for edge-betweenness networks.",
+        class = "nestimate_actor_unsupported", call = NULL))
+    }
     return(.bayes_compare_edge_betweenness(
       x = x, y = y, prior = prior, draws = draws, ci = ci,
       mean_threshold = mean_threshold, bound_threshold = bound_threshold,
@@ -261,7 +314,17 @@ bayes_compare <- function(x, y = NULL,
     "`mean_threshold` must be a single number" =
       is.numeric(mean_threshold) && length(mean_threshold) == 1L,
     "`bound_threshold` must be a single number" =
-      is.numeric(bound_threshold) && length(bound_threshold) == 1L
+      is.numeric(bound_threshold) && length(bound_threshold) == 1L,
+    "`ratio_threshold` must be a single number >= 1" =
+      is.numeric(ratio_threshold) && length(ratio_threshold) == 1L && ratio_threshold >= 1,
+    "`ratio_bound` must be a single number >= 1" =
+      is.numeric(ratio_bound) && length(ratio_bound) == 1L && ratio_bound >= 1,
+    "`min_count` must be a single number >= 0" =
+      is.numeric(min_count) && length(min_count) == 1L && min_count >= 0,
+    "`min_actors` must be a single number >= 2" =
+      is.numeric(min_actors) && length(min_actors) == 1L && min_actors >= 2,
+    "`actor` must be NULL or a single column name" =
+      is.null(actor) || (is.character(actor) && length(actor) == 1L)
   )
   draws <- as.integer(draws)
 
@@ -278,8 +341,8 @@ bayes_compare <- function(x, y = NULL,
         "bayes_compare() requires a transition-count method ",
         "(\"relative\" or \"frequency\"); got '",
         x$method,
-        "'. ",
-        "The Dirichlet-Multinomial model needs integer transition counts."),
+        "'. Its models need integer transition counts. ",
+        "For co-occurrence networks use bayes_cooccurrence()."),
       class = "nestimate_bad_input", call = NULL))
   }
   x$frequency_matrix <- .network_transition_counts(x, "bayes_compare()")
@@ -295,6 +358,22 @@ bayes_compare <- function(x, y = NULL,
     .local_seed(seed)
   }
 
+  settings <- list(prior = prior, draws = draws, ci = ci,
+                   mean_threshold = mean_threshold,
+                   bound_threshold = bound_threshold,
+                   ratio_threshold = ratio_threshold, ratio_bound = ratio_bound,
+                   min_count = min_count, min_actors = min_actors)
+
+  if (identical(method_x, "frequency")) {
+    return(.bayes_compare_rates(x, y, actor = actor, exposure = exposure,
+                                settings = settings))
+  }
+  if (!is.null(actor)) {
+    return(.bayes_compare_hier_relative(x, y, actor = actor,
+                                        settings = settings))
+  }
+
+  # ---- Pooled relative: the Dirichlet-Multinomial ----
   # ---- Align count matrices on a common node order ----
   nodes <- x$nodes$label
   count_x <- x$frequency_matrix[nodes, nodes, drop = FALSE]
@@ -362,6 +441,7 @@ bayes_compare <- function(x, y = NULL,
     sig             = sig,
     summary         = summary_df,
     method          = method_x,
+    hierarchical    = FALSE,
     iter            = draws,
     alpha           = 1 - ci,
     paired          = FALSE,
@@ -628,37 +708,49 @@ bayes_compare <- function(x, y = NULL,
 }
 
 
+
 # ---- S3 Methods ----
 
 #' @rdname bayes_compare
-#' @param ... For `plot()`: further arguments for `cograph::splot()` when
-#'   cograph is installed (such as `weight_digits`, the digits the drawn
-#'   differences are rounded to, default 2, or `edge_label_digits`, the
-#'   digits of the edge labels, default 3); otherwise
-#'   ignored. The `print()` and `summary()` methods ignore it.
+#' @param ... For `plot()` with `type = "network"`: further arguments for
+#'   `cograph::splot()` when cograph is installed. Otherwise ignored.
 #' @param object For `summary()`: a `net_bayes` or `net_bayes_group`.
-#' @param significant_only For `plot()`: whether to draw only the edges
-#'   flagged as credibly different. Default `TRUE`. When no edge is left to
-#'   draw, an error suggests `significant_only = FALSE`.
-#' @param title For `plot()`: the plot title. Default `NULL`, which gives
-#'   `"Bayesian network difference"` (with cograph) or a title naming the
-#'   posterior mean difference (without it).
+#' @param what For `summary()`: `"edges"` (default), `"volume"` (frequency
+#'   networks: one row per state) or `"icc"` (with `actor`: one row per
+#'   state).
+#' @param type For `plot()`: `"network"` (default) draws the difference
+#'   network with `cograph::splot()`; `"split"` (frequency networks) draws it
+#'   as three networks side by side: volume on the nodes, choice on the
+#'   edges, and the rate ratio, their product.
+#' @param significant_only For `plot()`: whether to draw only the flagged
+#'   edges. Default `TRUE`.
+#' @param title For `plot()`: the plot title. Default `NULL`, a title naming
+#'   the comparison.
+#' @param state_colors For `plot()`: colours for the states, a named vector
+#'   as in [set_state_colors()]. Default `NULL`: the colours of the network
+#'   `x`, so each state is drawn as in every other figure. Changes this
+#'   figure only.
 #' @return For the `print()` methods: the input, invisibly. For `summary()`:
-#'   the per-edge data frame described under the `summary` field; for a
-#'   `net_bayes_group`, the tables of every comparison stacked, with a
-#'   `comparison` column first. For `plot()`: with cograph installed, it
-#'   draws the difference network with `cograph::splot()`, each edge
-#'   labelled with its posterior mean difference and credible interval,
-#'   blue (`#4A6FE3`) where `x` is higher and red (`#D33F6A`) where `y` is
-#'   (`edge_positive_color` and `edge_negative_color` change them), and
-#'   returns the `cograph_network` invisibly; without cograph, it returns a
-#'   `ggplot` chord diagram in which colour gives the direction of the
-#'   difference and width its size. For a `net_bayes_group`, `plot()` draws
-#'   every comparison in turn, each titled with its name, and returns their
-#'   results in a list named by comparison, invisibly; a group of one
-#'   comparison returns that comparison's result.
+#'   the per-edge data frame described under the `summary` field (with
+#'   `what = "volume"` or `"icc"`, those tables); for a `net_bayes_group`,
+#'   the tables of every comparison stacked, with a `comparison` column
+#'   first. For `plot()` with `type = "network"` (the default) or `"split"`:
+#'   with cograph installed, it draws the difference network with
+#'   `cograph::splot()`, each edge labelled with its estimate and credible
+#'   interval, blue (`#4A6FE3`) where `x` is higher and red (`#D33F6A`) where
+#'   `y` is (`edge_positive_color` and `edge_negative_color` change them),
+#'   with the nodes in the states' own colours ([state_colors()]). For
+#'   frequency networks, a state whose volume differs credibly shows its
+#'   volume ratio (`x / y`) under its name. It
+#'   returns the `cograph_network` invisibly; without cograph, it returns
+#'   a `ggplot` chord diagram in which colour gives the direction of the
+#'   difference and width its size. For a `net_bayes_group`, `plot()` draws every comparison in
+#'   turn, each titled with its name, and returns their results in a list
+#'   named by comparison, invisibly; a group of one comparison returns that
+#'   comparison's result.
 #' @export
 print.net_bayes <- function(x, ...) {
+  rate <- inherits(x, "net_bayes_rate")
   method_labels <- c(
     relative  = "Transition Network (relative probabilities)",
     frequency = "Transition Network (frequency counts)",
@@ -669,36 +761,108 @@ print.net_bayes <- function(x, ...) {
   } else {
     sprintf("Network (method: %s)", x$method)
   }
-  cat("Bayesian Dirichlet-Multinomial Comparison:", label, "\n")
-  cat(sprintf("  Prior: Dirichlet(%.2f)  |  Draws: %d  |  CI: %d%%\n",
-              x$prior, x$draws, round(x$ci * 100)))
-  cat(sprintf("  Thresholds: |mean diff| > %.3f, nearest CI bound > %.3f\n",
-              x$mean_threshold, x$bound_threshold))
+  hier <- isTRUE(x$hierarchical)
+  model <- if (rate) {
+    if (hier) "Bayesian Rate Comparison, nested in actors"
+    else "Bayesian Rate Comparison (Gamma-Poisson)"
+  } else if (hier) {
+    "Bayesian Dirichlet-Multinomial Comparison, nested in actors"
+  } else {
+    "Bayesian Dirichlet-Multinomial Comparison"
+  }
+  cat(model, ": ", label, "\n", sep = "")
+  if (rate) {
+    ex <- x$exposure
+    cat(sprintf("  Prior: Gamma(%.2f)  |  Draws: %d  |  CI: %d%%  |  Exposure: %s (x %s, y %s)\n",
+                x$prior, x$draws, round(x$ci * 100), ex$type,
+                format(signif(ex$x, 4)), format(signif(ex$y, 4))))
+    cat(sprintf("  Thresholds: ratio beyond %.2f, nearest CI bound beyond %.2f, at least %d moves in each group\n",
+                x$ratio_threshold, x$ratio_bound, as.integer(x$min_count)))
+  } else {
+    cat(sprintf("  Prior: Dirichlet(%.2f)  |  Draws: %d  |  CI: %d%%\n",
+                x$prior, x$draws, round(x$ci * 100)))
+    cat(sprintf("  Thresholds: |mean diff| > %.3f, nearest CI bound > %.3f\n",
+                x$mean_threshold, x$bound_threshold))
+  }
+  if (hier) {
+    cat(sprintf("  Nested in: %s (%d in x, %d in y)\n", x$actor, x$n_actors[["x"]], x$n_actors[["y"]]))
+    icc <- c(x$icc$icc_x, x$icc$icc_y)
+    if (any(!is.na(icc))) {
+      cat(sprintf("  ICC (share of variation in next steps between actors): %.3f to %.3f over states\n",
+                  min(icc, na.rm = TRUE), max(icc, na.rm = TRUE)))
+    }
+    fb <- unique(c(x$fallback$x, x$fallback$y))
+    if (length(fb)) {
+      cat(sprintf("  States fitted without nesting (fewer than %d actors): %s\n",
+                  as.integer(x$min_actors), paste(fb, collapse = ", ")))
+    }
+  }
   n_sig <- sum(x$summary$sig)
   n_total <- nrow(x$summary)
-  cat(sprintf("  Nodes: %d  |  Edges compared: %d  |  Credibly different: %d\n",
+  cat(sprintf("  Nodes: %d  |  Edges compared: %d  |  Credibly different: %d",
               x$x$n_nodes, n_total, n_sig))
+  if (rate) cat(sprintf("  |  Rare (below minimum count): %d", sum(x$summary$rare)))
+  cat("\n")
+  if (rate) {
+    cat(sprintf("  States with a credible volume difference: %d of %d\n",
+                sum(x$volume$sig, na.rm = TRUE), nrow(x$volume)))
+  }
+  if (hier && !is.null(x$pooled)) {
+    cat(sprintf("  Without nesting (every sequence independent): %d credibly different\n",
+                sum(x$pooled$summary$sig)))
+  }
   invisible(x)
 }
 
 
 #' @rdname bayes_compare
 #' @export
-summary.net_bayes <- function(object, ...) {
-  object$summary
+summary.net_bayes <- function(object, what = c("edges", "volume", "icc"), ...) {
+  what <- match.arg(what)
+  switch(what,
+         edges = object$summary,
+         volume = {
+           if (is.null(object$volume)) {
+             stop(errorCondition("Volume is available for frequency networks only.",
+               class = "nestimate_bad_input", call = NULL))
+           }
+           object$volume
+         },
+         icc = {
+           if (is.null(object$icc)) {
+             stop(errorCondition("The ICC is available with `actor` only.",
+               class = "nestimate_bad_input", call = NULL))
+           }
+           object$icc
+         })
 }
 
 
 #' @rdname bayes_compare
 #' @export
-plot.net_bayes <- function(x, significant_only = TRUE, title = NULL, ...) {
+plot.net_bayes <- function(x, type = c("network", "split"),
+                           significant_only = TRUE, title = NULL,
+                           state_colors = NULL, ...) {
+  type <- match.arg(type)
+  rate <- inherits(x, "net_bayes_rate")
+  if (identical(type, "split")) {
+    if (!rate) {
+      stop(errorCondition("`type = \"split\"` is for frequency networks.",
+        class = "nestimate_bad_input", call = NULL))
+    }
+    return(.bc_plot_split(x, significant_only = significant_only,
+                          state_colors = state_colors, ...))
+  }
+
   if (requireNamespace("cograph", quietly = TRUE)) {
     args <- list(...)
-
-    # Per-edge CI vectors must line up with the edge set cograph's
-    # net_permutation renderer enumerates: it rounds the display matrix to
-    # weight_digits first and, for undirected networks, keeps only the upper
-    # triangle - replicate both so the vectors stay aligned.
+    # nodes are states: the colours they have in every other figure (the
+    # network's palette, declared on the result); `state_colors` changes them
+    # for this figure only
+    if (is.null(args[["node_fill"]]) && !is.null(state_colors)) {
+      args[["node_fill"]] <- .bc_state_fill(x$x, rownames(x$diff), state_colors)
+      if (is.null(args[["label_color"]])) args[["label_color"]] <- .label_contrast(args[["node_fill"]])
+    }
     weights_display <- if (isTRUE(significant_only)) x$diff_sig else x$diff
     weights_display <- round(weights_display, args[["weight_digits"]] %||% 2)
     directed <- if (!is.null(x$x$directed)) isTRUE(x$x$directed) else TRUE
@@ -713,9 +877,32 @@ plot.net_bayes <- function(x, significant_only = TRUE, title = NULL, ...) {
            else "", "."),
         class = "nestimate_bad_input", call = NULL))
     }
-    # Exact [[ ]] indexing throughout: `$` on a list partially matches
-    # (args$title finds args$title_size when title is absent), which
-    # silently skipped the title default here.
+    if (is.null(args[["title_size"]])) args[["title_size"]] <- 0.82
+    args[["show_nonsig"]] <- !isTRUE(significant_only)
+    # the package's difference colours: blue where x is higher, red where y is
+    if (is.null(args[["edge_positive_color"]])) args[["edge_positive_color"]] <- "#4A6FE3"
+    if (is.null(args[["edge_negative_color"]])) args[["edge_negative_color"]] <- "#D33F6A"
+
+    if (rate) {
+      # Edges drawn on the log scale (symmetric for higher and lower), labelled
+      # with the rate ratio and its interval. A state whose volume differs
+      # credibly shows its volume ratio under its name.
+      lab <- .bc_edge_labels(x$ratio[edge_pos], x$ratio_lower[edge_pos],
+                             x$ratio_upper[edge_pos], x$p_values[edge_pos])
+      if (is.null(args[["edge_labels"]])) args[["edge_labels"]] <- lab
+      if (is.null(args[["edge_label_size"]])) args[["edge_label_size"]] <- 0.36
+      if (is.null(args[["labels"]])) {
+        args[["labels"]] <- .bc_node_labels(rownames(x$diff), x$volume)
+      }
+      if (is.null(args[["title"]])) {
+        args[["title"]] <- title %||%
+          if (isTRUE(x$hierarchical)) paste0("Rate ratio (x / y), nested in ", x$actor) else "Rate ratio (x / y)"
+      }
+      obj <- x
+      obj$diff <- x$diff; obj$diff_sig <- x$diff_sig
+      return(do.call(cograph::splot, c(list(x = obj), args)))
+    }
+
     if (is.null(args[["edge_ci_lower"]])) args[["edge_ci_lower"]] <- x$ci_lower[edge_pos]
     if (is.null(args[["edge_ci_upper"]])) args[["edge_ci_upper"]] <- x$ci_upper[edge_pos]
     if (is.null(args[["edge_ci"]])) {
@@ -734,19 +921,13 @@ plot.net_bayes <- function(x, significant_only = TRUE, title = NULL, ...) {
     if (is.null(args[["edge_ci_alpha"]])) args[["edge_ci_alpha"]] <- 0.10
     if (is.null(args[["edge_ci_scale"]])) args[["edge_ci_scale"]] <- 1.0
     if (is.null(args[["edge_ci_style"]])) args[["edge_ci_style"]] <- 1
-    if (is.null(args[["title_size"]])) args[["title_size"]] <- 0.82
-    # the package's difference colours: blue where x is higher, red where y is
-    if (is.null(args[["edge_positive_color"]])) {
-      args[["edge_positive_color"]] <- "#4A6FE3"
-    }
-    if (is.null(args[["edge_negative_color"]])) {
-      args[["edge_negative_color"]] <- "#D33F6A"
-    }
     if (is.null(args[["title"]])) {
-      args[["title"]] <- title %||% "Bayesian network difference"
+      args[["title"]] <- title %||% if (isTRUE(x$hierarchical)) {
+        paste0("Bayesian network difference, nested in ", x$actor)
+      } else {
+        "Bayesian network difference"
+      }
     }
-    args[["show_nonsig"]] <- !isTRUE(significant_only)
-
     return(do.call(cograph::splot, c(list(x = x), args)))
   }
 
@@ -761,7 +942,8 @@ plot.net_bayes <- function(x, significant_only = TRUE, title = NULL, ...) {
   ed$signed <- ed$diff
   ed$value  <- abs(ed$diff)
   if (is.null(title)) {
-    title <- "Differential transition network (posterior mean difference)"
+    title <- if (rate) "Differential frequency network (log rate ratio)" else
+      "Differential transition network (posterior mean difference)"
   }
   .magdiff_circular(ed, value_col = "signed", abs_col = "value", title = title)
 }
@@ -770,8 +952,16 @@ plot.net_bayes <- function(x, significant_only = TRUE, title = NULL, ...) {
 #' @rdname bayes_compare
 #' @export
 print.net_bayes_group <- function(x, ...) {
-  cat("Grouped Bayesian Dirichlet-Multinomial Comparison\n")
+  first <- x[[1L]]
+  model <- if (inherits(first, "net_bayes_rate")) "Bayesian Rate Comparison" else
+    "Bayesian Dirichlet-Multinomial Comparison"
+  if (isTRUE(first$hierarchical)) model <- paste0(model, ", nested in ", first$actor)
+  cat("Grouped", model, "\n")
   cat("Comparisons:", paste(names(x), collapse = ", "), "\n")
+  for (nm in names(x)) {
+    cat(sprintf("  %s: %d of %d edges credibly different\n", nm,
+                sum(x[[nm]]$summary$sig), nrow(x[[nm]]$summary)))
+  }
   cat("Use summary() for combined edge-level results.\n")
   invisible(x)
 }
@@ -797,12 +987,111 @@ plot.net_bayes_group <- function(x, significant_only = TRUE, title = NULL,
 #' @export
 summary.net_bayes_group <- function(object, ...) {
   do.call(rbind, lapply(names(object), function(nm) {
-    df <- object[[nm]]$summary
+    df <- summary(object[[nm]], ...)
     df$comparison <- nm
     df[c("comparison", setdiff(names(df), "comparison"))]
   }))
 }
 
+
+# ---- Plot helpers ----
+
+#' @noRd
+.bc_fmt <- function(v) {
+  out <- ifelse(v >= 100, sprintf("%.0f", v), ifelse(v >= 10, sprintf("%.1f", v), sprintf("%.2f", v)))
+  out[!is.finite(v)] <- "-"
+  out
+}
+
+#' Significance stars for a Bayesian p-equivalent
+#' @noRd
+.bc_stars <- function(p) {
+  ifelse(is.na(p), "", ifelse(p < 0.001, "***", ifelse(p < 0.01, "**", ifelse(p < 0.05, "*", ""))))
+}
+
+#' Edge labels in the bayes_compare style: estimate, stars, interval
+#' @noRd
+.bc_edge_labels <- function(est, lo, hi, p) {
+  st <- .bc_stars(p)
+  sprintf("%s%s\n[%s, %s]", .bc_fmt(est), ifelse(nzchar(st), paste0(" ", st), ""),
+          .bc_fmt(lo), .bc_fmt(hi))
+}
+
+#' Volume x choice: three difference networks side by side
+#' @noRd
+.bc_plot_split <- function(x, significant_only = TRUE, state_colors = NULL, ...) {
+  if (!requireNamespace("cograph", quietly = TRUE)) {
+    stop(errorCondition("`type = \"split\"` needs the cograph package.",
+      class = "nestimate_bad_input", call = NULL))
+  }
+  nodes <- rownames(x$diff); k <- length(nodes)
+  sm <- x$summary
+  mat <- function(v, fill) {
+    M <- matrix(fill, k, k, dimnames = list(nodes, nodes))
+    M[cbind(match(sm$from, nodes), match(sm$to, nodes))] <- v; M
+  }
+  ch_p <- mat(sm$choice_p_value, 1)
+  ch <- mat(sm$choice_ratio, 1); ch_lo <- mat(sm$choice_lower, 1); ch_hi <- mat(sm$choice_upper, 1)
+  ch_sig <- !x$rare & (ch_lo > 1 | ch_hi < 1) & abs(log(ch)) > log(x$ratio_threshold)
+  fill <- .bc_state_fill(x$x, nodes, state_colors)
+  vol <- .bc_node_labels(nodes, x$volume)
+  draw <- function(W, sig, lo, hi, est, p, title, labels) {
+    obj <- x
+    obj$diff <- W; obj$diff_sig <- W * sig
+    shown <- if (isTRUE(significant_only)) obj$diff_sig else obj$diff
+    pos <- which(round(shown, 2) != 0, arr.ind = TRUE)
+    args <- list(...)
+    args[["show_nonsig"]] <- !isTRUE(significant_only)
+    if (nrow(pos)) {
+      args[["edge_labels"]] <- .bc_edge_labels(est[pos], lo[pos], hi[pos], p[pos])
+    }
+    if (is.null(args[["edge_label_size"]])) args[["edge_label_size"]] <- 0.36
+    if (is.null(args[["title_size"]])) args[["title_size"]] <- 0.82
+    if (is.null(args[["edge_positive_color"]])) args[["edge_positive_color"]] <- "#4A6FE3"
+    if (is.null(args[["edge_negative_color"]])) args[["edge_negative_color"]] <- "#D33F6A"
+    args[c("node_fill", "labels", "title")] <- list(fill, labels, title)
+    if (is.null(args[["label_color"]])) args[["label_color"]] <- .label_contrast(fill)
+    do.call(cograph::splot, c(list(x = obj), args))
+  }
+  op <- graphics::par(mfrow = c(1L, 3L)); on.exit(graphics::par(op), add = TRUE)
+  zero <- matrix(0, k, k, dimnames = list(nodes, nodes))
+  # Volume has no edges: draw the nodes alone, in the same oval layout
+  vargs <- list(...)
+  if (is.null(vargs[["label_color"]])) vargs[["label_color"]] <- .label_contrast(fill)
+  vargs[c("node_fill", "labels", "title", "layout")] <-
+    list(fill, vol, "Volume ratio (x / y)", "oval")
+  if (is.null(vargs[["title_size"]])) vargs[["title_size"]] <- 0.82
+  do.call(cograph::splot, c(list(x = zero), vargs))
+  draw(log(ch), ch_sig, ch_lo, ch_hi, ch, ch_p, "Choice ratio (x / y)", nodes)
+  draw(x$diff, x$sig, x$ratio_lower, x$ratio_upper, x$ratio, x$p_values,
+       "Rate ratio (x / y)", vol)
+  invisible(x)
+}
+
+#' Node fill of a Bayesian comparison figure: the states' own colours
+#'
+#' A node is a state, so it is filled with the colour the state has in every
+#' other figure: the palette of the network `net` (set with
+#' set_state_colors(), Okabe-Ito by default), or for a comparison built from
+#' data, the package default dealt over `nodes`. `state_colors` changes this
+#' figure only. Never a difference colour: blue and red mean direction.
+#' @noRd
+.bc_state_fill <- function(net, nodes, state_colors = NULL) {
+  src <- if (inherits(net, "netobject")) net else NULL
+  unname(.figure_palette(src, nodes, state_colors))
+}
+
+#' Node labels for a node-level difference (volume, prevalence)
+#'
+#' A state whose ratio is credibly different shows the ratio under its name;
+#' the others their name. `table` has columns `state`, `ratio` and `sig`.
+#' @noRd
+.bc_node_labels <- function(nodes, table) {
+  row <- match(nodes, table$state)
+  ratio <- table$ratio[row]
+  sig <- table$sig[row] %in% TRUE
+  ifelse(sig, sprintf("%s\n%s", nodes, .bc_fmt(ratio)), nodes)
+}
 
 # ---- Shared input guards (bayes_compare(), certainty(), predict_links(),
 # permutation_diagnostics()) ----
@@ -859,3 +1148,488 @@ summary.net_bayes_group <- function(object, ...) {
   }
   counts
 }
+
+# ---- Shared pieces of the rate and hierarchical comparisons ----
+
+#' Per-sequence transition counts of a network, and their sum by actor
+#'
+#' The counting is the estimator's own (`.precompute_per_sequence()`, as in
+#' permutation() and bootstrap_network()), so the sequences add up to the
+#' network's `$frequency_matrix`; that is checked. Rows are sequences (or
+#' actors), columns the k x k cells in row-major order: column
+#' `(i - 1) * k + j` holds the moves `i -> j`.
+#' @noRd
+.bc_unit_counts <- function(net, nodes, actor, label) {
+  if (!is.data.frame(net$data) || nrow(net$data) == 0L) {
+    stop(errorCondition(sprintf(paste(
+      "bayes_compare() needs the sequences behind %s for this comparison",
+      "(the frequency model, or `actor`). Pass the netobject that",
+      "build_network() returned."), label),
+      class = "nestimate_bad_input", call = NULL))
+  }
+  d <- .resampling_transition_data(net$data, net$metadata, net$params)
+  tr <- .precompute_per_sequence(d, "frequency", net$params, nodes)
+  k <- length(nodes)
+  if (any(abs(tr - round(tr)) > 1e-8)) {
+    stop(errorCondition(sprintf(paste(
+      "The transitions of %s are weighted, not counted (`weighted = TRUE`);",
+      "bayes_compare() needs whole-number transition counts."), label),
+      class = "nestimate_bad_input", call = NULL))
+  }
+  total <- matrix(colSums(tr), k, k, byrow = TRUE, dimnames = list(nodes, nodes))
+  if (!isTRUE(all.equal(unname(total),
+                        unname(net$frequency_matrix[nodes, nodes, drop = FALSE])))) {
+    stop(errorCondition(sprintf(paste(
+      "The sequences of %s do not add up to its transition counts; rebuild it",
+      "with build_network()."), label),
+      class = "nestimate_bad_input", call = NULL))
+  }
+  out <- list(seq = tr, n_seq = nrow(tr))
+  if (!is.null(actor)) {
+    ids <- .permutation_block_ids(net, actor, nrow(tr), label)
+    units <- rowsum(tr, ids, reorder = FALSE)
+    out$units <- units
+    out$ids <- rownames(units)
+    out$n_seq_unit <- as.vector(table(factor(ids, levels = rownames(units))))
+  }
+  out
+}
+
+#' Exposure of each group (pooled) or of each actor (hierarchical)
+#' @noRd
+.bc_exposure <- function(exposure, ux, uy, actor) {
+  if (is.numeric(exposure)) {
+    if (!is.null(actor)) {
+      stop(errorCondition(
+        "A numeric `exposure` cannot be combined with `actor`; use \"sequences\", \"transitions\" or \"actors\".",
+        class = "nestimate_bad_input", call = NULL))
+    }
+    if (length(exposure) != 2L || any(!is.finite(exposure)) || any(exposure <= 0)) {
+      stop(errorCondition("A numeric `exposure` must be two positive numbers, c(x, y).",
+        class = "nestimate_bad_input", call = NULL))
+    }
+    return(list(type = "numeric", x = exposure[[1L]], y = exposure[[2L]]))
+  }
+  if (!is.character(exposure) || length(exposure) != 1L ||
+      !exposure %in% c("sequences", "transitions", "actors")) {
+    stop(errorCondition(
+      "`exposure` must be \"sequences\", \"transitions\", \"actors\" or a numeric c(x, y).",
+      class = "nestimate_bad_input", call = NULL))
+  }
+  if (identical(exposure, "actors") && is.null(actor)) {
+    stop(errorCondition("`exposure = \"actors\"` needs `actor`.",
+      class = "nestimate_bad_input", call = NULL))
+  }
+  per_unit <- function(u) {
+    if (is.null(actor)) return(NULL)
+    switch(exposure,
+           sequences = u$n_seq_unit,
+           transitions = rowSums(u$units),
+           actors = rep(1, nrow(u$units)))
+  }
+  total <- function(u) {
+    switch(exposure,
+           sequences = u$n_seq,
+           transitions = sum(u$seq),
+           actors = nrow(u$units))
+  }
+  list(type = exposure, x = total(ux), y = total(uy),
+       unit_x = per_unit(ux), unit_y = per_unit(uy))
+}
+
+#' Posterior summaries of a draws matrix (rows = cells, columns = draws)
+#' @noRd
+.bc_summarise <- function(D, ci, ref = 0) {
+  probs <- c((1 - ci) / 2, 1 - (1 - ci) / 2)
+  q <- apply(D, 1L, stats::quantile, probs = c(probs[1L], 0.5, probs[2L]),
+             names = FALSE, na.rm = TRUE)
+  above <- rowMeans(D > ref, na.rm = TRUE)
+  list(lo = q[1L, ], med = q[2L, ], hi = q[3L, ],
+       mean = rowMeans(D, na.rm = TRUE),
+       sd = sqrt(pmax(rowMeans(D^2, na.rm = TRUE) - rowMeans(D, na.rm = TRUE)^2, 0)),
+       pd = pmax(above, 1 - above))
+}
+
+# ---- Laplace fits ----
+
+#' @noRd
+.bc_logsumexp <- function(v) { m <- max(v); m + log(sum(exp(v - m))) }
+
+#' @noRd
+.bc_make_pd <- function(V) {
+  e <- eigen((V + t(V)) / 2, symmetric = TRUE)
+  e$vectors %*% diag(pmax(e$values, 1e-10), nrow = length(e$values)) %*% t(e$vectors)
+}
+
+#' @noRd
+.bc_laplace_draws <- function(par, V, n) {
+  par + t(chol(V)) %*% matrix(stats::rnorm(length(par) * n), ncol = n)
+}
+
+#' Hierarchical Dirichlet-multinomial for one state
+#'
+#' `N`: actors x destinations, each actor's moves out of the state. Group
+#' proportions `mu` (Dirichlet(a0) prior) and concentration `alpha`
+#' (log-normal prior, centred on an ICC of 0.05), with the actors' own
+#' proportions integrated out. Posterior mode and Laplace approximation on
+#' (log alpha, log-ratio coordinates of mu).
+#' @noRd
+.bc_fit_hdm <- function(N, a0 = 0.5, la_mean = log(20), la_sd = 1.5) {
+  N <- N[rowSums(N) > 0, , drop = FALSE]
+  S <- nrow(N); n <- rowSums(N); K <- ncol(N)
+  unpack <- function(par) {
+    b <- c(0, par[-1L])
+    list(la = par[1L], mu = exp(b - .bc_logsumexp(b)))
+  }
+  nlp <- function(par) {
+    p <- unpack(par); A <- exp(p$la); a <- A * p$mu
+    ll <- S * lgamma(A) - sum(lgamma(n + A)) +
+      sum(lgamma(sweep(N, 2L, a, "+"))) - S * sum(lgamma(a))
+    -(ll + a0 * sum(log(p$mu)) + stats::dnorm(p$la, la_mean, la_sd, log = TRUE))
+  }
+  p0 <- log(colSums(N) + a0)
+  opt <- stats::optim(c(la_mean, p0[-1L] - p0[1L]), nlp, method = "L-BFGS-B",
+                      lower = c(-4, rep(-30, K - 1L)), upper = c(12, rep(30, K - 1L)),
+                      control = list(maxit = 3000))
+  H <- stats::optimHess(opt$par, nlp)
+  V <- tryCatch(solve(H), error = function(e) MASS_ginv(H))
+  list(par = opt$par, V = .bc_make_pd(V), alpha = exp(opt$par[1L]),
+       mu = unpack(opt$par)$mu, actors = S, converged = opt$convergence == 0L)
+}
+
+#' Generalised inverse without a MASS dependency
+#' @noRd
+MASS_ginv <- function(X, tol = sqrt(.Machine$double.eps)) {
+  s <- svd(X); pos <- s$d > max(tol * s$d[1L], 0)
+  s$v[, pos, drop = FALSE] %*% (t(s$u[, pos, drop = FALSE]) / s$d[pos])
+}
+
+#' Draws of the group proportions and ICC from a .bc_fit_hdm() fit
+#' @noRd
+.bc_hdm_draws <- function(f, n) {
+  P <- .bc_laplace_draws(f$par, f$V, n)
+  B <- rbind(0, P[-1L, , drop = FALSE])
+  mx <- apply(B, 2L, max)
+  E <- exp(sweep(B, 2L, mx, "-"))
+  list(mu = sweep(E, 2L, colSums(E), "/"), icc = 1 / (1 + exp(P[1L, ])))
+}
+
+#' Negative binomial for the moves out of one state
+#'
+#' `m`: each actor's moves out of the state; `e`: each actor's exposure.
+#' Group rate `Lambda` and shape `kappa` (actors alike when large).
+#' @noRd
+.bc_fit_nb <- function(m, e, lk_mean = log(10), lk_sd = 2) {
+  nlp <- function(par) {
+    L <- exp(par[1L]); kap <- exp(par[2L]); mu <- e * L
+    -(sum(stats::dnbinom(m, size = kap, mu = mu, log = TRUE)) +
+        stats::dnorm(par[1L], 0, 5, log = TRUE) +
+        stats::dnorm(par[2L], lk_mean, lk_sd, log = TRUE))
+  }
+  opt <- stats::optim(c(log(sum(m) / sum(e) + 1e-3), lk_mean), nlp,
+                      method = "L-BFGS-B", lower = c(-20, -5), upper = c(20, 12))
+  H <- stats::optimHess(opt$par, nlp)
+  V <- tryCatch(solve(H), error = function(e) MASS_ginv(H))
+  list(par = opt$par, V = .bc_make_pd(V), Lambda = exp(opt$par[1L]),
+       kappa = exp(opt$par[2L]))
+}
+
+#' Pearson dispersion ratio of a Poisson fit (1 = Poisson holds)
+#' @noRd
+.bc_dispersion <- function(m, e) {
+  if (length(m) < 2L || sum(m) == 0) return(NA_real_)
+  mu <- e * sum(m) / sum(e)
+  sum((m - mu)^2 / mu) / (length(m) - 1L)
+}
+
+#' Choice draws for every state of one group, hierarchical where possible
+#'
+#' Returns `mu`: a (k*k) x draws matrix, row `(r - 1) * k + j` the draws of
+#' the average actor's probability of moving from r to j; `icc`: k x draws (NA where
+#' pooled); `fallback`: states fitted by the pooled DM; `alpha`, `mu_hat`:
+#' the fitted concentration and proportions, for the actors' own networks.
+#' @noRd
+.bc_choice_draws <- function(U, k, prior, draws, min_actors) {
+  mu <- matrix(NA_real_, k * k, draws); icc <- matrix(NA_real_, k, draws)
+  fallback <- logical(k); alpha <- rep(NA_real_, k)
+  mu_hat <- matrix(NA_real_, k, k); actors <- integer(k)
+  for (r in seq_len(k)) {
+    cols <- (r - 1L) * k + seq_len(k)
+    N <- U[, cols, drop = FALSE]
+    actors[r] <- sum(rowSums(N) > 0)
+    if (actors[r] >= min_actors) {
+      f <- .bc_fit_hdm(N, a0 = prior)
+      d <- .bc_hdm_draws(f, draws)
+      mu[cols, ] <- d$mu; icc[r, ] <- d$icc
+      alpha[r] <- f$alpha; mu_hat[r, ] <- f$mu
+    } else {
+      a <- colSums(N) + prior
+      g <- matrix(stats::rgamma(k * draws, a), k)
+      mu[cols, ] <- sweep(g, 2L, colSums(g), "/")
+      fallback[r] <- TRUE; mu_hat[r, ] <- a / sum(a)
+    }
+  }
+  list(mu = mu, icc = icc, fallback = fallback, alpha = alpha,
+       mu_hat = mu_hat, actors = actors)
+}
+
+#' Each actor's own transition probabilities (partially pooled posterior means)
+#' @noRd
+.bc_actor_networks <- function(U, ch, nodes, prior) {
+  k <- length(nodes)
+  A <- array(NA_real_, c(nrow(U), k, k), dimnames = list(rownames(U), nodes, nodes))
+  for (r in seq_len(k)) {
+    N <- U[, (r - 1L) * k + seq_len(k), drop = FALSE]
+    w <- if (is.na(ch$alpha[r])) {
+      matrix(prior, nrow(N), k, byrow = TRUE)          # pooled state: Dirichlet(prior)
+    } else {
+      matrix(ch$alpha[r] * ch$mu_hat[r, ], nrow(N), k, byrow = TRUE)
+    }
+    post <- N + w
+    A[, r, ] <- post / rowSums(post)
+  }
+  A
+}
+
+#' Fill a k x k matrix from a row-major vector
+#' @noRd
+.bc_mat <- function(v, nodes) {
+  matrix(v, length(nodes), length(nodes), byrow = TRUE, dimnames = list(nodes, nodes))
+}
+
+# ---- Hierarchical relative comparison ----
+
+#' @noRd
+.bayes_compare_hier_relative <- function(x, y, actor, settings) {
+  nodes <- x$nodes$label; k <- length(nodes)
+  ux <- .bc_unit_counts(x, nodes, actor, "x")
+  uy <- .bc_unit_counts(y, nodes, actor, "y")
+  s <- settings
+  chx <- .bc_choice_draws(ux$units, k, s$prior, s$draws, s$min_actors)
+  chy <- .bc_choice_draws(uy$units, k, s$prior, s$draws, s$min_actors)
+  D <- chx$mu - chy$mu
+  sm <- .bc_summarise(D, s$ci, ref = 0)
+
+  count_x <- x$frequency_matrix[nodes, nodes, drop = FALSE]
+  count_y <- y$frequency_matrix[nodes, nodes, drop = FALSE]
+  prob_x <- .bc_mat(rowMeans(chx$mu), nodes); prob_y <- .bc_mat(rowMeans(chy$mu), nodes)
+  diff_mat <- .bc_mat(sm$mean, nodes)
+  ci_lower <- .bc_mat(sm$lo, nodes); ci_upper <- .bc_mat(sm$hi, nodes)
+  pd <- .bc_mat(sm$pd, nodes); p_bayes <- 2 * (1 - pd)
+  sdm <- .bc_mat(sm$sd, nodes); sdm[sdm == 0] <- NA_real_
+  effect_size <- diff_mat / sdm; effect_size[is.na(effect_size)] <- 0
+  nearest <- pmin(abs(ci_lower), abs(ci_upper))
+  sig <- ((ci_lower > 0) | (ci_upper < 0)) &
+    (abs(diff_mat) > s$mean_threshold) & (nearest > s$bound_threshold)
+
+  summary_df <- .build_bayes_summary(
+    diff_mat = diff_mat, ci_lower = ci_lower, ci_upper = ci_upper,
+    prob_x = prob_x, prob_y = prob_y, count_x = count_x, count_y = count_y,
+    effect_size = effect_size, pd = pd, p_bayes = p_bayes, sig = sig, nodes = nodes)
+
+  q <- function(v) stats::quantile(v, c((1 - s$ci) / 2, 0.5, 1 - (1 - s$ci) / 2),
+                                   names = FALSE, na.rm = TRUE)
+  icc_tab <- do.call(rbind, lapply(seq_len(k), function(r) {
+    qx <- if (chx$fallback[r]) rep(NA_real_, 3L) else q(chx$icc[r, ])
+    qy <- if (chy$fallback[r]) rep(NA_real_, 3L) else q(chy$icc[r, ])
+    data.frame(state = nodes[r], actors_x = chx$actors[r], actors_y = chy$actors[r],
+               icc_x = qx[2L], icc_x_lower = qx[1L], icc_x_upper = qx[3L],
+               icc_y = qy[2L], icc_y_lower = qy[1L], icc_y_upper = qy[3L],
+               pooled_x = chx$fallback[r], pooled_y = chy$fallback[r],
+               stringsAsFactors = FALSE)
+  }))
+
+  pooled <- do.call(bayes_compare, c(list(x = x, y = y, actor = NULL),
+                                     s[c("prior", "draws", "ci", "mean_threshold",
+                                         "bound_threshold")]))
+
+  result <- list(
+    x = x, y = y,
+    diff = diff_mat, difference_matrix = diff_mat, diff_sig = diff_mat * sig,
+    p_values = p_bayes, effect_size = effect_size,
+    ci_lower = ci_lower, ci_upper = ci_upper,
+    p_difference = pd, p_bayes = p_bayes,
+    prob_x = prob_x, prob_y = prob_y, sig = sig,
+    summary = summary_df,
+    method = "relative", hierarchical = TRUE,
+    actor = actor, n_actors = c(x = nrow(ux$units), y = nrow(uy$units)),
+    icc = icc_tab,
+    fallback = list(x = nodes[chx$fallback], y = nodes[chy$fallback]),
+    actor_networks = list(x = .bc_actor_networks(ux$units, chx, nodes, s$prior),
+                          y = .bc_actor_networks(uy$units, chy, nodes, s$prior)),
+    pooled = pooled,
+    iter = s$draws, alpha = 1 - s$ci, paired = FALSE, adjust = "none",
+    prior = s$prior, draws = s$draws, ci = s$ci,
+    mean_threshold = s$mean_threshold, bound_threshold = s$bound_threshold,
+    min_actors = s$min_actors,
+    meta = list(splot = list(renderer = "permutation"))
+  )
+  class(result) <- c("net_bayes", "netdifference", "net_permutation")
+  .declare_source_fill(result, x)
+}
+
+# ---- Rate comparison (frequency networks), pooled or hierarchical ----
+
+#' @noRd
+.bayes_compare_rates <- function(x, y, actor, exposure, settings) {
+  s <- settings
+  nodes <- x$nodes$label; k <- length(nodes)
+  ux <- .bc_unit_counts(x, nodes, actor, "x")
+  uy <- .bc_unit_counts(y, nodes, actor, "y")
+  ex <- .bc_exposure(exposure, ux, uy, actor)
+  count_x <- x$frequency_matrix[nodes, nodes, drop = FALSE]
+  count_y <- y$frequency_matrix[nodes, nodes, drop = FALSE]
+  cx <- as.vector(t(count_x)); cy <- as.vector(t(count_y))
+  support <- (cx + cy) > 0
+  hier <- !is.null(actor)
+  draws <- s$draws
+
+  # Volume (rate of leaving each state) and choice (where the move goes),
+  # as draws: Lam_x is k x draws, mu_x is (k*k) x draws.
+  pooled_volume <- function(u, E) {
+    t(vapply(seq_len(k), function(r) {
+      cols <- (r - 1L) * k + seq_len(k)
+      js <- cols[support[cols]]
+      if (length(js) == 0L) return(rep(NA_real_, draws))
+      stats::rgamma(draws, sum(colSums(u$seq)[js]) + s$prior * length(js), E)
+    }, numeric(draws)))
+  }
+  pooled_choice <- function(u) {
+    mu <- matrix(0, k * k, draws)
+    tot <- colSums(u$seq)
+    for (r in seq_len(k)) {
+      cols <- (r - 1L) * k + seq_len(k)
+      js <- cols[support[cols]]
+      if (length(js) == 0L) next
+      g <- matrix(stats::rgamma(length(js) * draws, tot[js] + s$prior), length(js))
+      mu[js, ] <- sweep(g, 2L, colSums(g), "/")
+    }
+    mu
+  }
+  kappa_tab <- NULL; fallback <- NULL; icc_tab <- NULL; disp <- NULL
+  if (!hier) {
+    Lx <- pooled_volume(ux, ex$x); Ly <- pooled_volume(uy, ex$y)
+    mux <- pooled_choice(ux); muy <- pooled_choice(uy)
+  } else {
+    hier_volume <- function(u, e) {
+      out <- matrix(NA_real_, k, draws); kap <- rep(NA_real_, k)
+      fb <- logical(k); dsp <- rep(NA_real_, k)
+      for (r in seq_len(k)) {
+        cols <- (r - 1L) * k + seq_len(k)
+        js <- cols[support[cols]]
+        if (length(js) == 0L) next
+        m <- rowSums(u$units[, js, drop = FALSE])
+        dsp[r] <- .bc_dispersion(m, e)
+        if (sum(m > 0) >= s$min_actors) {
+          f <- .bc_fit_nb(m, e)
+          P <- .bc_laplace_draws(f$par, f$V, draws)
+          out[r, ] <- exp(P[1L, ]); kap[r] <- f$kappa
+        } else {
+          out[r, ] <- stats::rgamma(draws, sum(m) + s$prior * length(js), sum(e))
+          fb[r] <- TRUE
+        }
+      }
+      list(L = out, kappa = kap, fallback = fb, dispersion = dsp)
+    }
+    vx <- hier_volume(ux, ex$unit_x); vy <- hier_volume(uy, ex$unit_y)
+    Lx <- vx$L; Ly <- vy$L
+    chx <- .bc_choice_draws(ux$units, k, s$prior, draws, s$min_actors)
+    chy <- .bc_choice_draws(uy$units, k, s$prior, draws, s$min_actors)
+    mux <- chx$mu; muy <- chy$mu
+    kappa_tab <- data.frame(state = nodes, kappa_x = vx$kappa, kappa_y = vy$kappa,
+                            dispersion_x = vx$dispersion, dispersion_y = vy$dispersion,
+                            stringsAsFactors = FALSE)
+    fallback <- list(x = nodes[vx$fallback | chx$fallback],
+                     y = nodes[vy$fallback | chy$fallback])
+    qi <- function(v) stats::quantile(v, c(0.5), names = FALSE, na.rm = TRUE)
+    icc_tab <- data.frame(state = nodes,
+                          icc_x = apply(chx$icc, 1L, function(v) if (all(is.na(v))) NA else qi(v)),
+                          icc_y = apply(chy$icc, 1L, function(v) if (all(is.na(v))) NA else qi(v)),
+                          stringsAsFactors = FALSE)
+  }
+
+  rowL <- rep(seq_len(k), each = k)                 # source state of each cell
+  rate_x <- Lx[rowL, , drop = FALSE] * mux
+  rate_y <- Ly[rowL, , drop = FALSE] * muy
+  tiny <- .Machine$double.xmin        # a Gamma draw with a small shape can underflow to 0
+  logR <- log(pmax(rate_x[support, , drop = FALSE], tiny)) -
+    log(pmax(rate_y[support, , drop = FALSE], tiny))
+  logC <- log(pmax(mux[support, , drop = FALSE], tiny)) -
+    log(pmax(muy[support, , drop = FALSE], tiny))
+  RD <- rate_x[support, , drop = FALSE] - rate_y[support, , drop = FALSE]
+  sR <- .bc_summarise(logR, s$ci); sC <- .bc_summarise(logC, s$ci)
+  sD <- .bc_summarise(RD, s$ci)
+  logV <- log(pmax(Lx, tiny)) - log(pmax(Ly, tiny)); sV <- .bc_summarise(logV, s$ci)
+
+  full <- function(v, fill) { out <- rep(fill, k * k); out[support] <- v; out }
+  ratio <- .bc_mat(full(exp(sR$med), 1), nodes)
+  lo <- .bc_mat(full(exp(sR$lo), 1), nodes); hi <- .bc_mat(full(exp(sR$hi), 1), nodes)
+  logratio <- .bc_mat(full(sR$med, 0), nodes)
+  pd <- .bc_mat(full(sR$pd, 0.5), nodes); p_bayes <- 2 * (1 - pd)
+  es <- full(ifelse(sR$sd > 0, sR$mean / sR$sd, 0), 0)
+  rare <- .bc_mat(pmin(cx, cy) < s$min_count, nodes)
+  nearest_ok <- (lo > s$ratio_bound) | (hi < 1 / s$ratio_bound)
+  sig <- .bc_mat(support, nodes) & !rare &
+    ((lo > 1) | (hi < 1)) & (abs(logratio) > log(s$ratio_threshold)) & nearest_ok
+  prob_x <- .bc_mat(rowMeans(rate_x), nodes); prob_y <- .bc_mat(rowMeans(rate_y), nodes)
+
+  vol_moves_x <- rowSums(count_x); vol_moves_y <- rowSums(count_y)
+  volume <- data.frame(
+    state = nodes, moves_x = as.vector(vol_moves_x), moves_y = as.vector(vol_moves_y),
+    rate_x = rowMeans(Lx), rate_y = rowMeans(Ly),
+    ratio = exp(sV$med), ratio_lower = exp(sV$lo), ratio_upper = exp(sV$hi),
+    p_difference = sV$pd, stringsAsFactors = FALSE)
+  volume$sig <- !is.na(volume$ratio) & ((volume$ratio_lower > 1) | (volume$ratio_upper < 1)) &
+    (abs(log(volume$ratio)) > log(s$ratio_threshold)) &
+    ((volume$ratio_lower > s$ratio_bound) | (volume$ratio_upper < 1 / s$ratio_bound))
+  if (hier) volume <- cbind(volume, kappa_tab[, -1L])
+
+  from <- rep(nodes, each = k)[support]; to <- rep(nodes, times = k)[support]
+  vol_row <- match(from, nodes)
+  summary_df <- data.frame(
+    from = from, to = to,
+    weight_x = as.vector(t(prob_x))[support], weight_y = as.vector(t(prob_y))[support],
+    count_x = cx[support], count_y = cy[support],
+    ratio = exp(sR$med), ratio_lower = exp(sR$lo), ratio_upper = exp(sR$hi),
+    rate_diff = sD$med, rate_diff_lower = sD$lo, rate_diff_upper = sD$hi,
+    volume_ratio = volume$ratio[vol_row],
+    choice_ratio = exp(sC$med), choice_lower = exp(sC$lo), choice_upper = exp(sC$hi),
+    choice_p_value = 2 * (1 - sC$pd),
+    diff = sR$med, ci_lower = sR$lo, ci_upper = sR$hi, effect_size = es[support],
+    p_difference = sR$pd, p_value = 2 * (1 - sR$pd),
+    rare = as.vector(t(rare))[support], sig = as.vector(t(sig))[support],
+    stringsAsFactors = FALSE)
+  rownames(summary_df) <- NULL
+
+  pooled <- NULL
+  if (hier) {
+    pex <- if (identical(ex$type, "actors")) "sequences" else ex$type
+    pooled <- do.call(bayes_compare, c(list(x = x, y = y, actor = NULL, exposure = pex),
+                                       s[c("prior", "draws", "ci", "ratio_threshold",
+                                           "ratio_bound", "min_count")]))
+  }
+
+  result <- list(
+    x = x, y = y,
+    diff = logratio, difference_matrix = logratio, diff_sig = logratio * sig,
+    p_values = p_bayes, effect_size = .bc_mat(es, nodes),
+    ci_lower = log(lo), ci_upper = log(hi),
+    ratio = ratio, ratio_lower = lo, ratio_upper = hi,
+    p_difference = pd, p_bayes = p_bayes,
+    prob_x = prob_x, prob_y = prob_y, sig = sig, rare = rare,
+    volume = volume, summary = summary_df,
+    exposure = list(type = ex$type, x = ex$x, y = ex$y),
+    method = "frequency", hierarchical = hier,
+    actor = actor,
+    n_actors = if (hier) c(x = nrow(ux$units), y = nrow(uy$units)) else NULL,
+    icc = icc_tab, fallback = fallback, pooled = pooled,
+    iter = draws, alpha = 1 - s$ci, paired = FALSE, adjust = "none",
+    prior = s$prior, draws = draws, ci = s$ci,
+    ratio_threshold = s$ratio_threshold, ratio_bound = s$ratio_bound,
+    min_count = s$min_count, min_actors = s$min_actors,
+    meta = list(splot = list(renderer = "permutation"))
+  )
+  class(result) <- c("net_bayes_rate", "net_bayes", "netdifference", "net_permutation")
+  .declare_source_fill(result, x)
+}
+
