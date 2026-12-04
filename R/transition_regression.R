@@ -426,7 +426,9 @@ transition_data <- function(net, covariate_data = NULL, by = NULL, session_progr
 #'   (per state) and `call`, so that `update(fit, covariates = ...)` refits
 #'   with one argument changed. `summary()` returns a data frame with one row per current
 #'   state: `from`, `transitions`, `targets` (next states reached),
-#'   `parameters`, `deviance`, `estimator`, `converged`. `print()` returns `x`
+#'   `parameters`, `deviance` (as the fitting function reports it, so for a
+#'   penalized state it includes the penalty; [logLik()] is unpenalized),
+#'   `estimator`, `converged`. `print()` returns `x`
 #'   invisibly; `plot()` draws the predicted network(s) with cograph and
 #'   returns `x` invisibly.
 #'

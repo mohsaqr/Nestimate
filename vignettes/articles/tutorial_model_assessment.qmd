@@ -152,6 +152,28 @@ resamples whole sessions and so includes the differences between them.
 The more the sessions differ from each other, the wider the bootstrap
 intervals are relative to the credible intervals.
 
+`actor` nests the transitions in a grouping column. For each action, the
+spread of the sessions' own transition shares around the action's
+average gives a design effect, estimated by moments from the Pearson
+chi-square of the sessions by next-action table (Brier, 1980; Koehler &
+Wilson, 1986), and the counts are divided by it. A design effect of 1
+means the sessions do not differ beyond chance; 2 means the transitions
+carry the information of half as many independent ones.
+
+```{r certainty-nested}
+nested_certainty <- certainty(net, actor = "session_id")
+nested_certainty
+summary(nested_certainty, table = "states")
+```
+
+The design effects run from 1.00 (`Delegate`, `Repair`) to 1.88
+(`Execute`): the 3,090 transitions out of `Execute` count as 1,646
+independent ones. With the nesting, 20 edges are certain, the median
+interval width is 0.048, the same as the bootstrap's, and certainty and
+bootstrap agree on 59 of the 64 edges. Nested in sessions, the posterior
+and the bootstrap describe the same uncertainty, one in closed form and
+one by resampling.
+
 `certainty()` returns the same layout as `bootstrap_network()`, so the
 same plots draw it.
 
@@ -309,6 +331,7 @@ both views share, and the coloured tip the difference.
 |------------|----------------------|
 | Bootstrap, edges keeping their size | 21 of 64 |
 | Bayesian certainty, certain edges | 26 of 64; agrees with the bootstrap on 57 |
+| Bayesian certainty nested in sessions | 20 of 64; agrees with the bootstrap on 59 |
 | Edges kept by bootstrap pruning | 27 (19 between actions, 8 self-loops) |
 | Split-half correlation of the edge weights | 0.97 |
 | Edge CS-coefficient | 0.90 |
@@ -324,6 +347,8 @@ Saqr, M., López-Pernas, S., & Misiejuk, K. (2026). *Model assessment for transi
 
 Besag, J., & Mondal, D. (2013). Exact goodness-of-fit tests for Markov chains. *Biometrics*, 69(2), 488--496. https://doi.org/10.1111/biom.12009
 
+Brier, S. S. (1980). Analysis of contingency tables under cluster sampling. *Biometrika*, 67(3), 591--596. https://doi.org/10.1093/biomet/67.3.591
+
 Efron, B. (1979). Bootstrap methods: Another look at the jackknife. *The Annals of Statistics*, 7(1), 1--26. https://doi.org/10.1214/aos/1176344552
 
 Epskamp, S., Borsboom, D., & Fried, E. I. (2018). Estimating psychological networks and their accuracy: A tutorial paper. *Behavior Research Methods*, 50(1), 195--212. https://doi.org/10.3758/s13428-017-0862-1
@@ -331,6 +356,8 @@ Epskamp, S., Borsboom, D., & Fried, E. I. (2018). Estimating psychological netwo
 Jeffreys, H. (1946). An invariant form for the prior probability in estimation problems. *Proceedings of the Royal Society of London. Series A*, 186(1007), 453--461. https://doi.org/10.1098/rspa.1946.0056
 
 Johnston, L., & Jendoubi, T. (2026). How delivery mode reshapes resource engagement: A Bayesian differential network analysis. *TNA Workshop 2026*.
+
+Koehler, K. J., & Wilson, J. R. (1986). Chi-square tests for comparing vectors of proportions for several cluster samples. *Communications in Statistics - Theory and Methods*, 15(10), 2977--2990. https://doi.org/10.1080/03610928608829290
 
 Misiejuk, K., López-Pernas, S., Araujo Oliveira, E., & Saqr, M. (2026). Modeling dynamics of learning and learners with the transition network analysis toolkit. In *Artificial intelligence in education. Late breaking results* (pp. 9--15). Springer. https://doi.org/10.1007/978-3-032-29794-5_2
 

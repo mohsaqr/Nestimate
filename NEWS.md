@@ -1,3 +1,9 @@
+# Nestimate 1.3.11
+
+- `print()` of a `bayes_sensitivity()` result points to `summary(x, run = )` and `plot(x, run = )` instead of the `$fits` list.
+- `summary()` of a transition regression documents that `deviance` is the fitting function's, so for a penalized state it includes the penalty; `logLik()` is unpenalized.
+- Declared equivalence tests for `certainty(actor = )` (design effects against an independent moment estimate), `bayes_cooccurrence()`, `cooccurrence_pair()`, `bayes_sensitivity()`, and the remaining transition-regression methods (`coef()`, `logLik()`, `nobs()`, `simulate()`, `transition_cv()`, `within_between`, and `summary()` of a mixed fit against glmmTMB). These tests are not part of the CRAN build.
+
 # Nestimate 1.3.10
 
 - `certainty(actor = )` estimates each state's design effect by moments, from the Pearson chi-square of the actors x destinations table (Brier, 1980; Koehler & Wilson, 1986). The hierarchical fit of 1.3.9 drew the concentration from its prior when the data said little, so identical actors got design effects of 1.1 to 1.7 and a state every actor left for the same place got 8; the moment estimate is 1 or close to it there. `summary(x, table = "states")` reports `icc` in place of `alpha` and `converged`.

@@ -58,7 +58,7 @@ test_that("the deviance and parameters of every row equal nnet::multinom() on th
   s <- summary(tr_fit)
   ref <- data.frame(from = names(tr_ref), deviance = vapply(tr_ref, function(r) r$model$deviance, numeric(1)),
                     parameters = vapply(tr_ref, function(r) length(stats::coef(r$model)), numeric(1)))
-  # The penalized rows' deviance is the likelihood part only, as nnet reports it; both fits stop at a relative
+  # A penalized row's deviance includes the decay penalty, as nnet reports it; both fits stop at a relative
   # change of 1e-12, so the deviances agree to about 1e-8 relative.
   expect_reference(s[c("from", "deviance", "parameters")], ref, reference = "nnet",
                    covers = c("transition_regression()", "summary.net_transition_regression()"),
@@ -320,4 +320,199 @@ test_that("predicted networks and contrasts equal raw refits over several config
                      quantity = sprintf("contrast, configuration %d (%s, %s)", i, estimator, term),
                      tolerance = 1e-5, key = c("from", "to"))
   }))
+})
+
+# coef(), logLik(), nobs(): the coefficients, log-likelihood and counts of the per-row nnet fits on the raw
+# transitions. The log-likelihood is unpenalized under every estimator: the sum of the log probability the reference
+# fit gives each observed destination (nnet's deviance of a penalized row includes the decay penalty).
+test_that("coefficients, log-likelihood and the number of transitions equal the raw nnet fits", {
+  ref_coef <- do.call(rbind, lapply(names(tr_ref), function(s) {
+    m <- tr_ref[[s]]$model
+    cf <- stats::coef(m)
+    if (is.null(dim(cf))) cf <- matrix(cf, nrow = 1L, dimnames = list(m$lev[2L], names(cf)))
+    data.frame(from = s, to = rep(rownames(cf), times = ncol(cf)), term = rep(colnames(cf), each = nrow(cf)),
+               estimate = as.vector(cf))
+  }))
+  # Both fits stop at a relative change of 1e-12 in the deviance; coefficients agree to about 1e-5.
+  expect_reference(coef(tr_fit)[c("from", "to", "term", "estimate")], ref_coef, reference = "nnet",
+                   covers = "coef.net_transition_regression()", quantity = "coefficient", tolerance = 1e-4,
+                   key = c("from", "to", "term"))
+  # with penalised rows logLik() warns that the degrees of freedom are approximate: expected, and checked
+  warned <- FALSE
+  ll <- withCallingHandlers(logLik(tr_fit), nestimate_penalized_df = function(w) {
+    warned <<- TRUE
+    invokeRestart("muffleWarning")
+  })
+  expect_identical(warned, any(tr_est == "penalized"))
+  ref_ll <- sum(vapply(tr_ref, function(r) {
+    m <- r$model
+    p <- stats::predict(m, newdata = r$data, type = "probs")
+    p <- if (is.null(dim(p))) cbind(1 - p, p) else p
+    p <- matrix(p, ncol = length(m$lev), dimnames = list(NULL, m$lev))
+    sum(log(p[cbind(seq_len(nrow(r$data)), match(as.character(r$data$to), m$lev))]))
+  }, numeric(1)))
+  ref_df <- sum(vapply(tr_ref, function(r) length(stats::coef(r$model)), numeric(1)))
+  expect_reference(c(loglik = as.numeric(ll), df = attr(ll, "df")),
+                   c(loglik = ref_ll, df = ref_df), reference = "nnet",
+                   covers = "logLik.net_transition_regression()", quantity = "log-likelihood and parameters",
+                   tolerance = 1e-7, measure = "relative")
+  expect_reference(nobs(tr_fit), nrow(tr_trans), reference = "independent: rows of the raw transition table",
+                   covers = "nobs.net_transition_regression()", quantity = "transitions", tolerance = 0)
+})
+
+# transition_cv(): actors split into folds by one sample() of the fold labels (the first draw after set.seed());
+# each fold's transitions are predicted by nnet refits on the other folds' raw transitions, with each row's
+# estimator as chosen on the full data, and scored by minus the mean log probability of the observed destination.
+tr_ref_cv <- function(trans, covariates, estimators, fold, folds, epsilon = 1e-6) {
+  states <- levels(trans$from)
+  parts <- lapply(seq_len(folds), function(k) {
+    train <- trans[fold != k, , drop = FALSE]
+    do.call(rbind, lapply(states, function(s) {
+      test <- which(fold == k & trans$from == s)
+      if (!length(test)) return(NULL)
+      d <- train[train$from == s, , drop = FALSE]
+      d$to <- droplevels(d$to)
+      observed <- as.character(trans$to[test])
+      probability <- if (!nrow(d)) {
+        rep(0, length(test))
+      } else if (nlevels(d$to) == 1L) {
+        as.numeric(observed == levels(d$to))
+      } else {
+        f <- stats::as.formula(paste("to ~", if (length(covariates)) paste(covariates, collapse = " + ") else "1"))
+        decay <- if (identical(estimators[[s]], "penalized")) 1 / (2 * 5^2) else 0
+        m <- nnet::multinom(f, data = d, decay = decay, trace = FALSE, maxit = 5000, reltol = 1e-12)
+        p <- stats::predict(m, newdata = trans[test, , drop = FALSE], type = "probs")
+        p <- if (is.null(dim(p))) cbind(1 - p, p) else p
+        p <- matrix(p, ncol = length(m$lev), dimnames = list(NULL, m$lev))
+        col <- match(observed, m$lev)
+        ifelse(is.na(col), 0, p[cbind(seq_along(test), col)])
+      }
+      data.frame(row = test, probability = probability)
+    }))
+  })
+  scored <- do.call(rbind, parts)
+  mean(-log(pmax(scored$probability, epsilon)))
+}
+
+test_that("held-out log loss equals nnet refits on the other folds", {
+  plain <- transition_regression(tr_net, actor = "Group")
+  trans <- tr_fit$transitions
+  set.seed(11)
+  cv <- transition_cv(plain = plain, full = tr_fit, folds = 3, iter = 50)
+  set.seed(11)
+  ids <- unique(as.character(trans$Group))
+  fold_of <- stats::setNames(sample(rep_len(seq_len(3), length(ids))), ids)
+  fold <- unname(fold_of[as.character(trans$Group)])
+  plain_est <- stats::setNames(summary(plain)$estimator, summary(plain)$from)
+  ref <- c(plain = tr_ref_cv(trans, character(0), plain_est, fold, 3),
+           full = tr_ref_cv(trans, c("Achiever", "progress"), tr_est, fold, 3))
+  expect_reference(data.frame(model = cv$model, log_loss = cv$log_loss, difference = cv$difference),
+                   data.frame(model = names(ref), log_loss = unname(ref), difference = unname(ref - ref[["plain"]])),
+                   reference = "nnet", covers = "transition_cv()", quantity = "held-out log loss, 3 folds",
+                   tolerance = 1e-5, key = "model")
+})
+
+# simulate(): every simulated sequence starts in the observed first state, so the first simulated step from each
+# sequence is a draw from the fitted probabilities at that step's covariates. Pooled over copies, the share of each
+# destination per origin is the mean of the raw nnet fits' predicted probabilities over those first steps. Monte
+# Carlo: tolerance 4 standard errors of a share, sqrt(0.25 / n) for the origin with the fewest draws.
+test_that("simulated first steps follow the predicted probabilities of the raw nnet fits", {
+  trans <- tr_fit$transitions
+  nsim <- 200L
+  sims <- simulate(tr_fit, nsim = nsim, seed = 7)
+  first_position <- tapply(trans$position, trans$sequence, min)
+  first <- trans[trans$position == first_position[as.character(trans$sequence)], , drop = FALSE]
+  drawn <- sims[sims$position == first_position[as.character(sims$sequence)], , drop = FALSE]
+  found <- as.data.frame(prop.table(table(from = drawn$from, to = drawn$to), 1L), responseName = "share")
+  expected <- do.call(rbind, lapply(names(tr_ref), function(s) {
+    rows <- first[first$from == s, , drop = FALSE]
+    if (!nrow(rows)) return(NULL)
+    m <- tr_ref[[s]]$model
+    p <- stats::predict(m, newdata = rows, type = "probs")
+    p <- if (is.null(dim(p))) cbind(1 - p, p) else p
+    p <- matrix(p, ncol = length(m$lev), dimnames = list(NULL, m$lev))
+    share <- stats::setNames(numeric(length(tr_states)), tr_states)
+    share[m$lev] <- colMeans(p)
+    data.frame(from = s, to = tr_states, share = unname(share))
+  }))
+  found <- found[found$from %in% expected$from, ]
+  smallest <- min(table(first$from)[unique(expected$from)]) * nsim
+  expect_reference(found[c("from", "to", "share")], expected, reference = "nnet",
+                   covers = "simulate.net_transition_regression()", quantity = "share of destinations, first step",
+                   tolerance = 4 * sqrt(0.25 / smallest), key = c("from", "to"))
+})
+
+# within_between: the covariate split into its mean over the actor's departures from each origin state and the
+# deviation (Curran & Bauer, 2011); the reference builds the two columns with stats::ave() and refits with nnet.
+test_that("the within-between split equals nnet fits on the two columns built by hand", {
+  fit <- transition_regression(tr_net, covariates = c("Achiever", "progress"), actor = "Group",
+                               within_between = "progress")
+  trans <- tr_trans
+  trans$progress_between <- stats::ave(trans$progress, as.character(trans$Group), as.character(trans$from))
+  trans$progress_within <- trans$progress - trans$progress_between
+  est <- stats::setNames(summary(fit)$estimator, summary(fit)$from)
+  ref <- tr_ref_fits(trans, c("Achiever", "progress_between", "progress_within"), est)
+  ref_coef <- do.call(rbind, lapply(names(ref), function(s) {
+    m <- ref[[s]]$model
+    cf <- stats::coef(m)
+    if (is.null(dim(cf))) cf <- matrix(cf, nrow = 1L, dimnames = list(m$lev[2L], names(cf)))
+    data.frame(from = s, to = rep(rownames(cf), times = ncol(cf)), term = rep(colnames(cf), each = nrow(cf)),
+               estimate = as.vector(cf))
+  }))
+  expect_reference(coef(fit)[c("from", "to", "term", "estimate")], ref_coef, reference = "nnet",
+                   covers = c("transition_regression()", "coef.net_transition_regression()"),
+                   quantity = "coefficient, within-between split", tolerance = 1e-4, key = c("from", "to", "term"))
+})
+
+test_that("the effects table read with as.data.frame() carries the g-computed contrasts", {
+  set.seed(4)
+  eff <- transition_effects(tr_fit, term = "progress", values = c(0.2, 0.8), iter = 2, sort = FALSE)
+  lo <- t(vapply(tr_ref, tr_ref_row, numeric(length(tr_states)), term = "progress", value = 0.2, states = tr_states))
+  hi <- t(vapply(tr_ref, tr_ref_row, numeric(length(tr_states)), term = "progress", value = 0.8, states = tr_states))
+  table <- as.data.frame(eff)
+  expect_reference(table[c("from", "to", "difference")],
+                   data.frame(from = table$from, to = table$to, difference = (hi - lo)[cbind(table$from, table$to)]),
+                   reference = "nnet", covers = "as.data.frame.net_transition_effects()",
+                   quantity = "contrast progress 0.8 - 0.2", tolerance = 1e-5, key = c("from", "to"))
+})
+
+# summary.net_transition_mixed(): per origin state, the spread of the actor and unit random intercepts of the
+# Poisson surrogate of the multinomial logit (counts per sequence and next state, sequence fixed effects, next-state
+# intercepts and next-state by covariate slopes, random intercepts per actor and per unit within it for every next
+# state; MAP under normal(0, 5) on the fixed effects and gamma(1, 2) on the SDs). The reference fits that model with
+# glmmTMB directly from the raw transitions of twelve teams (six of each achievement level), and derives the shares of variance
+# sd^2 / (sd_actor^2 + sd_unit^2 + pi^2 / 3) from the definition.
+test_that("random-intercept spreads and variance shares equal glmmTMB fitted from the raw transitions", {
+  skip_without_reference("glmmTMB")
+  small <- build_ftna(subset(group_regulation_long, Group %in% c(95:100, 101:106)), action = "Action", actor = "Actor", time = "Time")
+  fit <- transition_regression(small, covariates = "Achiever", actor = "Group", mixed = TRUE)
+  trans <- transition_data(small)
+  origins <- c("consensus", "plan")
+  priors <- data.frame(prior = c("normal(0, 5)", "gamma(1, 2)"), class = c("fixef", "ranef_sd"))
+  expected <- do.call(rbind, lapply(origins, function(s) {
+    d <- trans[trans$from == s, , drop = FALSE]
+    to_levels <- sort(unique(as.character(d$to)))
+    units <- unique(d[c("sequence", "Group", "Achiever")])
+    grid <- merge(units, data.frame(to = to_levels), by = NULL)
+    counts <- table(factor(d$sequence, levels = units$sequence), factor(as.character(d$to), levels = to_levels))
+    grid$n <- as.vector(counts[cbind(match(grid$sequence, rownames(counts)), match(grid$to, colnames(counts)))])
+    design <- stats::model.matrix(~ to * Achiever, transform(grid, to = factor(to, levels = to_levels),
+                                                            Achiever = factor(Achiever)))
+    grid$X <- design[, grepl("^to", colnames(design)), drop = FALSE]
+    grid$sequence <- factor(grid$sequence)
+    grid$actor_to <- paste(grid$Group, grid$to)
+    grid$unit_to <- paste(grid$Group, grid$sequence, grid$to)
+    m <- glmmTMB::glmmTMB(n ~ 0 + sequence + X + (1 | actor_to) + (1 | unit_to), family = stats::poisson,
+                          data = grid, priors = priors)
+    sd <- sqrt(unlist(glmmTMB::VarCorr(m)$cond))
+    total <- sd[["actor_to"]]^2 + sd[["unit_to"]]^2 + pi^2 / 3
+    data.frame(from = s, transitions = nrow(d), sd_actor = sd[["actor_to"]], sd_unit = sd[["unit_to"]],
+               share_actor = sd[["actor_to"]]^2 / total, share_unit = sd[["unit_to"]]^2 / total)
+  }))
+  found <- subset(summary(fit), from %in% origins,
+                  select = c(from, transitions, sd_actor, sd_unit, share_actor, share_unit))
+  # The same model and optimizer on the same data: agreement to the optimizer's tolerance.
+  expect_reference(found, expected, reference = "glmmTMB",
+                   covers = c("transition_regression()", "summary.net_transition_mixed()"),
+                   quantity = "random-intercept spreads and variance shares", tolerance = 1e-6, key = "from")
 })

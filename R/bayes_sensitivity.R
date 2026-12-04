@@ -212,7 +212,7 @@ print.net_bayes_sensitivity <- function(x, ...) {
     f <- e[!e$robust, , drop = FALSE]
     cat(paste0("    ", f$edge, " (", f$runs_flagged, " of ", f$runs, " runs)", collapse = "\n"), "\n")
   }
-  cat("\n  The comparison for each run is stored in $fits; see summary(x, run = ) and plot(x, run = ).\n")
+  cat("\n  Each run's comparison: summary(x, run = ) and plot(x, run = ).\n")
   invisible(x)
 }
 

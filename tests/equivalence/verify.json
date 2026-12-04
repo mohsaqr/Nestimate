@@ -137,6 +137,9 @@
     },
     "marginaleffects": {
       "authority": "open-source"
+    },
+    "glmmTMB": {
+      "authority": "open-source"
     }
   },
   "exports": {
@@ -398,7 +401,21 @@
       "transition_curve()",
       "summary.net_transition_curve()",
       "effects_agreement()",
-      "transition_scope()"
+      "transition_scope()",
+      "bayes_cooccurrence()",
+      "summary.net_bayes_cooc()",
+      "cooccurrence_pair()",
+      "bayes_sensitivity()",
+      "summary.net_bayes_sensitivity()",
+      "summary.net_certainty()",
+      "summary.net_certainty_group()",
+      "transition_cv()",
+      "as.data.frame.net_transition_effects()",
+      "coef.net_transition_regression()",
+      "logLik.net_transition_regression()",
+      "nobs.net_transition_regression()",
+      "simulate.net_transition_regression()",
+      "summary.net_transition_mixed()"
     ],
     "not_numeric": {
       "$.net_nct()": "field access on an nct() result: returns the stored element and raises a classed error for the names M and S that were removed",

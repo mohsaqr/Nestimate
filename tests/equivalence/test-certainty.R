@@ -67,3 +67,81 @@ test_that("posterior means and tail masses equal a gtools::rdirichlet() simulati
                      tolerance = 4 * sqrt(0.25 / draws), key = c("from", "to"))
   }))
 })
+
+# certainty(actor = ): each state's counts divided by a design effect estimated by moments from the Pearson
+# chi-square of the actors x destinations table (Brier, 1980; Koehler & Wilson, 1986): rho solves
+# X2 = (K - 1) sum_u (1 - n_u / N)(1 + (n_u - 1) rho), truncated to [0, 1]; deff = sum_u n_u (1 + (n_u - 1) rho) / N.
+# The reference counts each team's transitions with tn_pair_counts(), takes X2 from stats::chisq.test() and the
+# Beta marginals of the scaled counts from stats::qbeta().
+
+# Teams of 6 sequences that each favour their own states, so the design effects are well above 1.
+ct_team_wide <- function(n_teams, per_team, seq_length, seed) {
+  set.seed(seed)
+  states <- LETTERS[1:4]
+  rows <- lapply(seq_len(n_teams), \(t) {
+    habit <- stats::rgamma(4, 2)
+    lapply(seq_len(per_team), \(i) sample(states, seq_length, replace = TRUE, prob = habit))
+  })
+  wide <- as.data.frame(do.call(rbind, unlist(rows, recursive = FALSE)), stringsAsFactors = FALSE)
+  names(wide) <- paste0("T", seq_len(seq_length))
+  wide$team <- sprintf("team%02d", rep(seq_len(n_teams), each = per_team))
+  wide
+}
+
+# chisq.test() warns that its p-value approximation may be poor on small cells; only the statistic is used.
+ct_x2 <- function(N) {
+  withCallingHandlers(unname(stats::chisq.test(N, correct = FALSE)$statistic),
+                      warning = \(w) if (grepl("approximation may be incorrect", conditionMessage(w), fixed = TRUE))
+                        invokeRestart("muffleWarning"))
+}
+
+ct_design_reference <- function(wide, states) {
+  seqs <- tn_sequences(wide[paste0("T", 1:12)])
+  per_team <- lapply(split(seqs, wide$team), tn_pair_counts, states = states)
+  t(vapply(states, \(s) {
+    N <- t(vapply(per_team, \(m) m[s, ], numeric(length(states))))
+    N <- N[rowSums(N) > 0, colSums(N) > 0, drop = FALSE]
+    n <- rowSums(N); total <- sum(n); w <- 1 - n / total
+    rho <- (ct_x2(N) / (ncol(N) - 1) - sum(w)) / sum(w * (n - 1))
+    rho <- min(max(rho, 0), 1)
+    c(icc = rho, design_effect = sum(n * (1 + (n - 1) * rho)) / total)
+  }, numeric(2)))
+}
+
+test_that("with actor the design effects and the scaled Beta posterior equal the moment estimate", {
+  wide <- ct_team_wide(n_teams = 15L, per_team = 6L, seq_length = 12L, seed = 421L)
+  states <- LETTERS[1:4]
+  net <- suppressMessages(build_tna(wide))   # the team column is set aside as metadata, with a message
+  cert <- certainty(net, actor = "team")
+  design <- ct_design_reference(wide, states)
+  expect_reference(summary(cert, table = "states")[c("state", "icc", "design_effect")],
+                   data.frame(state = states, icc = design[, "icc"], design_effect = design[, "design_effect"]),
+                   reference = "independent: moment estimate from stats::chisq.test() (Brier 1980; Koehler & Wilson 1986)",
+                   covers = c("certainty()", "summary.net_certainty()"), quantity = "design effect per state",
+                   tolerance = 1e-12, key = "state")
+  counts <- tn_pair_counts(tn_sequences(wide[paste0("T", 1:12)]), states) / design[, "design_effect"]
+  cells <- which(counts > 0, arr.ind = TRUE)
+  a <- counts[cells] + 0.5
+  b <- rowSums(counts + 0.5)[cells[, "row"]] - a
+  expected <- data.frame(from = states[cells[, "row"]], to = states[cells[, "col"]], mean = a / (a + b),
+                         ci_lower = stats::qbeta(0.025, a, b), ci_upper = stats::qbeta(0.975, a, b))
+  expect_reference(summary(cert)[c("from", "to", "mean", "ci_lower", "ci_upper")], expected,
+                   reference = "independent: Beta marginals of the scaled counts, stats::qbeta()",
+                   covers = c("certainty()", "summary.net_certainty()"), quantity = "posterior with actor",
+                   tolerance = 1e-10, key = c("from", "to"))
+})
+
+test_that("a grouped network's states tables are each group's own design effects", {
+  wide <- ct_team_wide(n_teams = 16L, per_team = 6L, seq_length = 12L, seed = 422L)
+  wide$arm <- ifelse(wide$team < "team09", "a", "b")
+  nets <- suppressMessages(build_network(wide, method = "relative", group = "arm"))
+  found <- summary(certainty(nets, actor = "team"), table = "states")
+  expected <- do.call(rbind, lapply(c("a", "b"), \(g) {
+    d <- ct_design_reference(wide[wide$arm == g, ], LETTERS[1:4])
+    data.frame(group = g, state = LETTERS[1:4], design_effect = d[, "design_effect"])
+  }))
+  expect_reference(found[c("group", "state", "design_effect")], expected,
+                   reference = "independent: moment estimate from stats::chisq.test() (Brier 1980; Koehler & Wilson 1986)",
+                   covers = c("certainty()", "summary.net_certainty_group()"), quantity = "design effect per group and state",
+                   tolerance = 1e-12, key = c("group", "state"))
+})

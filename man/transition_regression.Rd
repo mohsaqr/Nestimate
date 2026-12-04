@@ -110,7 +110,9 @@ fitted), \code{covariates}, \code{actor}, \code{estimator} (per state), \code{co
 (per state) and \code{call}, so that \code{update(fit, covariates = ...)} refits
 with one argument changed. \code{summary()} returns a data frame with one row per current
 state: \code{from}, \code{transitions}, \code{targets} (next states reached),
-\code{parameters}, \code{deviance}, \code{estimator}, \code{converged}. \code{print()} returns \code{x}
+\code{parameters}, \code{deviance} (as the fitting function reports it, so for a
+penalized state it includes the penalty; \code{\link[=logLik]{logLik()}} is unpenalized),
+\code{estimator}, \code{converged}. \code{print()} returns \code{x}
 invisibly; \code{plot()} draws the predicted network(s) with cograph and
 returns \code{x} invisibly.
 }
