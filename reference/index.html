@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.6</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.7</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -221,7 +221,7 @@
       </dl></div><div class="section level2">
       <h2 id="bayesian-inference">Bayesian Inference<a class="anchor" aria-label="anchor" href="#bayesian-inference"></a></h2>
 
-      <div class="section-desc"><p>Dirichlet-Multinomial posterior inference for transition networks. <code><a href="../reference/certainty.html">certainty()</a></code> is the closed-form counterpart of <code><a href="../reference/bootstrap_network.html">bootstrap_network()</a></code>; <code><a href="../reference/bayes_compare.html">bayes_compare()</a></code> is the complement of <code><a href="../reference/permutation.html">permutation()</a></code>.</p></div>
+      <div class="section-desc"><p>Posterior inference for transition, frequency and co-occurrence networks. <code><a href="../reference/certainty.html">certainty()</a></code> is the closed-form counterpart of <code><a href="../reference/bootstrap_network.html">bootstrap_network()</a></code>; <code><a href="../reference/bayes_compare.html">bayes_compare()</a></code> is the complement of <code><a href="../reference/permutation.html">permutation()</a></code>; <code><a href="../reference/bayes_cooccurrence.html">bayes_cooccurrence()</a></code> compares co-occurrence networks and <code><a href="../reference/bayes_sensitivity.html">bayes_sensitivity()</a></code> reruns a comparison under other settings.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -240,7 +240,28 @@
           <code><a href="bayes_compare.html">bayes_compare()</a></code> <code><a href="bayes_compare.html">print(<i>&lt;net_bayes&gt;</i>)</a></code> <code><a href="bayes_compare.html">summary(<i>&lt;net_bayes&gt;</i>)</a></code> <code><a href="bayes_compare.html">plot(<i>&lt;net_bayes&gt;</i>)</a></code> <code><a href="bayes_compare.html">print(<i>&lt;net_bayes_group&gt;</i>)</a></code> <code><a href="bayes_compare.html">plot(<i>&lt;net_bayes_group&gt;</i>)</a></code> <code><a href="bayes_compare.html">summary(<i>&lt;net_bayes_group&gt;</i>)</a></code>
 
         </dt>
-        <dd>Compare two transition networks with a Bayesian Dirichlet model</dd>
+        <dd>Compare two transition networks with Bayesian models</dd>
+
+        <dt>
+
+          <code><a href="bayes_cooccurrence.html">bayes_cooccurrence()</a></code> <code><a href="bayes_cooccurrence.html">print(<i>&lt;net_bayes_cooc&gt;</i>)</a></code> <code><a href="bayes_cooccurrence.html">summary(<i>&lt;net_bayes_cooc&gt;</i>)</a></code> <code><a href="bayes_cooccurrence.html">plot(<i>&lt;net_bayes_cooc&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Bayesian comparison of two co-occurrence networks</dd>
+
+        <dt>
+
+          <code><a href="cooccurrence_pair.html">cooccurrence_pair()</a></code> <code><a href="cooccurrence_pair.html">print(<i>&lt;net_bayes_cooc_pair&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Break one pair of a co-occurrence comparison into its parts</dd>
+
+        <dt>
+
+          <code><a href="bayes_sensitivity.html">bayes_sensitivity()</a></code> <code><a href="bayes_sensitivity.html">print(<i>&lt;net_bayes_sensitivity&gt;</i>)</a></code> <code><a href="bayes_sensitivity.html">summary(<i>&lt;net_bayes_sensitivity&gt;</i>)</a></code> <code><a href="bayes_sensitivity.html">plot(<i>&lt;net_bayes_sensitivity&gt;</i>)</a></code>
+
+        </dt>
+        <dd>How much do the results depend on the settings?</dd>
 
         <dt>
 

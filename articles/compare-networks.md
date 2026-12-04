@@ -600,8 +600,9 @@ routes_posterior <- bayes_compare(edge_betweenness, seed = 1)
 routes_posterior
 ```
 
-    ## Grouped Bayesian Dirichlet-Multinomial Comparison
+    ## Grouped Bayesian Dirichlet-Multinomial Comparison 
     ## Comparisons: High vs Low 
+    ##   High vs Low: 2 of 78 edges credibly different
     ## Use summary() for combined edge-level results.
 
 ``` r

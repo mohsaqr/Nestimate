@@ -28,6 +28,8 @@
 <url><loc>https://pak.dynasite.org/Nestimate/reference/as_tna.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/association_rules.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/bayes_compare.html</loc></url>
+<url><loc>https://pak.dynasite.org/Nestimate/reference/bayes_cooccurrence.html</loc></url>
+<url><loc>https://pak.dynasite.org/Nestimate/reference/bayes_sensitivity.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/betti_numbers.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/bipartite_groups.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/boot_glasso.html</loc></url>
@@ -80,6 +82,7 @@
 <url><loc>https://pak.dynasite.org/Nestimate/reference/composites.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/convert_sequence_format.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/cooccurrence.html</loc></url>
+<url><loc>https://pak.dynasite.org/Nestimate/reference/cooccurrence_pair.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/daily_actions.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/distribution_plot.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/effects_agreement.html</loc></url>

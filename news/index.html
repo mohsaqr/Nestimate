@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.6</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.7</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -42,6 +42,16 @@
       <small>Source: <a href="https://github.com/mohsaqr/Nestimate/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.3.7" id="nestimate-137">Nestimate 1.3.7<a class="anchor" aria-label="anchor" href="#nestimate-137"></a></h2>
+<ul><li>
+<code><a href="../reference/bayes_compare.html">bayes_compare()</a></code> on frequency networks fits a Gamma-Poisson rate model (Johnston &amp; Jendoubi, 2026): each transition’s rate is the volume of moves out of its state times the choice of where they go, and edges are compared as rate ratios with credible intervals. <strong>Results for frequency networks change</strong>: the estimates, intervals and flagged edges differ from 1.3.6, the result gains class <code>net_bayes_rate</code>, the fields <code>mean_threshold</code> and <code>bound_threshold</code> and the summary column <code>ci_width</code> are gone for frequency networks, and <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> gains <code>ratio</code>, <code>volume_ratio</code>, <code>choice_ratio</code> and their intervals. Relative networks give the same results as 1.3.6.</li>
+<li>
+<code><a href="../reference/bayes_compare.html">bayes_compare()</a></code> gains <code>actor</code>, a hierarchical comparison with units nested in actors (a Dirichlet-Multinomial for relative networks and a negative binomial for frequency networks, both by Laplace approximation), and <code>exposure</code>, <code>ratio_threshold</code>, <code>ratio_bound</code>, <code>min_count</code> and <code>min_actors</code>. <code>plot(type = "split")</code> draws the volume, choice and rate panels of a frequency comparison.</li>
+<li>New <code><a href="../reference/bayes_cooccurrence.html">bayes_cooccurrence()</a></code>: a Bayesian comparison of two groups’ co-occurrence networks as lift ratios, standardised for unit size, with a Bayesian bootstrap over actors when <code>actor</code> is given. <code><a href="../reference/cooccurrence_pair.html">cooccurrence_pair()</a></code> gives the 2 x 2 tables behind one pair.</li>
+<li>New <code><a href="../reference/bayes_sensitivity.html">bayes_sensitivity()</a></code>: reruns a Bayesian comparison with one setting changed at a time and reports which edges stay, leave or join the credible set.</li>
+<li>The nodes of every Bayesian comparison plot are filled with the states’ own colours (<code><a href="../reference/state_colors.html">state_colors()</a></code>, <code>state_colors =</code> for one figure); blue and red mark direction on the edges only. A state whose volume or prevalence differs credibly shows its ratio under its name.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.3.6" id="nestimate-136">Nestimate 1.3.6<a class="anchor" aria-label="anchor" href="#nestimate-136"></a></h2>
 <ul><li>The package site builds again: a suggested package of the development version of cograph left CRAN and stopped the build after 1.3.2.</li>

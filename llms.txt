@@ -731,13 +731,18 @@ Core functions for building networks from data
 
 ## Bayesian Inference
 
-Dirichlet-Multinomial posterior inference for transition networks.
+Posterior inference for transition, frequency and co-occurrence
+networks.
 [`certainty()`](https://pak.dynasite.org/Nestimate/reference/certainty.md)
 is the closed-form counterpart of
 [`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md);
 [`bayes_compare()`](https://pak.dynasite.org/Nestimate/reference/bayes_compare.md)
 is the complement of
-[`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md).
+[`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md);
+[`bayes_cooccurrence()`](https://pak.dynasite.org/Nestimate/reference/bayes_cooccurrence.md)
+compares co-occurrence networks and
+[`bayes_sensitivity()`](https://pak.dynasite.org/Nestimate/reference/bayes_sensitivity.md)
+reruns a comparison under other settings.
 
 - [`certainty()`](https://pak.dynasite.org/Nestimate/reference/certainty.md)
   [`print(`*`<net_certainty>`*`)`](https://pak.dynasite.org/Nestimate/reference/certainty.md)
@@ -749,7 +754,20 @@ is the complement of
   [`print(`*`<net_bayes_group>`*`)`](https://pak.dynasite.org/Nestimate/reference/bayes_compare.md)
   [`plot(`*`<net_bayes_group>`*`)`](https://pak.dynasite.org/Nestimate/reference/bayes_compare.md)
   [`summary(`*`<net_bayes_group>`*`)`](https://pak.dynasite.org/Nestimate/reference/bayes_compare.md)
-  : Compare two transition networks with a Bayesian Dirichlet model
+  : Compare two transition networks with Bayesian models
+- [`bayes_cooccurrence()`](https://pak.dynasite.org/Nestimate/reference/bayes_cooccurrence.md)
+  [`print(`*`<net_bayes_cooc>`*`)`](https://pak.dynasite.org/Nestimate/reference/bayes_cooccurrence.md)
+  [`summary(`*`<net_bayes_cooc>`*`)`](https://pak.dynasite.org/Nestimate/reference/bayes_cooccurrence.md)
+  [`plot(`*`<net_bayes_cooc>`*`)`](https://pak.dynasite.org/Nestimate/reference/bayes_cooccurrence.md)
+  : Bayesian comparison of two co-occurrence networks
+- [`cooccurrence_pair()`](https://pak.dynasite.org/Nestimate/reference/cooccurrence_pair.md)
+  [`print(`*`<net_bayes_cooc_pair>`*`)`](https://pak.dynasite.org/Nestimate/reference/cooccurrence_pair.md)
+  : Break one pair of a co-occurrence comparison into its parts
+- [`bayes_sensitivity()`](https://pak.dynasite.org/Nestimate/reference/bayes_sensitivity.md)
+  [`print(`*`<net_bayes_sensitivity>`*`)`](https://pak.dynasite.org/Nestimate/reference/bayes_sensitivity.md)
+  [`summary(`*`<net_bayes_sensitivity>`*`)`](https://pak.dynasite.org/Nestimate/reference/bayes_sensitivity.md)
+  [`plot(`*`<net_bayes_sensitivity>`*`)`](https://pak.dynasite.org/Nestimate/reference/bayes_sensitivity.md)
+  : How much do the results depend on the settings?
 - [`subtract_networks()`](https://pak.dynasite.org/Nestimate/reference/subtract_networks.md)
   [`print(`*`<netdifference>`*`)`](https://pak.dynasite.org/Nestimate/reference/subtract_networks.md)
   : Subtract one network from another
