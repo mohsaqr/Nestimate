@@ -182,7 +182,7 @@ sens
 #>     emotion -> consensus (1 of 6 runs)
 #>     emotion -> synthesis (1 of 6 runs) 
 #> 
-#>   The comparison for each run is stored in $fits; see summary(x, run = ) and plot(x, run = ).
+#>   Each run's comparison: summary(x, run = ) and plot(x, run = ).
 plot(sens)
 
 # }

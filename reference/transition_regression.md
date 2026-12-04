@@ -167,8 +167,11 @@ fitted), `covariates`, `actor`, `estimator` (per state), `converged`
 with one argument changed.
 [`summary()`](https://rdrr.io/r/base/summary.html) returns a data frame
 with one row per current state: `from`, `transitions`, `targets` (next
-states reached), `parameters`, `deviance`, `estimator`, `converged`.
-[`print()`](https://rdrr.io/r/base/print.html) returns `x` invisibly;
+states reached), `parameters`, `deviance` (as the fitting function
+reports it, so for a penalized state it includes the penalty;
+[`logLik()`](https://rdrr.io/r/stats/logLik.html) is unpenalized),
+`estimator`, `converged`. [`print()`](https://rdrr.io/r/base/print.html)
+returns `x` invisibly;
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the
 predicted network(s) with cograph and returns `x` invisibly.
 

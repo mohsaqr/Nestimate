@@ -36,7 +36,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.10</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.11</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -335,9 +335,54 @@ Certainty (Dirichlet)  [Transition Network (relative) | directed]
 </div>
 </div>
 <p>26 edges are certain against 21 significant in the bootstrap; the two agree on 57 of the 64 edges. The credible intervals are narrower than the bootstrap intervals (median width 0.043 against 0.048), because the posterior treats every transition as independent, while the bootstrap resamples whole sessions and so includes the differences between them. The more the sessions differ from each other, the wider the bootstrap intervals are relative to the credible intervals.</p>
-<p><code><a href="../reference/certainty.html">certainty()</a></code> returns the same layout as <code><a href="../reference/bootstrap_network.html">bootstrap_network()</a></code>, so the same plots draw it.</p>
+<p><code>actor</code> nests the transitions in a grouping column. For each action, the spread of the sessions’ own transition shares around the action’s average gives a design effect, estimated by moments from the Pearson chi-square of the sessions by next-action table (Brier, 1980; Koehler &amp; Wilson, 1986), and the counts are divided by it. A design effect of 1 means the sessions do not differ beyond chance; 2 means the transitions carry the information of half as many independent ones.</p>
 <div class="cell">
 <div class="sourceCode cell-code" id="cb20"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">nested_certainty</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/certainty.html">certainty</a></span><span class="op">(</span><span class="va">net</span>, actor <span class="op">=</span> <span class="st">"session_id"</span><span class="op">)</span></span>
+<span><span class="va">nested_certainty</span></span></code></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>  Edge                   Mean     95% CI          p
+  -----------------------------------------------
+  Delegate → Plan        0.614  [0.557, 0.670]  ***
+  Execute → Execute      0.509  [0.485, 0.533]  ***
+  Repair → Execute       0.469  [0.408, 0.530]  ***
+  Plan → Execute         0.468  [0.439, 0.498]  ***
+  Ask → Explain          0.464  [0.350, 0.579]  *
+  ... and 15 more certain edges
+
+Certainty (Dirichlet)  [Transition Network (relative) | directed]
+  Prior      : Dirichlet(0.50)  |  Nodes : 8
+  Nested in  : session_id  |  Design effect 1.00 to 1.88  |  8 of 8 states nested
+  Edges      : 20 certain / 64 total
+  CI         : 95%  |  Inference: stability  |  CR [0.75, 1.25]</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb22"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">nested_certainty</span>, table <span class="op">=</span> <span class="st">"states"</span><span class="op">)</span></span></code></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>        state transitions units        icc design_effect effective_transitions
+1         Ask          91    66 0.45736601      1.341768              67.82096
+2    Delegate         280   178 0.00000000      1.000000             280.00000
+3     Execute        3090   372 0.04290715      1.877111            1646.14656
+4     Explain         504   200 0.08865894      1.319454             381.97629
+5 Investigate        2235   394 0.02460801      1.270985            1758.47806
+6        Plan        1510   386 0.05724414      1.349910            1118.59348
+7      Repair         251   123 0.00000000      1.000000             251.00000
+8      Report         162   116 0.07856105      1.056254             153.37226
+  nested
+1   TRUE
+2   TRUE
+3   TRUE
+4   TRUE
+5   TRUE
+6   TRUE
+7   TRUE
+8   TRUE</code></pre>
+</div>
+</div>
+<p>The design effects run from 1.00 (<code>Delegate</code>, <code>Repair</code>) to 1.88 (<code>Execute</code>): the 3,090 transitions out of <code>Execute</code> count as 1,646 independent ones. With the nesting, 20 edges are certain, the median interval width is 0.048, the same as the bootstrap’s, and certainty and bootstrap agree on 59 of the 64 edges. Nested in sessions, the posterior and the bootstrap describe the same uncertainty, one in closed form and one by resampling.</p>
+<p><code><a href="../reference/certainty.html">certainty()</a></code> returns the same layout as <code><a href="../reference/bootstrap_network.html">bootstrap_network()</a></code>, so the same plots draw it.</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://sonsoles.me/cograph/reference/splot.html" class="external-link">splot</a></span><span class="op">(</span><span class="va">edge_certainty</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
 <div>
@@ -347,7 +392,7 @@ Certainty (Dirichlet)  [Transition Network (relative) | directed]
 </div>
 </div>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb21"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://sonsoles.me/cograph/reference/plot_bootstrap_forest.html" class="external-link">plot_bootstrap_forest</a></span><span class="op">(</span><span class="va">edge_certainty</span>, show_ci <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
 <div>
@@ -360,7 +405,7 @@ Certainty (Dirichlet)  [Transition Network (relative) | directed]
 </h2>
 <p><code><a href="../reference/net_prune.html">net_prune()</a></code> removes edges from the network. <code>method = "bootstrap"</code> removes the edges the bootstrap finds non-significant; <code>"disparity"</code> keeps the edges that carry a larger share of their state’s outgoing weight than expected when the weight is spread at random over the state’s edges (Serrano, Boguñá, &amp; Vespignani, 2009); <code>"threshold"</code> removes the edges below a fixed weight. Self-loops are never removed.</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb22"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">pruned</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/net_prune.html">net_prune</a></span><span class="op">(</span><span class="va">net</span>, method <span class="op">=</span> <span class="st">"bootstrap"</span>, boot <span class="op">=</span> <span class="va">boot</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">pruned</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output cell-output-stdout">
@@ -380,7 +425,7 @@ Certainty (Dirichlet)  [Transition Network (relative) | directed]
   Centralization (In-Degree) 0.4286
                  Reciprocity 0.6316</code></pre>
 </div>
-<div class="sourceCode cell-code" id="cb24"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="fu"><a href="../reference/net_prune.html">net_prune</a></span><span class="op">(</span><span class="va">net</span>, method <span class="op">=</span> <span class="st">"disparity"</span>, level <span class="op">=</span> <span class="fl">0.05</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Network metrics:
@@ -402,7 +447,7 @@ Certainty (Dirichlet)  [Transition Network (relative) | directed]
 </div>
 <p>The bootstrap keeps 27 of the 64 edges: the 19 significant edges between different actions and the 8 self-loops. The disparity filter at the 5% level keeps 16, the edges that take a large share of their row.</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb26"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb30"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://sonsoles.me/cograph/reference/splot.html" class="external-link">splot</a></span><span class="op">(</span><span class="va">pruned</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
 <div>
@@ -415,7 +460,7 @@ Certainty (Dirichlet)  [Transition Network (relative) | directed]
 </h2>
 <p><code><a href="../reference/network_reliability.html">network_reliability()</a></code> splits the sessions at random into two halves, estimates the network in each, and compares the two weight matrices: the mean, median and largest absolute difference between corresponding edges, and the correlation of the edge weights.</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb27"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb31"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">reliability</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/network_reliability.html">network_reliability</a></span><span class="op">(</span><span class="va">net</span>, iter <span class="op">=</span> <span class="fl">500</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">reliability</span></span></code></pre></div>
 <div class="cell-output cell-output-stdout">
@@ -425,7 +470,7 @@ Certainty (Dirichlet)  [Transition Network (relative) | directed]
   Pearson             mean = 0.9721  sd = 0.0110
   Max Abs. Diff.      mean = 0.1433  sd = 0.0484</code></pre>
 </div>
-<div class="sourceCode cell-code" id="cb29"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb33"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">reliability</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
 <div>
@@ -439,7 +484,7 @@ Certainty (Dirichlet)  [Transition Network (relative) | directed]
 </h2>
 <p><code><a href="../reference/casedrop_reliability.html">casedrop_reliability()</a></code> drops increasing proportions of the sessions, re-estimates the network, and correlates its edge weights with those of the full data. The CS-coefficient is the largest proportion that can be dropped while the correlation stays above 0.7 in 95% of the resamples (Epskamp, Borsboom, &amp; Fried, 2018).</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb30"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb34"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">edge_stability</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/casedrop_reliability.html">casedrop_reliability</a></span><span class="op">(</span><span class="va">net</span>, iter <span class="op">=</span> <span class="fl">200</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">edge_stability</span></span></code></pre></div>
 <div class="cell-output cell-output-stdout">
@@ -457,7 +502,7 @@ Model-level reliability across iterations (mean +/- sd per drop):
   cor             0.996+- 0.002   0.992+- 0.003   0.987+- 0.006   0.981+- 0.008   0.973+- 0.010   0.963+- 0.013   0.947+- 0.017   0.917+- 0.025   0.846+- 0.051
   max|diff|       0.025+- 0.009   0.039+- 0.016   0.047+- 0.018   0.058+- 0.021   0.072+- 0.026   0.090+- 0.032   0.106+- 0.036   0.149+- 0.053   0.233+- 0.096</code></pre>
 </div>
-<div class="sourceCode cell-code" id="cb32"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb36"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">edge_stability</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
 <div>
@@ -468,7 +513,7 @@ Model-level reliability across iterations (mean +/- sd per drop):
 </div>
 <p>The CS-coefficient is 0.90, the largest proportion tested: with 90% of the sessions removed, the edge weights still correlate at 0.85 on average with those of the full data. <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> returns the same measures per drop proportion with their quantiles.</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb33"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb37"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">edge_stability</span><span class="op">)</span>, <span class="fl">9</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>        metric drop_prop        mean           sd      median          mad
@@ -497,7 +542,7 @@ Model-level reliability across iterations (mean +/- sd per drop):
 </h2>
 <p><code><a href="../reference/centrality_stability.html">centrality_stability()</a></code> drops sessions in the same way and correlates the centralities of the reduced data with those of the full data, one CS-coefficient per measure. Epskamp et al. (2018) suggest that the CS-coefficient should not be below 0.25 and preferably above 0.5.</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb35"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb39"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">centrality</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/centrality_stability.html">centrality_stability</a></span><span class="op">(</span><span class="va">net</span>, measures <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"InStrength"</span>,</span>
 <span>                                                     <span class="st">"OutStrength"</span>,</span>
 <span>                                                     <span class="st">"Betweenness"</span><span class="op">)</span>,</span>
@@ -512,7 +557,7 @@ Model-level reliability across iterations (mean +/- sd per drop):
     OutStrength      0.90
     Betweenness      0.70</code></pre>
 </div>
-<div class="sourceCode cell-code" id="cb37"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb41"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">centrality</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
 <div>
@@ -526,7 +571,7 @@ Model-level reliability across iterations (mean +/- sd per drop):
 </h2>
 <p>A transition network is a first-order Markov model: it assumes the next action depends only on the current one. <code><a href="../reference/markov_order_test.html">markov_order_test()</a></code> tests at each order <em>k</em> whether order <em>k</em> describes the sequences better than order <em>k</em> − 1. The statistic is a likelihood ratio <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>G</mi><mn>2</mn></msup><annotation encoding="application/x-tex">G^2</annotation></semantics></math>; its null distribution comes from permuting the next action within each context of the preceding <em>k</em> − 1 actions. The permutation is conditional rather than exact, because the overlapping windows of one sequence are not independent (Besag &amp; Mondal, 2013).</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb38"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb42"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">markov_order</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/markov_order_test.html">markov_order_test</a></span><span class="op">(</span><span class="va">net</span>, max_order <span class="op">=</span> <span class="fl">3</span>, n_perm <span class="op">=</span> <span class="fl">200</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">markov_order</span></span></code></pre></div>
 <div class="cell-output cell-output-stdout">
@@ -546,7 +591,7 @@ Model-level reliability across iterations (mean +/- sd per drop):
         TRUE
         TRUE</code></pre>
 </div>
-<div class="sourceCode cell-code" id="cb40"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb44"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">markov_order</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
 <div>
@@ -560,7 +605,7 @@ Model-level reliability across iterations (mean +/- sd per drop):
 </h2>
 <p>The network gives each edge as a probability, the share of a state’s transitions that go to another state. A frequency network gives it as a count (Saqr, López-Pernas, &amp; Tikka, 2025b). An edge leaving a rare state can be a large probability and a small count. <code><a href="../reference/magnitude_difference.html">magnitude_difference()</a></code> estimates both networks, rescales the counts to the range of the probabilities, and returns the difference per edge.</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb41"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb45"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">magnitude</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/magnitude_difference.html">magnitude_difference</a></span><span class="op">(</span><span class="va">ai_long</span>, action <span class="op">=</span> <span class="st">"code"</span>,</span>
 <span>                                  actor <span class="op">=</span> <span class="st">"session_id"</span>,</span>
 <span>                                  time <span class="op">=</span> <span class="st">"order_in_session"</span><span class="op">)</span></span>
@@ -574,7 +619,7 @@ Model-level reliability across iterations (mean +/- sd per drop):
     Min.  1st Qu.   Median     Mean  3rd Qu.     Max.
 0.000000 0.009138 0.028184 0.079384 0.093949 0.549581 </code></pre>
 </div>
-<div class="sourceCode cell-code" id="cb43"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb47"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">magnitude</span>, n <span class="op">=</span> <span class="fl">8</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>      from          to       ftna       tna    signed     value
@@ -590,7 +635,7 @@ Model-level reliability across iterations (mean +/- sd per drop):
 </div>
 <p>The median difference is 0.03, and 9 of the 64 edges differ by more than 0.2. The largest differences all leave rare actions: <code>Delegate</code> to <code>Plan</code> is a probability of 0.62 but 0.07 on the count scale, <code>Ask</code> to <code>Explain</code> 0.48 against 0.02, and <code>Repair</code> to <code>Execute</code> 0.47 against 0.05.</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb45"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb49"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">magnitude</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
 <div>
@@ -622,26 +667,30 @@ Model-level reliability across iterations (mean +/- sd per drop):
 <td>26 of 64; agrees with the bootstrap on 57</td>
 </tr>
 <tr class="odd">
+<td>Bayesian certainty nested in sessions</td>
+<td>20 of 64; agrees with the bootstrap on 59</td>
+</tr>
+<tr class="even">
 <td>Edges kept by bootstrap pruning</td>
 <td>27 (19 between actions, 8 self-loops)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Split-half correlation of the edge weights</td>
 <td>0.97</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Edge CS-coefficient</td>
 <td>0.90</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Centrality CS-coefficients</td>
 <td>in-strength 0.90, out-strength 0.90, betweenness 0.70</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Markov order</td>
 <td>AIC and BIC: 1; permutation test: 3</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Edges differing by more than 0.2 between counts and probabilities</td>
 <td>9 of 64, all from rare actions</td>
 </tr>
@@ -652,10 +701,12 @@ Model-level reliability across iterations (mean +/- sd per drop):
 </section><section class="level2"><h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a>
 </h2>
 <p>Besag, J., &amp; Mondal, D. (2013). Exact goodness-of-fit tests for Markov chains. <em>Biometrics</em>, 69(2), 488–496. https://doi.org/10.1111/biom.12009</p>
+<p>Brier, S. S. (1980). Analysis of contingency tables under cluster sampling. <em>Biometrika</em>, 67(3), 591–596. https://doi.org/10.1093/biomet/67.3.591</p>
 <p>Efron, B. (1979). Bootstrap methods: Another look at the jackknife. <em>The Annals of Statistics</em>, 7(1), 1–26. https://doi.org/10.1214/aos/1176344552</p>
 <p>Epskamp, S., Borsboom, D., &amp; Fried, E. I. (2018). Estimating psychological networks and their accuracy: A tutorial paper. <em>Behavior Research Methods</em>, 50(1), 195–212. https://doi.org/10.3758/s13428-017-0862-1</p>
 <p>Jeffreys, H. (1946). An invariant form for the prior probability in estimation problems. <em>Proceedings of the Royal Society of London. Series A</em>, 186(1007), 453–461. https://doi.org/10.1098/rspa.1946.0056</p>
 <p>Johnston, L., &amp; Jendoubi, T. (2026). How delivery mode reshapes resource engagement: A Bayesian differential network analysis. <em>TNA Workshop 2026</em>.</p>
+<p>Koehler, K. J., &amp; Wilson, J. R. (1986). Chi-square tests for comparing vectors of proportions for several cluster samples. <em>Communications in Statistics - Theory and Methods</em>, 15(10), 2977–2990. https://doi.org/10.1080/03610928608829290</p>
 <p>Misiejuk, K., López-Pernas, S., Araujo Oliveira, E., &amp; Saqr, M. (2026). Modeling dynamics of learning and learners with the transition network analysis toolkit. In <em>Artificial intelligence in education. Late breaking results</em> (pp. 9–15). Springer. https://doi.org/10.1007/978-3-032-29794-5_2</p>
 <p>Saqr, M., López-Pernas, S., &amp; Misiejuk, K. (2026a). Dynalytics: The birth of a framework for rigorous analytics of dynamical systems. In M. Saqr, K. Misiejuk, &amp; S. López-Pernas (Eds.), <em>Innovations in analytics of learning dynamics</em> (pp. 3–17). Springer. https://doi.org/10.1007/978-3-032-34157-0_1</p>
 <p>Saqr, M., López-Pernas, S., &amp; Misiejuk, K. (2026b). Nestimate: An R package for dynamic, probabilistic, and high order network analysis. <em>Applied Psychological Measurement</em>. https://doi.org/10.1177/01466216261472019</p>

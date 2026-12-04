@@ -274,6 +274,67 @@ resamples whole sessions and so includes the differences between them.
 The more the sessions differ from each other, the wider the bootstrap
 intervals are relative to the credible intervals.
 
+`actor` nests the transitions in a grouping column. For each action, the
+spread of the sessions’ own transition shares around the action’s
+average gives a design effect, estimated by moments from the Pearson
+chi-square of the sessions by next-action table (Brier, 1980; Koehler &
+Wilson, 1986), and the counts are divided by it. A design effect of 1
+means the sessions do not differ beyond chance; 2 means the transitions
+carry the information of half as many independent ones.
+
+``` r
+
+nested_certainty <- certainty(net, actor = "session_id")
+nested_certainty
+```
+
+      Edge                   Mean     95% CI          p
+      -----------------------------------------------
+      Delegate → Plan        0.614  [0.557, 0.670]  ***
+      Execute → Execute      0.509  [0.485, 0.533]  ***
+      Repair → Execute       0.469  [0.408, 0.530]  ***
+      Plan → Execute         0.468  [0.439, 0.498]  ***
+      Ask → Explain          0.464  [0.350, 0.579]  *
+      ... and 15 more certain edges
+
+    Certainty (Dirichlet)  [Transition Network (relative) | directed]
+      Prior      : Dirichlet(0.50)  |  Nodes : 8
+      Nested in  : session_id  |  Design effect 1.00 to 1.88  |  8 of 8 states nested
+      Edges      : 20 certain / 64 total
+      CI         : 95%  |  Inference: stability  |  CR [0.75, 1.25]
+
+``` r
+
+summary(nested_certainty, table = "states")
+```
+
+            state transitions units        icc design_effect effective_transitions
+    1         Ask          91    66 0.45736601      1.341768              67.82096
+    2    Delegate         280   178 0.00000000      1.000000             280.00000
+    3     Execute        3090   372 0.04290715      1.877111            1646.14656
+    4     Explain         504   200 0.08865894      1.319454             381.97629
+    5 Investigate        2235   394 0.02460801      1.270985            1758.47806
+    6        Plan        1510   386 0.05724414      1.349910            1118.59348
+    7      Repair         251   123 0.00000000      1.000000             251.00000
+    8      Report         162   116 0.07856105      1.056254             153.37226
+      nested
+    1   TRUE
+    2   TRUE
+    3   TRUE
+    4   TRUE
+    5   TRUE
+    6   TRUE
+    7   TRUE
+    8   TRUE
+
+The design effects run from 1.00 (`Delegate`, `Repair`) to 1.88
+(`Execute`): the 3,090 transitions out of `Execute` count as 1,646
+independent ones. With the nesting, 20 edges are certain, the median
+interval width is 0.048, the same as the bootstrap’s, and certainty and
+bootstrap agree on 59 of the 64 edges. Nested in sessions, the posterior
+and the bootstrap describe the same uncertainty, one in closed form and
+one by resampling.
+
 [`certainty()`](https://pak.dynasite.org/Nestimate/reference/certainty.md)
 returns the same layout as
 [`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md),
@@ -608,6 +669,7 @@ both views share, and the coloured tip the difference.
 |----|----|
 | Bootstrap, edges keeping their size | 21 of 64 |
 | Bayesian certainty, certain edges | 26 of 64; agrees with the bootstrap on 57 |
+| Bayesian certainty nested in sessions | 20 of 64; agrees with the bootstrap on 59 |
 | Edges kept by bootstrap pruning | 27 (19 between actions, 8 self-loops) |
 | Split-half correlation of the edge weights | 0.97 |
 | Edge CS-coefficient | 0.90 |
@@ -629,6 +691,10 @@ transition networks*. Nestimate.
 Besag, J., & Mondal, D. (2013). Exact goodness-of-fit tests for Markov
 chains. *Biometrics*, 69(2), 488–496. https://doi.org/10.1111/biom.12009
 
+Brier, S. S. (1980). Analysis of contingency tables under cluster
+sampling. *Biometrika*, 67(3), 591–596.
+https://doi.org/10.1093/biomet/67.3.591
+
 Efron, B. (1979). Bootstrap methods: Another look at the jackknife. *The
 Annals of Statistics*, 7(1), 1–26.
 https://doi.org/10.1214/aos/1176344552
@@ -645,6 +711,11 @@ A*, 186(1007), 453–461. https://doi.org/10.1098/rspa.1946.0056
 Johnston, L., & Jendoubi, T. (2026). How delivery mode reshapes resource
 engagement: A Bayesian differential network analysis. *TNA Workshop
 2026*.
+
+Koehler, K. J., & Wilson, J. R. (1986). Chi-square tests for comparing
+vectors of proportions for several cluster samples. *Communications in
+Statistics - Theory and Methods*, 15(10), 2977–2990.
+https://doi.org/10.1080/03610928608829290
 
 Misiejuk, K., López-Pernas, S., Araujo Oliveira, E., & Saqr, M. (2026).
 Modeling dynamics of learning and learners with the transition network

@@ -1,5 +1,30 @@
 # Changelog
 
+## Nestimate 1.3.11
+
+- [`print()`](https://rdrr.io/r/base/print.html) of a
+  [`bayes_sensitivity()`](https://pak.dynasite.org/Nestimate/reference/bayes_sensitivity.md)
+  result points to `summary(x, run = )` and `plot(x, run = )` instead of
+  the `$fits` list.
+- [`summary()`](https://rdrr.io/r/base/summary.html) of a transition
+  regression documents that `deviance` is the fitting function’s, so for
+  a penalized state it includes the penalty;
+  [`logLik()`](https://rdrr.io/r/stats/logLik.html) is unpenalized.
+- Declared equivalence tests for `certainty(actor = )` (design effects
+  against an independent moment estimate),
+  [`bayes_cooccurrence()`](https://pak.dynasite.org/Nestimate/reference/bayes_cooccurrence.md),
+  [`cooccurrence_pair()`](https://pak.dynasite.org/Nestimate/reference/cooccurrence_pair.md),
+  [`bayes_sensitivity()`](https://pak.dynasite.org/Nestimate/reference/bayes_sensitivity.md),
+  and the remaining transition-regression methods
+  ([`coef()`](https://rdrr.io/r/stats/coef.html),
+  [`logLik()`](https://rdrr.io/r/stats/logLik.html),
+  [`nobs()`](https://rdrr.io/r/stats/nobs.html),
+  [`simulate()`](https://rdrr.io/r/stats/simulate.html),
+  [`transition_cv()`](https://pak.dynasite.org/Nestimate/reference/transition_cv.md),
+  `within_between`, and
+  [`summary()`](https://rdrr.io/r/base/summary.html) of a mixed fit
+  against glmmTMB). These tests are not part of the CRAN build.
+
 ## Nestimate 1.3.10
 
 - `certainty(actor = )` estimates each state’s design effect by moments,

@@ -19,7 +19,7 @@ transition_effects(), predicted_network() and transition_curve()."><meta propert
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.10</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.11</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -204,7 +204,9 @@ fitted), <code>covariates</code>, <code>actor</code>, <code>estimator</code> (pe
 (per state) and <code>call</code>, so that <code>update(fit, covariates = ...)</code> refits
 with one argument changed. <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> returns a data frame with one row per current
 state: <code>from</code>, <code>transitions</code>, <code>targets</code> (next states reached),
-<code>parameters</code>, <code>deviance</code>, <code>estimator</code>, <code>converged</code>. <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> returns <code>x</code>
+<code>parameters</code>, <code>deviance</code> (as the fitting function reports it, so for a
+penalized state it includes the penalty; <code><a href="https://rdrr.io/r/stats/logLik.html" class="external-link">logLik()</a></code> is unpenalized),
+<code>estimator</code>, <code>converged</code>. <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> returns <code>x</code>
 invisibly; <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> draws the predicted network(s) with cograph and
 returns <code>x</code> invisibly.</p>
     </div>
