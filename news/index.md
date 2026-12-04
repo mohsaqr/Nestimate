@@ -1,5 +1,32 @@
 # Changelog
 
+## Nestimate 1.3.9
+
+- [`certainty()`](https://pak.dynasite.org/Nestimate/reference/certainty.md)
+  gains `actor` and `min_actors`: with sequences nested in actors, each
+  state’s counts are divided by a design effect estimated with a
+  hierarchical Dirichlet-Multinomial, so the intervals follow the
+  effective number of transitions. When the actors are alike nothing
+  changes; when they differ the pooled intervals were too narrow
+  (coverage 0.61 at 95% in a simulation, 0.95 with `actor`).
+  `summary(x, table = "states")` gives the design effect per state, the
+  edge summary gains `nested`, and
+  [`summary()`](https://rdrr.io/r/base/summary.html) of a grouped result
+  takes `table`.
+- [`transition_regression()`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
+  gains `within_between`: a numeric covariate is split into its mean
+  over the actor’s departures from each origin state (`v_between`) and
+  the deviation from it (`v_within`) (Curran & Bauer, 2011; Bell &
+  Jones, 2015), in the ordinary and the mixed model.
+- `actor =` works on one-hot networks in
+  [`certainty()`](https://pak.dynasite.org/Nestimate/reference/certainty.md),
+  [`bayes_compare()`](https://pak.dynasite.org/Nestimate/reference/bayes_compare.md),
+  [`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
+  and
+  [`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md);
+  the time-point rows are mapped to the network’s own units. It used to
+  stop with a count mismatch.
+
 ## Nestimate 1.3.8
 
 - `bayes_compare(actor = )`: a hierarchical fit (the negative binomial

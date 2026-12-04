@@ -86,6 +86,8 @@ reruns a comparison under other settings.
 
 - [`certainty()`](https://pak.dynasite.org/Nestimate/reference/certainty.md)
   [`print(`*`<net_certainty>`*`)`](https://pak.dynasite.org/Nestimate/reference/certainty.md)
+  [`summary(`*`<net_certainty>`*`)`](https://pak.dynasite.org/Nestimate/reference/certainty.md)
+  [`summary(`*`<net_certainty_group>`*`)`](https://pak.dynasite.org/Nestimate/reference/certainty.md)
   : Estimate the Bayesian certainty of transition network edges
 - [`bayes_compare()`](https://pak.dynasite.org/Nestimate/reference/bayes_compare.md)
   [`print(`*`<net_bayes>`*`)`](https://pak.dynasite.org/Nestimate/reference/bayes_compare.md)

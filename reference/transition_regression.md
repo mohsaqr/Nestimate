@@ -32,7 +32,8 @@ transition_regression(
   by = NULL,
   session_progress = NULL,
   mixed = FALSE,
-  unit = NULL
+  unit = NULL,
+  within_between = NULL
 )
 
 # S3 method for class 'net_transition_regression'
@@ -127,6 +128,25 @@ plot(x, term = NULL, value = NULL, ...)
   With `mixed = TRUE`: the column naming the level nested in `actor`
   (for example the chat of a student). `NULL` (default) uses the
   sequence.
+
+- within_between:
+
+  Character or `NULL` (default). Numeric covariates, also named in
+  `covariates`, to split into a between part and a within part (Curran &
+  Bauer, 2011; Bell & Jones, 2015). Each such covariate `v` is replaced
+  by `v_between`, the mean of `v` over the actor's departures from the
+  origin state, and `v_within`, the deviation from that mean. Each
+  origin state's model weights departures, so the mean is taken over the
+  same rows the model reads, and differs between origin states.
+  `v_between` compares actors; `v_within` compares an actor with itself,
+  free of stable differences between actors. With `actor = NULL` the
+  sequence stands in for the actor. Read the two parts with
+  `term = "v_between"` or `term = "v_within"` in
+  [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md),
+  [`predicted_network()`](https://pak.dynasite.org/Nestimate/reference/predicted_network.md)
+  and
+  [`transition_curve()`](https://pak.dynasite.org/Nestimate/reference/transition_curve.md).
+  The new column names must be free.
 
 - term, value:
 
@@ -227,6 +247,16 @@ Chen, Z., & Kuo, L. (2001). A note on the estimation of the multinomial
 logit model with random effects. *The American Statistician*, 55(2),
 89-95.
 
+Curran, P. J., & Bauer, D. J. (2011). The disaggregation of
+within-person and between-person effects in longitudinal models of
+change. *Annual Review of Psychology*, 62, 583-619.
+[doi:10.1146/annurev.psych.093008.100356](https://doi.org/10.1146/annurev.psych.093008.100356)
+
+Bell, A., & Jones, K. (2015). Explaining fixed effects: Random effects
+modeling of time-series cross-sectional and panel data. *Political
+Science Research and Methods*, 3(1), 133-153.
+[doi:10.1017/psrm.2014.7](https://doi.org/10.1017/psrm.2014.7)
+
 Chung, Y., Rabe-Hesketh, S., Dorie, V., Gelman, A., & Liu, J. (2013). A
 nondegenerate penalized likelihood estimator for variance parameters in
 multilevel models. *Psychometrika*, 78(4), 685-709.
@@ -263,6 +293,20 @@ summary(fit)
 #> 7    monitor        1433       9         24  4928.519  multinom      TRUE
 #> 8       plan        6157       9         24 19170.103  multinom      TRUE
 #> 9  synthesis         652       8         21  1938.772 penalized      TRUE
+# progress split into each group's mean and the deviation from it
+split <- transition_regression(net, covariates = "progress", actor = "Group",
+                               within_between = "progress")
+summary(split)
+#>         from transitions targets parameters  deviance estimator converged
+#> 1      adapt         509       7         18  1407.082  multinom      TRUE
+#> 2   cohesion        1695       9         24  5210.966  multinom      TRUE
+#> 3  consensus        6329       9         24 20974.607 penalized      TRUE
+#> 4 coregulate        1970       9         24  7197.354  multinom      TRUE
+#> 5    discuss        3951       9         24 14808.584  multinom      TRUE
+#> 6    emotion        2837       9         24  9390.798  multinom      TRUE
+#> 7    monitor        1433       9         24  4929.524  multinom      TRUE
+#> 8       plan        6157       9         24 19279.000  multinom      TRUE
+#> 9  synthesis         652       8         21  2011.792  multinom      TRUE
 # \donttest{
 # random intercepts per group and per sequence within a group, on 30 groups
 if (requireNamespace("glmmTMB", quietly = TRUE)) {
