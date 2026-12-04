@@ -24,25 +24,27 @@ Certainty and bootstrap stability agree on homogeneous data. Without
 `actor`, certainty treats every transition as independent, so it is
 over-confident when the actors differ (a mixture of latent classes), the
 more so the more transitions each contributes. With `actor`, each
-state's counts are scaled to their effective size: a hierarchical
-Dirichlet-multinomial over the actors estimates how alike they are (the
-concentration \\\alpha\\), and the counts are divided by the design
-effect \\\sum_u n_u (n_u + \alpha) / ((1 + \alpha) \sum_u n_u)\\, where
-\\n_u\\ are the actors' departures from the state. The scaled counts
+state's counts are divided by their design effect, estimated by moments
+from the Pearson chi-square of the actors x destinations table of
+departures (Brier, 1980; Koehler & Wilson, 1986): the intraclass
+correlation \\\rho\\ solves \\X^2 = (K - 1) \sum_u (1 - n_u / N)(1 +
+(n_u - 1)\rho)\\, truncated to \\\[0, 1\]\\, and the design effect is
+\\\sum_u n_u (1 + (n_u - 1)\rho) / N\\, where \\n_u\\ are the actors'
+departures from the state and \\N\\ their sum (\\X^2\\ over its degrees
+of freedom when the actors are of equal size). When the actors are alike
+the estimate is 1 or close to it, and nothing changes. The scaled counts
 keep the observed proportions but carry less evidence, so the intervals
 reflect the effective number of transitions. Against the smaller counts
 the prior weighs more: with a large design effect and many states the
-posterior mean moves toward \\1/k\\ and an interval can even narrow.
-When the actors are alike the design effect is near 1 and nothing
-changes. Two approximations: \\\alpha\\ is a point estimate (posterior
-mode), so its own uncertainty is not carried into the intervals; and the
-formula takes each actor's number of departures as fixed, while in a
-Markov chain an actor's habits also change how often it returns to a
-state, which can make the design effect too large or too small. A state
-left by fewer than `min_actors` actors is not nested: its intervals
-treat every transition as independent, as without `actor`, and its edges
-are marked `nested = FALSE` in
-[`summary()`](https://rdrr.io/r/base/summary.html).
+posterior mean moves toward \\1/k\\ and an interval can even narrow. Two
+approximations: \\\rho\\ is a point estimate, so its own uncertainty is
+not carried into the intervals; and the formula takes each actor's
+number of departures as fixed, while in a Markov chain an actor's habits
+also change how often it returns to a state, which can make the design
+effect too large or too small. A state left by fewer than `min_actors`
+actors is not nested: its intervals treat every transition as
+independent, as without `actor`, and its edges are marked
+`nested = FALSE` in [`summary()`](https://rdrr.io/r/base/summary.html).
 
 ## Usage
 
@@ -124,8 +126,7 @@ summary(object, table = c("edges", "states"), ...)
   `"Actor"` or `"Group"`), looked up in the network's metadata and then
   in its sequence data. Default `NULL`: every transition treated as
   independent. Naming the column that identifies the sequences nests the
-  transitions in sequences. A hierarchical fit that does not converge
-  warns with class `nestimate_no_converge`.
+  transitions in sequences.
 
 - min_actors:
 
@@ -148,12 +149,12 @@ summary(object, table = c("edges", "states"), ...)
   For the [`summary()`](https://rdrr.io/r/base/summary.html) method:
   `"edges"` (default), one row per non-zero edge as described under
   Value; `"states"`, with `actor`, one row per state: `state`,
-  `transitions`, `units` (actors leaving the state), `alpha` (the
-  concentration of the actors' own probabilities around the state's
-  average; large when actors are alike), `design_effect`,
-  `effective_transitions` (`transitions / design_effect`), `nested`
-  (`FALSE` where fewer than `min_actors` actors leave the state, which
-  is then treated as independent) and `converged`.
+  `transitions`, `units` (actors leaving the state), `icc` (the moment
+  estimate of the intraclass correlation; 0 when the actors are alike),
+  `design_effect`, `effective_transitions`
+  (`transitions / design_effect`) and `nested` (`FALSE` where fewer than
+  `min_actors` actors leave the state, which is then treated as
+  independent).
 
 ## Value
 
@@ -189,6 +190,11 @@ per-network tables, edges or (with `table = "states"`) states, with a
 The [`print()`](https://rdrr.io/r/base/print.html) method returns its
 input invisibly.
 
+The [`summary()`](https://rdrr.io/r/base/summary.html) method returns a
+data frame: the edge table described above, or with `table = "states"`
+the state table. For a grouped result the per-network tables are stacked
+with a `group` column first.
+
 ## Details
 
 Nothing is resampled: the posterior quantities are Beta means, variances
@@ -197,6 +203,13 @@ and quantiles ([`stats::qbeta()`](https://rdrr.io/r/stats/Beta.html),
 milliseconds.
 
 ## References
+
+Brier, S. S. (1980). Analysis of contingency tables under cluster
+sampling. *Biometrika*, 67(3), 591–596.
+
+Koehler, K. J. & Wilson, J. R. (1986). Chi-square tests for comparing
+vectors of proportions for several cluster samples. *Communications in
+Statistics - Theory and Methods*, 15(10), 2977–2990.
 
 Johnston, L. & Jendoubi, T. (2026). How Delivery Mode Reshapes Resource
 Engagement: A Bayesian Differential Network Analysis. TNA Workshop 2026.
@@ -236,37 +249,37 @@ nested <- certainty(teams, actor = "Group")
 nested
 #>   Edge                    Mean     95% CI          p
 #>   ------------------------------------------------
-#>   cohesion → consensus    0.497  [0.472, 0.521]  ***
+#>   cohesion → consensus    0.497  [0.473, 0.521]  ***
 #>   adapt → consensus       0.474  [0.430, 0.518]  ***
-#>   synthesis → consensus   0.463  [0.423, 0.504]  ***
+#>   synthesis → consensus   0.464  [0.425, 0.502]  ***
 #>   consensus → plan        0.396  [0.383, 0.408]  ***
-#>   monitor → discuss       0.375  [0.349, 0.400]  ***
+#>   monitor → discuss       0.375  [0.350, 0.400]  ***
 #>   ... and 46 more certain edges
 #> 
 #> Certainty (Dirichlet)  [Transition Network (relative) | directed]
 #>   Prior      : Dirichlet(0.50)  |  Nodes : 9
-#>   Nested in  : Group  |  Design effect 1.03 to 1.26  |  9 of 9 states nested
+#>   Nested in  : Group  |  Design effect 1.00 to 1.23  |  9 of 9 states nested
 #>   Edges      : 51 certain / 78 total
 #>   CI         : 95%  |  Inference: stability  |  CR [0.75, 1.25]
 summary(nested, table = "states")
-#>        state transitions units     alpha design_effect effective_transitions
-#> 1      adapt         509   173  76.58956      1.038944              489.9208
-#> 2   cohesion        1695   200 163.16240      1.052779             1610.0247
-#> 3  consensus        6329   200 430.99034      1.074921             5887.8726
-#> 4 coregulate        1970   199 245.85000      1.040815             1892.7479
-#> 5    discuss        3951   200  77.15016      1.261365             3132.3210
-#> 6    emotion        2837   200 234.37514      1.062852             2669.2334
-#> 7    monitor        1433   200 270.15416      1.027131             1395.1487
-#> 8       plan        6157   200 406.26102      1.078365             5709.5711
-#> 9  synthesis         652   196  23.45201      1.140754              571.5518
-#>   nested converged
-#> 1   TRUE      TRUE
-#> 2   TRUE      TRUE
-#> 3   TRUE      TRUE
-#> 4   TRUE      TRUE
-#> 5   TRUE      TRUE
-#> 6   TRUE      TRUE
-#> 7   TRUE      TRUE
-#> 8   TRUE      TRUE
-#> 9   TRUE      TRUE
+#>        state transitions units         icc design_effect effective_transitions
+#> 1      adapt         509   173 0.011931357      1.036052              491.2881
+#> 2   cohesion        1695   200 0.000000000      1.000000             1695.0000
+#> 3  consensus        6329   200 0.001213356      1.039271             6089.8478
+#> 4 coregulate        1970   199 0.000000000      1.000000             1970.0000
+#> 5    discuss        3951   200 0.011487425      1.234639             3200.1261
+#> 6    emotion        2837   200 0.001213240      1.017948             2786.9781
+#> 7    monitor        1433   200 0.000000000      1.000000             1433.0000
+#> 8       plan        6157   200 0.004064765      1.129727             5449.9915
+#> 9  synthesis         652   196 0.007662764      1.026373              635.2466
+#>   nested
+#> 1   TRUE
+#> 2   TRUE
+#> 3   TRUE
+#> 4   TRUE
+#> 5   TRUE
+#> 6   TRUE
+#> 7   TRUE
+#> 8   TRUE
+#> 9   TRUE
 ```

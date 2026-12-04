@@ -139,9 +139,10 @@ plot(x, term = NULL, value = NULL, ...)
   origin state's model weights departures, so the mean is taken over the
   same rows the model reads, and differs between origin states.
   `v_between` compares actors; `v_within` compares an actor with itself,
-  free of stable differences between actors. With `actor = NULL` the
-  sequence stands in for the actor. Read the two parts with
-  `term = "v_between"` or `term = "v_within"` in
+  free of stable differences between actors. With `actor = NULL` (only
+  without `mixed`, which needs `actor`) the sequence stands in for the
+  actor. Read the two parts with `term = "v_between"` or
+  `term = "v_within"` in
   [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md),
   [`predicted_network()`](https://pak.dynasite.org/Nestimate/reference/predicted_network.md)
   and

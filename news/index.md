@@ -1,5 +1,21 @@
 # Changelog
 
+## Nestimate 1.3.10
+
+- `certainty(actor = )` estimates each state’s design effect by moments,
+  from the Pearson chi-square of the actors x destinations table (Brier,
+  1980; Koehler & Wilson, 1986). The hierarchical fit of 1.3.9 drew the
+  concentration from its prior when the data said little, so identical
+  actors got design effects of 1.1 to 1.7 and a state every actor left
+  for the same place got 8; the moment estimate is 1 or close to it
+  there. `summary(x, table = "states")` reports `icc` in place of
+  `alpha` and `converged`.
+- [`summary()`](https://rdrr.io/r/base/summary.html) of a grouped
+  bootstrap or certainty no longer fails when a network has no edges.
+- Clearer errors: `certainty(actor = )` on a network without its
+  sequences, and `actor =` on a one-hot network whose own actor column
+  is missing.
+
 ## Nestimate 1.3.9
 
 - [`certainty()`](https://pak.dynasite.org/Nestimate/reference/certainty.md)

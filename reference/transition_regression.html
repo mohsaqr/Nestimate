@@ -19,7 +19,7 @@ transition_effects(), predicted_network() and transition_curve()."><meta propert
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.9</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.10</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -183,8 +183,8 @@ from the origin state, and <code>v_within</code>, the deviation from that mean. 
 origin state's model weights departures, so the mean is taken over the
 same rows the model reads, and differs between origin states. <code>v_between</code>
 compares actors; <code>v_within</code> compares an actor with itself, free of stable
-differences between actors. With <code>actor = NULL</code> the sequence stands in
-for the actor. Read the two parts with <code>term = "v_between"</code> or
+differences between actors. With <code>actor = NULL</code> (only without
+<code>mixed</code>, which needs <code>actor</code>) the sequence stands in for the actor. Read the two parts with <code>term = "v_between"</code> or
 <code>term = "v_within"</code> in <code><a href="transition_effects.html">transition_effects()</a></code>, <code><a href="predicted_network.html">predicted_network()</a></code> and
 <code><a href="transition_curve.html">transition_curve()</a></code>. The new column names must be free.</p></dd>
 
