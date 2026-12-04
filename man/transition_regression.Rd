@@ -93,8 +93,8 @@ from the origin state, and \code{v_within}, the deviation from that mean. Each
 origin state's model weights departures, so the mean is taken over the
 same rows the model reads, and differs between origin states. \code{v_between}
 compares actors; \code{v_within} compares an actor with itself, free of stable
-differences between actors. With \code{actor = NULL} the sequence stands in
-for the actor. Read the two parts with \code{term = "v_between"} or
+differences between actors. With \code{actor = NULL} (only without
+\code{mixed}, which needs \code{actor}) the sequence stands in for the actor. Read the two parts with \code{term = "v_between"} or
 \code{term = "v_within"} in \code{\link[=transition_effects]{transition_effects()}}, \code{\link[=predicted_network]{predicted_network()}} and
 \code{\link[=transition_curve]{transition_curve()}}. The new column names must be free.}
 

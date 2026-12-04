@@ -60,8 +60,7 @@ weights. Ignored for \code{"stability"}.}
 (for example \code{"Actor"} or \code{"Group"}), looked up in the network's
 metadata and then in its sequence data. Default \code{NULL}: every transition
 treated as independent. Naming the column that identifies the sequences
-nests the transitions in sequences. A hierarchical fit that does not
-converge warns with class \code{nestimate_no_converge}.}
+nests the transitions in sequences.}
 
 \item{min_actors}{With \code{actor}: the fewest actors leaving a state for its
 design effect to be estimated; a state with fewer keeps design effect 1.
@@ -74,11 +73,11 @@ Default \code{3}.}
 \item{table}{For the \code{summary()} method: \code{"edges"} (default), one row per
 non-zero edge as described under Value; \code{"states"}, with \code{actor}, one row
 per state: \code{state}, \code{transitions}, \code{units} (actors leaving the state),
-\code{alpha} (the concentration of the actors' own probabilities around the
-state's average; large when actors are alike), \code{design_effect},
-\code{effective_transitions} (\code{transitions / design_effect}), \code{nested} (\code{FALSE}
-where fewer than \code{min_actors} actors leave the state, which is then
-treated as independent) and \code{converged}.}
+\code{icc} (the moment estimate of the intraclass correlation; 0 when the
+actors are alike), \code{design_effect}, \code{effective_transitions}
+(\code{transitions / design_effect}) and \code{nested} (\code{FALSE} where fewer than
+\code{min_actors} actors leave the state, which is then treated as
+independent).}
 }
 \value{
 For a \code{netobject}: a \code{net_certainty} object (class
@@ -107,6 +106,11 @@ network, a \code{net_certainty_group}, printed as a \code{net_bootstrap_group};
 \code{table = "states"}) states, with a \code{group} column first.
 
 The \code{print()} method returns its input invisibly.
+
+The \code{summary()} method returns a data frame: the edge table
+described above, or with \code{table = "states"} the state table. For a
+grouped result the per-network tables are stacked with a \code{group} column
+first.
 }
 \description{
 \code{certainty()} gives each edge of a transition-probability network a
@@ -130,21 +134,24 @@ bootstrap stability agree on homogeneous data. Without \code{actor}, certainty
 treats every transition as independent, so it is over-confident when the
 actors differ (a mixture of latent classes), the more so the more
 transitions each contributes. With \code{actor}, each state's counts are
-scaled to their effective size: a hierarchical Dirichlet-multinomial over
-the actors estimates how alike they are (the concentration
-\eqn{\alpha}), and the counts are divided by the design effect
-\eqn{\sum_u n_u (n_u + \alpha) / ((1 + \alpha) \sum_u n_u)}, where
-\eqn{n_u} are the actors' departures from the state. The scaled counts
-keep the observed proportions but carry less evidence, so the intervals
-reflect the effective number of transitions. Against the smaller counts
-the prior weighs more: with a large design effect and many states the
-posterior mean moves toward \eqn{1/k} and an interval can even narrow.
-When the actors are alike the design effect is near 1 and nothing
-changes. Two approximations: \eqn{\alpha} is a point estimate (posterior
-mode), so its own uncertainty is not carried into the intervals; and the
-formula takes each actor's number of departures as fixed, while in a
-Markov chain an actor's habits also change how often it returns to a
-state, which can make the design effect too large or too small. A state
+divided by their design effect, estimated by moments from the Pearson
+chi-square of the actors x destinations table of departures (Brier, 1980;
+Koehler & Wilson, 1986): the intraclass correlation \eqn{\rho} solves
+\eqn{X^2 = (K - 1) \sum_u (1 - n_u / N)(1 + (n_u - 1)\rho)}, truncated
+to \eqn{[0, 1]}, and the design effect is
+\eqn{\sum_u n_u (1 + (n_u - 1)\rho) / N}, where \eqn{n_u} are the
+actors' departures from the state and \eqn{N} their sum (\eqn{X^2} over
+its degrees of freedom when the actors are of equal size). When the
+actors are alike the estimate is 1 or close to it, and nothing changes.
+The scaled counts keep the observed proportions but carry less evidence,
+so the intervals reflect the effective number of transitions. Against the
+smaller counts the prior weighs more: with a large design effect and many
+states the posterior mean moves toward \eqn{1/k} and an interval can even
+narrow. Two approximations: \eqn{\rho} is a point estimate, so its own
+uncertainty is not carried into the intervals; and the formula takes each
+actor's number of departures as fixed, while in a Markov chain an actor's
+habits also change how often it returns to a state, which can make the
+design effect too large or too small. A state
 left by fewer than \code{min_actors} actors is not nested: its intervals treat
 every transition as independent, as without \code{actor}, and its edges are
 marked \code{nested = FALSE} in \code{\link[=summary]{summary()}}.
@@ -171,6 +178,13 @@ summary(nested, table = "states")
 
 }
 \references{
+Brier, S. S. (1980). Analysis of contingency tables under cluster
+sampling. \emph{Biometrika}, 67(3), 591--596.
+
+Koehler, K. J. & Wilson, J. R. (1986). Chi-square tests for comparing
+vectors of proportions for several cluster samples. \emph{Communications
+in Statistics - Theory and Methods}, 15(10), 2977--2990.
+
 Johnston, L. & Jendoubi, T. (2026). How Delivery Mode Reshapes Resource
 Engagement: A Bayesian Differential Network Analysis. TNA Workshop 2026.
 }

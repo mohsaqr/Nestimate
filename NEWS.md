@@ -1,3 +1,9 @@
+# Nestimate 1.3.10
+
+- `certainty(actor = )` estimates each state's design effect by moments, from the Pearson chi-square of the actors x destinations table (Brier, 1980; Koehler & Wilson, 1986). The hierarchical fit of 1.3.9 drew the concentration from its prior when the data said little, so identical actors got design effects of 1.1 to 1.7 and a state every actor left for the same place got 8; the moment estimate is 1 or close to it there. `summary(x, table = "states")` reports `icc` in place of `alpha` and `converged`.
+- `summary()` of a grouped bootstrap or certainty no longer fails when a network has no edges.
+- Clearer errors: `certainty(actor = )` on a network without its sequences, and `actor =` on a one-hot network whose own actor column is missing.
+
 # Nestimate 1.3.9
 
 - `certainty()` gains `actor` and `min_actors`: with sequences nested in actors, each state's counts are divided by a design effect estimated with a hierarchical Dirichlet-Multinomial, so the intervals follow the effective number of transitions. When the actors are alike nothing changes; when they differ the pooled intervals were too narrow (coverage 0.61 at 95% in a simulation, 0.95 with `actor`). `summary(x, table = "states")` gives the design effect per state, the edge summary gains `nested`, and `summary()` of a grouped result takes `table`.

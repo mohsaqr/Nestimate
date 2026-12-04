@@ -255,9 +255,9 @@ transition_data <- function(net, covariate_data = NULL, by = NULL, session_progr
 }, logical(1))
 
 # Within-between decomposition (Curran & Bauer 2011; Bell & Jones 2015): each column in
-# `vars` becomes `<v>_between`, the actor's mean (each of its sequences weighted equally,
-# a sequence by its own mean), and `<v>_within`, the deviation from that mean. The two
-# replace `v` in `covariates`, in its place. Computed once on the data that is fitted, so
+# `vars` becomes `<v>_between`, the mean of `v` over the actor's departures from the
+# row's origin state (the rows that origin's model fits), and `<v>_within`, the deviation
+# from that mean. The two replace `v` in `covariates`, in its place. Computed once on the data that is fitted, so
 # a resampled actor keeps its mean and every refit reads the same columns.
 .tr_within_between <- function(trans, covariates, vars, actor) {
   bad <- function(msg) stop(errorCondition(msg, class = "nestimate_bad_input", call = NULL))
@@ -407,8 +407,8 @@ transition_data <- function(net, covariate_data = NULL, by = NULL, session_progr
 #'   origin state's model weights departures, so the mean is taken over the
 #'   same rows the model reads, and differs between origin states. `v_between`
 #'   compares actors; `v_within` compares an actor with itself, free of stable
-#'   differences between actors. With `actor = NULL` the sequence stands in
-#'   for the actor. Read the two parts with `term = "v_between"` or
+#'   differences between actors. With `actor = NULL` (only without
+#'   `mixed`, which needs `actor`) the sequence stands in for the actor. Read the two parts with `term = "v_between"` or
 #'   `term = "v_within"` in [transition_effects()], [predicted_network()] and
 #'   [transition_curve()]. The new column names must be free.
 #' @param object,... For the `summary()` method: an object of class

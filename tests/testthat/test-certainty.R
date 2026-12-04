@@ -142,19 +142,19 @@ test_that("certainty refuses an mcml with a classed error", {
   suppressMessages(build_network(wide, method = "relative"))
 }
 
-test_that("certainty(actor = ) divides each row's counts by the hierarchical design effect", {
+test_that("certainty(actor = ) divides each row's counts by the moment design effect", {
   net <- .ct_nested_net()
   cert <- certainty(net, actor = "person")
   de <- summary(cert, table = "states")
   expect_identical(de$state, c("A", "B", "C"))
   expect_true(all(de$nested))
-  # design effect from its definition, with the fitted concentration
+  # design effect from its definition, with the estimated intraclass correlation
   units <- rowsum(Nestimate:::.precompute_per_sequence(
     Nestimate:::.resampling_transition_data(net$data, net$metadata, net$params),
     "frequency", net$params, c("A", "B", "C")), rep(sprintf("P%02d", 1:12), each = 5))
   deff <- vapply(1:3, function(r) {
     n <- rowSums(units[, (r - 1) * 3 + 1:3])
-    sum(n * (n + de$alpha[r])) / ((1 + de$alpha[r]) * sum(n))
+    sum(n * (1 + (n - 1) * de$icc[r])) / sum(n)
   }, numeric(1))
   expect_equal(de$design_effect, deff)
   # the Beta posterior of the scaled counts
@@ -178,21 +178,23 @@ test_that("nesting lowers the effective count, and widens the intervals when act
   expect_true(all(nested$nested))
 })
 
-test_that("the concentration matches an independent beta-binomial posterior mode", {
-  # five actors leaving one state for two destinations
-  N <- cbind(c(9, 1, 8, 2, 7), c(1, 9, 2, 8, 3))
-  # log posterior in (log alpha, logit mu) written with lbeta(), priors as documented:
-  # log alpha ~ Normal(log 20, 1.5), mu ~ 0.5 * log(mu) per destination
-  neg_log_post <- function(par) {
-    A <- exp(par[1]); mu <- stats::plogis(par[2]); a <- A * c(1 - mu, mu)
-    ll <- sum(lbeta(N[, 1] + a[1], N[, 2] + a[2]) - lbeta(a[1], a[2]))
-    -(ll + 0.5 * sum(log(c(1 - mu, mu))) + stats::dnorm(par[1], log(20), 1.5, log = TRUE))
-  }
-  ref <- stats::optim(c(0, 0), neg_log_post, method = "Nelder-Mead",
-                      control = list(reltol = 1e-14, maxit = 5000))
-  fit <- Nestimate:::.bc_fit_hdm(N, a0 = 0.5)
-  expect_equal(fit$alpha, exp(ref$par[1]), tolerance = 1e-4)
-  expect_equal(fit$mu[2], stats::plogis(ref$par[2]), tolerance = 1e-4)
+test_that("with equal actor sizes the design effect is Pearson's X2 over its df (Brier 1980)", {
+  # six actors, 40 departures each, clustered toward different destinations
+  N <- rbind(c(30, 6, 4), c(28, 8, 4), c(10, 20, 10), c(12, 18, 10), c(5, 10, 25), c(6, 9, 25))
+  x2 <- unname(stats::chisq.test(N, correct = FALSE)$statistic)
+  rho <- Nestimate:::.ct_moment_icc(N)
+  expect_equal(1 + (40 - 1) * rho, x2 / ((6 - 1) * (3 - 1)))
+})
+
+test_that("identical actors and a single destination give design effect 1", {
+  # every actor with the same counts: X2 = 0
+  expect_identical(Nestimate:::.ct_moment_icc(rbind(c(5, 3, 2), c(10, 6, 4), c(5, 3, 2))), 0)
+  # every actor leaving for the same state: nothing varies between actors
+  expect_identical(Nestimate:::.ct_moment_icc(cbind(0, c(40, 50, 60, 30), 0)), 0)
+  # less spread than chance: truncated at 0
+  expect_identical(Nestimate:::.ct_moment_icc(rbind(c(10, 10), c(10, 10), c(11, 9))), 0)
+  # every actor left the state once: clustering cannot be seen
+  expect_identical(Nestimate:::.ct_moment_icc(rbind(c(1, 0), c(0, 1), c(1, 0))), 0)
 })
 
 test_that("with too few actors per state certainty(actor = ) is the pooled certainty", {

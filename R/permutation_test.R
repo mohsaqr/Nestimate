@@ -1405,7 +1405,14 @@ permutation <- function(x, y = NULL,
     if (is.data.frame(net$metadata) && nm %in% names(net$metadata)) net$metadata[[nm]] else net$data[[nm]]
   }
   found <- vapply(unit_cols, function(nm) length(column(nm)) == length(ids), logical(1))
-  if (!all(found)) return(ids)
+  if (!all(found)) {
+    stop(errorCondition(
+      sprintf(paste0("`actor = \"%s\"` cannot be matched to the units of %s: the ",
+                     "network's own `actor` column(s) %s are missing or not one value ",
+                     "per row. Rebuild the network with build_network()."),
+              block, label, paste(unit_cols[!found], collapse = ", ")),
+      class = "nestimate_actor_misaligned", call = NULL))
+  }
   key <- if (is.null(unit_cols)) {
     rep("1", length(ids))
   } else if (length(unit_cols) == 1L) {

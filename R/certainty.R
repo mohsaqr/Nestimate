@@ -40,21 +40,24 @@
 #' treats every transition as independent, so it is over-confident when the
 #' actors differ (a mixture of latent classes), the more so the more
 #' transitions each contributes. With `actor`, each state's counts are
-#' scaled to their effective size: a hierarchical Dirichlet-multinomial over
-#' the actors estimates how alike they are (the concentration
-#' \eqn{\alpha}), and the counts are divided by the design effect
-#' \eqn{\sum_u n_u (n_u + \alpha) / ((1 + \alpha) \sum_u n_u)}, where
-#' \eqn{n_u} are the actors' departures from the state. The scaled counts
-#' keep the observed proportions but carry less evidence, so the intervals
-#' reflect the effective number of transitions. Against the smaller counts
-#' the prior weighs more: with a large design effect and many states the
-#' posterior mean moves toward \eqn{1/k} and an interval can even narrow.
-#' When the actors are alike the design effect is near 1 and nothing
-#' changes. Two approximations: \eqn{\alpha} is a point estimate (posterior
-#' mode), so its own uncertainty is not carried into the intervals; and the
-#' formula takes each actor's number of departures as fixed, while in a
-#' Markov chain an actor's habits also change how often it returns to a
-#' state, which can make the design effect too large or too small. A state
+#' divided by their design effect, estimated by moments from the Pearson
+#' chi-square of the actors x destinations table of departures (Brier, 1980;
+#' Koehler & Wilson, 1986): the intraclass correlation \eqn{\rho} solves
+#' \eqn{X^2 = (K - 1) \sum_u (1 - n_u / N)(1 + (n_u - 1)\rho)}, truncated
+#' to \eqn{[0, 1]}, and the design effect is
+#' \eqn{\sum_u n_u (1 + (n_u - 1)\rho) / N}, where \eqn{n_u} are the
+#' actors' departures from the state and \eqn{N} their sum (\eqn{X^2} over
+#' its degrees of freedom when the actors are of equal size). When the
+#' actors are alike the estimate is 1 or close to it, and nothing changes.
+#' The scaled counts keep the observed proportions but carry less evidence,
+#' so the intervals reflect the effective number of transitions. Against the
+#' smaller counts the prior weighs more: with a large design effect and many
+#' states the posterior mean moves toward \eqn{1/k} and an interval can even
+#' narrow. Two approximations: \eqn{\rho} is a point estimate, so its own
+#' uncertainty is not carried into the intervals; and the formula takes each
+#' actor's number of departures as fixed, while in a Markov chain an actor's
+#' habits also change how often it returns to a state, which can make the
+#' design effect too large or too small. A state
 #' left by fewer than `min_actors` actors is not nested: its intervals treat
 #' every transition as independent, as without `actor`, and its edges are
 #' marked `nested = FALSE` in [summary()].
@@ -93,8 +96,7 @@
 #'   (for example `"Actor"` or `"Group"`), looked up in the network's
 #'   metadata and then in its sequence data. Default `NULL`: every transition
 #'   treated as independent. Naming the column that identifies the sequences
-#'   nests the transitions in sequences. A hierarchical fit that does not
-#'   converge warns with class `nestimate_no_converge`.
+#'   nests the transitions in sequences.
 #' @param min_actors With `actor`: the fewest actors leaving a state for its
 #'   design effect to be estimated; a state with fewer keeps design effect 1.
 #'   Default `3`.
@@ -142,6 +144,13 @@
 #' @seealso \code{\link{bootstrap_network}}, \code{\link{bayes_compare}},
 #'   \code{\link{network_reliability}}
 #' @references
+#' Brier, S. S. (1980). Analysis of contingency tables under cluster
+#' sampling. \emph{Biometrika}, 67(3), 591--596.
+#'
+#' Koehler, K. J. & Wilson, J. R. (1986). Chi-square tests for comparing
+#' vectors of proportions for several cluster samples. \emph{Communications
+#' in Statistics - Theory and Methods}, 15(10), 2977--2990.
+#'
 #' Johnston, L. & Jendoubi, T. (2026). How Delivery Mode Reshapes Resource
 #' Engagement: A Bayesian Differential Network Analysis. TNA Workshop 2026.
 #'
@@ -225,7 +234,7 @@ certainty <- function(x,
   # ---- Nested in actors: each row's counts scaled to its effective size ----
   design <- NULL
   if (!is.null(actor)) {
-    design <- .ct_design_effects(x, states, actor, prior, min_actors)
+    design <- .ct_design_effects(x, states, actor, min_actors)
     counts <- counts / design$design_effect
   }
 
@@ -385,11 +394,15 @@ print.net_certainty <- function(x, ...) {
 #' @param table For the `summary()` method: `"edges"` (default), one row per
 #'   non-zero edge as described under Value; `"states"`, with `actor`, one row
 #'   per state: `state`, `transitions`, `units` (actors leaving the state),
-#'   `alpha` (the concentration of the actors' own probabilities around the
-#'   state's average; large when actors are alike), `design_effect`,
-#'   `effective_transitions` (`transitions / design_effect`), `nested` (`FALSE`
-#'   where fewer than `min_actors` actors leave the state, which is then
-#'   treated as independent) and `converged`.
+#'   `icc` (the moment estimate of the intraclass correlation; 0 when the
+#'   actors are alike), `design_effect`, `effective_transitions`
+#'   (`transitions / design_effect`) and `nested` (`FALSE` where fewer than
+#'   `min_actors` actors leave the state, which is then treated as
+#'   independent).
+#' @return The `summary()` method returns a data frame: the edge table
+#'   described above, or with `table = "states"` the state table. For a
+#'   grouped result the per-network tables are stacked with a `group` column
+#'   first.
 #' @export
 summary.net_certainty <- function(object, table = c("edges", "states"), ...) {
   table <- match.arg(table)
@@ -408,44 +421,59 @@ summary.net_certainty_group <- function(object, table = c("edges", "states"), ..
   table <- match.arg(table)
   do.call(rbind, lapply(names(object), function(nm) {
     df <- summary(object[[nm]], table = table)
-    df$group <- nm
+    df$group <- rep(nm, nrow(df))
     df[c("group", setdiff(names(df), "group"))]
   }))
 }
 
 #' Design effect of every state for certainty(actor = )
 #'
-#' For each state, the actors' outgoing counts are fitted with the
-#' hierarchical Dirichlet-multinomial (`.bc_fit_hdm()`, shared with
-#' bayes_compare(actor = )), whose concentration `alpha` measures how alike
-#' the actors are. Under that model the pooled proportion has variance
-#' `p (1 - p) / N_eff`, with design effect
-#' `sum(n_u (n_u + alpha)) / ((1 + alpha) * sum(n_u))`
-#' (`1 + (n - 1) / (1 + alpha)` for equal sizes `n`). A state left by fewer
-#' than `min_actors` actors keeps design effect 1.
+#' For each state, the actors x destinations table of departures gives a
+#' Pearson chi-square X2. Under a Dirichlet-multinomial with intraclass
+#' correlation rho its expectation is approximately
+#' `(K - 1) * sum((1 - n_u / N) * (1 + (n_u - 1) * rho))` (Brier, 1980;
+#' Koehler & Wilson, 1986), so rho is estimated by moments and truncated to
+#' [0, 1]; the design effect of the pooled proportion is
+#' `sum(n_u * (1 + (n_u - 1) * rho)) / N`, X2 / df for equal sizes. No prior
+#' and no iteration: under identical actors the estimate is 1 or close to
+#' it. A state left by fewer than `min_actors` actors keeps design effect 1.
 #' @noRd
-.ct_design_effects <- function(x, states, actor, prior, min_actors) {
+.ct_design_effects <- function(x, states, actor, min_actors) {
   k <- length(states)
   u <- .bc_unit_counts(x, states, actor, "the network", caller = "certainty()")
   rows <- lapply(seq_len(k), function(r) {
     N <- u$units[, (r - 1L) * k + seq_len(k), drop = FALSE]
     n_u <- rowSums(N)
-    n_u <- n_u[n_u > 0]
-    out <- data.frame(state = states[r], transitions = sum(n_u), units = length(n_u),
-                      alpha = NA_real_, design_effect = 1, effective_transitions = sum(n_u),
-                      nested = FALSE, converged = NA, stringsAsFactors = FALSE)
-    if (length(n_u) < min_actors) return(out)
-    f <- .bc_fit_hdm(N, a0 = prior)
-    deff <- sum(n_u * (n_u + f$alpha)) / ((1 + f$alpha) * sum(n_u))
-    out$alpha <- f$alpha
+    out <- data.frame(state = states[r], transitions = sum(n_u), units = sum(n_u > 0),
+                      icc = NA_real_, design_effect = 1, effective_transitions = sum(n_u),
+                      nested = FALSE, stringsAsFactors = FALSE)
+    if (out$units < min_actors) return(out)
+    rho <- .ct_moment_icc(N)
+    deff <- sum(n_u * (1 + (n_u - 1) * rho)) / sum(n_u)
+    out$icc <- rho
     out$design_effect <- deff
     out$effective_transitions <- sum(n_u) / deff
     out$nested <- TRUE
-    out$converged <- f$converged
     out
   })
-  design <- do.call(rbind, rows)
-  .bc_warn_no_converge(states, design$nested & !design$converged %in% TRUE, "concentration",
-                       "the network")
-  design
+  do.call(rbind, rows)
+}
+
+#' Moment estimate of the intraclass correlation of an actors x destinations table
+#' @noRd
+.ct_moment_icc <- function(N) {
+  N <- N[rowSums(N) > 0, colSums(N) > 0, drop = FALSE]
+  n <- rowSums(N)
+  total <- sum(n)
+  destinations <- ncol(N)
+  # one destination, or one actor: nothing varies between actors
+  if (destinations < 2L || nrow(N) < 2L) return(0)
+  expected <- outer(n, colSums(N) / total)
+  x2 <- sum((N - expected)^2 / expected)
+  w <- 1 - n / total
+  spread <- sum(w * (n - 1))
+  # every actor left the state once: clustering cannot be seen
+  if (spread <= 0) return(0)
+  rho <- (x2 / (destinations - 1) - sum(w)) / spread
+  min(max(rho, 0), 1)
 }

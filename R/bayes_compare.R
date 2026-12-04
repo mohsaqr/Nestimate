@@ -1164,9 +1164,8 @@ summary.net_bayes_group <- function(object, ...) {
 .bc_unit_counts <- function(net, nodes, actor, label, caller = "bayes_compare()") {
   if (!is.data.frame(net$data) || nrow(net$data) == 0L) {
     stop(errorCondition(sprintf(paste(
-      "%s needs the sequences behind %s for this comparison",
-      "(the frequency model, or `actor`). Pass the netobject that",
-      "build_network() returned."), caller, label),
+      "%s needs the sequences behind %s to count each actor's transitions.",
+      "Pass the netobject that build_network() returned."), caller, label),
       class = "nestimate_bad_input", call = NULL))
   }
   d <- .resampling_transition_data(net$data, net$metadata, net$params)

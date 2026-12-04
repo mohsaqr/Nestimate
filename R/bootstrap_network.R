@@ -1628,7 +1628,7 @@ summary.net_bootstrap_group <- function(object, ...) {
 .bootstrap_group_table <- function(object) {
   do.call(rbind, lapply(names(object), function(nm) {
     df       <- object[[nm]]$summary
-    df$group <- nm
+    df$group <- rep(nm, nrow(df))
     df[c("group", setdiff(names(df), "group"))]
   }))
 }
