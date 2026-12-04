@@ -73,7 +73,7 @@ the independent ones pooled.)"><meta property="og:image" content="https://pak.dy
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.7</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.8</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -216,7 +216,9 @@ with a <code>netobject_group</code> as <code>x</code>, every pair of its groups 
 networks' metadata and then in their sequence data, as in
 <code><a href="permutation.html">permutation()</a></code>. Default <code>NULL</code>: every transition treated as
 independent. With <code>actor</code>, the sequences are treated as nested in
-actors. The same actor may appear in both networks.</p></dd>
+actors. The same actor may appear in both networks. A hierarchical fit
+that does not converge warns with class <code>nestimate_no_converge</code>, naming
+the states and the network.</p></dd>
 
 
 <dt id="arg-exposure">exposure<a class="anchor" aria-label="anchor" href="#arg-exposure"></a></dt>

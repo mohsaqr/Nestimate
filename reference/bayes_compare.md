@@ -110,7 +110,9 @@ summary(object, ...)
   [`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md).
   Default `NULL`: every transition treated as independent. With `actor`,
   the sequences are treated as nested in actors. The same actor may
-  appear in both networks.
+  appear in both networks. A hierarchical fit that does not converge
+  warns with class `nestimate_no_converge`, naming the states and the
+  network.
 
 - exposure:
 

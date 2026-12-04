@@ -1,5 +1,12 @@
 # Changelog
 
+## Nestimate 1.3.8
+
+- `bayes_compare(actor = )`: a hierarchical fit (the negative binomial
+  for volume, the Dirichlet-Multinomial for choice) that does not
+  converge now warns with class `nestimate_no_converge`, naming the
+  model, the network and the states. It used to pass unreported.
+
 ## Nestimate 1.3.7
 
 - [`bayes_compare()`](https://pak.dynasite.org/Nestimate/reference/bayes_compare.md)
