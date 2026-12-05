@@ -7,8 +7,10 @@ takes any pair of networks on the same nodes (`netobject`s,
 `cograph_network`s or square numeric matrices); for an edge-betweenness
 difference, subtract two
 [`net_edge_betweenness`](https://pak.dynasite.org/Nestimate/reference/net_edge_betweenness.md)
-results. `cograph::splot(d)` or `cograph::plot_difference(d)` draws the
-signed difference network, with cograph's colouring and node palette.
+results. `cograph::splot(d)` draws the signed difference network through
+cograph's difference renderer, with each state in the colour it has in
+the networks' own figures (the object declares them in its `meta$splot`
+contract).
 
 The difference is taken between two point estimates and carries no
 uncertainty, so a large difference on a rarely observed edge can be
@@ -88,7 +90,7 @@ a <- build_network(early, method = "relative")
 b <- build_network(late, method = "relative")
 subtract_networks(a, b)
 #> Network difference (x - y): 3 nodes, 0 differing edges
-#> Plot: cograph::splot(d) or cograph::plot_difference(d)
+#> Plot: cograph::splot(d)
 #> 
 #>  from to x y difference
 #>     C  A 1 1          0
@@ -97,7 +99,7 @@ subtract_networks(a, b)
 # edge-betweenness difference:
 subtract_networks(net_edge_betweenness(a), net_edge_betweenness(b))
 #> Network difference (x - y): 3 nodes, 0 differing edges
-#> Plot: cograph::splot(d) or cograph::plot_difference(d)
+#> Plot: cograph::splot(d)
 #> 
 #>  from to x y difference
 #>     C  A 3 3          0

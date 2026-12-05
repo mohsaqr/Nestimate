@@ -132,7 +132,7 @@ Settings that can be varied, as named in the comparison function:
 
   `mean_threshold`, `bound_threshold` (relative networks);
   `ratio_bound`, `min_count`, `exposure` (frequency networks);
-  `min_actors` (with `actor`).
+  `min_actors`, `prior_icc`, `prior_spread` (with `actor`).
 
 - [`bayes_cooccurrence()`](https://pak.dynasite.org/Nestimate/reference/bayes_cooccurrence.md):
 

@@ -4,9 +4,10 @@ cell by cell, and returns the difference x - y as a netdifference
 object: a network whose edge weights are the signed differences. It takes
 any pair of networks on the same nodes (netobjects, cograph_networks
 or square numeric matrices); for an edge-betweenness difference, subtract
-two net_edge_betweenness results. cograph::splot(d) or
-cograph::plot_difference(d) draws the signed difference network, with
-cograph's colouring and node palette.
+two net_edge_betweenness results. cograph::splot(d) draws
+the signed difference network through cograph's difference renderer, with
+each state in the colour it has in the networks' own figures (the object
+declares them in its meta$splot contract).
 The difference is taken between two point estimates and carries no
 uncertainty, so a large difference on a rarely observed edge can be
 noise. To see which edges differ beyond sampling variation, compare the
@@ -17,9 +18,10 @@ cell by cell, and returns the difference x - y as a netdifference
 object: a network whose edge weights are the signed differences. It takes
 any pair of networks on the same nodes (netobjects, cograph_networks
 or square numeric matrices); for an edge-betweenness difference, subtract
-two net_edge_betweenness results. cograph::splot(d) or
-cograph::plot_difference(d) draws the signed difference network, with
-cograph's colouring and node palette.
+two net_edge_betweenness results. cograph::splot(d) draws
+the signed difference network through cograph's difference renderer, with
+each state in the colour it has in the networks' own figures (the object
+declares them in its meta$splot contract).
 The difference is taken between two point estimates and carries no
 uncertainty, so a large difference on a rarely observed edge can be
 noise. To see which edges differ beyond sampling variation, compare the
@@ -33,7 +35,7 @@ of object, keeping, by default, only the credible differences."><meta property="
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.11</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.12</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -75,9 +77,10 @@ cell by cell, and returns the difference <code>x - y</code> as a <code>netdiffer
 object: a network whose edge weights are the signed differences. It takes
 any pair of networks on the same nodes (<code>netobject</code>s, <code>cograph_network</code>s
 or square numeric matrices); for an edge-betweenness difference, subtract
-two <code><a href="net_edge_betweenness.html">net_edge_betweenness</a></code> results. <code>cograph::splot(d)</code> or
-<code>cograph::plot_difference(d)</code> draws the signed difference network, with
-cograph's colouring and node palette.</p>
+two <code><a href="net_edge_betweenness.html">net_edge_betweenness</a></code> results. <code>cograph::splot(d)</code> draws
+the signed difference network through cograph's difference renderer, with
+each state in the colour it has in the networks' own figures (the object
+declares them in its <code>meta$splot</code> contract).</p>
 <p>The difference is taken between two point estimates and carries no
 uncertainty, so a large difference on a rarely observed edge can be
 noise. To see which edges differ beyond sampling variation, compare the
@@ -145,7 +148,7 @@ hold the two weight matrices that were subtracted.</p>
 <span class="r-in"><span><span class="va">b</span> <span class="op">&lt;-</span> <span class="fu"><a href="build_network.html">build_network</a></span><span class="op">(</span><span class="va">late</span>, method <span class="op">=</span> <span class="st">"relative"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">subtract_networks</span><span class="op">(</span><span class="va">a</span>, <span class="va">b</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Network difference (x - y): 3 nodes, 0 differing edges</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Plot: cograph::splot(d) or cograph::plot_difference(d)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Plot: cograph::splot(d)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  from to x y difference</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     C  A 1 1          0</span>
@@ -154,7 +157,7 @@ hold the two weight matrices that were subtracted.</p>
 <span class="r-in"><span><span class="co"># edge-betweenness difference:</span></span></span>
 <span class="r-in"><span><span class="fu">subtract_networks</span><span class="op">(</span><span class="fu"><a href="net_edge_betweenness.html">net_edge_betweenness</a></span><span class="op">(</span><span class="va">a</span><span class="op">)</span>, <span class="fu"><a href="net_edge_betweenness.html">net_edge_betweenness</a></span><span class="op">(</span><span class="va">b</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Network difference (x - y): 3 nodes, 0 differing edges</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Plot: cograph::splot(d) or cograph::plot_difference(d)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Plot: cograph::splot(d)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  from to x y difference</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     C  A 3 3          0</span>

@@ -71,7 +71,7 @@ b <- bayes_compare(build_network(s1, method = "relative"),
                    draws = 200, seed = 1)
 as_netdifference(b, significant_only = FALSE)
 #> Network difference (x - y): 3 nodes, 6 differing edges
-#> Plot: cograph::splot(d) or cograph::plot_difference(d)
+#> Plot: cograph::splot(d)
 #> 
 #>  from to   x   y difference
 #>     B  A 0.2 0.6       -0.4

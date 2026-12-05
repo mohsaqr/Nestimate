@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.11</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.12</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -42,6 +42,19 @@
       <small>Source: <a href="https://github.com/mohsaqr/Nestimate/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.3.12" id="nestimate-1312">Nestimate 1.3.12<a class="anchor" aria-label="anchor" href="#nestimate-1312"></a></h2>
+<ul><li>
+<code>bayes_compare(actor = )</code> samples the hierarchical posteriors by sampling-importance-resampling (Rubin, 1988): draws from a multivariate t at the posterior mode are reweighted to the exact posterior. The normal (Laplace) draws of 1.3.7 to 1.3.11 are symmetric and missed the skewed posteriors of the ICC and of rarely chosen destinations: in a calibration study the 95% intervals of rate and choice ratios beyond a factor of e^4 covered the truth 72% of the time, now 94%, and the ICC’s intervals cover 0.95 with a uniform rank statistic (before: p 5e-24). A state whose weighted draws are too few (an effective sample below a tenth of <code>draws</code>, or below 10) is named in the <code>nestimate_no_converge</code> warning. <strong>Hierarchical results change</strong> under the same seed.</li>
+<li>
+<code><a href="../reference/bayes_compare.html">bayes_compare()</a></code> gains <code>prior_icc</code> and <code>prior_spread</code>, the prior on how much the actors differ, and its default is wider: centred on an ICC of 0.05 with spread 2.5 (before: a fixed spread of 1.5). With ICCs from 0.002 to 0.67 the 95% interval of the ICC now covers 91% to 99%, against 37% to 99% before; the intervals of the probability differences are about 2% wider. <code><a href="../reference/bayes_sensitivity.html">bayes_sensitivity()</a></code> can vary both.</li>
+<li>
+<code>bayes_compare(actor = , exposure = "transitions")</code> on frequency networks no longer stops when an actor has only one-state sequences; such an actor made no move and is left out of the volume model.</li>
+<li>A hierarchical result saved before 1.3.12 still prints and reruns in <code><a href="../reference/bayes_sensitivity.html">bayes_sensitivity()</a></code>, with the prior it was fitted with (ICC 1/21, spread 1.5).</li>
+<li>The hierarchical likelihoods compute <code>lgamma(n + a) - lgamma(a)</code> without cancellation for very large concentrations.</li>
+<li>
+<code><a href="../reference/subtract_networks.html">subtract_networks()</a></code> and its <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> point to <code>cograph::splot(d)</code>, which draws each state in its own colour from the result’s rendering contract.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.3.11" id="nestimate-1311">Nestimate 1.3.11<a class="anchor" aria-label="anchor" href="#nestimate-1311"></a></h2>
 <ul><li>
