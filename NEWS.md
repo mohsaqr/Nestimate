@@ -1,11 +1,9 @@
 # Nestimate 1.3.12
 
-- `bayes_compare(actor = )` samples the hierarchical posteriors by sampling-importance-resampling (Rubin, 1988): draws from a multivariate t at the posterior mode are reweighted to the exact posterior. The normal (Laplace) draws of 1.3.7 to 1.3.11 are symmetric and missed the skewed posteriors of the ICC and of rarely chosen destinations: in a calibration study the 95% intervals of rate and choice ratios beyond a factor of e^4 covered the truth 72% of the time, now 94%, and the ICC's intervals cover 0.95 with a uniform rank statistic (before: p 5e-24). A state whose weighted draws are too few (an effective sample below a tenth of `draws`, or below 10) is named in the `nestimate_no_converge` warning. **Hierarchical results change** under the same seed.
-- `bayes_compare()` gains `prior_icc` and `prior_spread`, the prior on how much the actors differ, and its default is wider: centred on an ICC of 0.05 with spread 2.5 (before: a fixed spread of 1.5). With ICCs from 0.002 to 0.67 the 95% interval of the ICC now covers 91% to 99%, against 37% to 99% before; the intervals of the probability differences are about 2% wider. `bayes_sensitivity()` can vary both.
-- `bayes_compare(actor = , exposure = "transitions")` on frequency networks no longer stops when an actor has only one-state sequences; such an actor made no move and is left out of the volume model.
-- A hierarchical result saved before 1.3.12 still prints and reruns in `bayes_sensitivity()`, with the prior it was fitted with (ICC 1/21, spread 1.5).
-- The hierarchical likelihoods compute `lgamma(n + a) - lgamma(a)` without cancellation for very large concentrations.
-- `subtract_networks()` and its `print()` point to `cograph::splot(d)`, which draws each state in its own colour from the result's rendering contract.
+- `bayes_compare(actor = )` samples the hierarchical posteriors by importance resampling (Rubin, 1988) instead of a normal approximation, which missed skewed posteriors: intervals of large rate and choice ratios covered the truth 72% of the time, now 94%. **Hierarchical results change** under the same seed.
+- `bayes_compare()` gains `prior_icc` and `prior_spread`, the prior on how much actors differ. The default is wider (ICC 0.05, spread 2.5; before, spread 1.5), so the ICC's intervals cover 0.91 to 0.99 instead of 0.37 to 0.99.
+- Fixed: `exposure = "transitions"` with an actor who has only one-state sequences stopped with an error.
+- `subtract_networks()` points to `cograph::splot(d)`.
 
 # Nestimate 1.3.11
 
