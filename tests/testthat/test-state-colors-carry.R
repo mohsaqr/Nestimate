@@ -63,7 +63,7 @@ test_that("bootstrap, certainty, permutation and Bayes results declare the colou
   boot <- bootstrap_network(net, iter = 10, seed = 1)
   expect_equal(boot$meta$splot$defaults$node_fill, fill)
   expect_equal(boot$model$meta$splot$defaults$node_fill, fill)
-  expect_equal(certainty(net)$meta$splot$defaults$node_fill, fill)
+  expect_equal(bayes_certainty(net)$meta$splot$defaults$node_fill, fill)
   grp <- set_state_colors(
     build_network(cbind(trajectories,
                         g = rep(c("a", "b"), length.out = nrow(trajectories))),

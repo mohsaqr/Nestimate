@@ -215,7 +215,7 @@ minus the mean of the permuted ones, divided by their standard
 deviation (taken as 1 when the permuted statistics do not vary; with
 \code{iter = 1} the effect size is \code{NA}, since at least two permutations
 are needed). The shuffles use R's random number generator: call
-\code{\link[base:Random]{base::set.seed()}} first for reproducible p-values.}
+\code{\link[base:set.seed]{base::set.seed()}} first for reproducible p-values.}
 \item{\code{"chisq"}}{Runs \code{\link[stats:chisq.test]{stats::chisq.test()}} on each pattern's
 2 x G table (with Yates' continuity correction when there are two
 groups). It asks whether the groups' streams of k-grams produce the

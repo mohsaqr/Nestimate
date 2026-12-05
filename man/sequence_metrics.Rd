@@ -217,7 +217,7 @@ For each numeric index, the groups are compared with the one-way F
 statistic, which for two groups is the square of the t statistic. Its
 p-value is \code{(b + 1) / (iter + 1)}, where \code{b} counts the permutations of
 the group labels whose F is at least the observed one (Good, 2005); call
-\code{\link[base:Random]{base::set.seed()}} first for reproducible p-values. A sequence with a
+\code{\link[base:set.seed]{base::set.seed()}} first for reproducible p-values. A sequence with a
 missing value of an index (a one-state sequence has no transition rate)
 takes no part in that index. With \code{actor}, the labels are shuffled within
 each actor whose sequences are in several groups and between the actors

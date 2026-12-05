@@ -24,11 +24,11 @@ entropy_bayes(
 
 \method{print}{net_entropy_bayes_group}(x, ...)
 
-\method{summary}{net_entropy_bayes_group}(object, ...)
+\method{summary}{net_entropy_bayes_group}(object, table = c("edges", "chain"), ...)
 
 \method{plot}{net_entropy_bayes_group}(x, top = 25, title = paste("Bayesian edge entropy", "contributions"), ...)
 
-\method{summary}{net_entropy_bayes}(object, ...)
+\method{summary}{net_entropy_bayes}(object, table = c("edges", "chain"), ...)
 
 \method{plot}{net_entropy_bayes}(x, top = 25, title = "Bayesian edge entropy contributions", ...)
 }
@@ -82,6 +82,10 @@ chain-level estimates. Default \code{3}. A group result prints with three.}
 
 \item{object}{For \code{summary()}: an \code{entropy_bayes()} result.}
 
+\item{table}{For \code{summary()}: \code{"edges"} (default), one row per edge, or
+\code{"chain"}, one row per chain-level quantity (entropy rate, stationary
+entropy, redundancy).}
+
 \item{top}{For \code{plot()}: the most edges to show, those with the largest
 posterior mean contribution. Default \code{25}.}
 
@@ -93,12 +97,12 @@ A \code{net_entropy_bayes} object, or for a \code{netobject_group} (or a
 \code{group_tna}) a \code{net_entropy_bayes_group}: a named list of them, one per group.
 \code{print()} shows the posterior mean and credible interval of the entropy
 rate, stationary entropy and redundancy, and how many edges are
-credible; for a group, each group's entropy rate. For a group,
-\code{summary()} returns the chain-level table of every group stacked, with a
-\code{group} column, and \code{plot()} draws the forest plot below in one panel
-per group. For one network, \code{summary()} prints the
-chain-level table and the per-edge table and returns the per-edge data
-frame invisibly. \code{plot()} returns a \code{ggplot} forest plot of the edges
+credible; for a group, each group's entropy rate. \code{summary()} returns a
+data frame: with \code{table = "edges"} (default) one row per edge, the
+\code{edges} field below; with \code{table = "chain"} one row per chain-level
+quantity, the \code{summary} field. For a group the tables of every group
+are stacked under a \code{group} column, and \code{plot()} draws the forest plot
+below in one panel per group. \code{plot()} returns a \code{ggplot} forest plot of the edges
 with the largest posterior mean contributions: the mean and credible
 interval of each, credible edges in Okabe-Ito blue and unstable ones in
 grey, with a dashed line at \code{min_share} of the posterior mean entropy

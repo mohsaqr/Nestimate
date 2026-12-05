@@ -248,7 +248,7 @@
 #'
 #' @seealso \code{\link{permutation}} for the frequentist complement;
 #'   \code{\link{bayes_cooccurrence}} for co-occurrence networks;
-#'   \code{\link{certainty}} for single-network posterior edge intervals;
+#'   \code{\link{bayes_certainty}} for single-network posterior edge intervals;
 #'   \code{\link{build_network}}
 #' @importFrom stats rbeta rgamma rnorm quantile optim optimHess dnbinom dnorm median sd
 #' @export
@@ -1137,7 +1137,7 @@ summary.net_bayes_group <- function(object, ...) {
   ifelse(sig, sprintf("%s\n%s", nodes, .bc_fmt(ratio)), nodes)
 }
 
-# ---- Shared input guards (bayes_compare(), certainty(), predict_links(),
+# ---- Shared input guards (bayes_compare(), bayes_certainty(), predict_links(),
 # permutation_diagnostics()) ----
 
 #' Refuse an mcml where one network or a pair is needed

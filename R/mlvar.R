@@ -77,7 +77,7 @@
 #' data, so the verbs that resample or reread the data,
 #' [bootstrap_network()], [network_reliability()] and
 #' [centrality_stability()], raise an error on the fit and on each
-#' constituent, and [certainty()] refuses them as not transition networks.
+#' constituent, and [bayes_certainty()] refuses them as not transition networks.
 #' [net_centrality()] and `summary()` read the weights and work on each
 #' constituent. [coefs()] gives the model output.
 #'

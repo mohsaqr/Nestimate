@@ -1,7 +1,7 @@
 # ---- Analytic Dirichlet certainty (Bayesian counterpart of bootstrap_network) ----
 #
-# certainty() is the analytic sibling of bootstrap_network(). Where the
-# bootstrap quantifies edge uncertainty by resampling sequences, certainty()
+# bayes_certainty() is the analytic sibling of bootstrap_network(). Where the
+# bootstrap quantifies edge uncertainty by resampling sequences, bayes_certainty()
 # derives it in closed form: the outgoing transitions from each state follow a
 # Dirichlet-Multinomial posterior (Jeffreys prior), so each edge probability is
 # marginally Beta-distributed. Posterior mean, sd, credible interval and the
@@ -19,7 +19,7 @@
 #' Estimate the Bayesian certainty of transition network edges
 #'
 #' @description
-#' `certainty()` gives each edge of a transition-probability network a
+#' `bayes_certainty()` gives each edge of a transition-probability network a
 #' posterior mean, standard deviation, credible interval and a decision on
 #' whether the edge is certain, all in closed form, and returns them in the
 #' layout of [bootstrap_network()]. It models the outgoing transitions of
@@ -61,6 +61,8 @@
 #' left by fewer than `min_actors` actors is not nested: its intervals treat
 #' every transition as independent, as without `actor`, and its edges are
 #' marked `nested = FALSE` in [summary()].
+#'
+#' `certainty()` is the same function under its earlier name.
 #'
 #' @details
 #' Nothing is resampled: the posterior quantities are Beta means, variances
@@ -130,14 +132,14 @@
 #' seqs <- data.frame(V1 = c("A","B","A","C","B"), V2 = c("B","C","B","A","C"),
 #'                    V3 = c("C","A","C","B","A"))
 #' net <- build_network(seqs, method = "relative")
-#' cert <- certainty(net)
+#' cert <- bayes_certainty(net)
 #' cert
 #' summary(cert)
 #'
 #' # students nested in teams: intervals widen with how much teams differ
 #' teams <- build_network(group_regulation_long, method = "relative",
 #'                        action = "Action", actor = "Actor", time = "Time")
-#' nested <- certainty(teams, actor = "Group")
+#' nested <- bayes_certainty(teams, actor = "Group")
 #' nested
 #' summary(nested, table = "states")
 #'
@@ -156,7 +158,7 @@
 #'
 #' @importFrom stats qbeta pbeta quantile
 #' @export
-certainty <- function(x,
+bayes_certainty <- function(x,
                       prior = 0.5,
                       ci_level = 0.05,
                       inference = c("stability", "threshold"),
@@ -165,13 +167,13 @@ certainty <- function(x,
                       actor = NULL,
                       min_actors = 3L) {
   # a tna model or group_tna is rebuilt as a Nestimate network (R/tna_input.R)
-  x <- .tna_input(x, "certainty()", need_data = TRUE, actor = actor)
+  x <- .tna_input(x, "bayes_certainty()", need_data = TRUE, actor = actor)
   inference <- match.arg(inference)
 
   # ---- netobject_group dispatch ----
   if (inherits(x, "netobject_group")) {
     results <- lapply(x, function(net) {
-      certainty(net, prior = prior, ci_level = ci_level, inference = inference,
+      bayes_certainty(net, prior = prior, ci_level = ci_level, inference = inference,
                 consistency_range = consistency_range,
                 edge_threshold = edge_threshold, actor = actor,
                 min_actors = min_actors)
@@ -181,7 +183,7 @@ certainty <- function(x,
   }
 
   if (inherits(x, "mcml")) {
-    .stop_mcml_input("certainty()", "reads one transition network")
+    .stop_mcml_input("bayes_certainty()", "reads one transition network")
   }
   if (inherits(x, "cograph_network")) x <- .as_netobject(x)
   .assert(
@@ -205,18 +207,18 @@ certainty <- function(x,
   if (method != "relative") {
     stop(errorCondition(
       paste0(
-        "certainty() needs a transition-probability network ",
+        "bayes_certainty() needs a transition-probability network ",
         "(method = \"relative\"); got '",
         x$method,
         "'. The ",
         "Dirichlet-Multinomial models per-state outgoing probabilities."),
       class = "nestimate_bad_input", call = NULL))
   }
-  x$frequency_matrix <- .network_transition_counts(x, "certainty()")
+  x$frequency_matrix <- .network_transition_counts(x, "bayes_certainty()")
   if (!is.null(x$scaling) && !identical(x$scaling, "none")) {
     stop(errorCondition(
       paste0(
-        "certainty() needs an unscaled transition network; got scaling = '",
+        "bayes_certainty() needs an unscaled transition network; got scaling = '",
         x$scaling,
         "'. The Dirichlet posterior is on the row-probability ",
         "scale, so the consistency band would compare it against transformed ",
@@ -321,8 +323,12 @@ certainty <- function(x,
   .declare_source_fill(result, x)
 }
 
+#' @rdname bayes_certainty
+#' @export
+certainty <- bayes_certainty
 
-#' @rdname certainty
+
+#' @rdname bayes_certainty
 #' @param ... For the `print()` method: ignored.
 #' @return The `print()` method returns its input invisibly.
 #' @export
@@ -389,7 +395,7 @@ print.net_certainty <- function(x, ...) {
 }
 
 
-#' @rdname certainty
+#' @rdname bayes_certainty
 #' @param object For the `summary()` method: a `net_certainty` object.
 #' @param table For the `summary()` method: `"edges"` (default), one row per
 #'   non-zero edge as described under Value; `"states"`, with `actor`, one row
@@ -415,7 +421,7 @@ summary.net_certainty <- function(object, table = c("edges", "states"), ...) {
   object$design_effect
 }
 
-#' @rdname certainty
+#' @rdname bayes_certainty
 #' @export
 summary.net_certainty_group <- function(object, table = c("edges", "states"), ...) {
   table <- match.arg(table)
@@ -426,7 +432,7 @@ summary.net_certainty_group <- function(object, table = c("edges", "states"), ..
   }))
 }
 
-#' Design effect of every state for certainty(actor = )
+#' Design effect of every state for bayes_certainty(actor = )
 #'
 #' For each state, the actors x destinations table of departures gives a
 #' Pearson chi-square X2. Under a Dirichlet-multinomial with intraclass
@@ -440,7 +446,7 @@ summary.net_certainty_group <- function(object, table = c("edges", "states"), ..
 #' @noRd
 .ct_design_effects <- function(x, states, actor, min_actors) {
   k <- length(states)
-  u <- .bc_unit_counts(x, states, actor, "the network", caller = "certainty()")
+  u <- .bc_unit_counts(x, states, actor, "the network", caller = "bayes_certainty()")
   rows <- lapply(seq_len(k), function(r) {
     N <- u$units[, (r - 1L) * k + seq_len(k), drop = FALSE]
     n_u <- rowSums(N)

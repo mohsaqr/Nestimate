@@ -175,7 +175,7 @@ wrappers around their weight matrices and carry no
 data, so the verbs that resample or reread the data,
 \code{\link[=bootstrap_network]{bootstrap_network()}}, \code{\link[=network_reliability]{network_reliability()}} and
 \code{\link[=centrality_stability]{centrality_stability()}}, raise an error on the fit and on each
-constituent, and \code{\link[=certainty]{certainty()}} refuses them as not transition networks.
+constituent, and \code{\link[=bayes_certainty]{bayes_certainty()}} refuses them as not transition networks.
 \code{\link[=net_centrality]{net_centrality()}} and \code{summary()} read the weights and work on each
 constituent. \code{\link[=coefs]{coefs()}} gives the model output.
 }

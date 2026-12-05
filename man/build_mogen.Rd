@@ -61,7 +61,7 @@ rises, and it under-penalises high orders on sparse data.}
 \item{x}{For the \code{print()} and \code{plot()} methods: a \code{net_mogen} object.}
 
 \item{...}{For the \code{plot()} method: further arguments passed to
-\code{\link[graphics:plot.default]{graphics::plot()}}. For the \code{print()} and \code{summary()} methods: ignored.}
+\code{\link[graphics:plot]{graphics::plot()}}. For the \code{print()} and \code{summary()} methods: ignored.}
 
 \item{object}{For the \code{summary()} method: a \code{net_mogen} object.}
 

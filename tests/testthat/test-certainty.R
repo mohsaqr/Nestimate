@@ -5,7 +5,7 @@ test_that("certainty returns a net_bootstrap-format object", {
     V3 = sample(LETTERS[1:4], 40, TRUE), V4 = sample(LETTERS[1:4], 40, TRUE)
   )
   net <- build_network(seqs, method = "relative")
-  cert <- certainty(net)
+  cert <- bayes_certainty(net)
 
   expect_true(inherits(cert, "net_certainty"))
   expect_true(inherits(cert, "net_bootstrap"))   # drop-in
@@ -25,7 +25,7 @@ test_that("inherited net_bootstrap summary method works (true drop-in)", {
   seqs <- data.frame(V1 = c("A","B","A","C","B"), V2 = c("B","C","B","A","C"),
                      V3 = c("C","A","C","B","A"))
   net <- build_network(seqs, method = "relative")
-  cert <- certainty(net)
+  cert <- bayes_certainty(net)
   # summary() dispatches to summary.net_bootstrap and returns the data frame
   expect_identical(summary(cert), cert$summary)
   expect_s3_class(cert$model, "netobject")
@@ -35,7 +35,7 @@ test_that("posterior mean and ci match the closed-form Beta", {
   seqs <- data.frame(V1 = c("A","A","B","B","C","C"),
                      V2 = c("B","C","A","C","A","B"))
   net <- build_network(seqs, method = "relative")
-  cert <- certainty(net, prior = 0.5, ci_level = 0.05)
+  cert <- bayes_certainty(net, prior = 0.5, ci_level = 0.05)
 
   nodes <- net$nodes$label
   C <- net$frequency_matrix[nodes, nodes]
@@ -53,7 +53,7 @@ test_that("stability p-value is posterior mass outside the consistency band", {
   seqs <- data.frame(V1 = c("A","B","A","C","B"), V2 = c("B","C","B","A","C"),
                      V3 = c("C","A","C","B","A"))
   net <- build_network(seqs, method = "relative")
-  cert <- certainty(net, consistency_range = c(0.75, 1.25))
+  cert <- bayes_certainty(net, consistency_range = c(0.75, 1.25))
   nodes <- net$nodes$label
   C <- net$frequency_matrix[nodes, nodes]; W <- net$weights[nodes, nodes]
   a <- C + 0.5; b <- matrix(rowSums(a), length(nodes), length(nodes)) - a
@@ -67,7 +67,7 @@ test_that("certainty rejects non-relative networks", {
   set.seed(1)
   d <- as.data.frame(matrix(rnorm(120), ncol = 4))
   net <- build_network(d, method = "cor")
-  expect_error(certainty(net), "transition-probability network")
+  expect_error(bayes_certainty(net), "transition-probability network")
 })
 
 test_that("certainty rejects scaled networks (posterior is on probability scale)", {
@@ -76,9 +76,9 @@ test_that("certainty rejects scaled networks (posterior is on probability scale)
                      V2 = sample(LETTERS[1:4], 40, TRUE),
                      V3 = sample(LETTERS[1:4], 40, TRUE))
   net <- build_network(seqs, method = "relative", scaling = "max")
-  expect_error(certainty(net), "unscaled transition network")
+  expect_error(bayes_certainty(net), "unscaled transition network")
   # unscaled is accepted
-  expect_s3_class(certainty(build_network(seqs, method = "relative")),
+  expect_s3_class(bayes_certainty(build_network(seqs, method = "relative")),
                   "net_certainty")
 })
 
@@ -88,7 +88,7 @@ test_that("certainty dispatches over netobject_group", {
                   V3 = c("C","A","C","B","A","C"),
                   grp = c("X","X","X","Y","Y","Y"))
   nets <- build_network(s, method = "relative", group = "grp")
-  cg <- certainty(nets)
+  cg <- bayes_certainty(nets)
   expect_true(inherits(cg, "net_certainty_group"))
   expect_true(inherits(cg, "net_bootstrap_group"))
   expect_length(cg, 2L)
@@ -103,27 +103,27 @@ test_that("a bare cograph_network is recounted from its sequences", {
   net <- build_network(seqs, method = "relative")
   bare <- net
   class(bare) <- "cograph_network"
-  cert <- certainty(bare, prior = 0.5)
+  cert <- bayes_certainty(bare, prior = 0.5)
   expect_equal(cert$mean["A", "A"], 1 / 7)
   expect_equal(cert$mean["A", "B"], 3 / 7)
-  expect_equal(cert$mean, certainty(net, prior = 0.5)$mean)
+  expect_equal(cert$mean, bayes_certainty(net, prior = 0.5)$mean)
   # Without sequences, or with weights its sequences do not reproduce: refused.
   no_data <- bare
   no_data$data <- NULL
-  expect_error(certainty(no_data), class = "nestimate_bad_input")
+  expect_error(bayes_certainty(no_data), class = "nestimate_bad_input")
   changed <- bare
   changed$weights["A", "B"] <- 0
-  expect_error(certainty(changed), class = "nestimate_bad_input")
+  expect_error(bayes_certainty(changed), class = "nestimate_bad_input")
 })
 
 test_that("certainty refuses an mcml with a classed error", {
   seqs <- data.frame(T1 = c("A", "B", "A", "C"), T2 = c("B", "C", "C", "D"),
                      T3 = c("C", "D", "D", "A"))
   mc <- build_mcml(seqs, list(Z = c("A", "B"), G = c("C", "D")))
-  expect_error(certainty(mc), class = "nestimate_bad_input")
+  expect_error(bayes_certainty(mc), class = "nestimate_bad_input")
 })
 
-# ---- certainty(actor = ): counts scaled to their effective size ----
+# ---- bayes_certainty(actor = ): counts scaled to their effective size ----
 
 .ct_nested_net <- function() {
   set.seed(42)
@@ -142,9 +142,9 @@ test_that("certainty refuses an mcml with a classed error", {
   suppressMessages(build_network(wide, method = "relative"))
 }
 
-test_that("certainty(actor = ) divides each row's counts by the moment design effect", {
+test_that("bayes_certainty(actor = ) divides each row's counts by the moment design effect", {
   net <- .ct_nested_net()
-  cert <- certainty(net, actor = "person")
+  cert <- bayes_certainty(net, actor = "person")
   de <- summary(cert, table = "states")
   expect_identical(de$state, c("A", "B", "C"))
   expect_true(all(de$nested))
@@ -167,9 +167,9 @@ test_that("certainty(actor = ) divides each row's counts by the moment design ef
 
 test_that("nesting lowers the effective count, and widens the intervals when actors differ", {
   net <- .ct_nested_net()
-  pooled <- summary(certainty(net))
-  nested <- summary(certainty(net, actor = "person"))
-  de <- summary(certainty(net, actor = "person"), table = "states")
+  pooled <- summary(bayes_certainty(net))
+  nested <- summary(bayes_certainty(net, actor = "person"))
+  de <- summary(bayes_certainty(net, actor = "person"), table = "states")
   expect_true(all(de$design_effect >= 1))
   expect_true(all(de$effective_transitions <= de$transitions))
   # two kinds of actor: the clustering is strong, and with three states the prior stays weak
@@ -197,10 +197,10 @@ test_that("identical actors and a single destination give design effect 1", {
   expect_identical(Nestimate:::.ct_moment_icc(rbind(c(1, 0), c(0, 1), c(1, 0))), 0)
 })
 
-test_that("with too few actors per state certainty(actor = ) is the pooled certainty", {
+test_that("with too few actors per state bayes_certainty(actor = ) is the pooled certainty", {
   net <- .ct_nested_net()
-  pooled <- certainty(net)
-  unnested <- certainty(net, actor = "person", min_actors = 100)
+  pooled <- bayes_certainty(net)
+  unnested <- bayes_certainty(net, actor = "person", min_actors = 100)
   expect_false(any(summary(unnested, table = "states")$nested))
   expect_equal(unnested$ci_lower, pooled$ci_lower)
   expect_equal(unnested$p_values, pooled$p_values)
@@ -209,21 +209,21 @@ test_that("with too few actors per state certainty(actor = ) is the pooled certa
   expect_true(any(grepl("Not nested : A, B, C", capture.output(print(unnested)), fixed = TRUE)))
 })
 
-test_that("certainty(actor = ) refuses bad arguments by class", {
+test_that("bayes_certainty(actor = ) refuses bad arguments by class", {
   net <- .ct_nested_net()
-  expect_error(certainty(net, actor = c("a", "b")), class = "nestimate_bad_input")
-  expect_error(certainty(net, actor = "nope"), class = "nestimate_actor_missing")
-  expect_error(certainty(net, actor = "person", min_actors = 1), class = "nestimate_bad_input")
-  expect_error(summary(certainty(net), table = "states"), class = "nestimate_bad_input")
+  expect_error(bayes_certainty(net, actor = c("a", "b")), class = "nestimate_bad_input")
+  expect_error(bayes_certainty(net, actor = "nope"), class = "nestimate_actor_missing")
+  expect_error(bayes_certainty(net, actor = "person", min_actors = 1), class = "nestimate_bad_input")
+  expect_error(summary(bayes_certainty(net), table = "states"), class = "nestimate_bad_input")
 })
 
-test_that("certainty(actor = ) reaches every network of a group and prints the nesting", {
+test_that("bayes_certainty(actor = ) reaches every network of a group and prints the nesting", {
   net <- .ct_nested_net()
   d <- net$data
   d$person <- net$metadata$person
   d$g <- rep(c("x", "y"), each = 30)
   nets <- suppressMessages(build_network(d, method = "relative", group = "g"))
-  res <- certainty(nets, actor = "person")
+  res <- bayes_certainty(nets, actor = "person")
   expect_true(inherits(res, "net_certainty_group"))
   expect_true(all(vapply(res, function(r) identical(r$actor, "person"), logical(1))))
   out <- capture.output(print(res[[1]]))
@@ -235,7 +235,7 @@ test_that("certainty(actor = ) reaches every network of a group and prints the n
   expect_identical(names(summary(res))[1:3], c("group", "from", "to"))
 })
 
-test_that("certainty(actor = ) maps one-hot rows to the network's units", {
+test_that("bayes_certainty(actor = ) maps one-hot rows to the network's units", {
   d <- data.frame(person = rep(c("p1", "p2", "p3", "p4"), each = 4),
                   team = rep(c("t1", "t1", "t2", "t2"), each = 4),
                   A = c(1, 0, 1, 0, 1, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 1),
@@ -247,11 +247,19 @@ test_that("certainty(actor = ) maps one-hot rows to the network's units", {
                    c("t1", "t1", "t2", "t2"))
   expect_identical(Nestimate:::.permutation_block_ids(net, "person", 4L, "x"),
                    c("p1", "p2", "p3", "p4"))
-  cert <- certainty(net, actor = "person", min_actors = 2)
+  cert <- bayes_certainty(net, actor = "person", min_actors = 2)
   expect_true(inherits(cert, "net_certainty"))
   # a team that changes within a person cannot be a level above it
   d$team[5] <- "t9"
   net2 <- suppressMessages(build_network(d, method = "relative", codes = c("A", "B"),
                                          actor = "person"))
-  expect_error(certainty(net2, actor = "team"), class = "nestimate_actor_misaligned")
+  expect_error(bayes_certainty(net2, actor = "team"), class = "nestimate_actor_misaligned")
+})
+
+test_that("certainty() is bayes_certainty() under its earlier name", {
+  seqs <- data.frame(V1 = c("A", "B", "A", "C", "B"), V2 = c("B", "C", "B", "A", "C"),
+                     V3 = c("C", "A", "C", "B", "A"))
+  net <- build_network(seqs, method = "relative")
+  expect_identical(certainty, bayes_certainty)
+  expect_equal(certainty(net)$summary, bayes_certainty(net)$summary)
 })

@@ -1515,12 +1515,12 @@ plot.net_entropy_trajectory <- function(x, normalized = FALSE, span = 0.4,
 #'   `group_tna`) a `net_entropy_bayes_group`: a named list of them, one per group.
 #'   `print()` shows the posterior mean and credible interval of the entropy
 #'   rate, stationary entropy and redundancy, and how many edges are
-#'   credible; for a group, each group's entropy rate. For a group,
-#'   `summary()` returns the chain-level table of every group stacked, with a
-#'   `group` column, and `plot()` draws the forest plot below in one panel
-#'   per group. For one network, `summary()` prints the
-#'   chain-level table and the per-edge table and returns the per-edge data
-#'   frame invisibly. `plot()` returns a `ggplot` forest plot of the edges
+#'   credible; for a group, each group's entropy rate. `summary()` returns a
+#'   data frame: with `table = "edges"` (default) one row per edge, the
+#'   `edges` field below; with `table = "chain"` one row per chain-level
+#'   quantity, the `summary` field. For a group the tables of every group
+#'   are stacked under a `group` column, and `plot()` draws the forest plot
+#'   below in one panel per group. `plot()` returns a `ggplot` forest plot of the edges
 #'   with the largest posterior mean contributions: the mean and credible
 #'   interval of each, credible edges in Okabe-Ito blue and unstable ones in
 #'   grey, with a dashed line at `min_share` of the posterior mean entropy
@@ -1781,10 +1781,14 @@ print.net_entropy_bayes_group <- function(x, ...) {
 }
 
 #' @rdname entropy_bayes
+#' @param table For `summary()`: `"edges"` (default), one row per edge, or
+#'   `"chain"`, one row per chain-level quantity (entropy rate, stationary
+#'   entropy, redundancy).
 #' @export
-summary.net_entropy_bayes_group <- function(object, ...) {
+summary.net_entropy_bayes_group <- function(object, table = c("edges", "chain"), ...) {
+  table <- match.arg(table)
   rows <- Map(function(o, g) {
-    cbind(group = g, o$summary, stringsAsFactors = FALSE)
+    cbind(group = g, summary(o, table = table), stringsAsFactors = FALSE)
   }, object, names(object))
   out <- do.call(rbind, rows)
   rownames(out) <- NULL
@@ -1847,16 +1851,11 @@ plot.net_entropy_bayes_group <- function(x, top = 25,
 
 #' @rdname entropy_bayes
 #' @export
-summary.net_entropy_bayes <- function(object, ...) {
-  cat("Chain-level posterior:\n")
-  print(cbind(object$summary[1],
-              round(object$summary[-1], 4)), row.names = FALSE)
-  cat("\nPer-edge posterior (sorted by contribution):\n")
-  tbl <- object$edges
-  num <- vapply(tbl, is.numeric, logical(1))
-  tbl[num] <- lapply(tbl[num], round, 4)
-  print(tbl, row.names = FALSE)
-  invisible(object$edges)
+summary.net_entropy_bayes <- function(object, table = c("edges", "chain"), ...) {
+  table <- match.arg(table)
+  out <- if (identical(table, "edges")) object$edges else object$summary
+  rownames(out) <- NULL
+  out
 }
 
 #' @rdname entropy_bayes

@@ -65,7 +65,7 @@ colour in every figure whatever the order of the network's nodes.
 \item Objects computed from the network carry its colours: groups and their
 members, \code{\link[=build_clusters]{build_clusters()}}, \code{\link[=build_mmm]{build_mmm()}} and the networks
 \code{\link[=build_network]{build_network()}} and \code{\link[=cluster_network]{cluster_network()}} build from them,
-\code{\link[=bootstrap_network]{bootstrap_network()}}, \code{\link[=certainty]{certainty()}}, \code{\link[=permutation]{permutation()}},
+\code{\link[=bootstrap_network]{bootstrap_network()}}, \code{\link[=bayes_certainty]{bayes_certainty()}}, \code{\link[=permutation]{permutation()}},
 \code{\link[=bayes_compare]{bayes_compare()}}, \code{\link[=net_edge_betweenness]{net_edge_betweenness()}}, \code{\link[=entropy_network]{entropy_network()}},
 \code{\link[=net_prune]{net_prune()}}, \code{\link[=stability_landscape]{stability_landscape()}}, \code{\link[=landscape_trend]{landscape_trend()}} and
 \code{\link[=landscape_surface]{landscape_surface()}}. A cluster or group that lacks a state keeps the

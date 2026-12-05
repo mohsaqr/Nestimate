@@ -283,7 +283,7 @@
 #' assessing rater reliability. \emph{Psychological Bulletin}, 86(2),
 #' 420-428.
 #'
-#' @seealso \code{\link{certainty}} for the closed-form Bayesian counterpart
+#' @seealso \code{\link{bayes_certainty}} for the closed-form Bayesian counterpart
 #'   (same result layout, no resampling);
 #'   \code{\link{build_network}}
 #'
@@ -1586,7 +1586,7 @@ print.net_bootstrap_group <- function(x, ...) {
     cat("\n")
   }
 
-  # certainty() on a group returns this class too; it draws nothing, so it
+  # bayes_certainty() on a group returns this class too; it draws nothing, so it
   # has a prior where a bootstrap has a number of iterations.
   is_certainty <- inherits(x, "net_certainty_group")
   if (is_certainty) {

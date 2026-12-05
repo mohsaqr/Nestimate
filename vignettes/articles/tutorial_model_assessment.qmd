@@ -35,7 +35,7 @@ and cograph draws the networks.
 | Question | Function |
 |----------|----------|
 | How precisely is each edge estimated when sequences are resampled? | `bootstrap_network()` |
-| How precisely do the observed counts determine each edge? | `certainty()` |
+| How precisely do the observed counts determine each edge? | `bayes_certainty()` |
 | Which edges remain when the uncertain ones are removed? | `net_prune()` |
 | Do two random halves of the data give the same network? | `network_reliability()` |
 | Do the edge weights hold when sequences are dropped? | `casedrop_reliability()` |
@@ -128,7 +128,7 @@ estimated precisely.
 
 ## Bayesian certainty
 
-`certainty()` gives each edge a posterior distribution instead of
+`bayes_certainty()` gives each edge a posterior distribution instead of
 resampling. The transitions out of each action are modelled as a
 Dirichlet-multinomial process: with a Dirichlet prior added to the counts,
 each edge probability has a Beta posterior, so its mean, standard
@@ -139,7 +139,7 @@ rules as in the bootstrap, with the posterior mass in place of the share
 of resamples.
 
 ```{r certainty}
-edge_certainty <- certainty(net)
+edge_certainty <- bayes_certainty(net)
 edge_certainty
 head(summary(edge_certainty), 8)
 ```
@@ -161,7 +161,7 @@ means the sessions do not differ beyond chance; 2 means the transitions
 carry the information of half as many independent ones.
 
 ```{r certainty-nested}
-nested_certainty <- certainty(net, actor = "session_id")
+nested_certainty <- bayes_certainty(net, actor = "session_id")
 nested_certainty
 summary(nested_certainty, table = "states")
 ```
@@ -174,7 +174,7 @@ bootstrap agree on 59 of the 64 edges. Nested in sessions, the posterior
 and the bootstrap describe the same uncertainty, one in closed form and
 one by resampling.
 
-`certainty()` returns the same layout as `bootstrap_network()`, so the
+`bayes_certainty()` returns the same layout as `bootstrap_network()`, so the
 same plots draw it.
 
 ```{r certainty-plot, fig.height = 6}

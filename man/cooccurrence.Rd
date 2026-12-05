@@ -59,19 +59,19 @@ turned into an edge weight. Default \code{"none"}.
 \describe{
 \item{\code{"none"}}{Raw co-occurrence counts.}
 \item{\code{"jaccard"}}{\eqn{C_{ij} / (f_i + f_j - C_{ij})}{C_ij /
-      (f_i + f_j - C_ij)}.}
+    (f_i + f_j - C_ij)}.}
 \item{\code{"cosine"}}{\eqn{C_{ij} / \sqrt{f_i \cdot f_j}}{C_ij /
-      sqrt(f_i * f_j)}
+    sqrt(f_i * f_j)}
 (Salton's cosine).}
 \item{\code{"inclusion"}}{\eqn{C_{ij} / \min(f_i, f_j)}{C_ij / min(f_i, f_j)}
 (Simpson coefficient).}
 \item{\code{"association"}}{\eqn{C_{ij} / (f_i \cdot f_j)}{C_ij /
-      (f_i * f_j)}
+    (f_i * f_j)}
 (association strength, or probabilistic affinity index;
 van Eck & Waltman, 2009).}
 \item{\code{"dice"}}{\eqn{2 C_{ij} / (f_i + f_j)}{2 C_ij / (f_i + f_j)}.}
 \item{\code{"equivalence"}}{\eqn{C_{ij}^2 / (f_i \cdot f_j)}{C_ij^2 /
-      (f_i * f_j)}
+    (f_i * f_j)}
 (Salton's cosine squared).}
 \item{\code{"relative"}}{Each row divided by its sum (the diagonal
 included when \code{diagonal = TRUE}), so each row sums to 1: the weight

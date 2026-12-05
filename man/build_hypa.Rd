@@ -59,7 +59,7 @@ at least \code{min_count} times under the null model, so a path that never
 occurs can still be under-represented. Paths below it are normal.}
 
 \item{p_adjust}{The correction of the p-values for multiple testing: any
-of \link[stats:p.adjust]{stats::p.adjust.methods}, such as \code{"BH"} for Benjamini-Hochberg
+of \link[stats:p.adjust.methods]{stats::p.adjust.methods}, such as \code{"BH"} for Benjamini-Hochberg
 false discovery rate control. Default \code{"none"}, which compares the raw
 p-values with \code{alpha}, as LaRock et al. (2020) do. Under- and
 over-representation p-values are adjusted separately, within each

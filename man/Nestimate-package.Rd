@@ -64,6 +64,7 @@ Useful links:
 
 Authors:
 \itemize{
+  \item Mohammed Saqr \email{saqr@saqr.me} [copyright holder]
   \item Sonsoles López-Pernas \email{sonsoles.lopez@uef.fi}
   \item Kamila Misiejuk \email{kamila.misiejuk@fernuni-hagen.de}
 }

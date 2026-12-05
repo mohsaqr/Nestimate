@@ -33,7 +33,7 @@ test_that("stability and reliability verbs class their checks", {
   expect_error(network_reliability(1), class = "nestimate_bad_input")
   expect_error(network_reliability(net, iter = 1),
                class = "nestimate_bad_input")
-  expect_error(certainty(net, prior = -1), class = "nestimate_bad_input")
+  expect_error(bayes_certainty(net, prior = -1), class = "nestimate_bad_input")
 })
 
 test_that("Markov verbs class their checks", {

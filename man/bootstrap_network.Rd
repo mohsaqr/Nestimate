@@ -356,7 +356,7 @@ assessing rater reliability. \emph{Psychological Bulletin}, 86(2),
 420-428.
 }
 \seealso{
-\code{\link{certainty}} for the closed-form Bayesian counterpart
+\code{\link{bayes_certainty}} for the closed-form Bayesian counterpart
 (same result layout, no resampling);
 \code{\link{build_network}}
 }

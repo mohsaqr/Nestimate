@@ -1,3 +1,10 @@
+# Nestimate 1.3.13
+
+- `certainty()` is now `bayes_certainty()`, named like the other Bayesian functions. `certainty()` still works.
+- New vignette, *Bayesian Inference for Transition Networks*: `bayes_certainty()`, `bayes_compare()`, `bayes_cooccurrence()`, `bayes_sensitivity()` and `entropy_bayes()` on one dataset, each with a table of its arguments.
+- `summary()` of an `entropy_bayes()` result returns a data frame instead of printing two tables: one row per edge by default, one row per chain-level quantity with `table = "chain"`. For a group the default is now the edge table.
+- The `bayes_compare()` help page shows the `prior_icc` and `prior_spread` paragraph in full; in 1.3.12 it was cut at a percent sign.
+
 # Nestimate 1.3.12
 
 - `bayes_compare(actor = )` samples the hierarchical posteriors by importance resampling (Rubin, 1988) instead of a normal approximation, which missed skewed posteriors: intervals of large rate and choice ratios covered the truth 72% of the time, now 94%. **Hierarchical results change** under the same seed.

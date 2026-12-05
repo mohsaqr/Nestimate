@@ -24,9 +24,9 @@ bayes_compare(
   ratio_bound = 1.02,
   min_count = 5L,
   min_actors = 3L,
+  seed = NULL,
   prior_icc = 0.05,
-  prior_spread = 2.5,
-  seed = NULL
+  prior_spread = 2.5
 )
 
 \method{print}{net_bayes}(x, ...)
@@ -109,21 +109,22 @@ the ratio is set mostly by the prior; such edges are reported with
 group, for that state to be fitted as nested; a state with fewer is
 fitted as independent. Default \code{3}.}
 
+\item{seed}{An integer that makes the draws reproducible; the session's
+own random stream is left as it was. Default \code{NULL}.}
+
 \item{prior_icc, prior_spread}{With \code{actor}: the prior on how much the
 actors differ. \code{prior_icc} is the ICC the prior is centred on (a number
 between 0 and 1, default \code{0.05}); \code{prior_spread} is the standard deviation
 of the log concentration around it (default \code{2.5}). In a simulation
 study with ICCs from 0.002 to 0.67 and 10 to 40 actors per group, the
-default covered the true ICC in 91\\% to 99\\% of the 95\\% intervals and
-the transition-probability differences in 93\\% to 97\\%; a spread of
-1.5 (the value before Nestimate 1.3.12) covered the ICC in 37\\% to 99\\%,
+default's intervals at level 0.95 covered the true ICC with
+probability 0.91 to 0.99 and the transition-probability differences
+with 0.93 to 0.97; a spread of 1.5 (the value before Nestimate 1.3.12)
+covered the ICC with 0.37 to 0.99,
 missing where actors differ much more or much less than the centre. A
 smaller spread suits data where the size of the actor differences is
 known; \code{\link[=bayes_sensitivity]{bayes_sensitivity()}} shows whether the flagged edges depend on it,
 for example \code{bayes_sensitivity(fit, prior_spread = c(1.5, 2.5, 4))}.}
-
-\item{seed}{An integer that makes the draws reproducible; the session's
-own random stream is left as it was. Default \code{NULL}.}
 
 \item{...}{For \code{plot()} with \code{type = "network"}: further arguments for
 \code{cograph::splot()} when cograph is installed. Otherwise ignored.}
@@ -281,7 +282,7 @@ posterior mode with the scale of its normal (Laplace) approximation
 resampled (Rubin, 1988). The normal approximation alone is symmetric and
 misses the skewed posteriors of the ICC and of rarely chosen destinations.
 A state whose fit did not converge, or whose weighted draws are too few
-(effective sample size below \code{draws / 10}), is named in a
+(effective sample size below \code{draws / 10}, or below 10), is named in a
 \code{nestimate_no_converge} warning. A state with fewer than
 \code{min_actors} actors that leave it in a group falls back to the pooled model
 for that state; \verb{$fallback} lists them.
@@ -331,6 +332,6 @@ Association}, 81(393), 82-86.
 \seealso{
 \code{\link{permutation}} for the frequentist complement;
 \code{\link{bayes_cooccurrence}} for co-occurrence networks;
-\code{\link{certainty}} for single-network posterior edge intervals;
+\code{\link{bayes_certainty}} for single-network posterior edge intervals;
 \code{\link{build_network}}
 }

@@ -31,7 +31,7 @@
 #' * Objects computed from the network carry its colours: groups and their
 #'   members, [build_clusters()], [build_mmm()] and the networks
 #'   [build_network()] and [cluster_network()] build from them,
-#'   [bootstrap_network()], [certainty()], [permutation()],
+#'   [bootstrap_network()], [bayes_certainty()], [permutation()],
 #'   [bayes_compare()], [net_edge_betweenness()], [entropy_network()],
 #'   [net_prune()], [stability_landscape()], [landscape_trend()] and
 #'   [landscape_surface()]. A cluster or group that lacks a state keeps the

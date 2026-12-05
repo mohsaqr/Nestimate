@@ -57,9 +57,12 @@ test_that("grouped entropy results have summary() and plot()", {
 
   eb <- entropy_bayes(roles(method = "frequency", group = "Achiever"),
                       draws = 200, seed = 1)
-  sb <- summary(eb)
+  sb <- summary(eb, table = "chain")
   expect_true(is.data.frame(sb))
   expect_equal(nrow(sb), 6L)
+  se <- summary(eb)
+  expect_identical(unique(se$group), c("High", "Low"))
+  expect_equal(nrow(se), nrow(eb$High$edges) + nrow(eb$Low$edges))
   expect_true(inherits(plot(eb), "ggplot"))
 })
 

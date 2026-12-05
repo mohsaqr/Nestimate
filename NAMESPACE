@@ -43,6 +43,7 @@ S3method(compare_model,netobject)
 S3method(compare_model,netobject_group)
 S3method(composites,mcml_pc)
 S3method(item_loadings,mcml_pc)
+S3method(logLik,net_transition_regression)
 S3method(mosaic_plot,array)
 S3method(mosaic_plot,data.frame)
 S3method(mosaic_plot,default)
@@ -59,7 +60,6 @@ S3method(mosaic_test,htna)
 S3method(mosaic_test,netobject)
 S3method(mosaic_test,netobject_group)
 S3method(mosaic_test,table)
-S3method(logLik,net_transition_regression)
 S3method(net_deprune,default)
 S3method(net_deprune,netobject)
 S3method(net_deprune,netobject_group)
@@ -267,6 +267,7 @@ S3method(set_state_colors,htna)
 S3method(set_state_colors,mcml)
 S3method(set_state_colors,netobject)
 S3method(set_state_colors,netobject_group)
+S3method(simulate,net_transition_regression)
 S3method(state_colors,default)
 S3method(state_colors,htna)
 S3method(state_colors,mcml)
@@ -278,7 +279,6 @@ S3method(state_distribution,mcml)
 S3method(state_distribution,netobject)
 S3method(state_distribution,netobject_group)
 S3method(state_distribution,state_freq)
-S3method(simulate,net_transition_regression)
 S3method(summary,boot_glasso)
 S3method(summary,chain_structure)
 S3method(summary,chain_structure_group)
@@ -298,12 +298,12 @@ S3method(summary,net_bayes_group)
 S3method(summary,net_bayes_sensitivity)
 S3method(summary,net_bootstrap)
 S3method(summary,net_bootstrap_group)
-S3method(summary,net_certainty)
-S3method(summary,net_certainty_group)
 S3method(summary,net_casedrop_reliability)
 S3method(summary,net_casedrop_reliability_group)
 S3method(summary,net_centrality)
 S3method(summary,net_centrality_group)
+S3method(summary,net_certainty)
+S3method(summary,net_certainty_group)
 S3method(summary,net_cluster_diagnostics)
 S3method(summary,net_clustering)
 S3method(summary,net_entropy_bayes)
@@ -361,6 +361,7 @@ export(as_netobject)
 export(as_networks)
 export(as_tna)
 export(association_rules)
+export(bayes_certainty)
 export(bayes_compare)
 export(bayes_cooccurrence)
 export(bayes_sensitivity)
@@ -518,59 +519,65 @@ export(wtna)
 if (getRversion() >= "3.6.0") S3method(knitr::knit_print, nestimate_facet_list)
 if (getRversion() >= "3.6.0") S3method(knitr::knit_print, state_freq)
 import(ggplot2)
-importFrom(data.table,data.table)
-importFrom(data.table,rbindlist)
-importFrom(data.table,setDT)
-importFrom(data.table,setorderv)
+importFrom(data.table,
+  data.table,
+  rbindlist,
+  setDT,
+  setorderv
+)
 importFrom(idiographic,fit_mlvar)
 importFrom(parallel,mclapply)
-importFrom(stats,aggregate)
-importFrom(stats,nobs)
-importFrom(stats,simulate)
-importFrom(stats,logLik)
-importFrom(stats,approx)
-importFrom(stats,ave)
-importFrom(stats,chisq.test)
-importFrom(stats,cmdscale)
-importFrom(stats,coef)
-importFrom(stats,complete.cases)
-importFrom(stats,confint)
-importFrom(stats,cor)
-importFrom(stats,cov)
-importFrom(stats,cov2cor)
-importFrom(stats,dnbinom)
-importFrom(stats,dnorm)
-importFrom(stats,ecdf)
-importFrom(stats,fitted)
-importFrom(stats,lm)
-importFrom(stats,median)
-importFrom(stats,na.omit)
-importFrom(stats,optim)
-importFrom(stats,optimHess)
-importFrom(stats,p.adjust)
-importFrom(stats,pbeta)
-importFrom(stats,pnorm)
-importFrom(stats,predict)
-importFrom(stats,pt)
-importFrom(stats,qbeta)
-importFrom(stats,qnorm)
-importFrom(stats,qt)
-importFrom(stats,quantile)
-importFrom(stats,rbeta)
-importFrom(stats,rbinom)
-importFrom(stats,rgamma)
-importFrom(stats,reshape)
-importFrom(stats,residuals)
-importFrom(stats,rnorm)
-importFrom(stats,rpois)
-importFrom(stats,runif)
-importFrom(stats,sd)
-importFrom(stats,setNames)
-importFrom(stats,spline)
-importFrom(stats,symnum)
-importFrom(stats,var)
-importFrom(utils,capture.output)
-importFrom(utils,combn)
-importFrom(utils,head)
-importFrom(utils,modifyList)
-importFrom(utils,tail)
+importFrom(stats,
+  aggregate,
+  approx,
+  ave,
+  chisq.test,
+  cmdscale,
+  coef,
+  complete.cases,
+  confint,
+  cor,
+  cov,
+  cov2cor,
+  dnbinom,
+  dnorm,
+  ecdf,
+  fitted,
+  lm,
+  logLik,
+  median,
+  na.omit,
+  nobs,
+  optim,
+  optimHess,
+  p.adjust,
+  pbeta,
+  pnorm,
+  predict,
+  pt,
+  qbeta,
+  qnorm,
+  qt,
+  quantile,
+  rbeta,
+  rbinom,
+  reshape,
+  residuals,
+  rgamma,
+  rnorm,
+  rpois,
+  runif,
+  sd,
+  setNames,
+  simulate,
+  spline,
+  symnum,
+  var
+)
+importFrom(utils,
+  capture.output,
+  combn,
+  head,
+  modifyList,
+  tail
+)

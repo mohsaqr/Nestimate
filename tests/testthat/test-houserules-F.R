@@ -14,7 +14,7 @@ test_that("bootstrap and certainty prints label the interval with its level", {
   net <- .f_net()
   out_boot <- capture.output(
     print(bootstrap_network(net, iter = 20, seed = 1, ci_level = 0.1)))
-  out_cert <- capture.output(print(certainty(net, ci_level = 0.1)))
+  out_cert <- capture.output(print(bayes_certainty(net, ci_level = 0.1)))
   expect_true(any(grepl("90% CI", out_boot, fixed = TRUE)))
   expect_false(any(grepl("95% CI", out_boot, fixed = TRUE)))
   expect_true(any(grepl("90% CI", out_cert, fixed = TRUE)))
@@ -29,12 +29,12 @@ test_that("edge rows of the bootstrap and certainty prints line up", {
   }
   expect_true(aligned(capture.output(
     print(bootstrap_network(net, iter = 20, seed = 1)))))
-  expect_true(aligned(capture.output(print(certainty(net)))))
+  expect_true(aligned(capture.output(print(bayes_certainty(net)))))
 })
 
 test_that("a certainty group is not printed as a bootstrap with NA iterations", {
   grp <- .f_net(group = "Achiever")
-  out <- capture.output(print(certainty(grp)))
+  out <- capture.output(print(bayes_certainty(grp)))
   expect_true(any(grepl("Grouped Certainty", out, fixed = TRUE)))
   expect_false(any(grepl("NA iterations", out, fixed = TRUE)))
   out_boot <- capture.output(print(bootstrap_network(grp, iter = 10, seed = 1)))

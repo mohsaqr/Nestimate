@@ -1,0 +1,450 @@
+---
+title: "Bayesian Inference for Transition Networks"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Bayesian Inference for Transition Networks}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(
+  collapse   = TRUE,
+  comment    = "#>",
+  out.width  = "100%",
+  fig.width  = 7,
+  fig.height = 5,
+  dpi        = 96,
+  message    = FALSE
+)
+has_cograph <- requireNamespace("cograph", quietly = TRUE)
+```
+
+A transition network is estimated from a finite number of transitions, so
+each of its edges is uncertain. Nestimate has five functions that express
+that uncertainty as a posterior distribution, following the Bayesian
+differential network analysis of Johnston and Jendoubi (2026). Each starts
+from the counts behind the network, places a conjugate prior on them, and
+reports posterior means with credible intervals. `bayes_certainty()` has
+closed forms; the others draw from the posterior. On the data below every
+call takes a few seconds at most.
+
+| Question | Function |
+|---|---|
+| How precisely do the observed counts determine each edge of one network? | `bayes_certainty()` |
+| Which edges differ between two networks? | `bayes_compare()` |
+| Which pairs of states occur together more often in one group than in another? | `bayes_cooccurrence()` |
+| Do the flagged differences depend on the prior or the thresholds? | `bayes_sensitivity()` |
+| How unpredictable is the process, and which edges account for it? | `entropy_bayes()` |
+
+Every function takes `prior`, the concentration added to every count.
+The default, 0.5, is the Jeffreys prior (Jeffreys, 1946). Every function
+that draws from the posterior takes `seed`, which makes the result
+reproducible and leaves the session's own random stream as it was.
+
+## Data
+
+`group_regulation_long` records the regulation actions of 2,000 students
+working in 200 teams of 10, generated synthetically from the
+`group_regulation` data of the tna package (Tikka, López-Pernas, & Saqr,
+2025). Achievement (`Achiever`, High or Low) is recorded per team, so the
+100 teams of each level are nested in it.
+
+```{r data}
+library(Nestimate)
+net <- build_network(group_regulation_long, method = "relative",
+                     actor = "Actor", action = "Action", time = "Time")
+achievers <- build_network(group_regulation_long, method = "relative",
+                           actor = "Actor", action = "Action", time = "Time",
+                           group = "Achiever")
+achievers
+```
+
+`net` is the transition network of all students; `achievers` holds one
+network for each achievement level.
+
+## Edge certainty in one network: `bayes_certainty()`
+
+`bayes_certainty()` gives each edge of a transition network a posterior
+distribution. The transitions out of a state are multinomial; with a
+Dirichlet prior their posterior is Dirichlet, and each edge probability is
+marginally Beta (Gelman et al., 2013). The posterior mean, standard
+deviation and credible interval therefore have closed forms. An edge is
+*certain* when less than `ci_level` of its posterior mass lies outside a
+band of 0.75 to 1.25 times its weight. The result has the layout of
+`bootstrap_network()`, so the same printing and plotting apply to it.
+`certainty()` is the same function under its earlier name.
+
+```{r certainty}
+edge_certainty <- bayes_certainty(net)
+edge_certainty
+```
+
+Of the 78 observed edges, 51 are certain.
+The strongest edges, such as cohesion to consensus (0.497, interval 0.473 to
+0.521), have intervals narrow enough to fall inside the band. The edges
+that are not certain are rare transitions, whose intervals are wide
+relative to their weight.
+
+```{r certainty-table}
+head(summary(edge_certainty))
+```
+
+`summary()` returns one row per edge: the observed `weight`, the posterior
+`mean` and `sd`, the posterior mass outside the band (`p_value`), the
+decision (`sig`), the credible interval (`ci_lower`, `ci_upper`) and the
+band itself (`cr_lower`, `cr_upper`).
+
+Without `actor`, every transition counts as independent. When the
+sequences come from students nested in teams, transitions from the same
+team may be more alike than transitions from different teams. With
+`actor`, the counts of each state are divided by their design effect,
+estimated by moments from the Pearson chi-square of the actors by
+destinations table (Brier, 1980; Koehler & Wilson, 1986), so the intervals
+follow the effective number of transitions.
+
+```{r certainty-nested}
+nested_certainty <- bayes_certainty(net, actor = "Group")
+summary(nested_certainty, table = "states")
+```
+
+The intraclass correlations are below 0.012 and the design effects lie
+between 1.00 and 1.23: the teams leave each state in much the same way.
+The nested result marks the same 51 edges as certain.
+
+```{r certainty-plot, eval = has_cograph, fig.height = 6}
+cograph::splot(edge_certainty)
+```
+
+`cograph::splot()` draws the network from the certainty result.
+
+`bayes_certainty(x, prior = 0.5, ci_level = 0.05, inference = c("stability", "threshold"), consistency_range = c(0.75, 1.25), edge_threshold = NULL, actor = NULL, min_actors = 3L)`
+
+| Argument | Default | Meaning |
+|---|---|---|
+| `x` | | A network built with `method = "relative"` (or `"tna"`), without `scaling`, or a grouped network, each group handled on its own. A `tna` model or `group_tna` is rebuilt from its sequences. |
+| `prior` | `0.5` | Dirichlet concentration added to every cell of the count matrix, zero cells and self-loops included. |
+| `ci_level` | `0.05` | Tail level of the equal-tailed credible intervals and of the decision: an edge is certain when its posterior mass outside the band (`p_value`) is below it. |
+| `inference` | `"stability"` | `"stability"`: the mass outside the band `consistency_range` times the weight. `"threshold"`: the mass below `edge_threshold`. |
+| `consistency_range` | `c(0.75, 1.25)` | The two multiplicative bounds of the band around each weight, for `"stability"`. |
+| `edge_threshold` | `NULL` | The weight an edge must exceed, for `"threshold"`; `NULL` takes the 10th percentile of the non-zero weights. |
+| `actor` | `NULL` | Column identifying the actor each sequence belongs to; each state's counts are divided by their design effect. `NULL` treats every transition as independent. |
+| `min_actors` | `3` | With `actor`: the fewest actors leaving a state for its design effect to be estimated; a state with fewer keeps design effect 1 and its edges are marked `nested = FALSE`. |
+
+`summary(x, table = c("edges", "states"))` returns one row per edge, or
+with `table = "states"` (needs `actor`) one row per state with its
+intraclass correlation and design effect. `cograph::splot(x)` draws the
+network.
+
+## Comparing two networks: `bayes_compare()`
+
+`bayes_compare()` compares two networks edge by edge. For a relative
+network, the transitions out of each state are Dirichlet-Multinomial in
+each group, and the groups are compared on the difference in transition
+probabilities. An edge is flagged when the credible interval of the
+difference excludes zero, its posterior mean exceeds `mean_threshold` and
+the interval bound nearest zero exceeds `bound_threshold`. A grouped
+network compares every pair of its groups.
+
+```{r compare}
+comparison <- bayes_compare(achievers, draws = 2000, seed = 1)
+comparison
+head(summary(comparison))
+```
+
+38 of the 78 edges differ credibly between high and low achievers.
+`diff` is the High minus Low difference in transition probability;
+`p_difference` is the posterior probability that the difference lies on
+the side of zero its mean is on. Adapt to coregulate is never observed
+among high achievers and 11 times among low achievers; its difference,
+-0.027, has an interval from -0.049 to -0.007 and is flagged.
+
+```{r compare-plot, eval = has_cograph, fig.height = 6}
+plot(comparison)
+```
+
+The plot draws the flagged edges of the difference network, coloured by
+the sign of the difference.
+
+### Frequency networks
+
+For a frequency network, the count of each transition is Poisson given its
+rate per unit of `exposure`, with a Gamma prior. The groups are compared on
+the rate ratio, which splits exactly into a *volume* ratio (how often the
+source state is left) and a *choice* ratio (where the moves go).
+
+```{r compare-frequency}
+counts <- build_network(group_regulation_long, method = "frequency",
+                        actor = "Actor", action = "Action", time = "Time",
+                        group = "Achiever")
+rates <- bayes_compare(counts, draws = 2000, seed = 1)
+rates
+summary(rates, what = "volume")
+```
+
+39 edges differ in rate. The volume table shows how often each state is
+left per sequence: high achievers leave adapt at 0.39 times the rate of
+low achievers, and every edge out of adapt carries that ratio before the
+choice of destination is considered.
+
+### Sequences nested in actors
+
+With `actor`, each actor has its own network, scattered around the group
+network, and the groups are compared on the average actor. How alike the
+actors are is estimated from the data and reported as an intraclass
+correlation (ICC). The posterior of each state is sampled by
+sampling-importance-resampling (Rubin, 1988) from a multivariate t centred
+on the posterior mode (Tierney & Kadane, 1986).
+
+```{r compare-nested, warning = TRUE}
+nested <- bayes_compare(achievers, actor = "Group", draws = 2000, seed = 1)
+nested
+summary(nested, what = "icc")
+```
+
+The ICCs lie between 0.0005 and 0.02 in both groups: teams differ little in
+how they leave each state, and the nested comparison flags 38 edges, as
+the independent one does. A warning
+names any state whose posterior the sampler represented with too few
+effective draws; the intervals of that state are not reliable.
+
+`bayes_compare(x, y = NULL, actor = NULL, exposure = "sequences", prior = 0.5, draws = 10000L, ci = 0.95, mean_threshold = 0.01, bound_threshold = 0.001, ratio_threshold = 1.1, ratio_bound = 1.02, min_count = 5L, min_actors = 3L, seed = NULL, prior_icc = 0.05, prior_spread = 2.5)`
+
+| Argument | Default | Meaning |
+|---|---|---|
+| `x` | | The first network, built with `"relative"` or `"frequency"`, or a grouped network whose groups are compared pairwise. A `tna` model or `group_tna` is rebuilt from its sequences. |
+| `y` | `NULL` | The second network, of the same method and states as `x`. `NULL` with a grouped `x` compares every pair of its groups. |
+| `actor` | `NULL` | Column identifying the actor each sequence belongs to; the sequences are treated as nested in actors. `NULL` treats every transition as independent. |
+| `exposure` | `"sequences"` | Frequency networks: what the counts are a rate of. `"sequences"`: moves per sequence; `"transitions"`: each edge's share of all moves; `"actors"`: moves per actor (needs `actor`); or a numeric vector `c(x, y)`. |
+| `prior` | `0.5` | Dirichlet concentration (relative) or Gamma shape (frequency) added to every count. |
+| `draws` | `10000` | Number of posterior draws behind the credible intervals. |
+| `ci` | `0.95` | Mass of the equal-tailed credible interval. |
+| `mean_threshold` | `0.01` | Relative networks: the absolute mean difference an edge must exceed to be flagged. |
+| `bound_threshold` | `0.001` | Relative networks: the absolute value the interval bound nearest zero must exceed. |
+| `ratio_threshold` | `1.1` | Frequency networks: the rate ratio an edge must be beyond (above it, or below its inverse). |
+| `ratio_bound` | `1.02` | Frequency networks: the value the interval bound nearest 1 must be beyond. |
+| `min_count` | `5` | Frequency networks: the fewest moves on an edge in each group for it to be flagged; rarer edges are marked `rare = TRUE`. |
+| `min_actors` | `3` | With `actor`: the fewest actors leaving a state, in each group, for the state to be fitted as nested; a state with fewer is fitted as independent. |
+| `seed` | `NULL` | An integer that makes the draws reproducible. |
+| `prior_icc` | `0.05` | With `actor`: the ICC the prior on the actors' concentration is centred on. |
+| `prior_spread` | `2.5` | With `actor`: the standard deviation of the log concentration around that centre. |
+
+`summary(x, what = c("edges", "volume", "icc"))` returns one row per edge,
+per state with its volume ratio (frequency networks), or per state with
+its ICC in each group (with `actor`). `plot(x, type = c("network",
+"split"), significant_only = TRUE, title = NULL, state_colors = NULL)`
+draws the difference network; `type = "split"` draws volume, choice and
+rate ratio side by side for a frequency network.
+
+## Comparing co-occurrence: `bayes_cooccurrence()`
+
+`bayes_cooccurrence()` compares how often two states appear in the same
+unit, beyond what their prevalence predicts. For each pair it returns the
+lift in each group (1: the pair occurs together as often as chance
+predicts), the ratio of the two lifts with a credible interval, and a
+decision. A unit with more events holds more states, so chance is judged
+among units of the same size and the sizes are combined with the same
+weights in both groups (Fienberg & Holland, 1973; DuMouchel, 1999). Here
+the unit is a student's sequence.
+
+```{r cooccurrence}
+together <- bayes_cooccurrence(group_regulation_long, field = "Action",
+                               by = "Actor", group = "Achiever",
+                               draws = 2000, seed = 1)
+together
+summary(together, what = "prevalence")
+```
+
+No pair of states differs credibly in how strongly the two go together:
+the lift ratios stay close to 1. The groups differ instead in which states
+occur at all. Adapt appears in 14.5% of high achievers' sequences and 33%
+of low achievers' (ratio 0.44), and monitor and synthesis are also less
+common among high achievers, while cohesion is more common.
+
+```{r cooccurrence-pair}
+head(summary(together))
+```
+
+`summary()` returns one row per pair: the units containing both states in
+each group (`both_x`, `both_y`), the lifts, their ratio and interval, the
+number of unit sizes compared (`n_sizes`) and whether the difference has
+the same sign in every size (`consistent`). `cooccurrence_pair(x, a, b)`
+prints the 2 x 2 table of one pair for every unit size.
+
+`bayes_cooccurrence(data, field, by = NULL, group, actor = NULL, size = NULL, prior = 0.5, min_size = 2L, min_units = 30L, ratio_threshold = 1.1, min_pair = 20L, draws = 4000L, ci = 0.95, seed = NULL)`
+
+| Argument | Default | Meaning |
+|---|---|---|
+| `data` | | A long data frame with one row per event, or a 0/1 data frame with one row per unit. |
+| `field` | | The column holding the states (long data), or the state columns (0/1 data). |
+| `by` | `NULL` | Long data: the column identifying the unit. `NULL` for 0/1 data. |
+| `group` | | The column giving each unit's group (two values, constant within a unit), or for 0/1 data a vector with one value per row. |
+| `actor` | `NULL` | The column giving the actor each unit belongs to, when units are nested in actors; the interval then comes from a Bayesian bootstrap over actors (Rubin, 1981). |
+| `size` | `NULL` | The size of a unit: `"events"` (default for long data), `"states"` (distinct states; default for 0/1 data), or a numeric column. |
+| `prior` | `0.5` | Expected co-occurrences added to the "both" cell of every size. |
+| `min_size` | `2` | Units smaller than this are left out. |
+| `min_units` | `30` | Sizes with fewer units than this, in either group, are combined with neighbouring sizes. |
+| `ratio_threshold` | `1.1` | The lift ratio a pair must be beyond to be flagged. |
+| `min_pair` | `20` | The fewest units containing the pair, in each group, for it to be flagged; rarer pairs are marked `rare = TRUE`. |
+| `draws` | `4000` | Posterior draws (bootstrap draws with `actor`). |
+| `ci` | `0.95` | Mass of the credible interval. |
+| `seed` | `NULL` | An integer that makes the draws reproducible. |
+
+`summary(x, what = c("pairs", "prevalence"))` returns one row per pair or
+per state. `plot(x, significant_only = TRUE, title = NULL, state_colors =
+NULL)` draws the pairs as a network, with each state's prevalence ratio
+under its name when it differs credibly.
+
+## Sensitivity to the settings: `bayes_sensitivity()`
+
+The prior and the thresholds of a comparison are choices. `bayes_sensitivity()`
+reruns a comparison once for every value of every setting given, changing
+one setting at a time, with the same random draws in every run, and
+reports which flagged edges survive.
+
+```{r sensitivity}
+sensitivity <- bayes_sensitivity(comparison, prior = c(0.1, 1, 2),
+                                 mean_threshold = c(0.005, 0.02))
+sensitivity
+```
+
+The prior hardly matters: from 0.1 to 2 the flagged set loses at most one
+edge. The threshold on the mean difference matters more. Raising it to
+0.02 removes seven edges whose difference lies between 0.01 and 0.02, and
+lowering it to 0.005 adds two. Thirty edges are flagged in every run.
+
+```{r sensitivity-plot, fig.height = 4}
+plot(sensitivity)
+```
+
+Each bar shows, for one run, the edges flagged only under the original
+settings (left) and only under the changed setting (right).
+
+`bayes_sensitivity(x, ..., seed = 1L)`
+
+| Argument | Default | Meaning |
+|---|---|---|
+| `x` | | A result of `bayes_compare()` holding one comparison (two networks, or a grouped network with two groups), or of `bayes_cooccurrence()`. |
+| `...` | | The settings to vary, each a vector of values, for example `prior = c(0.1, 1, 2)` or `prior_spread = c(1.5, 4)`. |
+| `seed` | `1` | An integer: every run uses the same random draws. |
+
+`summary(x, what = c("runs", "edges"), run = NULL)` returns one row per run
+or per edge; with `run` it returns that run's own edge table, with
+`sig_original` beside `sig`. `plot(x, type = c("summary", "edges"), title =
+NULL, run = NULL)` draws the overview or the grid of edges by runs.
+
+## Entropy of the process: `entropy_bayes()`
+
+The entropy rate of a Markov chain is the average uncertainty of the next
+state, in bits (Cover & Thomas, 2006). Each edge contributes to it in
+proportion to how often it is taken and how unpredictable its row is.
+`entropy_bayes()` draws transition matrices from their Dirichlet
+posterior and computes the entropy rate, the stationary entropy and the
+redundancy for every draw, and each edge's share of the entropy rate.
+
+```{r entropy}
+entropy <- entropy_bayes(net, draws = 1000, seed = 1)
+entropy
+summary(entropy, table = "chain")
+head(summary(entropy))
+```
+
+The entropy rate is 2.41 bits per transition, out of a maximum of
+log2(9) = 3.17 for nine equally likely states, with an interval of width
+0.03. The redundancy, 0.37 bits, is how much knowing the current state
+reduces the uncertainty of the next one. Consensus to plan contributes the
+most, 5.5% of the entropy rate; 31 of the 78 edges credibly account for
+more than 1% of it.
+
+```{r entropy-plot, fig.height = 6}
+plot(entropy)
+```
+
+The plot shows the contribution of the 25 largest edges with their
+intervals; the dashed line marks 1% of the entropy rate.
+
+`entropy_bayes(x, prior = 0.5, draws = 4000, ci = 0.95, min_share = 0.01, base = 2, seed = NULL)`
+
+| Argument | Default | Meaning |
+|---|---|---|
+| `x` | | The transition counts: a network with its sequences (recounted with its own settings), a frequency network, a `tna` model, a count matrix, or wide sequence data. A grouped network gives one result per group. |
+| `prior` | `0.5` | Dirichlet concentration added to every cell of the count matrix. |
+| `draws` | `4000` | Number of posterior draws, at least 100. |
+| `ci` | `0.95` | Mass of the credible intervals. |
+| `min_share` | `0.01` | An edge is credible when the lower limit of the interval of its share of the entropy rate exceeds this. |
+| `base` | `2` | Logarithm base, which sets the unit: 2 for bits. |
+| `seed` | `NULL` | An integer that makes the draws reproducible. |
+
+`summary(x, table = c("edges", "chain"))` returns one row per edge, or one
+row per chain-level quantity. `plot(x, top = 25, title)` draws the
+contributions of the `top` edges.
+
+## When to use which
+
+`bayes_certainty()` describes one network: how precisely each edge is
+known. `bayes_compare()` answers whether two networks differ, edge by edge,
+in transition probability (relative networks) or in rate (frequency
+networks). `bayes_cooccurrence()` answers a different question, whether
+states appear together in the same unit, and it separates that from how
+common each state is. `bayes_sensitivity()` follows either comparison and
+shows whether its conclusions depend on the prior or the thresholds.
+`entropy_bayes()` summarises the whole process in one number with an
+interval and attributes it to the edges.
+
+When the sequences are nested in actors (students, teams, sessions), pass
+`actor` to `bayes_certainty()`, `bayes_compare()` and
+`bayes_cooccurrence()`: the intervals then follow the effective number of
+independent observations. When the actors are alike, as in these data,
+the nested and independent results agree; when they differ, the
+independent intervals are too narrow.
+
+The resampling counterparts are `bootstrap_network()` for one network and
+`permutation()` for two. They make no distributional assumption and take
+longer; when the sequences are long and homogeneous the two approaches
+agree.
+
+## References
+
+Brier, S. S. (1980). Analysis of contingency tables under cluster sampling.
+*Biometrika, 67*(3), 591–596.
+
+Cover, T. M., & Thomas, J. A. (2006). *Elements of information theory*
+(2nd ed.). Wiley.
+
+DuMouchel, W. (1999). Bayesian data mining in large frequency tables, with
+an application to the FDA spontaneous reporting system. *The American
+Statistician, 53*(3), 177–190.
+
+Fienberg, S. E., & Holland, P. W. (1973). Simultaneous estimation of
+multinomial cell probabilities. *Journal of the American Statistical
+Association, 68*(343), 683–691.
+
+Gelman, A., Carlin, J. B., Stern, H. S., Dunson, D. B., Vehtari, A., &
+Rubin, D. B. (2013). *Bayesian data analysis* (3rd ed.). CRC Press.
+
+Jeffreys, H. (1946). An invariant form for the prior probability in
+estimation problems. *Proceedings of the Royal Society of London A,
+186*(1007), 453–461.
+
+Johnston, L., & Jendoubi, T. (2026). How delivery mode reshapes resource
+engagement: A Bayesian differential network analysis. TNA Workshop 2026.
+
+Koehler, K. J., & Wilson, J. R. (1986). Chi-square tests for comparing
+vectors of proportions for several cluster samples. *Communications in
+Statistics – Theory and Methods, 15*(10), 2977–2990.
+
+Rubin, D. B. (1981). The Bayesian bootstrap. *The Annals of Statistics,
+9*(1), 130–134.
+
+Rubin, D. B. (1988). Using the SIR algorithm to simulate posterior
+distributions. In J. M. Bernardo, M. H. DeGroot, D. V. Lindley, & A. F. M.
+Smith (Eds.), *Bayesian statistics 3* (pp. 395–402). Oxford University
+Press.
+
+Tierney, L., & Kadane, J. B. (1986). Accurate approximations for posterior
+moments and marginal densities. *Journal of the American Statistical
+Association, 81*(393), 82–86.
+
+Tikka, S., López-Pernas, S., & Saqr, M. (2025). tna: An R package for
+transition network analysis. *Applied Psychological Measurement, 49*(6),
+326–328. <https://doi.org/10.1177/01466216251348840>
