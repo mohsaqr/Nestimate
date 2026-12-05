@@ -193,10 +193,12 @@ With `actor`, each actor has its own network, scattered around the group
 network, and the groups are compared on the average actor. How alike the
 actors are is estimated from the data and reported as an intraclass
 correlation (ICC). The posterior of each state is sampled by
-sampling-importance-resampling (Rubin, 1988) from a multivariate t centred
-on the posterior mode (Tierney & Kadane, 1986).
+importance resampling (Rubin, 1988): draws from a multivariate t centred on
+the posterior mode (Tierney & Kadane, 1986) are weighted by the exact
+posterior, the t is moved to where the weighted draws lie, and a second set
+is drawn and weighted (Cappé et al., 2004).
 
-```{r compare-nested, warning = TRUE}
+```{r compare-nested}
 nested <- bayes_compare(achievers, actor = "Group", draws = 2000, seed = 1)
 nested
 summary(nested, what = "icc")
@@ -204,9 +206,9 @@ summary(nested, what = "icc")
 
 The ICCs lie between 0.0005 and 0.02 in both groups: teams differ little in
 how they leave each state, and the nested comparison flags 38 edges, as
-the independent one does. A warning
-names any state whose posterior the sampler represented with too few
-effective draws; the intervals of that state are not reliable.
+the independent one does. A state whose posterior is represented by too
+few effective draws, or whose fit did not converge, is named in a warning,
+and its intervals are not reliable.
 
 `bayes_compare(x, y = NULL, actor = NULL, exposure = "sequences", prior = 0.5, draws = 10000L, ci = 0.95, mean_threshold = 0.01, bound_threshold = 0.001, ratio_threshold = 1.1, ratio_bound = 1.02, min_count = 5L, min_actors = 3L, seed = NULL, prior_icc = 0.05, prior_spread = 2.5)`
 
@@ -407,6 +409,10 @@ agree.
 
 Brier, S. S. (1980). Analysis of contingency tables under cluster sampling.
 *Biometrika, 67*(3), 591–596.
+
+Cappé, O., Guillin, A., Marin, J.-M., & Robert, C. P. (2004). Population
+Monte Carlo. *Journal of Computational and Graphical Statistics, 13*(4),
+907–929.
 
 Cover, T. M., & Thomas, J. A. (2006). *Elements of information theory*
 (2nd ed.). Wiley.

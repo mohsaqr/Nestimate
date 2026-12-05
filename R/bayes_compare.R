@@ -96,9 +96,12 @@
 #' networks integrated out. The posterior is sampled by
 #' sampling-importance-resampling: draws from a multivariate t centred on the
 #' posterior mode with the scale of its normal (Laplace) approximation
-#' (Tierney & Kadane, 1986) are reweighted to the exact posterior and
-#' resampled (Rubin, 1988). The normal approximation alone is symmetric and
-#' misses the skewed posteriors of the ICC and of rarely chosen destinations.
+#' (Tierney & Kadane, 1986) are reweighted to the exact posterior; the t is
+#' then moved to the weighted draws' mean and spread, a second set is drawn
+#' and reweighted (population Monte Carlo, Cappé et al., 2004), and the draws
+#' are resampled by weight (Rubin, 1988). The normal approximation alone is
+#' symmetric and misses the skewed posteriors of the ICC and of rarely chosen
+#' destinations.
 #' A state whose fit did not converge, or whose weighted draws are too few
 #' (effective sample size below `draws / 10`, or below 10), is named in a
 #' `nestimate_no_converge` warning. A state with fewer than
@@ -229,6 +232,10 @@
 #' @references
 #' Johnston, L. & Jendoubi, T. (2026). How Delivery Mode Reshapes Resource
 #' Engagement: A Bayesian Differential Network Analysis. TNA Workshop 2026.
+#'
+#' Cappé, O., Guillin, A., Marin, J.-M., & Robert, C. P. (2004). Population
+#' Monte Carlo. \emph{Journal of Computational and Graphical Statistics},
+#' 13(4), 907-929.
 #'
 #' Gelman, A., Carlin, J. B., Stern, H. S., Dunson, D. B., Vehtari, A., &
 #' Rubin, D. B. (2013). \emph{Bayesian Data Analysis} (3rd ed.). CRC Press.
@@ -1388,26 +1395,53 @@ summary.net_bayes_group <- function(object, ...) {
 #' posterior of log alpha is skewed when actors are alike and that of a
 #' rarely chosen destination's log proportion has a long lower tail, so its
 #' intervals miss there. Proposals come from a multivariate t (df = 4) with
-#' the Laplace centre and scale, a pool of `pool_factor * n` of them is
-#' weighted by posterior / proposal and `n` are resampled by weight (Rubin,
-#' 1988). `ess` is the pool's effective sample
-#' size; `reliable` is FALSE when it falls below `n / 10` or below 10.
+#' the Laplace centre and scale; a pool of `pool_factor * n` of them is
+#' weighted by posterior / proposal. With `stages = 2` one adaptive stage
+#' follows (population Monte Carlo, Cappé et al., 2004): the t is moved to
+#' the weighted pool's mean, its scale to the pool's weighted covariance
+#' shrunk towards the Laplace one by `ess / (ess + 10 d)`, so a first pool
+#' with few effective draws cannot collapse it, and a fresh pool is drawn.
+#' Near an ICC of 0 the posterior mean of log alpha lies well above the
+#' mode, and the first pool alone kept as few as 50 effective draws of
+#' 40,000. `n` are resampled by weight from the last pool (Rubin, 1988).
+#' `ess` is that pool's effective sample size; `reliable` is FALSE when it
+#' falls below `n / 10` or below 10.
 #' @noRd
-.bc_sir_draws <- function(par, V, nlp, n, pool_factor = 4L, df = 4) {
-  d <- length(par); pool <- pool_factor * n
+.bc_sir_draws <- function(par, V, nlp, n, pool_factor = 4L, df = 4, stages = 2L) {
+  pool <- pool_factor * n
+  s <- .bc_is_pool(par, V, nlp, pool, df)
+  if (stages >= 2L && s$ess > 0) {
+    d <- length(par)
+    m <- drop(s$P %*% s$w)
+    C <- tcrossprod(sweep(s$P, 1L, m) * rep(sqrt(s$w), each = d))
+    lam <- s$ess / (s$ess + 10 * d)
+    s <- .bc_is_pool(m, .bc_make_pd(lam * C + (1 - lam) * V), nlp, pool, df)
+  }
+  if (s$ess == 0) {   # no draw has a finite posterior: nothing to weight
+    return(list(P = s$P[, seq_len(n), drop = FALSE], ess = 0, reliable = FALSE))
+  }
+  keep <- sample.int(pool, n, replace = TRUE, prob = s$w)
+  list(P = s$P[, keep, drop = FALSE], ess = s$ess, reliable = s$ess >= max(n / 10, 10))
+}
+
+#' One importance-weighted pool from a multivariate t proposal
+#'
+#' `pool` draws from a t (`df`) with centre `centre` and scale `V`, weighted
+#' by posterior / proposal (`nlp` is the negative log posterior, one value per
+#' column). Returns the draws, the normalised weights (`NULL` when no draw has
+#' a finite posterior) and the effective sample size (0 then).
+#' @noRd
+.bc_is_pool <- function(centre, V, nlp, pool, df) {
+  d <- length(centre)
   z <- matrix(stats::rnorm(d * pool), d)
   s <- sqrt(df / stats::rchisq(pool, df))
-  P <- par + t(chol(V)) %*% sweep(z, 2L, s, "*")
+  P <- centre + t(chol(V)) %*% sweep(z, 2L, s, "*")
   log_q <- -(df + d) / 2 * log1p(colSums(z^2) * s^2 / df)
   lw <- -nlp(P) - log_q
   lw[!is.finite(lw)] <- -Inf
-  if (!any(is.finite(lw))) {   # no draw has a finite posterior: nothing to weight
-    return(list(P = P[, seq_len(n), drop = FALSE], ess = 0, reliable = FALSE))
-  }
+  if (!any(is.finite(lw))) return(list(P = P, w = NULL, ess = 0))
   w <- exp(lw - max(lw)); w <- w / sum(w)
-  ess <- 1 / sum(w^2)
-  keep <- sample.int(pool, n, replace = TRUE, prob = w)
-  list(P = P[, keep, drop = FALSE], ess = ess, reliable = ess >= max(n / 10, 10))
+  list(P = P, w = w, ess = 1 / sum(w^2))
 }
 
 #' Generalised inverse without a MASS dependency

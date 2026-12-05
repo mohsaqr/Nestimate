@@ -343,6 +343,27 @@ test_that("the log rising factorial stays exact at very large concentrations", {
   expect_gt(nlp(c(log(1e17), 0, 0)) - nlp(c(log(20), 0, 0)), 200)
 })
 
+test_that("the adaptive stage recovers a posterior the first proposal misses", {
+  # target N(3, 0.3^2), proposal centred at 0 with scale 1: the first pool alone
+  # keeps few effective draws; the second, moved to the weighted mean and spread, keeps many
+  nlp <- function(P) (P[1, ] - 3)^2 / (2 * 0.3^2)
+  set.seed(5)
+  one <- Nestimate:::.bc_sir_draws(0, matrix(1), nlp, n = 5000, stages = 1L)
+  set.seed(5)
+  two <- Nestimate:::.bc_sir_draws(0, matrix(1), nlp, n = 5000)
+  expect_gt(two$ess, 5 * one$ess)
+  expect_true(two$reliable)
+  expect_equal(quantile(two$P[1, ], c(0.025, 0.5, 0.975), names = FALSE),
+               qnorm(c(0.025, 0.5, 0.975), 3, 0.3), tolerance = 0.02)
+})
+
+test_that("the adaptive stage keeps the bundled teams' fits reliable", {
+  # teams differ little (ICC near 0): before the adaptive stage one or two states warned at any seed
+  nets <- build_network(group_regulation_long, method = "relative", action = "Action",
+                        actor = "Actor", time = "Time", group = "Achiever")
+  expect_no_warning(bayes_compare(nets, actor = "Group", draws = 2000, seed = 1))
+})
+
 test_that("importance resampling with no finite posterior returns unreliable draws, not an error", {
   set.seed(1)
   d <- Nestimate:::.bc_sir_draws(c(0, 0), diag(2), function(P) rep(Inf, ncol(P)), n = 50)

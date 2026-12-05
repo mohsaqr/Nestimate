@@ -110,7 +110,7 @@ test_that("a grouped network gives each group's posterior (Monte Carlo summary)"
   wide <- tn_simulate(n_actors = 60L, n_states = 3L, seq_length = 15L, seed = 431L)
   group <- rep(c("g1", "g2"), length.out = nrow(wide))
   network <- build_network(cbind(wide, grp = group), method = "frequency", group = "grp")
-  found <- summary(entropy_bayes(network, prior = 0.5, draws = eb_draws, seed = 3L))
+  found <- summary(entropy_bayes(network, prior = 0.5, draws = eb_draws, seed = 3L), table = "chain")
   invisible(lapply(c("g1", "g2"), \(g) {
     counts <- tn_pair_counts(tn_sequences(wide[group == g, ]))
     reference <- eb_reference(counts, prior = 0.5, draws = eb_draws, seed = 98L)
@@ -153,7 +153,7 @@ test_that("per-edge contributions and group entropy rates equal a gtools::rdiric
   wide <- tn_simulate(n_actors = 60L, n_states = 3L, seq_length = 15L, seed = 431L)
   group <- rep(c("g1", "g2"), length.out = nrow(wide))
   network <- build_network(cbind(wide, grp = group), method = "frequency", group = "grp")
-  found <- summary(entropy_bayes(network, prior = 0.5, draws = eb_draws, seed = 4L))
+  found <- summary(entropy_bayes(network, prior = 0.5, draws = eb_draws, seed = 4L), table = "chain")
   invisible(lapply(c("g1", "g2"), \(g) {
     group_reference <- eb_gtools_reference(tn_pair_counts(tn_sequences(wide[group == g, ])), prior = 0.5,
                                            draws = eb_draws, seed = 96L)

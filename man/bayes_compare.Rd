@@ -278,9 +278,12 @@ Both hierarchical models are fitted state by state, with the actors' own
 networks integrated out. The posterior is sampled by
 sampling-importance-resampling: draws from a multivariate t centred on the
 posterior mode with the scale of its normal (Laplace) approximation
-(Tierney & Kadane, 1986) are reweighted to the exact posterior and
-resampled (Rubin, 1988). The normal approximation alone is symmetric and
-misses the skewed posteriors of the ICC and of rarely chosen destinations.
+(Tierney & Kadane, 1986) are reweighted to the exact posterior; the t is
+then moved to the weighted draws' mean and spread, a second set is drawn
+and reweighted (population Monte Carlo, Cappé et al., 2004), and the draws
+are resampled by weight (Rubin, 1988). The normal approximation alone is
+symmetric and misses the skewed posteriors of the ICC and of rarely chosen
+destinations.
 A state whose fit did not converge, or whose weighted draws are too few
 (effective sample size below \code{draws / 10}, or below 10), is named in a
 \code{nestimate_no_converge} warning. A state with fewer than
@@ -312,6 +315,10 @@ bayes_compare(nets, actor = "Group", seed = 1)   # nested in teams
 \references{
 Johnston, L. & Jendoubi, T. (2026). How Delivery Mode Reshapes Resource
 Engagement: A Bayesian Differential Network Analysis. TNA Workshop 2026.
+
+Cappé, O., Guillin, A., Marin, J.-M., & Robert, C. P. (2004). Population
+Monte Carlo. \emph{Journal of Computational and Graphical Statistics},
+13(4), 907-929.
 
 Gelman, A., Carlin, J. B., Stern, H. S., Dunson, D. B., Vehtari, A., &
 Rubin, D. B. (2013). \emph{Bayesian Data Analysis} (3rd ed.). CRC Press.
