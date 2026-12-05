@@ -277,6 +277,7 @@
       "as.data.frame.net_hypergraph_cluster()",
       "hypergraph_centrality()",
       "build_hypergraph()",
+      "bayes_certainty()",
       "certainty()",
       "macro_network()",
       "actor_endpoints()",

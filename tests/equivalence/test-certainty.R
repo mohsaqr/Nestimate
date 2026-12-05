@@ -1,4 +1,4 @@
-# certainty(): the closed-form Dirichlet-Multinomial posterior of each transition probability. With a
+# bayes_certainty(): the closed-form Dirichlet-Multinomial posterior of each transition probability. With a
 # Dirichlet(c_i + prior) posterior for the outgoing transitions of state i, each edge is marginally
 # Beta(c_ij + prior, n_i + K * prior - c_ij - prior); its mean, standard deviation, equal-tailed interval and the
 # posterior mass outside the band consistency_range * weight are written here from that definition with
@@ -30,12 +30,12 @@ test_that("posterior means, standard deviations, intervals and tail masses equal
   cases <- list(list(prior = 0.5, ci_level = 0.05, band = c(0.75, 1.25)),
                 list(prior = 1, ci_level = 0.1, band = c(0.5, 1.5)))
   invisible(lapply(cases, \(case) {
-    found <- summary(certainty(build_tna(wide), prior = case$prior, ci_level = case$ci_level,
+    found <- summary(bayes_certainty(build_tna(wide), prior = case$prior, ci_level = case$ci_level,
                                consistency_range = case$band))
     # Closed-form Beta quantities: agreement to rounding, but qbeta() inverts numerically (about 1e-12).
     expect_reference(found, tn_certainty(counts, case$prior, case$ci_level, case$band),
                      reference = "independent: Beta marginals of the Dirichlet posterior, stats::qbeta() and pbeta()",
-                     covers = "certainty()", quantity = sprintf("posterior, prior %s, level %s", case$prior, case$ci_level),
+                     covers = c("bayes_certainty()", "certainty()"), quantity = sprintf("posterior, prior %s, level %s", case$prior, case$ci_level),
                      tolerance = 1e-10, key = c("from", "to"))
   }))
 })
@@ -58,17 +58,17 @@ test_that("posterior means and tail masses equal a gtools::rdirichlet() simulati
     cells <- which(weights > 0, arr.ind = TRUE)
     expected <- data.frame(from = rownames(counts)[cells[, "row"]], to = colnames(counts)[cells[, "col"]],
                            mean = means[cells], p_value = outside[cells])
-    found <- summary(certainty(build_tna(wide), prior = 0.5, ci_level = 0.05, consistency_range = band))
-    expect_reference(found, subset(expected, select = c(from, to, mean)), reference = "gtools", covers = "certainty()",
+    found <- summary(bayes_certainty(build_tna(wide), prior = 0.5, ci_level = 0.05, consistency_range = band))
+    expect_reference(found, subset(expected, select = c(from, to, mean)), reference = "gtools", covers = c("bayes_certainty()", "certainty()"),
                      quantity = sprintf("posterior mean, reference seed %d, gtools", seed),
                      tolerance = 4 * max(apply(sample, c(2L, 3L), stats::sd)) / sqrt(draws), key = c("from", "to"))
     expect_reference(found, subset(expected, select = c(from, to, p_value)), reference = "gtools",
-                     covers = "certainty()", quantity = sprintf("posterior mass outside the band, reference seed %d, gtools", seed),
+                     covers = c("bayes_certainty()", "certainty()"), quantity = sprintf("posterior mass outside the band, reference seed %d, gtools", seed),
                      tolerance = 4 * sqrt(0.25 / draws), key = c("from", "to"))
   }))
 })
 
-# certainty(actor = ): each state's counts divided by a design effect estimated by moments from the Pearson
+# bayes_certainty(actor = ): each state's counts divided by a design effect estimated by moments from the Pearson
 # chi-square of the actors x destinations table (Brier, 1980; Koehler & Wilson, 1986): rho solves
 # X2 = (K - 1) sum_u (1 - n_u / N)(1 + (n_u - 1) rho), truncated to [0, 1]; deff = sum_u n_u (1 + (n_u - 1) rho) / N.
 # The reference counts each team's transitions with tn_pair_counts(), takes X2 from stats::chisq.test() and the
@@ -112,12 +112,12 @@ test_that("with actor the design effects and the scaled Beta posterior equal the
   wide <- ct_team_wide(n_teams = 15L, per_team = 6L, seq_length = 12L, seed = 421L)
   states <- LETTERS[1:4]
   net <- suppressMessages(build_tna(wide))   # the team column is set aside as metadata, with a message
-  cert <- certainty(net, actor = "team")
+  cert <- bayes_certainty(net, actor = "team")
   design <- ct_design_reference(wide, states)
   expect_reference(summary(cert, table = "states")[c("state", "icc", "design_effect")],
                    data.frame(state = states, icc = design[, "icc"], design_effect = design[, "design_effect"]),
                    reference = "independent: moment estimate from stats::chisq.test() (Brier 1980; Koehler & Wilson 1986)",
-                   covers = c("certainty()", "summary.net_certainty()"), quantity = "design effect per state",
+                   covers = c("bayes_certainty()", "certainty()", "summary.net_certainty()"), quantity = "design effect per state",
                    tolerance = 1e-12, key = "state")
   counts <- tn_pair_counts(tn_sequences(wide[paste0("T", 1:12)]), states) / design[, "design_effect"]
   cells <- which(counts > 0, arr.ind = TRUE)
@@ -127,7 +127,7 @@ test_that("with actor the design effects and the scaled Beta posterior equal the
                          ci_lower = stats::qbeta(0.025, a, b), ci_upper = stats::qbeta(0.975, a, b))
   expect_reference(summary(cert)[c("from", "to", "mean", "ci_lower", "ci_upper")], expected,
                    reference = "independent: Beta marginals of the scaled counts, stats::qbeta()",
-                   covers = c("certainty()", "summary.net_certainty()"), quantity = "posterior with actor",
+                   covers = c("bayes_certainty()", "certainty()", "summary.net_certainty()"), quantity = "posterior with actor",
                    tolerance = 1e-10, key = c("from", "to"))
 })
 
@@ -135,13 +135,13 @@ test_that("a grouped network's states tables are each group's own design effects
   wide <- ct_team_wide(n_teams = 16L, per_team = 6L, seq_length = 12L, seed = 422L)
   wide$arm <- ifelse(wide$team < "team09", "a", "b")
   nets <- suppressMessages(build_network(wide, method = "relative", group = "arm"))
-  found <- summary(certainty(nets, actor = "team"), table = "states")
+  found <- summary(bayes_certainty(nets, actor = "team"), table = "states")
   expected <- do.call(rbind, lapply(c("a", "b"), \(g) {
     d <- ct_design_reference(wide[wide$arm == g, ], LETTERS[1:4])
     data.frame(group = g, state = LETTERS[1:4], design_effect = d[, "design_effect"])
   }))
   expect_reference(found[c("group", "state", "design_effect")], expected,
                    reference = "independent: moment estimate from stats::chisq.test() (Brier 1980; Koehler & Wilson 1986)",
-                   covers = c("certainty()", "summary.net_certainty_group()"), quantity = "design effect per group and state",
+                   covers = c("bayes_certainty()", "certainty()", "summary.net_certainty_group()"), quantity = "design effect per group and state",
                    tolerance = 1e-12, key = c("group", "state"))
 })

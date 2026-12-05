@@ -1,3 +1,7 @@
+# Nestimate 1.3.15
+
+- The declared equivalence tests cover `bayes_certainty()` under its new name (`tests/equivalence/verify.json` lists it beside `certainty()`).
+
 # Nestimate 1.3.14
 
 - `bayes_compare(actor = )` adds one adaptive stage to its importance sampler (population Monte Carlo; Cappé et al., 2004). The first set of draws is weighted to the posterior, the proposal is moved to where those draws lie, and a second set is drawn. When actors barely differ, the first set alone kept as few as 50 effective draws of 40,000, so one or two states warned `nestimate_no_converge` at any seed on `group_regulation_long` with `actor = "Group"`; they now keep 6,000 to 18,000 and do not warn. **Hierarchical results change** under the same seed. Hierarchical frequency comparisons take about twice as long.
