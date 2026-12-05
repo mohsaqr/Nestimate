@@ -24,7 +24,7 @@ One rule holds for colours across the package:
   [`cluster_network()`](https://pak.dynasite.org/Nestimate/reference/cluster_network.md)
   build from them,
   [`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md),
-  [`certainty()`](https://pak.dynasite.org/Nestimate/reference/certainty.md),
+  [`bayes_certainty()`](https://pak.dynasite.org/Nestimate/reference/bayes_certainty.md),
   [`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md),
   [`bayes_compare()`](https://pak.dynasite.org/Nestimate/reference/bayes_compare.md),
   [`net_edge_betweenness()`](https://pak.dynasite.org/Nestimate/reference/net_edge_betweenness.md),

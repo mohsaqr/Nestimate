@@ -73,7 +73,7 @@ Core functions for building networks from data
 
 Posterior inference for transition, frequency and co-occurrence
 networks.
-[`certainty()`](https://pak.dynasite.org/Nestimate/reference/certainty.md)
+[`bayes_certainty()`](https://pak.dynasite.org/Nestimate/reference/bayes_certainty.md)
 is the closed-form counterpart of
 [`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md);
 [`bayes_compare()`](https://pak.dynasite.org/Nestimate/reference/bayes_compare.md)
@@ -84,10 +84,11 @@ compares co-occurrence networks and
 [`bayes_sensitivity()`](https://pak.dynasite.org/Nestimate/reference/bayes_sensitivity.md)
 reruns a comparison under other settings.
 
-- [`certainty()`](https://pak.dynasite.org/Nestimate/reference/certainty.md)
-  [`print(`*`<net_certainty>`*`)`](https://pak.dynasite.org/Nestimate/reference/certainty.md)
-  [`summary(`*`<net_certainty>`*`)`](https://pak.dynasite.org/Nestimate/reference/certainty.md)
-  [`summary(`*`<net_certainty_group>`*`)`](https://pak.dynasite.org/Nestimate/reference/certainty.md)
+- [`bayes_certainty()`](https://pak.dynasite.org/Nestimate/reference/bayes_certainty.md)
+  [`certainty()`](https://pak.dynasite.org/Nestimate/reference/bayes_certainty.md)
+  [`print(`*`<net_certainty>`*`)`](https://pak.dynasite.org/Nestimate/reference/bayes_certainty.md)
+  [`summary(`*`<net_certainty>`*`)`](https://pak.dynasite.org/Nestimate/reference/bayes_certainty.md)
+  [`summary(`*`<net_certainty_group>`*`)`](https://pak.dynasite.org/Nestimate/reference/bayes_certainty.md)
   : Estimate the Bayesian certainty of transition network edges
 - [`bayes_compare()`](https://pak.dynasite.org/Nestimate/reference/bayes_compare.md)
   [`print(`*`<net_bayes>`*`)`](https://pak.dynasite.org/Nestimate/reference/bayes_compare.md)

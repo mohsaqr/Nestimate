@@ -244,7 +244,7 @@ the data,
 and
 [`centrality_stability()`](https://pak.dynasite.org/Nestimate/reference/centrality_stability.md),
 raise an error on the fit and on each constituent, and
-[`certainty()`](https://pak.dynasite.org/Nestimate/reference/certainty.md)
+[`bayes_certainty()`](https://pak.dynasite.org/Nestimate/reference/bayes_certainty.md)
 refuses them as not transition networks.
 [`net_centrality()`](https://pak.dynasite.org/Nestimate/reference/net_centrality.md)
 and [`summary()`](https://rdrr.io/r/base/summary.html) read the weights

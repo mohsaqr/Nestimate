@@ -1,5 +1,31 @@
 # Changelog
 
+## Nestimate 1.3.13
+
+- [`certainty()`](https://pak.dynasite.org/Nestimate/reference/bayes_certainty.md)
+  is now
+  [`bayes_certainty()`](https://pak.dynasite.org/Nestimate/reference/bayes_certainty.md),
+  named like the other Bayesian functions.
+  [`certainty()`](https://pak.dynasite.org/Nestimate/reference/bayes_certainty.md)
+  still works.
+- New vignette, *Bayesian Inference for Transition Networks*:
+  [`bayes_certainty()`](https://pak.dynasite.org/Nestimate/reference/bayes_certainty.md),
+  [`bayes_compare()`](https://pak.dynasite.org/Nestimate/reference/bayes_compare.md),
+  [`bayes_cooccurrence()`](https://pak.dynasite.org/Nestimate/reference/bayes_cooccurrence.md),
+  [`bayes_sensitivity()`](https://pak.dynasite.org/Nestimate/reference/bayes_sensitivity.md)
+  and
+  [`entropy_bayes()`](https://pak.dynasite.org/Nestimate/reference/entropy_bayes.md)
+  on one dataset, each with a table of its arguments.
+- [`summary()`](https://rdrr.io/r/base/summary.html) of an
+  [`entropy_bayes()`](https://pak.dynasite.org/Nestimate/reference/entropy_bayes.md)
+  result returns a data frame instead of printing two tables: one row
+  per edge by default, one row per chain-level quantity with
+  `table = "chain"`. For a group the default is now the edge table.
+- The
+  [`bayes_compare()`](https://pak.dynasite.org/Nestimate/reference/bayes_compare.md)
+  help page shows the `prior_icc` and `prior_spread` paragraph in full;
+  in 1.3.12 it was cut at a percent sign.
+
 ## Nestimate 1.3.12
 
 - `bayes_compare(actor = )` samples the hierarchical posteriors by
@@ -60,7 +86,7 @@
 
 ## Nestimate 1.3.9
 
-- [`certainty()`](https://pak.dynasite.org/Nestimate/reference/certainty.md)
+- [`certainty()`](https://pak.dynasite.org/Nestimate/reference/bayes_certainty.md)
   gains `actor` and `min_actors`: with sequences nested in actors, each
   state’s counts are divided by a design effect estimated with a
   hierarchical Dirichlet-Multinomial, so the intervals follow the
@@ -77,7 +103,7 @@
   the deviation from it (`v_within`) (Curran & Bauer, 2011; Bell &
   Jones, 2015), in the ordinary and the mixed model.
 - `actor =` works on one-hot networks in
-  [`certainty()`](https://pak.dynasite.org/Nestimate/reference/certainty.md),
+  [`certainty()`](https://pak.dynasite.org/Nestimate/reference/bayes_certainty.md),
   [`bayes_compare()`](https://pak.dynasite.org/Nestimate/reference/bayes_compare.md),
   [`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
   and

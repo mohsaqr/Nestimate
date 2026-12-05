@@ -6,6 +6,8 @@
   Entropy](https://pak.dynasite.org/Nestimate/articles/transition-entropy.md):
 - [Network Estimation and Analysis with
   Nestimate](https://pak.dynasite.org/Nestimate/articles/transition-networks.md):
+- [Bayesian Inference for Transition
+  Networks](https://pak.dynasite.org/Nestimate/articles/bayesian-inference.md):
 - [Sequence
   Plots](https://pak.dynasite.org/Nestimate/articles/sequence-plots.md):
 - [Comparing Sequences Between Groups: Early vs Late Human-AI

@@ -91,6 +91,8 @@ Useful links:
 
 Authors:
 
+- Mohammed Saqr <saqr@saqr.me> \[copyright holder\]
+
 - Sonsoles López-Pernas <sonsoles.lopez@uef.fi>
 
 - Kamila Misiejuk <kamila.misiejuk@fernuni-hagen.de>

@@ -412,7 +412,7 @@ assessing rater reliability. *Psychological Bulletin*, 86(2), 420-428.
 
 ## See also
 
-[`certainty`](https://pak.dynasite.org/Nestimate/reference/certainty.md)
+[`bayes_certainty`](https://pak.dynasite.org/Nestimate/reference/bayes_certainty.md)
 for the closed-form Bayesian counterpart (same result layout, no
 resampling);
 [`build_network`](https://pak.dynasite.org/Nestimate/reference/build_network.md)

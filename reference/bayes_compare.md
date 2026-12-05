@@ -49,9 +49,9 @@ bayes_compare(
   ratio_bound = 1.02,
   min_count = 5L,
   min_actors = 3L,
+  seed = NULL,
   prior_icc = 0.05,
-  prior_spread = 2.5,
-  seed = NULL
+  prior_spread = 2.5
 )
 
 # S3 method for class 'net_bayes'
@@ -173,26 +173,27 @@ summary(object, ...)
   that state to be fitted as nested; a state with fewer is fitted as
   independent. Default `3`.
 
+- seed:
+
+  An integer that makes the draws reproducible; the session's own random
+  stream is left as it was. Default `NULL`.
+
 - prior_icc, prior_spread:
 
   With `actor`: the prior on how much the actors differ. `prior_icc` is
   the ICC the prior is centred on (a number between 0 and 1, default
   `0.05`); `prior_spread` is the standard deviation of the log
   concentration around it (default `2.5`). In a simulation study with
-  ICCs from 0.002 to 0.67 and 10 to 40 actors per group, the default
-  covered the true ICC in 91\\ the transition-probability differences in
-  93\\ 1.5 (the value before Nestimate 1.3.12) covered the ICC in 37\\
-  missing where actors differ much more or much less than the centre. A
-  smaller spread suits data where the size of the actor differences is
-  known;
+  ICCs from 0.002 to 0.67 and 10 to 40 actors per group, the default's
+  intervals at level 0.95 covered the true ICC with probability 0.91 to
+  0.99 and the transition-probability differences with 0.93 to 0.97; a
+  spread of 1.5 (the value before Nestimate 1.3.12) covered the ICC with
+  0.37 to 0.99, missing where actors differ much more or much less than
+  the centre. A smaller spread suits data where the size of the actor
+  differences is known;
   [`bayes_sensitivity()`](https://pak.dynasite.org/Nestimate/reference/bayes_sensitivity.md)
   shows whether the flagged edges depend on it, for example
   `bayes_sensitivity(fit, prior_spread = c(1.5, 2.5, 4))`.
-
-- seed:
-
-  An integer that makes the draws reproducible; the session's own random
-  stream is left as it was. Default `NULL`.
 
 - ...:
 
@@ -379,10 +380,10 @@ the posterior mode with the scale of its normal (Laplace) approximation
 resampled (Rubin, 1988). The normal approximation alone is symmetric and
 misses the skewed posteriors of the ICC and of rarely chosen
 destinations. A state whose fit did not converge, or whose weighted
-draws are too few (effective sample size below `draws / 10`), is named
-in a `nestimate_no_converge` warning. A state with fewer than
-`min_actors` actors that leave it in a group falls back to the pooled
-model for that state; `$fallback` lists them.
+draws are too few (effective sample size below `draws / 10`, or below
+10), is named in a `nestimate_no_converge` warning. A state with fewer
+than `min_actors` actors that leave it in a group falls back to the
+pooled model for that state; `$fallback` lists them.
 
 For a `netobject_group`, every pair of groups is compared. For two
 `net_edge_betweenness` objects (source method `"relative"` only), full
@@ -417,7 +418,7 @@ Statistical Association*, 81(393), 82-86.
 for the frequentist complement;
 [`bayes_cooccurrence`](https://pak.dynasite.org/Nestimate/reference/bayes_cooccurrence.md)
 for co-occurrence networks;
-[`certainty`](https://pak.dynasite.org/Nestimate/reference/certainty.md)
+[`bayes_certainty`](https://pak.dynasite.org/Nestimate/reference/bayes_certainty.md)
 for single-network posterior edge intervals;
 [`build_network`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
 

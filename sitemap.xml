@@ -1,6 +1,7 @@
 <urlset xmlns = 'http://www.sitemaps.org/schemas/sitemap/0.9'>
 <url><loc>https://pak.dynasite.org/Nestimate/404.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/LICENSE-text.html</loc></url>
+<url><loc>https://pak.dynasite.org/Nestimate/articles/bayesian-inference.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/articles/cite-articles.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/articles/clustering.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/articles/cograph-tutorial-nestimate.html</loc></url>
@@ -27,6 +28,7 @@
 <url><loc>https://pak.dynasite.org/Nestimate/reference/as_networks.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/as_tna.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/association_rules.html</loc></url>
+<url><loc>https://pak.dynasite.org/Nestimate/reference/bayes_certainty.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/bayes_compare.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/bayes_cooccurrence.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/bayes_sensitivity.html</loc></url>
@@ -64,7 +66,6 @@
 <url><loc>https://pak.dynasite.org/Nestimate/reference/build_wtna.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/casedrop_reliability.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/centrality_stability.html</loc></url>
-<url><loc>https://pak.dynasite.org/Nestimate/reference/certainty.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/chain_structure.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/chatgpt_srl.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/clique_expansion.html</loc></url>

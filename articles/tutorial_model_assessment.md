@@ -15,7 +15,7 @@ the networks.
 | Question | Function |
 |----|----|
 | How precisely is each edge estimated when sequences are resampled? | [`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md) |
-| How precisely do the observed counts determine each edge? | [`certainty()`](https://pak.dynasite.org/Nestimate/reference/certainty.md) |
+| How precisely do the observed counts determine each edge? | [`bayes_certainty()`](https://pak.dynasite.org/Nestimate/reference/bayes_certainty.md) |
 | Which edges remain when the uncertain ones are removed? | [`net_prune()`](https://pak.dynasite.org/Nestimate/reference/net_prune.md) |
 | Do two random halves of the data give the same network? | [`network_reliability()`](https://pak.dynasite.org/Nestimate/reference/network_reliability.md) |
 | Do the edge weights hold when sequences are dropped? | [`casedrop_reliability()`](https://pak.dynasite.org/Nestimate/reference/casedrop_reliability.md) |
@@ -212,7 +212,7 @@ estimated precisely.
 
 ## Bayesian certainty
 
-[`certainty()`](https://pak.dynasite.org/Nestimate/reference/certainty.md)
+[`bayes_certainty()`](https://pak.dynasite.org/Nestimate/reference/bayes_certainty.md)
 gives each edge a posterior distribution instead of resampling. The
 transitions out of each action are modelled as a Dirichlet-multinomial
 process: with a Dirichlet prior added to the counts, each edge
@@ -224,7 +224,7 @@ with the posterior mass in place of the share of resamples.
 
 ``` r
 
-edge_certainty <- certainty(net)
+edge_certainty <- bayes_certainty(net)
 edge_certainty
 ```
 
@@ -284,7 +284,7 @@ carry the information of half as many independent ones.
 
 ``` r
 
-nested_certainty <- certainty(net, actor = "session_id")
+nested_certainty <- bayes_certainty(net, actor = "session_id")
 nested_certainty
 ```
 
@@ -335,7 +335,7 @@ bootstrap agree on 59 of the 64 edges. Nested in sessions, the posterior
 and the bootstrap describe the same uncertainty, one in closed form and
 one by resampling.
 
-[`certainty()`](https://pak.dynasite.org/Nestimate/reference/certainty.md)
+[`bayes_certainty()`](https://pak.dynasite.org/Nestimate/reference/bayes_certainty.md)
 returns the same layout as
 [`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md),
 so the same plots draw it.
