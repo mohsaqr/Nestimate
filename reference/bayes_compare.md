@@ -376,14 +376,16 @@ Both hierarchical models are fitted state by state, with the actors' own
 networks integrated out. The posterior is sampled by
 sampling-importance-resampling: draws from a multivariate t centred on
 the posterior mode with the scale of its normal (Laplace) approximation
-(Tierney & Kadane, 1986) are reweighted to the exact posterior and
-resampled (Rubin, 1988). The normal approximation alone is symmetric and
-misses the skewed posteriors of the ICC and of rarely chosen
-destinations. A state whose fit did not converge, or whose weighted
-draws are too few (effective sample size below `draws / 10`, or below
-10), is named in a `nestimate_no_converge` warning. A state with fewer
-than `min_actors` actors that leave it in a group falls back to the
-pooled model for that state; `$fallback` lists them.
+(Tierney & Kadane, 1986) are reweighted to the exact posterior; the t is
+then moved to the weighted draws' mean and spread, a second set is drawn
+and reweighted (population Monte Carlo, Cappé et al., 2004), and the
+draws are resampled by weight (Rubin, 1988). The normal approximation
+alone is symmetric and misses the skewed posteriors of the ICC and of
+rarely chosen destinations. A state whose fit did not converge, or whose
+weighted draws are too few (effective sample size below `draws / 10`, or
+below 10), is named in a `nestimate_no_converge` warning. A state with
+fewer than `min_actors` actors that leave it in a group falls back to
+the pooled model for that state; `$fallback` lists them.
 
 For a `netobject_group`, every pair of groups is compared. For two
 `net_edge_betweenness` objects (source method `"relative"` only), full
@@ -395,6 +397,10 @@ available there.
 
 Johnston, L. & Jendoubi, T. (2026). How Delivery Mode Reshapes Resource
 Engagement: A Bayesian Differential Network Analysis. TNA Workshop 2026.
+
+Cappé, O., Guillin, A., Marin, J.-M., & Robert, C. P. (2004). Population
+Monte Carlo. *Journal of Computational and Graphical Statistics*, 13(4),
+907-929.
 
 Gelman, A., Carlin, J. B., Stern, H. S., Dunson, D. B., Vehtari, A., &
 Rubin, D. B. (2013). *Bayesian Data Analysis* (3rd ed.). CRC Press.
@@ -445,7 +451,6 @@ bayes_compare(nets, seed = 1)                    # independent
 #>   High vs Low: 38 of 78 edges credibly different
 #> Use summary() for combined edge-level results.
 bayes_compare(nets, actor = "Group", seed = 1)   # nested in teams
-#> Warning: The hierarchical choice model of `y` did not converge, or its posterior could not be sampled reliably, for adapt, cohesion; the intervals of these states are unreliable.
 #> Grouped Bayesian Dirichlet-Multinomial Comparison, nested in Group 
 #> Comparisons: High vs Low 
 #>   High vs Low: 38 of 78 edges credibly different

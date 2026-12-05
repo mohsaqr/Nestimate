@@ -73,7 +73,7 @@ the independent ones pooled.)"><meta property="og:image" content="https://pak.dy
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.13</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.14</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -456,9 +456,12 @@ the hierarchical DM's choice. Priors: \(\log \Lambda_r \sim N(0, 5^2)\),
 networks integrated out. The posterior is sampled by
 sampling-importance-resampling: draws from a multivariate t centred on the
 posterior mode with the scale of its normal (Laplace) approximation
-(Tierney &amp; Kadane, 1986) are reweighted to the exact posterior and
-resampled (Rubin, 1988). The normal approximation alone is symmetric and
-misses the skewed posteriors of the ICC and of rarely chosen destinations.
+(Tierney &amp; Kadane, 1986) are reweighted to the exact posterior; the t is
+then moved to the weighted draws' mean and spread, a second set is drawn
+and reweighted (population Monte Carlo, Cappé et al., 2004), and the draws
+are resampled by weight (Rubin, 1988). The normal approximation alone is
+symmetric and misses the skewed posteriors of the ICC and of rarely chosen
+destinations.
 A state whose fit did not converge, or whose weighted draws are too few
 (effective sample size below <code>draws / 10</code>, or below 10), is named in a
 <code>nestimate_no_converge</code> warning. A state with fewer than
@@ -474,6 +477,9 @@ there.</p>
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
     <p>Johnston, L. &amp; Jendoubi, T. (2026). How Delivery Mode Reshapes Resource
 Engagement: A Bayesian Differential Network Analysis. TNA Workshop 2026.</p>
+<p>Cappé, O., Guillin, A., Marin, J.-M., &amp; Robert, C. P. (2004). Population
+Monte Carlo. <em>Journal of Computational and Graphical Statistics</em>,
+13(4), 907-929.</p>
 <p>Gelman, A., Carlin, J. B., Stern, H. S., Dunson, D. B., Vehtari, A., &amp;
 Rubin, D. B. (2013). <em>Bayesian Data Analysis</em> (3rd ed.). CRC Press.</p>
 <p>Jeffreys, H. (1946). An invariant form for the prior probability in
@@ -517,7 +523,6 @@ Association</em>, 81(393), 82-86.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   High vs Low: 38 of 78 edges credibly different</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Use summary() for combined edge-level results.</span>
 <span class="r-in"><span><span class="fu">bayes_compare</span><span class="op">(</span><span class="va">nets</span>, actor <span class="op">=</span> <span class="st">"Group"</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>   <span class="co"># nested in teams</span></span></span>
-<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>The hierarchical choice model of `y` did not converge, or its posterior could not be sampled reliably, for adapt, cohesion; the intervals of these states are unreliable.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Grouped Bayesian Dirichlet-Multinomial Comparison, nested in Group </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Comparisons: High vs Low </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   High vs Low: 38 of 78 edges credibly different</span>

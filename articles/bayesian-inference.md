@@ -292,16 +292,15 @@ choice of destination is considered.
 With `actor`, each actor has its own network, scattered around the group
 network, and the groups are compared on the average actor. How alike the
 actors are is estimated from the data and reported as an intraclass
-correlation (ICC). The posterior of each state is sampled by
-sampling-importance-resampling (Rubin, 1988) from a multivariate t
-centred on the posterior mode (Tierney & Kadane, 1986).
+correlation (ICC). The posterior of each state is sampled by importance
+resampling (Rubin, 1988): draws from a multivariate t centred on the
+posterior mode (Tierney & Kadane, 1986) are weighted by the exact
+posterior, the t is moved to where the weighted draws lie, and a second
+set is drawn and weighted (Cappé et al., 2004).
 
 ``` r
 
 nested <- bayes_compare(achievers, actor = "Group", draws = 2000, seed = 1)
-#> Warning: The hierarchical choice model of `y` did not converge, or its
-#> posterior could not be sampled reliably, for cohesion; the intervals of these
-#> states are unreliable.
 nested
 #> Grouped Bayesian Dirichlet-Multinomial Comparison, nested in Group 
 #> Comparisons: High vs Low 
@@ -309,32 +308,32 @@ nested
 #> Use summary() for combined edge-level results.
 summary(nested, what = "icc")
 #>    comparison      state actors_x actors_y        icc_x  icc_x_lower
-#> 1 High vs Low      adapt       76       97 0.0061257726 1.465633e-04
-#> 2 High vs Low   cohesion      100      100 0.0015123366 7.401975e-05
-#> 3 High vs Low  consensus      100      100 0.0005154937 2.040333e-05
-#> 4 High vs Low coregulate       99      100 0.0014817689 8.851410e-05
-#> 5 High vs Low    discuss      100      100 0.0013800762 9.884769e-05
-#> 6 High vs Low    emotion      100      100 0.0027138624 2.025089e-04
-#> 7 High vs Low    monitor      100      100 0.0033450597 9.658734e-05
-#> 8 High vs Low       plan      100      100 0.0007218657 3.936075e-05
-#> 9 High vs Low  synthesis       98       98 0.0079737823 1.116359e-04
+#> 1 High vs Low      adapt       76       97 0.0065798294 1.253428e-04
+#> 2 High vs Low   cohesion      100      100 0.0014886932 7.015734e-05
+#> 3 High vs Low  consensus      100      100 0.0004584355 2.772130e-05
+#> 4 High vs Low coregulate       99      100 0.0013958538 5.561016e-05
+#> 5 High vs Low    discuss      100      100 0.0013408533 6.181674e-05
+#> 6 High vs Low    emotion      100      100 0.0025477313 1.409245e-04
+#> 7 High vs Low    monitor      100      100 0.0031565840 1.034761e-04
+#> 8 High vs Low       plan      100      100 0.0006829724 3.645585e-05
+#> 9 High vs Low  synthesis       98       98 0.0076198774 1.610638e-04
 #>   icc_x_upper        icc_y  icc_y_lower icc_y_upper pooled_x pooled_y
-#> 1 0.064276712 0.0074371844 1.276711e-04 0.039523308    FALSE    FALSE
-#> 2 0.008868632 0.0026959677 9.237003e-05 0.010836514    FALSE    FALSE
-#> 3 0.002371612 0.0006275228 3.062802e-05 0.003047437    FALSE    FALSE
-#> 4 0.008633210 0.0024393658 5.393184e-05 0.011290569    FALSE    FALSE
-#> 5 0.005901040 0.0014440514 1.031512e-04 0.005799199    FALSE    FALSE
-#> 6 0.009863951 0.0015068581 2.860967e-05 0.008885126    FALSE    FALSE
-#> 7 0.015771258 0.0015041815 5.680842e-05 0.008400585    FALSE    FALSE
-#> 8 0.003475920 0.0005974819 2.374022e-05 0.002869297    FALSE    FALSE
-#> 9 0.058836804 0.0191053897 1.909981e-03 0.057367444    FALSE    FALSE
+#> 1 0.066064296 0.0075403278 1.998393e-04 0.043352386    FALSE    FALSE
+#> 2 0.009722317 0.0019035108 7.529614e-05 0.011238354    FALSE    FALSE
+#> 3 0.002417290 0.0006089040 3.181476e-05 0.003223001    FALSE    FALSE
+#> 4 0.009013509 0.0026778144 9.380368e-05 0.011677918    FALSE    FALSE
+#> 5 0.005913081 0.0013648526 7.160985e-05 0.005937196    FALSE    FALSE
+#> 6 0.009580514 0.0016526417 6.866434e-05 0.008186972    FALSE    FALSE
+#> 7 0.017319689 0.0013712013 5.504464e-05 0.008600883    FALSE    FALSE
+#> 8 0.003206851 0.0006049855 2.721974e-05 0.002968244    FALSE    FALSE
+#> 9 0.056866827 0.0173443460 8.194327e-04 0.061586412    FALSE    FALSE
 ```
 
 The ICCs lie between 0.0005 and 0.02 in both groups: teams differ little
 in how they leave each state, and the nested comparison flags 38 edges,
-as the independent one does. A warning names any state whose posterior
-the sampler represented with too few effective draws; the intervals of
-that state are not reliable.
+as the independent one does. A state whose posterior is represented by
+too few effective draws, or whose fit did not converge, is named in a
+warning, and its intervals are not reliable.
 
 `bayes_compare(x, y = NULL, actor = NULL, exposure = "sequences", prior = 0.5, draws = 10000L, ci = 0.95, mean_threshold = 0.01, bound_threshold = 0.001, ratio_threshold = 1.1, ratio_bound = 1.02, min_count = 5L, min_actors = 3L, seed = NULL, prior_icc = 0.05, prior_spread = 2.5)`
 
@@ -640,6 +639,10 @@ the sequences are long and homogeneous the two approaches agree.
 
 Brier, S. S. (1980). Analysis of contingency tables under cluster
 sampling. *Biometrika, 67*(3), 591–596.
+
+Cappé, O., Guillin, A., Marin, J.-M., & Robert, C. P. (2004). Population
+Monte Carlo. *Journal of Computational and Graphical Statistics, 13*(4),
+907–929.
 
 Cover, T. M., & Thomas, J. A. (2006). *Elements of information theory*
 (2nd ed.). Wiley.
