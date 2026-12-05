@@ -22,7 +22,7 @@
 #'     independent).}
 #'   \item{[bayes_compare()]}{`mean_threshold`, `bound_threshold` (relative
 #'     networks); `ratio_bound`, `min_count`, `exposure` (frequency
-#'     networks); `min_actors` (with `actor`).}
+#'     networks); `min_actors`, `prior_icc`, `prior_spread` (with `actor`).}
 #'   \item{[bayes_cooccurrence()]}{`min_pair`, `min_size`, `min_units`,
 #'     `size`.}
 #' }
@@ -109,7 +109,11 @@ bayes_sensitivity <- function(x, ..., seed = 1L) {
     } else {
       a[c("mean_threshold", "bound_threshold")] <- list(x$mean_threshold, x$bound_threshold)
     }
-    if (!is.null(x$actor)) a$min_actors <- x$min_actors
+    if (!is.null(x$actor)) {
+      # a result saved before 1.3.12 holds no prior fields; its prior was ICC 1/21, spread 1.5
+      a[c("min_actors", "prior_icc", "prior_spread")] <-
+        list(x$min_actors, x$prior_icc %||% (1 / 21), x$prior_spread %||% 1.5)
+    }
     a
   }
   fun <- if (is_cooc) bayes_cooccurrence else bayes_compare
@@ -296,7 +300,8 @@ plot.net_bayes_sensitivity <- function(x, type = c("summary", "edges"), title = 
   nice <- c(prior = "Prior", ci = "Interval level", mean_threshold = "Minimum difference",
             bound_threshold = "Minimum distance from zero", ratio_threshold = "Minimum ratio",
             ratio_bound = "Minimum distance from 1", min_count = "Minimum count",
-            min_actors = "Minimum actors", min_pair = "Minimum units with both",
+            min_actors = "Minimum actors", prior_icc = "Prior ICC", prior_spread = "Prior spread",
+            min_pair = "Minimum units with both",
             min_size = "Minimum unit size", min_units = "Units per size group",
             actor = "Nesting", exposure = "Exposure", draws = "Draws", size = "Unit size")
   lab <- ifelse(setting %in% names(nice), nice[setting], setting)

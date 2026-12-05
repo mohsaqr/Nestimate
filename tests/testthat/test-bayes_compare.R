@@ -299,3 +299,90 @@ test_that("plot() of a Bayesian comparison draws blue and red differences", {
   expect_true(all(colours %in% c("#4A6FE3", "#D33F6A")))
   expect_true(any(drawn$edges$weight > 0) && any(drawn$edges$weight < 0))
 })
+
+test_that("the hierarchical DM log posterior equals its definition on a small table", {
+  N <- matrix(c(3, 0, 1,
+                0, 2, 2,
+                5, 1, 0), 3, byrow = TRUE)
+  par <- c(log(4), 0.3, -1.2)
+  b <- c(0, par[-1]); mu <- exp(b) / sum(exp(b)); A <- exp(par[1]); a <- A * mu
+  # Dirichlet-multinomial marginal of each actor, without the multinomial coefficient
+  ll <- sum(lgamma(A) - lgamma(rowSums(N) + A) + rowSums(lgamma(sweep(N, 2, a, "+")) - rep(lgamma(a), each = 3)))
+  by_hand <- -(ll + 0.5 * sum(log(mu)) + dnorm(par[1], log(20), 1.5, log = TRUE))
+  nlp <- Nestimate:::.bc_hdm_nlp(N, a0 = 0.5, la_mean = log(20), la_sd = 1.5)
+  expect_equal(nlp(par), by_hand, tolerance = 1e-12)
+  # a matrix of draws gives one value per column
+  expect_equal(nlp(matrix(c(par, par + 0.1), 3)), c(by_hand, nlp(par + 0.1)), tolerance = 1e-12)
+})
+
+test_that("importance resampling recovers a skewed posterior that a normal approximation misses", {
+  # target: log of a Gamma(2, 1) variable, whose lower tail is long; the proposal is centred on its mode
+  shape <- 2
+  nlp <- function(P) -(shape * P[1, ] - exp(P[1, ]))
+  mode <- log(shape)
+  V <- matrix(1 / shape, 1, 1)                      # curvature at the mode
+  set.seed(3)
+  d <- Nestimate:::.bc_sir_draws(mode, V, nlp, n = 20000)
+  q <- quantile(exp(d$P[1, ]), c(0.025, 0.975), names = FALSE)
+  expect_equal(q, qgamma(c(0.025, 0.975), shape), tolerance = 0.05)
+  expect_true(d$reliable)
+  # the normal approximation alone puts the lower 2.5% point far too high
+  normal_lower <- exp(qnorm(0.025, mode, sqrt(V[1, 1])))
+  expect_gt(normal_lower / qgamma(0.025, shape), 1.5)
+})
+
+test_that("the log rising factorial stays exact at very large concentrations", {
+  # lgamma(v + a) - lgamma(a) by its definition, a sum of logs, against the stable version;
+  # the plain difference returns 0 at a = 1e17
+  a <- 10^c(-3, 0, 2, 4, 4.5, 8, 15, 17, 18)
+  exact <- vapply(a, \(x) sum(log(x + 0:5)), numeric(1))
+  expect_equal(Nestimate:::.bc_lrise(6, a), exact, tolerance = 1e-12)
+  # so a huge concentration gets the small posterior it has, not a spuriously large one
+  N <- matrix(c(4, 1, 0, 0, 3, 2, 5, 0, 0), 3, byrow = TRUE)
+  nlp <- Nestimate:::.bc_hdm_nlp(N, a0 = 0.5, la_mean = log(20), la_sd = 1.5)
+  expect_gt(nlp(c(log(1e17), 0, 0)) - nlp(c(log(20), 0, 0)), 200)
+})
+
+test_that("importance resampling with no finite posterior returns unreliable draws, not an error", {
+  set.seed(1)
+  d <- Nestimate:::.bc_sir_draws(c(0, 0), diag(2), function(P) rep(Inf, ncol(P)), n = 50)
+  expect_false(d$reliable)
+  expect_equal(d$ess, 0)
+  expect_equal(dim(d$P), c(2L, 50L))
+})
+
+test_that("one usable proposal is not a reliable sample", {
+  set.seed(1)
+  # a target far narrower than the proposal: one or two proposals carry the weight
+  nlp <- function(P) 1e4 * P[1, ]^2
+  d <- Nestimate:::.bc_sir_draws(0, matrix(1), nlp, n = 5)
+  expect_lt(d$ess, 10)
+  expect_false(d$reliable)
+})
+
+test_that("the log rising factorial handles zero and fractional counts", {
+  expect_equal(Nestimate:::.bc_lrise(0, c(0.5, 1e6, 1e17)), c(0, 0, 0))
+  a <- c(0.3, 3, 50, 2e4, 1e6)
+  expect_equal(Nestimate:::.bc_lrise(2.5, a), lgamma(2.5 + a) - lgamma(a), tolerance = 1e-9)
+})
+
+test_that("the Dirichlet prior in log-ratio coordinates includes its Jacobian (two destinations)", {
+  # b = log(mu2 / mu1); mu2 = plogis(b). The density of b is the Beta(a0, a0) density of mu2 times
+  # dmu2/db = mu1 * mu2, so log density(b) - a0 * (log mu1 + log mu2) must be constant in b.
+  a0 <- 0.5
+  b <- c(-3, -1, 0, 0.7, 2.5)
+  mu2 <- stats::plogis(b); mu1 <- 1 - mu2
+  log_density_b <- stats::dbeta(mu2, a0, a0, log = TRUE) + log(mu1) + log(mu2)
+  N <- matrix(0, 1, 2)                       # no data: the posterior is the prior
+  nlp <- Nestimate:::.bc_hdm_nlp(N, a0 = a0, la_mean = 0, la_sd = 1)
+  implemented <- -nlp(rbind(0, b)) - stats::dnorm(0, 0, 1, log = TRUE)
+  expect_equal(diff(log_density_b - implemented), rep(0, length(b) - 1L), tolerance = 1e-10)
+})
+
+test_that("the concentration bounds follow the prior, so a mode far from the old range is found", {
+  N <- matrix(c(10, 0, 0,  0, 10, 0,  0, 0, 10,  10, 0, 0), 4, byrow = TRUE)
+  la_mean <- log(0.01 / 0.99)                 # prior ICC 0.99: log alpha = -4.6, below the old bound -4
+  f <- Nestimate:::.bc_fit_hdm(N, a0 = 0.5, la_mean = la_mean, la_sd = 0.05)
+  expect_lt(f$par[1], -4.2)
+  expect_true(f$converged)
+})

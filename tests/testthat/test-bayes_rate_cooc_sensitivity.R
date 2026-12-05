@@ -195,10 +195,107 @@ test_that("a hierarchical fit that does not converge warns", {
   w <- collect(bayes_compare(nets, actor = "team", min_actors = 2,
                              draws = 100, seed = 1))
   expect_length(w, 4L)
-  expect_true(all(grepl("did not converge for A, B, C", w, fixed = TRUE)))
+  expect_true(all(grepl("did not converge, or its posterior could not be sampled reliably, for A, B, C", w,
+                        fixed = TRUE)))
   # proportions: choice, in each network
   rel <- build_network(d, method = "relative", group = "g")
   w <- collect(bayes_compare(rel, actor = "team", min_actors = 2,
                              draws = 100, seed = 1))
   expect_length(w, 2L)
+})
+
+test_that("prior_icc and prior_spread set the prior of the actor concentration", {
+  d <- rbind(cbind(.bc_seqs()$x, g = "x", team = rep(c("t1", "t2", "t3"), 2)),
+             cbind(.bc_seqs()$y, g = "y", team = rep(c("t4", "t5"), 2)))
+  rel <- build_network(d, method = "relative", group = "g")
+  seen <- list()
+  fit_hdm <- Nestimate:::.bc_fit_hdm
+  local_mocked_bindings(.bc_fit_hdm = function(N, a0, la_mean, la_sd) {
+    seen[[length(seen) + 1L]] <<- c(la_mean, la_sd)
+    fit_hdm(N, a0, la_mean, la_sd)
+  })
+  # default: centred on ICC 0.05, i.e. log alpha ~ N(log 19, 2.5)
+  fit <- bayes_compare(rel, actor = "team", min_actors = 2, draws = 100, seed = 1)
+  expect_true(length(seen) > 0L)
+  expect_true(all(vapply(seen, \(v) isTRUE(all.equal(v, c(log(19), 2.5))), logical(1))))
+  seen <- list()
+  bayes_compare(rel, actor = "team", min_actors = 2, draws = 100, seed = 1,
+                prior_icc = 0.2, prior_spread = 1)
+  expect_true(length(seen) > 0L)
+  expect_true(all(vapply(seen, \(v) isTRUE(all.equal(v, c(log(4), 1))), logical(1))))
+  # stored on the result and printed
+  expect_equal(c(fit[[1]]$prior_icc, fit[[1]]$prior_spread), c(0.05, 2.5))
+  expect_true(any(grepl("Actor prior: ICC 0.05, spread 2.5", capture.output(print(fit[[1]])), fixed = TRUE)))
+})
+
+test_that("a prior centred on a larger ICC raises the estimated ICC", {
+  d <- rbind(cbind(.bc_seqs()$x, g = "x", team = rep(c("t1", "t2", "t3"), 2)),
+             cbind(.bc_seqs()$y, g = "y", team = rep(c("t4", "t5"), 2)))
+  rel <- build_network(d, method = "relative", group = "g")
+  icc_at <- function(c0) {
+    s <- summary(bayes_compare(rel, actor = "team", min_actors = 2, draws = 2000, seed = 1,
+                               prior_icc = c0, prior_spread = 0.5), what = "icc")
+    mean(s$icc_x, na.rm = TRUE)
+  }
+  expect_gt(icc_at(0.5), icc_at(0.01))
+})
+
+test_that("the actor prior is validated and can be varied in a sensitivity run", {
+  d <- rbind(cbind(.bc_seqs()$x, g = "x", team = rep(c("t1", "t2", "t3"), 2)),
+             cbind(.bc_seqs()$y, g = "y", team = rep(c("t4", "t5"), 2)))
+  rel <- build_network(d, method = "relative", group = "g")
+  expect_error(bayes_compare(rel, actor = "team", prior_icc = 1), class = "nestimate_bad_input")
+  expect_error(bayes_compare(rel, actor = "team", prior_spread = 0), class = "nestimate_bad_input")
+  fit <- bayes_compare(rel, actor = "team", min_actors = 2, draws = 100, seed = 1)
+  sens <- bayes_sensitivity(fit, prior_spread = c(1.5, 4))
+  runs <- summary(sens)
+  expect_equal(nrow(runs), 3L)
+  expect_equal(sum(grepl("prior_spread", runs$run, fixed = TRUE)), 2L)
+  # each rerun used its own spread
+  expect_setequal(vapply(sens$fits, \(f) f$prior_spread, numeric(1)), c(2.5, 1.5, 4))
+})
+
+test_that("an actor with a one-state sequence does not break the hierarchical volume fit", {
+  # exposure = "transitions": the actor can make no move (m = 0, e = 0), 0 * log(0) broke the fit
+  x <- rbind(.bc_seqs()$x, data.frame(V1 = "A", V2 = NA, V3 = NA))
+  d <- rbind(cbind(x, g = "x", team = c(rep(c("t1", "t2", "t3"), 2), "t9")),
+             cbind(.bc_seqs()$y, g = "y", team = rep(c("t4", "t5"), 2)))
+  nets <- build_network(d, method = "frequency", group = "g")
+  fit <- bayes_compare(nets, actor = "team", exposure = "transitions", min_actors = 2,
+                       draws = 200, seed = 1)
+  expect_true(inherits(fit[[1]], "net_bayes_rate"))
+  expect_true(all(is.finite(summary(fit)$ratio)))
+})
+
+test_that("a seed given by position still binds to seed", {
+  s <- .bc_seqs()
+  n1 <- build_network(s$x, method = "frequency"); n2 <- build_network(s$y, method = "frequency")
+  a <- bayes_compare(n1, n2, NULL, "sequences", 0.5, 200L, 0.95, 0.01, 0.001, 1.1, 1.02, 5L, 3L, 42L)
+  b <- bayes_compare(n1, n2, draws = 200L, seed = 42L)
+  expect_equal(summary(a), summary(b))
+})
+
+test_that("a hierarchical fit saved before the actor prior existed prints and reruns", {
+  d <- rbind(cbind(.bc_seqs()$x, g = "x", team = rep(c("t1", "t2", "t3"), 2)),
+             cbind(.bc_seqs()$y, g = "y", team = rep(c("t4", "t5"), 2)))
+  rel <- build_network(d, method = "relative", group = "g")
+  old <- bayes_compare(rel, actor = "team", min_actors = 2, draws = 100, seed = 1)[[1]]
+  old$prior_icc <- NULL; old$prior_spread <- NULL
+  out <- capture.output(print(old))
+  expect_true(any(grepl("Nested in: team", out, fixed = TRUE)))
+  expect_true(any(grepl("spread 1.5", out, fixed = TRUE)))      # the prior it was fitted with
+  sens <- bayes_sensitivity(old, ci = 0.9)
+  expect_equal(sens$fits[[1]]$prior_spread, 1.5)
+})
+
+test_that("draws that the sampler could not weight reliably warn after a converged fit", {
+  d <- rbind(cbind(.bc_seqs()$x, g = "x", team = rep(c("t1", "t2", "t3"), 2)),
+             cbind(.bc_seqs()$y, g = "y", team = rep(c("t4", "t5"), 2)))
+  rel <- build_network(d, method = "relative", group = "g")
+  sir <- Nestimate:::.bc_sir_draws
+  local_mocked_bindings(.bc_sir_draws = function(...) utils::modifyList(sir(...), list(reliable = FALSE)))
+  warned <- character(0)
+  withCallingHandlers(bayes_compare(rel, actor = "team", min_actors = 2, draws = 100, seed = 1),
+                      warning = function(w) { warned <<- c(warned, class(w)[1L]); invokeRestart("muffleWarning") })
+  expect_equal(unique(warned), "nestimate_no_converge")   # one per group, nothing else
 })

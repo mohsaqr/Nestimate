@@ -24,6 +24,8 @@ bayes_compare(
   ratio_bound = 1.02,
   min_count = 5L,
   min_actors = 3L,
+  prior_icc = 0.05,
+  prior_spread = 2.5,
   seed = NULL
 )
 
@@ -106,6 +108,19 @@ the ratio is set mostly by the prior; such edges are reported with
 \item{min_actors}{With \code{actor}: the fewest actors leaving a state, in each
 group, for that state to be fitted as nested; a state with fewer is
 fitted as independent. Default \code{3}.}
+
+\item{prior_icc, prior_spread}{With \code{actor}: the prior on how much the
+actors differ. \code{prior_icc} is the ICC the prior is centred on (a number
+between 0 and 1, default \code{0.05}); \code{prior_spread} is the standard deviation
+of the log concentration around it (default \code{2.5}). In a simulation
+study with ICCs from 0.002 to 0.67 and 10 to 40 actors per group, the
+default covered the true ICC in 91\\% to 99\\% of the 95\\% intervals and
+the transition-probability differences in 93\\% to 97\\%; a spread of
+1.5 (the value before Nestimate 1.3.12) covered the ICC in 37\\% to 99\\%,
+missing where actors differ much more or much less than the centre. A
+smaller spread suits data where the size of the actor differences is
+known; \code{\link[=bayes_sensitivity]{bayes_sensitivity()}} shows whether the flagged edges depend on it,
+for example \code{bayes_sensitivity(fit, prior_spread = c(1.5, 2.5, 4))}.}
 
 \item{seed}{An integer that makes the draws reproducible; the session's
 own random stream is left as it was. Default \code{NULL}.}
@@ -245,8 +260,11 @@ is beyond \code{ratio_bound}, and each group has at least \code{min_count} moves
 state \eqn{r} are multinomial with the actor's own probabilities, which are
 Dirichlet around the group probabilities \eqn{\mu_r} with concentration
 \eqn{\alpha_r}; the ICC is \eqn{1 / (1 + \alpha_r)}. Priors: \eqn{\mu_r}
-Dirichlet(\code{prior}), and \eqn{\log \alpha_r \sim N(\log 20, 1.5^2)}{log
-alpha_r ~ N(log 20, 1.5^2)} (centred on an ICC of 0.05).
+Dirichlet(\code{prior}), and \eqn{\log \alpha_r \sim N(\log((1 - c) / c),
+s^2)}{log alpha_r ~ N(log((1 - c) / c), s^2)}, with \eqn{c} = \code{prior_icc}
+(default 0.05) and \eqn{s} = \code{prior_spread} (default 2.5): centred on an
+ICC of 0.05, and wide enough to reach an ICC near 0.5 or near 0.0004
+within two spreads.
 
 \strong{Hierarchical frequency (with \code{actor}).} Actor \eqn{a}'s moves out
 of \eqn{r} are Poisson with the actor's own rate, which is Gamma around the
@@ -256,8 +274,15 @@ the hierarchical DM's choice. Priors: \eqn{\log \Lambda_r \sim N(0, 5^2)},
 \eqn{\log \kappa_r \sim N(\log 10, 2^2)}.
 
 Both hierarchical models are fitted state by state, with the actors' own
-networks integrated out, by posterior mode and a Laplace (normal)
-approximation (Tierney & Kadane, 1986). A state with fewer than
+networks integrated out. The posterior is sampled by
+sampling-importance-resampling: draws from a multivariate t centred on the
+posterior mode with the scale of its normal (Laplace) approximation
+(Tierney & Kadane, 1986) are reweighted to the exact posterior and
+resampled (Rubin, 1988). The normal approximation alone is symmetric and
+misses the skewed posteriors of the ICC and of rarely chosen destinations.
+A state whose fit did not converge, or whose weighted draws are too few
+(effective sample size below \code{draws / 10}), is named in a
+\code{nestimate_no_converge} warning. A state with fewer than
 \code{min_actors} actors that leave it in a group falls back to the pooled model
 for that state; \verb{$fallback} lists them.
 
@@ -293,6 +318,11 @@ Rubin, D. B. (2013). \emph{Bayesian Data Analysis} (3rd ed.). CRC Press.
 Jeffreys, H. (1946). An invariant form for the prior probability in
 estimation problems. \emph{Proceedings of the Royal Society of London A},
 186(1007), 453-461.
+
+Rubin, D. B. (1988). Using the SIR algorithm to simulate posterior
+distributions. In J. M. Bernardo, M. H. DeGroot, D. V. Lindley, & A. F. M.
+Smith (Eds.), \emph{Bayesian Statistics 3} (pp. 395-402). Oxford University
+Press.
 
 Tierney, L., & Kadane, J. B. (1986). Accurate approximations for posterior
 moments and marginal densities. \emph{Journal of the American Statistical

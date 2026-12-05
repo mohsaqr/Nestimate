@@ -44,9 +44,10 @@ cell by cell, and returns the difference \code{x - y} as a \code{netdifference}
 object: a network whose edge weights are the signed differences. It takes
 any pair of networks on the same nodes (\code{netobject}s, \code{cograph_network}s
 or square numeric matrices); for an edge-betweenness difference, subtract
-two \code{\link{net_edge_betweenness}} results. \code{cograph::splot(d)} or
-\code{cograph::plot_difference(d)} draws the signed difference network, with
-cograph's colouring and node palette.
+two \code{\link{net_edge_betweenness}} results. \code{cograph::splot(d)} draws
+the signed difference network through cograph's difference renderer, with
+each state in the colour it has in the networks' own figures (the object
+declares them in its \code{meta$splot} contract).
 
 The difference is taken between two point estimates and carries no
 uncertainty, so a large difference on a rarely observed edge can be

@@ -83,7 +83,7 @@ Settings that can be varied, as named in the comparison function:
 independent).}
 \item{\code{\link[=bayes_compare]{bayes_compare()}}}{\code{mean_threshold}, \code{bound_threshold} (relative
 networks); \code{ratio_bound}, \code{min_count}, \code{exposure} (frequency
-networks); \code{min_actors} (with \code{actor}).}
+networks); \code{min_actors}, \code{prior_icc}, \code{prior_spread} (with \code{actor}).}
 \item{\code{\link[=bayes_cooccurrence]{bayes_cooccurrence()}}}{\code{min_pair}, \code{min_size}, \code{min_units},
 \code{size}.}
 }

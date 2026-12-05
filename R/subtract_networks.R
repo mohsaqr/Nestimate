@@ -6,9 +6,10 @@
 #' object: a network whose edge weights are the signed differences. It takes
 #' any pair of networks on the same nodes (`netobject`s, `cograph_network`s
 #' or square numeric matrices); for an edge-betweenness difference, subtract
-#' two \code{\link{net_edge_betweenness}} results. `cograph::splot(d)` or
-#' `cograph::plot_difference(d)` draws the signed difference network, with
-#' cograph's colouring and node palette.
+#' two \code{\link{net_edge_betweenness}} results. `cograph::splot(d)` draws
+#' the signed difference network through cograph's difference renderer, with
+#' each state in the colour it has in the networks' own figures (the object
+#' declares them in its `meta$splot` contract).
 #'
 #' The difference is taken between two point estimates and carries no
 #' uncertainty, so a large difference on a rarely observed edge can be
@@ -195,7 +196,7 @@ print.netdifference <- function(x, max_print = 12L, ...) {
   tab <- tab[order(abs(tab$difference), decreasing = TRUE), , drop = FALSE]
   cat(sprintf("Network difference (x - y): %d nodes, %d differing edges\n",
               nrow(d), sum(tab$difference != 0)))
-  cat("Plot: cograph::splot(d) or cograph::plot_difference(d)\n\n")
+  cat("Plot: cograph::splot(d)\n\n")
   print(utils::head(tab, max_print), row.names = FALSE)
   if (nrow(tab) > max_print) {
     cat(sprintf("\n... %d more edges.\n", nrow(tab) - max_print))

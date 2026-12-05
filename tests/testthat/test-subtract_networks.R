@@ -43,6 +43,9 @@ test_that("print.netdifference is tidy and respects max_print", {
   out <- capture.output(print(d, max_print = 2L))
   expect_true(any(grepl("Network difference", out)))
   expect_true(any(grepl("more edges", out)))
+  # the drawing route is cograph::splot(), which honours the object's meta$splot contract
+  expect_true(any(grepl("Plot: cograph::splot(d)", out, fixed = TRUE)))
+  expect_false(any(grepl("plot_difference", out, fixed = TRUE)))
 })
 
 test_that("as_netdifference dispatch: identity, net_bayes coercion, default error", {

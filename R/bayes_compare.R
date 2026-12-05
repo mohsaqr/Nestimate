@@ -14,8 +14,9 @@
 # project) has its own network, scattered around the group network, which is
 # then the average actor. The relative model becomes a hierarchical DM and the
 # frequency volume a negative binomial. Both reduce to the pooled models when
-# actors are alike. Group-level parameters are fitted by posterior mode with a
-# Laplace approximation (Tierney & Kadane, 1986), so no MCMC is needed.
+# actors are alike. Group-level parameters are sampled by importance
+# resampling around the posterior mode and its Laplace approximation (Tierney &
+# Kadane, 1986; Rubin, 1988), so no MCMC is needed.
 #
 # Reference: Johnston, L. & Jendoubi, T. (2026). How Delivery Mode Reshapes
 # Resource Engagement: A Bayesian Differential Network Analysis. TNA Workshop
@@ -78,8 +79,11 @@
 #' state \eqn{r} are multinomial with the actor's own probabilities, which are
 #' Dirichlet around the group probabilities \eqn{\mu_r} with concentration
 #' \eqn{\alpha_r}; the ICC is \eqn{1 / (1 + \alpha_r)}. Priors: \eqn{\mu_r}
-#' Dirichlet(`prior`), and \eqn{\log \alpha_r \sim N(\log 20, 1.5^2)}{log
-#' alpha_r ~ N(log 20, 1.5^2)} (centred on an ICC of 0.05).
+#' Dirichlet(`prior`), and \eqn{\log \alpha_r \sim N(\log((1 - c) / c),
+#' s^2)}{log alpha_r ~ N(log((1 - c) / c), s^2)}, with \eqn{c} = `prior_icc`
+#' (default 0.05) and \eqn{s} = `prior_spread` (default 2.5): centred on an
+#' ICC of 0.05, and wide enough to reach an ICC near 0.5 or near 0.0004
+#' within two spreads.
 #'
 #' \strong{Hierarchical frequency (with `actor`).} Actor \eqn{a}'s moves out
 #' of \eqn{r} are Poisson with the actor's own rate, which is Gamma around the
@@ -89,8 +93,15 @@
 #' \eqn{\log \kappa_r \sim N(\log 10, 2^2)}.
 #'
 #' Both hierarchical models are fitted state by state, with the actors' own
-#' networks integrated out, by posterior mode and a Laplace (normal)
-#' approximation (Tierney & Kadane, 1986). A state with fewer than
+#' networks integrated out. The posterior is sampled by
+#' sampling-importance-resampling: draws from a multivariate t centred on the
+#' posterior mode with the scale of its normal (Laplace) approximation
+#' (Tierney & Kadane, 1986) are reweighted to the exact posterior and
+#' resampled (Rubin, 1988). The normal approximation alone is symmetric and
+#' misses the skewed posteriors of the ICC and of rarely chosen destinations.
+#' A state whose fit did not converge, or whose weighted draws are too few
+#' (effective sample size below `draws / 10`, or below 10), is named in a
+#' `nestimate_no_converge` warning. A state with fewer than
 #' `min_actors` actors that leave it in a group falls back to the pooled model
 #' for that state; `$fallback` lists them.
 #'
@@ -147,6 +158,19 @@
 #' @param min_actors With `actor`: the fewest actors leaving a state, in each
 #'   group, for that state to be fitted as nested; a state with fewer is
 #'   fitted as independent. Default `3`.
+#' @param prior_icc,prior_spread With `actor`: the prior on how much the
+#'   actors differ. `prior_icc` is the ICC the prior is centred on (a number
+#'   between 0 and 1, default `0.05`); `prior_spread` is the standard deviation
+#'   of the log concentration around it (default `2.5`). In a simulation
+#'   study with ICCs from 0.002 to 0.67 and 10 to 40 actors per group, the
+#'   default's intervals at level 0.95 covered the true ICC with
+#'   probability 0.91 to 0.99 and the transition-probability differences
+#'   with 0.93 to 0.97; a spread of 1.5 (the value before Nestimate 1.3.12)
+#'   covered the ICC with 0.37 to 0.99,
+#'   missing where actors differ much more or much less than the centre. A
+#'   smaller spread suits data where the size of the actor differences is
+#'   known; [bayes_sensitivity()] shows whether the flagged edges depend on it,
+#'   for example `bayes_sensitivity(fit, prior_spread = c(1.5, 2.5, 4))`.
 #' @param seed An integer that makes the draws reproducible; the session's
 #'   own random stream is left as it was. Default `NULL`.
 #'
@@ -213,6 +237,11 @@
 #' estimation problems. \emph{Proceedings of the Royal Society of London A},
 #' 186(1007), 453-461.
 #'
+#' Rubin, D. B. (1988). Using the SIR algorithm to simulate posterior
+#' distributions. In J. M. Bernardo, M. H. DeGroot, D. V. Lindley, & A. F. M.
+#' Smith (Eds.), \emph{Bayesian Statistics 3} (pp. 395-402). Oxford University
+#' Press.
+#'
 #' Tierney, L., & Kadane, J. B. (1986). Accurate approximations for posterior
 #' moments and marginal densities. \emph{Journal of the American Statistical
 #' Association}, 81(393), 82-86.
@@ -235,7 +264,9 @@ bayes_compare <- function(x, y = NULL,
                           ratio_bound = 1.02,
                           min_count = 5L,
                           min_actors = 3L,
-                          seed = NULL) {
+                          seed = NULL,
+                          prior_icc = 0.05,
+                          prior_spread = 2.5) {
   # a tna model or group_tna is rebuilt as a Nestimate network (R/tna_input.R)
   x <- .tna_input(x, "bayes_compare()", need_data = TRUE, actor = actor)
   if (!is.null(y)) y <- .tna_input(y, "bayes_compare()", need_data = TRUE, actor = actor)
@@ -249,7 +280,8 @@ bayes_compare <- function(x, y = NULL,
                   draws = draws, ci = ci, mean_threshold = mean_threshold,
                   bound_threshold = bound_threshold,
                   ratio_threshold = ratio_threshold, ratio_bound = ratio_bound,
-                  min_count = min_count, min_actors = min_actors, seed = seed)
+                  min_count = min_count, min_actors = min_actors,
+                  prior_icc = prior_icc, prior_spread = prior_spread, seed = seed)
   }
 
   # ---- Single netobject_group: all-pairs comparisons ----
@@ -325,6 +357,12 @@ bayes_compare <- function(x, y = NULL,
       is.numeric(min_count) && length(min_count) == 1L && min_count >= 0,
     "`min_actors` must be a single number >= 2" =
       is.numeric(min_actors) && length(min_actors) == 1L && min_actors >= 2,
+    "`prior_icc` must be a single number between 0 and 1" =
+      is.numeric(prior_icc) && length(prior_icc) == 1L && is.finite(prior_icc) &&
+      prior_icc > 0 && prior_icc < 1,
+    "`prior_spread` must be a single positive number" =
+      is.numeric(prior_spread) && length(prior_spread) == 1L && is.finite(prior_spread) &&
+      prior_spread > 0,
     "`actor` must be NULL or a single column name" =
       is.null(actor) || (is.character(actor) && length(actor) == 1L)
   )
@@ -364,7 +402,8 @@ bayes_compare <- function(x, y = NULL,
                    mean_threshold = mean_threshold,
                    bound_threshold = bound_threshold,
                    ratio_threshold = ratio_threshold, ratio_bound = ratio_bound,
-                   min_count = min_count, min_actors = min_actors)
+                   min_count = min_count, min_actors = min_actors,
+                   prior_icc = prior_icc, prior_spread = prior_spread)
 
   if (identical(method_x, "frequency")) {
     return(.bayes_compare_rates(x, y, actor = actor, exposure = exposure,
@@ -787,7 +826,10 @@ print.net_bayes <- function(x, ...) {
                 x$mean_threshold, x$bound_threshold))
   }
   if (hier) {
-    cat(sprintf("  Nested in: %s (%d in x, %d in y)\n", x$actor, x$n_actors[["x"]], x$n_actors[["y"]]))
+    # a result saved before 1.3.12 holds no prior fields; its prior was ICC 1/21, spread 1.5
+    cat(sprintf("  Nested in: %s (%d in x, %d in y)  |  Actor prior: ICC %g, spread %g\n", x$actor,
+                x$n_actors[["x"]], x$n_actors[["y"]], x$prior_icc %||% round(1 / 21, 4),
+                x$prior_spread %||% 1.5))
     icc <- c(x$icc$icc_x, x$icc$icc_y)
     if (any(!is.na(icc))) {
       cat(sprintf("  ICC (share of variation in next steps between actors): %.3f to %.3f over states\n",
@@ -1257,45 +1299,115 @@ summary.net_bayes_group <- function(object, ...) {
 .bc_logsumexp <- function(v) { m <- max(v); m + log(sum(exp(v - m))) }
 
 #' @noRd
+#' lgamma(v + a) - lgamma(a), stable for large a
+#'
+#' The plain difference loses every digit once a passes about 1e15 (both terms
+#' near a log a), which hands absurdly large concentrations a likelihood they do
+#' not have. Above 1e4 the Stirling series of the difference is used, written
+#' with log1p; its error is below 1e-12 there.
+#' @noRd
+.bc_lrise <- function(v, a) {
+  out <- lgamma(v + a) - lgamma(a)
+  big <- is.finite(a) & a > 1e4
+  if (any(big)) {
+    vb <- (v + 0 * a)[big]; ab <- a[big]
+    out[big] <- (ab - 0.5) * log1p(vb / ab) + vb * log(ab + vb) - vb +
+      1 / (12 * (ab + vb)) - 1 / (12 * ab)
+  }
+  out
+}
+
 .bc_make_pd <- function(V) {
   e <- eigen((V + t(V)) / 2, symmetric = TRUE)
   e$vectors %*% diag(pmax(e$values, 1e-10), nrow = length(e$values)) %*% t(e$vectors)
 }
 
+#' Negative log posterior of the hierarchical Dirichlet-multinomial
+#'
+#' Returns a function of `P`, a parameter vector or a matrix with one draw per
+#' column: (log alpha, log-ratio coordinates of mu against the first
+#' destination). Only the actors' nonzero counts enter, through
+#' lgamma(v + a) - lgamma(a) summed over the distinct values v, so a whole
+#' pool of draws is evaluated at once. The Dirichlet(a0) prior written as
+#' a0 * sum(log mu) includes the Jacobian of the log-ratio coordinates.
 #' @noRd
-.bc_laplace_draws <- function(par, V, n) {
-  par + t(chol(V)) %*% matrix(stats::rnorm(length(par) * n), ncol = n)
+.bc_hdm_nlp <- function(N, a0, la_mean, la_sd) {
+  n_tab <- table(rowSums(N))
+  n_val <- as.numeric(names(n_tab)); n_cnt <- as.vector(n_tab)
+  cells <- lapply(seq_len(ncol(N)), function(j) {
+    v <- N[N[, j] > 0, j]
+    t <- table(v)
+    list(val = as.numeric(names(t)), cnt = as.vector(t))
+  })
+  function(P) {
+    P <- as.matrix(P)
+    B <- rbind(0, P[-1L, , drop = FALSE])
+    mx <- apply(B, 2L, max)
+    log_mu <- sweep(B, 2L, mx + log(colSums(exp(sweep(B, 2L, mx, "-")))), "-")
+    A <- exp(P[1L, ])
+    # sum over actors of lgamma(n_s + A) - lgamma(A), and of lgamma(N_sj + a_j) - lgamma(a_j)
+    ll <- -colSums(n_cnt * .bc_lrise(n_val, matrix(A, length(n_val), length(A), byrow = TRUE)))
+    for (j in seq_along(cells)) {   # one destination at a time: K is small, the pool is not
+      cj <- cells[[j]]
+      if (!length(cj$val)) next
+      a <- A * exp(log_mu[j, ])
+      ll <- ll + colSums(cj$cnt * .bc_lrise(cj$val, matrix(a, length(cj$val), length(a), byrow = TRUE)))
+    }
+    -(ll + a0 * colSums(log_mu) + stats::dnorm(P[1L, ], la_mean, la_sd, log = TRUE))
+  }
 }
 
 #' Hierarchical Dirichlet-multinomial for one state
 #'
 #' `N`: actors x destinations, each actor's moves out of the state. Group
 #' proportions `mu` (Dirichlet(a0) prior) and concentration `alpha`
-#' (log-normal prior, centred on an ICC of 0.05), with the actors' own
-#' proportions integrated out. Posterior mode and Laplace approximation on
-#' (log alpha, log-ratio coordinates of mu).
+#' (log-normal prior, centred by default on an ICC of 0.05), with the actors' own
+#' proportions integrated out. Posterior mode and its curvature on
+#' (log alpha, log-ratio coordinates of mu); `.bc_hdm_draws()` samples the
+#' exact posterior from there.
 #' @noRd
-.bc_fit_hdm <- function(N, a0 = 0.5, la_mean = log(20), la_sd = 1.5) {
+.bc_fit_hdm <- function(N, a0 = 0.5, la_mean = log(19), la_sd = 2.5) {
   N <- N[rowSums(N) > 0, , drop = FALSE]
-  S <- nrow(N); n <- rowSums(N); K <- ncol(N)
-  unpack <- function(par) {
-    b <- c(0, par[-1L])
-    list(la = par[1L], mu = exp(b - .bc_logsumexp(b)))
-  }
-  nlp <- function(par) {
-    p <- unpack(par); A <- exp(p$la); a <- A * p$mu
-    ll <- S * lgamma(A) - sum(lgamma(n + A)) +
-      sum(lgamma(sweep(N, 2L, a, "+"))) - S * sum(lgamma(a))
-    -(ll + a0 * sum(log(p$mu)) + stats::dnorm(p$la, la_mean, la_sd, log = TRUE))
-  }
+  K <- ncol(N)
+  nlp <- .bc_hdm_nlp(N, a0, la_mean, la_sd)
   p0 <- log(colSums(N) + a0)
   opt <- stats::optim(c(la_mean, p0[-1L] - p0[1L]), nlp, method = "L-BFGS-B",
-                      lower = c(-4, rep(-30, K - 1L)), upper = c(12, rep(30, K - 1L)),
+                      lower = c(min(-4, la_mean - 6 * la_sd), rep(-30, K - 1L)),
+                      upper = c(max(12, la_mean + 6 * la_sd), rep(30, K - 1L)),
                       control = list(maxit = 3000))
   H <- stats::optimHess(opt$par, nlp)
   V <- tryCatch(solve(H), error = function(e) MASS_ginv(H))
-  list(par = opt$par, V = .bc_make_pd(V), alpha = exp(opt$par[1L]),
-       mu = unpack(opt$par)$mu, actors = S, converged = opt$convergence == 0L)
+  b <- c(0, opt$par[-1L])
+  list(par = opt$par, V = .bc_make_pd(V), nlp = nlp, alpha = exp(opt$par[1L]),
+       mu = exp(b - .bc_logsumexp(b)), actors = nrow(N), converged = opt$convergence == 0L)
+}
+
+#' Draws from a posterior by sampling-importance-resampling
+#'
+#' The normal (Laplace) approximation at the mode is symmetric, but the
+#' posterior of log alpha is skewed when actors are alike and that of a
+#' rarely chosen destination's log proportion has a long lower tail, so its
+#' intervals miss there. Proposals come from a multivariate t (df = 4) with
+#' the Laplace centre and scale, a pool of `pool_factor * n` of them is
+#' weighted by posterior / proposal and `n` are resampled by weight (Rubin,
+#' 1988). `ess` is the pool's effective sample
+#' size; `reliable` is FALSE when it falls below `n / 10` or below 10.
+#' @noRd
+.bc_sir_draws <- function(par, V, nlp, n, pool_factor = 4L, df = 4) {
+  d <- length(par); pool <- pool_factor * n
+  z <- matrix(stats::rnorm(d * pool), d)
+  s <- sqrt(df / stats::rchisq(pool, df))
+  P <- par + t(chol(V)) %*% sweep(z, 2L, s, "*")
+  log_q <- -(df + d) / 2 * log1p(colSums(z^2) * s^2 / df)
+  lw <- -nlp(P) - log_q
+  lw[!is.finite(lw)] <- -Inf
+  if (!any(is.finite(lw))) {   # no draw has a finite posterior: nothing to weight
+    return(list(P = P[, seq_len(n), drop = FALSE], ess = 0, reliable = FALSE))
+  }
+  w <- exp(lw - max(lw)); w <- w / sum(w)
+  ess <- 1 / sum(w^2)
+  keep <- sample.int(pool, n, replace = TRUE, prob = w)
+  list(P = P[, keep, drop = FALSE], ess = ess, reliable = ess >= max(n / 10, 10))
 }
 
 #' Generalised inverse without a MASS dependency
@@ -1308,11 +1420,12 @@ MASS_ginv <- function(X, tol = sqrt(.Machine$double.eps)) {
 #' Draws of the group proportions and ICC from a .bc_fit_hdm() fit
 #' @noRd
 .bc_hdm_draws <- function(f, n) {
-  P <- .bc_laplace_draws(f$par, f$V, n)
+  d <- .bc_sir_draws(f$par, f$V, f$nlp, n)
+  P <- d$P
   B <- rbind(0, P[-1L, , drop = FALSE])
   mx <- apply(B, 2L, max)
   E <- exp(sweep(B, 2L, mx, "-"))
-  list(mu = sweep(E, 2L, colSums(E), "/"), icc = 1 / (1 + exp(P[1L, ])))
+  list(mu = sweep(E, 2L, colSums(E), "/"), icc = 1 / (1 + exp(P[1L, ])), reliable = d$reliable)
 }
 
 #' Negative binomial for the moves out of one state
@@ -1321,17 +1434,23 @@ MASS_ginv <- function(X, tol = sqrt(.Machine$double.eps)) {
 #' Group rate `Lambda` and shape `kappa` (actors alike when large).
 #' @noRd
 .bc_fit_nb <- function(m, e, lk_mean = log(10), lk_sd = 2) {
-  nlp <- function(par) {
-    L <- exp(par[1L]); kap <- exp(par[2L]); mu <- e * L
-    -(sum(stats::dnbinom(m, size = kap, mu = mu, log = TRUE)) +
-        stats::dnorm(par[1L], 0, 5, log = TRUE) +
-        stats::dnorm(par[2L], lk_mean, lk_sd, log = TRUE))
+  # one draw per column of P: (log Lambda, log kappa); the negative binomial log density written out,
+  # lgamma(m + kappa) - lgamma(kappa) - lgamma(m + 1) + kappa log(kappa / (kappa + mu)) + m log(mu / (kappa + mu)),
+  # the kappa terms written so they stay exact for large kappa
+  nlp <- function(P) {
+    P <- as.matrix(P)
+    L <- exp(P[1L, ]); kap <- exp(P[2L, ])
+    mu <- outer(e, L)                                   # actors x draws
+    kk <- rep(kap, each = length(m))
+    ll <- colSums(.bc_lrise(m, kk) - lgamma(m + 1) -
+                    kk * log1p(mu / kk) + m * (log(mu) - log(kk + mu)))
+    -(ll + stats::dnorm(P[1L, ], 0, 5, log = TRUE) + stats::dnorm(P[2L, ], lk_mean, lk_sd, log = TRUE))
   }
   opt <- stats::optim(c(log(sum(m) / sum(e) + 1e-3), lk_mean), nlp,
                       method = "L-BFGS-B", lower = c(-20, -5), upper = c(20, 12))
   H <- stats::optimHess(opt$par, nlp)
   V <- tryCatch(solve(H), error = function(e) MASS_ginv(H))
-  list(par = opt$par, V = .bc_make_pd(V), Lambda = exp(opt$par[1L]),
+  list(par = opt$par, V = .bc_make_pd(V), nlp = nlp, Lambda = exp(opt$par[1L]),
        kappa = exp(opt$par[2L]), converged = opt$convergence == 0L)
 }
 
@@ -1350,7 +1469,7 @@ MASS_ginv <- function(X, tol = sqrt(.Machine$double.eps)) {
 #' pooled); `fallback`: states fitted by the pooled DM; `alpha`, `mu_hat`:
 #' the fitted concentration and proportions, for the actors' own networks.
 #' @noRd
-.bc_choice_draws <- function(U, k, prior, draws, min_actors) {
+.bc_choice_draws <- function(U, k, prior, draws, min_actors, prior_icc, prior_spread) {
   mu <- matrix(NA_real_, k * k, draws); icc <- matrix(NA_real_, k, draws)
   fallback <- logical(k); alpha <- rep(NA_real_, k)
   mu_hat <- matrix(NA_real_, k, k); actors <- integer(k)
@@ -1360,9 +1479,10 @@ MASS_ginv <- function(X, tol = sqrt(.Machine$double.eps)) {
     N <- U[, cols, drop = FALSE]
     actors[r] <- sum(rowSums(N) > 0)
     if (actors[r] >= min_actors) {
-      f <- .bc_fit_hdm(N, a0 = prior)
-      not_converged[r] <- !f$converged
+      f <- .bc_fit_hdm(N, a0 = prior, la_mean = log((1 - prior_icc) / prior_icc),
+                       la_sd = prior_spread)
       d <- .bc_hdm_draws(f, draws)
+      not_converged[r] <- !f$converged || !d$reliable
       mu[cols, ] <- d$mu; icc[r, ] <- d$icc
       alpha[r] <- f$alpha; mu_hat[r, ] <- f$mu
     } else {
@@ -1385,7 +1505,7 @@ MASS_ginv <- function(X, tol = sqrt(.Machine$double.eps)) {
 .bc_warn_no_converge <- function(nodes, not_converged, part, group) {
   if (!any(not_converged)) return(invisible(FALSE))
   warning(warningCondition(sprintf(
-    "The hierarchical %s model of %s did not converge for %s; the intervals of these states are unreliable.",
+    "The hierarchical %s model of %s did not converge, or its posterior could not be sampled reliably, for %s; the intervals of these states are unreliable.",
     part, group, paste(nodes[not_converged], collapse = ", ")),
     class = "nestimate_no_converge", call = NULL))
   invisible(TRUE)
@@ -1423,8 +1543,8 @@ MASS_ginv <- function(X, tol = sqrt(.Machine$double.eps)) {
   ux <- .bc_unit_counts(x, nodes, actor, "x")
   uy <- .bc_unit_counts(y, nodes, actor, "y")
   s <- settings
-  chx <- .bc_choice_draws(ux$units, k, s$prior, s$draws, s$min_actors)
-  chy <- .bc_choice_draws(uy$units, k, s$prior, s$draws, s$min_actors)
+  chx <- .bc_choice_draws(ux$units, k, s$prior, s$draws, s$min_actors, s$prior_icc, s$prior_spread)
+  chy <- .bc_choice_draws(uy$units, k, s$prior, s$draws, s$min_actors, s$prior_icc, s$prior_spread)
   .bc_warn_no_converge(nodes, chx$not_converged, "choice", "`x`")
   .bc_warn_no_converge(nodes, chy$not_converged, "choice", "`y`")
   D <- chx$mu - chy$mu
@@ -1481,7 +1601,7 @@ MASS_ginv <- function(X, tol = sqrt(.Machine$double.eps)) {
     iter = s$draws, alpha = 1 - s$ci, paired = FALSE, adjust = "none",
     prior = s$prior, draws = s$draws, ci = s$ci,
     mean_threshold = s$mean_threshold, bound_threshold = s$bound_threshold,
-    min_actors = s$min_actors,
+    min_actors = s$min_actors, prior_icc = s$prior_icc, prior_spread = s$prior_spread,
     meta = list(splot = list(renderer = "permutation"))
   )
   class(result) <- c("net_bayes", "netdifference", "net_permutation")
@@ -1539,12 +1659,16 @@ MASS_ginv <- function(X, tol = sqrt(.Machine$double.eps)) {
         js <- cols[support[cols]]
         if (length(js) == 0L) next
         m <- rowSums(u$units[, js, drop = FALSE])
-        dsp[r] <- .bc_dispersion(m, e)
+        # an actor with no exposure (a one-state sequence counted by transitions) can
+        # make no move: it carries nothing about the volume, and 0 * log(0) breaks the fit
+        has_exposure <- e > 0
+        m <- m[has_exposure]; e_r <- e[has_exposure]
+        dsp[r] <- .bc_dispersion(m, e_r)
         if (sum(m > 0) >= s$min_actors) {
-          f <- .bc_fit_nb(m, e)
-          nc[r] <- !f$converged
-          P <- .bc_laplace_draws(f$par, f$V, draws)
-          out[r, ] <- exp(P[1L, ]); kap[r] <- f$kappa
+          f <- .bc_fit_nb(m, e_r)
+          d <- .bc_sir_draws(f$par, f$V, f$nlp, draws)
+          nc[r] <- !f$converged || !d$reliable
+          out[r, ] <- exp(d$P[1L, ]); kap[r] <- f$kappa
         } else {
           out[r, ] <- stats::rgamma(draws, sum(m) + s$prior * length(js), sum(e))
           fb[r] <- TRUE
@@ -1554,8 +1678,8 @@ MASS_ginv <- function(X, tol = sqrt(.Machine$double.eps)) {
     }
     vx <- hier_volume(ux, ex$unit_x); vy <- hier_volume(uy, ex$unit_y)
     Lx <- vx$L; Ly <- vy$L
-    chx <- .bc_choice_draws(ux$units, k, s$prior, draws, s$min_actors)
-    chy <- .bc_choice_draws(uy$units, k, s$prior, draws, s$min_actors)
+    chx <- .bc_choice_draws(ux$units, k, s$prior, draws, s$min_actors, s$prior_icc, s$prior_spread)
+    chy <- .bc_choice_draws(uy$units, k, s$prior, draws, s$min_actors, s$prior_icc, s$prior_spread)
     .bc_warn_no_converge(nodes, vx$not_converged, "volume", "`x`")
     .bc_warn_no_converge(nodes, vy$not_converged, "volume", "`y`")
     .bc_warn_no_converge(nodes, chx$not_converged, "choice", "`x`")
@@ -1652,6 +1776,7 @@ MASS_ginv <- function(X, tol = sqrt(.Machine$double.eps)) {
     prior = s$prior, draws = draws, ci = s$ci,
     ratio_threshold = s$ratio_threshold, ratio_bound = s$ratio_bound,
     min_count = s$min_count, min_actors = s$min_actors,
+    prior_icc = if (hier) s$prior_icc, prior_spread = if (hier) s$prior_spread,
     meta = list(splot = list(renderer = "permutation"))
   )
   class(result) <- c("net_bayes_rate", "net_bayes", "netdifference", "net_permutation")
