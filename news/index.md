@@ -1,5 +1,12 @@
 # Changelog
 
+## Nestimate 1.3.15
+
+- The declared equivalence tests cover
+  [`bayes_certainty()`](https://pak.dynasite.org/Nestimate/reference/bayes_certainty.md)
+  under its new name (`tests/equivalence/verify.json` lists it beside
+  [`certainty()`](https://pak.dynasite.org/Nestimate/reference/bayes_certainty.md)).
+
 ## Nestimate 1.3.14
 
 - `bayes_compare(actor = )` adds one adaptive stage to its importance
