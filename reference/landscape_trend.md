@@ -209,23 +209,24 @@ plot(
   (the `"flows"` table of
   [`summary()`](https://rdrr.io/r/base/summary.html)), as straight
   arrows that are thick where they start and thin at the tip, blue
-  towards the last state of `states`, red towards the first:
-  `"timeline"` draws one row of blocks per state (the first state at the
-  bottom), a block per window or slice as thick as the state's height,
-  with the first and last value in a cap at each end; `"rings"` draws
-  the same on concentric rings, the first state inside, clockwise from
-  the top; `"wheel"` is a circular index plot, each wedge a stack of
-  touching blocks in which a block takes its state's share of the wedge,
-  with end caps beside the gap; `"circulation"` (an occupancy trend
-  only) draws the occupancy surface in grey with each cup's floor traced
-  over the second axis and the net circulation (the `"circulation"`
-  table) as arrows over the ridges between neighbouring states. The
-  block size is the cup depth for `depth = "stay"` and the stationary
-  share of time, \\\pi = e^{-\mathrm{potential}}\\, for
+  towards the last state of `states`, red towards the first. An arrow's
+  width at its start is the size of the net movement, as a share of the
+  transitions. `"timeline"` draws one row of blocks per state (the first
+  state at the bottom), a block per window or slice as thick as the
+  state's height, with the first and last value in a cap at each end;
+  `"rings"` draws the same on concentric rings, the first state inside,
+  clockwise from the top; `"wheel"` is a circular index plot, each wedge
+  a stack of touching blocks in which a block takes its state's share of
+  the wedge, with end caps beside the gap; `"circulation"` (an occupancy
+  trend only) draws the occupancy surface in grey with each cup's floor
+  traced over the second axis and the net circulation (the
+  `"circulation"` table) as arrows over the ridges between neighbouring
+  states. The block size is the cup depth for `depth = "stay"` and the
+  stationary share of time, \\\pi = e^{-\mathrm{potential}}\\, for
   `depth = "occupancy"`. With more than 20 windows along time, the
   timeline, rings and wheel draw at most 12 evenly spaced ones, windows
-  that do not overlap when that leaves at least 6, and the caption says
-  so.
+  that do not overlap when that leaves at least 6, and a note under the
+  figure says so.
 
 - theta, phi:
 
@@ -349,8 +350,8 @@ states); a window whose chain has no unique stationary distribution
 outside the closed class (transient) has an infinite potential, and a
 ridge never crossed is `NA`. Such points are kept in
 [`summary()`](https://rdrr.io/r/base/summary.html), left out of the
-lines and the surface, and counted in the plot caption. Interval bands
-are clipped at the panel edge, which is set by the estimates.
+lines and the surface, and counted in a note under the plot. Interval
+bands are clipped at the panel edge, which is set by the estimates.
 
 Along a covariate, sequences without its value or with fewer than two
 observed positions are left out, and the kernel's half-width is the

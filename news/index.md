@@ -1,5 +1,15 @@
 # Changelog
 
+## Nestimate 1.3.19
+
+- The figures of
+  [`stability_landscape()`](https://pak.dynasite.org/Nestimate/reference/stability_landscape.md),
+  [`landscape_surface()`](https://pak.dynasite.org/Nestimate/reference/landscape_surface.md)
+  and
+  [`landscape_trend()`](https://pak.dynasite.org/Nestimate/reference/landscape_trend.md)
+  no longer carry explanatory text underneath; the help pages hold it. A
+  short note remains only when something is not drawn or is capped.
+
 ## Nestimate 1.3.18
 
 - `landscape_trend(periods = "Month")` and
