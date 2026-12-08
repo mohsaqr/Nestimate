@@ -145,7 +145,10 @@ cup's floor traced over the second axis and the net circulation (the
 \code{"circulation"} table) as arrows over the ridges between neighbouring
 states. The block size is the cup depth for \code{depth = "stay"} and the
 stationary share of time, \eqn{\pi = e^{-\mathrm{potential}}}, for
-\code{depth = "occupancy"}.}
+\code{depth = "occupancy"}. With more than 20 windows along time, the
+timeline, rings and wheel draw at most 12 evenly spaced ones, windows
+that do not overlap when that leaves at least 6, and the caption says
+so.}
 
 \item{theta, phi}{For \code{plot(type = "surface")} and
 \code{plot(type = "circulation")}: the viewing angles. Defaults \code{10}

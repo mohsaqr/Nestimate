@@ -1307,7 +1307,10 @@ plot.net_landscape_surface <- function(x, max_stay = 50, theta = 10, phi = 30,
 #'   `"circulation"` table) as arrows over the ridges between neighbouring
 #'   states. The block size is the cup depth for `depth = "stay"` and the
 #'   stationary share of time, \eqn{\pi = e^{-\mathrm{potential}}}, for
-#'   `depth = "occupancy"`.
+#'   `depth = "occupancy"`. With more than 20 windows along time, the
+#'   timeline, rings and wheel draw at most 12 evenly spaced ones, windows
+#'   that do not overlap when that leaves at least 6, and the caption says
+#'   so.
 #' @param theta,phi For `plot(type = "surface")` and
 #'   `plot(type = "circulation")`: the viewing angles. Defaults `10`
 #'   (`-35` for `"circulation"`) and `30`.
@@ -1734,6 +1737,7 @@ plot.net_landscape_trend <- function(x, type = c("lines", "surface", "circulatio
   # the panel follows the estimates; bands wider than that are clipped
   lims <- range(tab$h)
   lims <- lims + c(-0.15, 0.15) * max(diff(lims), 0.5)
+    x <- .ls_thin_windows(x)
   if (x$depth == "stay") lims[1] <- max(lims[1], 0)
   last <- do.call(rbind, lapply(split(tab, list(tab$group, tab$state),
                                       drop = TRUE), \(r) r[which.max(r$value), ]))
@@ -1854,6 +1858,28 @@ plot.net_landscape_trend <- function(x, type = c("lines", "surface", "circulatio
   if (n < 2L) return(y)
   gap <- min(gap, diff(lims) / (n - 1L))
   o <- order(y)
+# The block views give every position a block, an axis label and its arrows,
+# which holds up to about 20. Windows along time slide by one step, so
+# neighbours repeat each other: a longer trend keeps every `by`-th window, at
+# most 12, and windows that do not overlap when that leaves at least 6.
+#' @noRd
+.ls_thin_windows <- function(x, most = 20L, keep = 12L, least = 6L) {
+  if (!.ls_is_phase(x)) return(x)
+  n <- max(.ls_positions(x$table$group, x$table$value))
+  if (n <= most) return(x)
+  by <- ceiling(n / keep)
+  if (ceiling(n / x$window) >= least) by <- max(by, x$window)
+  thin <- function(tab) {
+    if (is.null(tab)) return(NULL)
+    tab[(.ls_positions(tab$group, tab$value) - 1L) %% by == 0, ]
+  }
+  x$table <- thin(x$table)
+  x$flows <- thin(x$flows)
+  x$circulation <- thin(x$circulation)
+  x$drawn_every <- by
+  x
+}
+
   shift <- (seq_len(n) - 1L) * gap
   base <- stats::isoreg(y[o] - shift)$yf
   out <- numeric(n)

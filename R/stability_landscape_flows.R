@@ -175,7 +175,10 @@ utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "directi
   paste0(size_text, if (missing > 0L) sprintf(" %d block%s not estimable, not drawn.",
                                               missing, if (missing == 1L) "" else "s") else "",
          "\nArrow width at its start: net movement between two states (share of the ",
-         "transitions).\n", arrow_text, ".", .ls_sparse_text(x))
+         "transitions).\n", arrow_text, ".",
+         if (!is.null(x$drawn_every)) sprintf(
+           "\nOne window drawn every %d time steps.", as.integer(x$drawn_every)),
+         .ls_sparse_text(x))
 }
 
 #' @noRd
@@ -249,10 +252,13 @@ utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "directi
                                 expand = ggplot2::expansion(add = c(0.1, 0.45))) +
     ggplot2::scale_x_continuous(breaks = if (pl$shared) axis_labels$pos else NULL,
                                 labels = if (pl$shared) axis_labels$label else NULL,
+                                guide = ggplot2::guide_axis(check.overlap = TRUE),
                                 expand = ggplot2::expansion(add = 0.2)) +
     .ls_fill_scale(fill, empty = !nrow(shapes) && !any(is.finite(b$size) & b$size > 0)) +
     ggplot2::scale_colour_manual(values = pal, guide = "none") +
-    ggplot2::coord_fixed(ratio = 1) +
+    # square blocks, until many periods would flatten the rows to nothing
+    (if (n_pos <= 20L) ggplot2::coord_fixed(ratio = 1) else
+      ggplot2::coord_cartesian()) +
     ggplot2::labs(x = if (.ls_is_phase(x)) sprintf(
       "Window (%d time steps)", x$window) else x$along, y = NULL,
       caption = .ls_flow_caption(x, arrows, paste(.ls_size_text(x),

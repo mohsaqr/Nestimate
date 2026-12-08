@@ -596,3 +596,28 @@ test_that("landscape periods read groups and clusters, and refuse aggregated day
   expect_error(landscape_trend(.ls_daily_net(d), along = "phase", periods = "day"),
                class = "nestimate_bad_input")
 })
+
+test_that("the block views of a long trend draw separate windows", {
+  long <- as.data.frame(matrix(rep(c("A", "A", "B", "B", "A"), length.out = 5 * 301),
+                               nrow = 5))
+  names(long) <- paste0("T", seq_len(301))
+  tr <- landscape_trend(long, window = 50, iter = 0)
+  thin <- .ls_thin_windows(tr)
+  # 252 windows, starts 1 to 252
+  expect_identical(unique(thin$table$label),
+                   c("1-50", "51-100", "101-150", "151-200", "201-250", "251-300"))
+  expect_identical(unique(thin$flows$label), unique(thin$table$label))
+  # short windows: 12 evenly spaced ones, not 30
+  many <- .ls_thin_windows(landscape_trend(long, window = 10, iter = 0))
+  expect_lte(length(unique(many$table$label)), 12L)
+  # overlapping when separate windows would leave too few
+  wide <- .ls_thin_windows(landscape_trend(long, window = 100, iter = 0))
+  expect_length(unique(wide$table$label), 12L)
+  short <- landscape_trend(trajectories, iter = 0)
+  expect_identical(.ls_thin_windows(short), short)
+  invisible(lapply(c("timeline", "rings", "wheel"), \(type) {
+    p <- plot(tr, type = type)
+    expect_match(p$labels$caption, "every 50 time steps", fixed = TRUE)
+    expect_silent(ggplot2::ggplot_build(p))
+  }))
+})
