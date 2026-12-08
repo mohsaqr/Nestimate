@@ -1,4 +1,4 @@
-# Trace a stability landscape along time or a covariate
+# Trace a stability landscape along time, periods or a covariate
 
 `landscape_trend()` traces the landscape of
 [`stability_landscape()`](https://pak.dynasite.org/Nestimate/reference/stability_landscape.md)
@@ -9,9 +9,11 @@ inside a window of time steps that slides one step at a time, by default
 20% of the sequence length (`window = 0.2`); or a numeric per-sequence
 covariate such as a grade, `along = "grade"`: at each value of the
 covariate it comes from the `k` nearest sequences, weighted by a tricube
-kernel (Cleveland 1979). Intervals come from resampling whole sequences,
-and the same resamples serve every window or slice. A grouped network
-gives one trend per group.
+kernel (Cleveland 1979). `periods = "day"` uses the periods in the data
+instead: one landscape per day (week, session, ...), from the
+transitions inside it. Intervals come from resampling whole sequences
+(whole actors with `periods`), and the same resamples serve every
+window, slice or period. A grouped network gives one trend per group.
 
 Two heights are available. `depth = "stay"` (default) is the depth of
 [`stability_landscape()`](https://pak.dynasite.org/Nestimate/reference/stability_landscape.md),
@@ -43,7 +45,8 @@ landscape_trend(
   iter = 500L,
   ci_level = 0.95,
   seed = NULL,
-  cols = NULL
+  cols = NULL,
+  periods = NULL
 )
 
 # S3 method for class 'net_landscape_trend'
@@ -60,6 +63,7 @@ plot(
   phi = 30,
   arrows = c("supported", "all", "none"),
   state_colors = NULL,
+  min_share = 0.1,
   ...
 )
 ```
@@ -156,6 +160,19 @@ plot(
   `action`; such a frame without `cols` raises an error of class
   `nestimate_bad_input`. Default `NULL`.
 
+- periods:
+
+  The column that holds the periods (days, weeks, semesters), for a
+  network built with `actor` and with this column in `session`; anything
+  else raises an error of class `nestimate_bad_input`, because the
+  metadata then holds one aggregated value per sequence. Each period in
+  the data is one point and one tick, labelled as in the data: numbers
+  and dates at their own place on the axis, factors in level order,
+  labels such as `"day 1"`, `"day 10"` by their number, other text
+  sorted. An actor's sequences in several periods are resampled
+  together. It replaces `along`; giving both raises an error. Default
+  `NULL`.
+
 - object:
 
   For the [`summary()`](https://rdrr.io/r/base/summary.html) method: a
@@ -181,8 +198,9 @@ plot(
 
   For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
   method: `"lines"` (default) draws one line per state with its interval
-  band, the states told apart by colour, point shape, line type and a
-  label at the end of each line; `"surface"` draws a 3D
+  band, the states told apart by colour, line type and a label at the
+  right (a point with no estimable neighbour is a dot); `"surface"`
+  draws a 3D
   [`graphics::persp()`](https://rdrr.io/r/graphics/persp.html) landscape
   with the states across and the second axis in depth, one panel per
   network on a shared height scale, ridges included with
@@ -227,6 +245,18 @@ plot(
   [`set_state_colors()`](https://pak.dynasite.org/Nestimate/reference/set_state_colors.md)),
   Okabe-Ito for the rest, as every figure of that network draws them.
 
+- min_share:
+
+  For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
+  method with `along = "phase"`: windows at the start or the end with
+  fewer transitions than this share of the fullest window's (within each
+  network) are not drawn, and the figure says how many. When sequences
+  differ in length, the last windows rest on the few longest ones.
+  Default `0.1`; `0` draws every window.
+  [`summary()`](https://rdrr.io/r/base/summary.html) always returns them
+  all. A value outside \[0, 1) raises an error of class
+  `nestimate_bad_input`.
+
 ## Value
 
 A `net_landscape_trend` object.
@@ -243,10 +273,11 @@ returns its input invisibly.
 invisibly.
 
 [`summary()`](https://rdrr.io/r/base/summary.html) returns a data frame
-with one row per network, position and feature: `group`, `along`,
-`value` (window centre or covariate value), `label` (window steps or
-value), `feature` (`"well"`, or `"ridge"` with `depth = "occupancy"`),
-`state` (a state, or two for a ridge), the height (`depth` for `"stay"`,
+with one row per network, position and feature: `group`, `along` (with
+`periods`, its column), `value` (window centre, covariate value, or the
+period's place on the axis), `label` (window steps, value or period),
+`feature` (`"well"`, or `"ridge"` with `depth = "occupancy"`), `state`
+(a state, or two for a ridge), the height (`depth` for `"stay"`,
 `potential` for `"occupancy"`), `ci_lower`, `ci_upper`, `n_from`
 (transitions out of the state in the window, or their weighted sum in
 the slice; wells only) and `dwell` (`"stay"` only).
@@ -262,9 +293,10 @@ The object's fields:
   The states in drawing order and the network names (`"network"` for a
   single one).
 
-- along, depth, window, k, iter, ci_level:
+- along, periods, depth, window, k, iter, ci_level:
 
-  The settings used; `window` is the number of time steps the windows
+  The settings used (`periods` is `NULL` without periods, and `along`
+  its column with); `window` is the number of time steps the windows
   had.
 
 - window_share, n_positions:
@@ -326,12 +358,13 @@ covariate with few distinct values), they weigh equally.
 
 `nestimate_latency_resampling` for a latency network (or a group holding
 one); `nestimate_single_sequence` along `"phase"` for a network or data
-resting on one sequence when `iter > 0`; `nestimate_not_markov` for a
-network that is not a transition network; `nestimate_bad_input` for an
-unknown, non-numeric or constant covariate, a covariate that varies
-within a concatenated sequence, bad `states`, a `window` longer than the
-sequences, input without sequences, or a network whose weights cannot be
-rebuilt from its sequences (a scaled or thresholded one included);
+resting on one sequence, and with `periods` for one resting on one
+actor, when `iter > 0`; `nestimate_not_markov` for a network that is not
+a transition network; `nestimate_bad_input` for an unknown, non-numeric
+or constant covariate, a covariate that varies within a concatenated
+sequence, bad `states`, a `window` longer than the sequences, input
+without sequences, or a network whose weights cannot be rebuilt from its
+sequences (a scaled or thresholded one included);
 `nestimate_landscape_unestimable` for fewer than five usable sequences
 along a covariate.
 
@@ -455,6 +488,12 @@ summary(trend, table = "flows")
 #> 38  0.0596630342          TRUE        20
 #> 39 -0.0109738386          TRUE        20
 plot(trend, type = "timeline")
+
+
+# One landscape per day, resampling students.
+daily <- build_network(daily_actions, method = "relative",
+  actor = "student", action = "action", session = "day")
+plot(landscape_trend(daily, periods = "day", iter = 20, seed = 1))
 
 # }
 ```

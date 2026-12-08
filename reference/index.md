@@ -251,7 +251,7 @@ Order, structure, entropy, and stability of Markov chains
   [`summary(`*`<net_landscape_trend>`*`)`](https://pak.dynasite.org/Nestimate/reference/landscape_trend.md)
   [`print(`*`<net_landscape_trend>`*`)`](https://pak.dynasite.org/Nestimate/reference/landscape_trend.md)
   [`plot(`*`<net_landscape_trend>`*`)`](https://pak.dynasite.org/Nestimate/reference/landscape_trend.md)
-  : Trace a stability landscape along time or a covariate
+  : Trace a stability landscape along time, periods or a covariate
 
 ## Network Pruning
 

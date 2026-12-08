@@ -4,8 +4,9 @@
 one coloured cell per time point, or the share of sequences in each
 state at every time point. Three views share one call:
 
-- `type = "heatmap"` (default): a dense carpet in a single panel, rows
-  ordered by `sort` or a dendrogram.
+- `type = "heatmap"` (default): a dense carpet, rows ordered by `sort`
+  or a dendrogram, with one panel per group (`group`, or the groups of a
+  grouped network).
 
 - `type = "index"`: the same layout with optional thin gaps between rows
   and no dendrogram, split into one panel per group (`group`, or the
@@ -205,36 +206,48 @@ print(x, ...)
 - group:
 
   The groups to draw in separate panels, one value per sequence
-  (`nrow(x)` values), for the index and distribution views; the heatmap
-  ignores it. `NULL` (default) uses the cluster assignments of a
-  `net_clustering`, `net_mmm` or `netobject_group` input, and draws one
-  panel otherwise. Index panels are titled `"Cluster <label>"`, whatever
-  the grouping. With `periods`, `group` instead names a column of the
-  event log (or of the network's metadata) that is constant within
-  actor, such as a class or a condition: one panel per value, one row
-  per actor, all panels on the same period axis. With an event log it
-  works only together with `periods`; otherwise it raises an error of
-  class `nestimate_bad_input`.
+  (`nrow(x)` values). `NULL` (default) uses the groups of a
+  `netobject_group` or `group_tna` and the cluster assignments of a
+  `net_clustering` or `net_mmm`, and draws one panel otherwise. The
+  heatmap orders each panel by its own dendrogram; a clustering with a
+  distance matrix (from
+  [`build_clusters()`](https://pak.dynasite.org/Nestimate/reference/build_clusters.md)
+  or
+  [`cluster_network()`](https://pak.dynasite.org/Nestimate/reference/cluster_network.md))
+  and any input with a `tree` stay one carpet, because that dendrogram
+  spans all rows, unless `group` is given (`group` with `tree` raises an
+  error of class `nestimate_bad_input`). Panels are titled by their
+  group; a bare number reads `"Cluster <number>"`. With `periods`,
+  `group` instead names a column of the event log (or of the network's
+  metadata) that is constant within actor, such as a class or a
+  condition: one panel per value, one row per actor, all panels on the
+  same period axis. With an event log it works only together with
+  `periods`; otherwise it raises an error of class
+  `nestimate_bad_input`.
 
 - periods:
 
   The column that splits each actor's sequence into periods (days,
   weeks, ...): a column of the event log, or of the network's metadata.
-  `x` must be an event log with `actor` and `action`, or a netobject
-  built with `actor` and `session = periods`, so that each actor-period
-  pair holds one sequence; anything else raises an error of class
-  `nestimate_bad_input`. The plot then has one row per actor and the
-  time axis is split into equal-width blocks, one per period. A `Date`
-  column gives one block per calendar day and a whole-number column (a
-  day or week counter) one block per number, from the first to the last,
-  so a period in which nobody acted is an empty block; factor levels
-  give their order (an unused level is an empty block); other columns
-  are sorted. Ticks mark the period boundaries and each label sits under
-  its block; `tick` thins the labels, and the x-axis label defaults to
-  the column name. Heatmap and index views only (the distribution view
-  raises an error of class `nestimate_bad_input`). `trim` then counts
-  periods, not time points. Default `NULL` plots the sequences as they
-  are.
+  `x` must be an event log with `actor` and `action`, or a network built
+  with `actor` and `session = periods`, so that each actor-period pair
+  holds one sequence; anything else raises an error of class
+  `nestimate_bad_input`. A grouped network (`build_network(group = )`),
+  and a clustering or mixture fit of such a network, gives one panel per
+  group or cluster; an actor with periods in several of them has a row
+  in each. The plot then has one row per actor and the time axis is
+  split into equal-width blocks, one per period. A `Date` column gives
+  one block per calendar day and a whole-number column (a day or week
+  counter) one block per number, from the first to the last, so a period
+  in which nobody acted is an empty block; factor levels give their
+  order (an unused level is an empty block); labels that end in a number
+  after the same text (`"day 1"`, `"day 10"`) go by the number, and
+  other columns are sorted. Ticks mark the period boundaries and each
+  label sits under its block; `tick` thins the labels, and the x-axis
+  label defaults to the column name. Heatmap and index views only (the
+  distribution view raises an error of class `nestimate_bad_input`).
+  `trim` then counts periods, not time points. Default `NULL` plots the
+  sequences as they are.
 
 - period_unit:
 
@@ -379,7 +392,7 @@ print(x, ...)
 
 - trim_clusterwise:
 
-  For a grouped index or distribution view with a fractional `trim`:
+  For a grouped view (without `periods`) with a fractional `trim`:
   `FALSE` (default) computes one cut on the pooled data and applies it
   to every panel, so all panels share the same width and the time axes
   stay aligned; `TRUE` judges the time points within each group, so
@@ -402,9 +415,10 @@ print(x, ...)
 
   For the heatmap: the number of clusters to cut the dendrogram into, a
   single number of at least 2 and less than the number of rows; thin
-  horizontal lines then separate them in the carpet. Ignored without a
-  dendrogram (e.g. `sort = "start"`) and in the other views. Default
-  `NULL` (no separators).
+  horizontal lines then separate them in the carpet. With several panels
+  each dendrogram is cut into `k`, and a panel of `k` rows or fewer gets
+  no lines. Ignored without a dendrogram (e.g. `sort = "start"`) and in
+  the other views. Default `NULL` (no separators).
 
 - k_color:
 
@@ -488,21 +502,20 @@ print(x, ...)
 
 - ncol, nrow:
 
-  The panel grid of the grouped index and distribution views. Default
-  `NULL`: with neither given, `ncol = ceiling(sqrt(G))` for `G` groups
-  and `nrow = ceiling(G / ncol)`; with one given, the other follows.
-  With `combined = FALSE` the grid does not affect the layout, but
+  The panel grid of the grouped views. Default `NULL`: with neither
+  given, `ncol = ceiling(sqrt(G))` for `G` groups and
+  `nrow = ceiling(G / ncol)`; with one given, the other follows. With
+  `combined = FALSE` the grid does not affect the layout, but
   `ncol * nrow` must still be at least the number of groups or an error
   is raised.
 
 - combined:
 
-  For the grouped index and distribution views: `TRUE` (default)
-  arranges the groups on one figure with
+  For the grouped views: `TRUE` (default) arranges the groups on one
+  figure with
   [`graphics::layout()`](https://rdrr.io/r/graphics/layout.html);
   `FALSE` draws each group on its own page, at full size with its own
-  legend. A single group ignores it, and the heatmap is always one
-  figure.
+  legend. A single group ignores it.
 
 - legend:
 
@@ -566,6 +579,8 @@ view:
   integer-coded, trimmed sequence matrix), `palette`, `levels` (the
   state labels, parallel to `palette`) and `sort_used` (the ordering
   applied; `"net_clustering"` when a clustering's dendrogram was used).
+  With groups also `groups` (the panel labels) and `orders` (the row
+  indices of each panel).
 
 - index:
 
@@ -673,6 +688,14 @@ sequence_plot(daily, actor = "student", action = "action", periods = "day",
 daily_net <- build_network(daily, method = "relative", actor = "student",
                            action = "action", session = "day")
 sequence_plot(daily_net, periods = "day")
+
+
+# A grouped network gives one panel per group.
+daily$class <- ifelse(daily$student == "s3", "B", "A")
+class_net <- build_network(daily, method = "relative", actor = "student",
+                           action = "action", session = "day",
+                           group = "class")
+sequence_plot(class_net, periods = "day")
 
 
 # Multichannel MCML view: one channel per cluster + a macro Summary.

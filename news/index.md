@@ -1,5 +1,36 @@
 # Changelog
 
+## Nestimate 1.3.17
+
+- Fixed:
+  [`sequence_plot()`](https://pak.dynasite.org/Nestimate/reference/sequence_plot.md)
+  and
+  [`distribution_plot()`](https://pak.dynasite.org/Nestimate/reference/distribution_plot.md)
+  of a grouped network stopped with “numbers of columns of arguments do
+  not match” when the groups’ longest sequences differed in length.
+- [`sequence_plot()`](https://pak.dynasite.org/Nestimate/reference/sequence_plot.md)’s
+  default heatmap draws one panel per group, each with its own
+  dendrogram, for a grouped network, a `group_tna`, a mixture fit and
+  `group =`. It pooled the groups into one carpet before. A clustering
+  with a distance matrix, or a given `tree`, stays one carpet; `tree`
+  with `group` is an error.
+- `sequence_plot(periods = )` reads grouped networks, clusterings and
+  mixture fits, one panel per group or cluster.
+- New `landscape_trend(periods = "day")`: one landscape per day (week,
+  session, …) in the data, each with its own tick, for a network built
+  with `actor` and `session = "day"`. Actors are resampled, not their
+  days.
+- Text periods that end in a number are ordered by it: `"day 10"`
+  follows `"day 9"`, not `"day 1"`.
+- Fixed: `main` was not visible above grouped sequence and distribution
+  plots.
+- [`plot()`](https://rdrr.io/r/graphics/plot.default.html) of a
+  [`landscape_trend()`](https://pak.dynasite.org/Nestimate/reference/landscape_trend.md)
+  along time leaves out windows at the ends that hold under 10% of the
+  fullest window’s transitions, and says how many; the new `min_share`
+  sets the share (`0` draws all). State labels no longer overlap or get
+  cut off, and the lines carry no point markers.
+
 ## Nestimate 1.3.16
 
 - New tutorial on the website: Regression Transition Network Analysis

@@ -308,25 +308,25 @@ nested
 #> Use summary() for combined edge-level results.
 summary(nested, what = "icc")
 #>    comparison      state actors_x actors_y        icc_x  icc_x_lower
-#> 1 High vs Low      adapt       76       97 0.0065798080 1.253424e-04
-#> 2 High vs Low   cohesion      100      100 0.0014908665 6.783136e-05
-#> 3 High vs Low  consensus      100      100 0.0004584388 2.772220e-05
-#> 4 High vs Low coregulate       99      100 0.0013958539 5.561012e-05
-#> 5 High vs Low    discuss      100      100 0.0013408563 6.181858e-05
-#> 6 High vs Low    emotion      100      100 0.0025477322 1.409247e-04
-#> 7 High vs Low    monitor      100      100 0.0031565839 1.034761e-04
-#> 8 High vs Low       plan      100      100 0.0006829734 3.645613e-05
+#> 1 High vs Low      adapt       76       97 0.0065798294 1.253428e-04
+#> 2 High vs Low   cohesion      100      100 0.0014886932 7.015734e-05
+#> 3 High vs Low  consensus      100      100 0.0004584355 2.772130e-05
+#> 4 High vs Low coregulate       99      100 0.0013958538 5.561016e-05
+#> 5 High vs Low    discuss      100      100 0.0013408533 6.181674e-05
+#> 6 High vs Low    emotion      100      100 0.0025477313 1.409245e-04
+#> 7 High vs Low    monitor      100      100 0.0031565840 1.034761e-04
+#> 8 High vs Low       plan      100      100 0.0006829724 3.645585e-05
 #> 9 High vs Low  synthesis       98       98 0.0076198774 1.610638e-04
 #>   icc_x_upper        icc_y  icc_y_lower icc_y_upper pooled_x pooled_y
-#> 1 0.066064092 0.0075403230 1.998388e-04 0.043352400    FALSE    FALSE
-#> 2 0.009722264 0.0018774710 7.532301e-05 0.010968290    FALSE    FALSE
-#> 3 0.002417271 0.0006088677 3.120908e-05 0.003223002    FALSE    FALSE
-#> 4 0.009013514 0.0026778139 9.380346e-05 0.011677928    FALSE    FALSE
-#> 5 0.005913017 0.0013648529 7.160924e-05 0.005937223    FALSE    FALSE
-#> 6 0.009580510 0.0016526398 6.866285e-05 0.008187048    FALSE    FALSE
-#> 7 0.017319691 0.0013712006 5.504458e-05 0.008600882    FALSE    FALSE
-#> 8 0.003206846 0.0006049846 2.721918e-05 0.002968269    FALSE    FALSE
-#> 9 0.056866827 0.0173443454 8.194326e-04 0.061586413    FALSE    FALSE
+#> 1 0.066064296 0.0075403278 1.998393e-04 0.043352386    FALSE    FALSE
+#> 2 0.009722317 0.0019035108 7.529614e-05 0.011238354    FALSE    FALSE
+#> 3 0.002417290 0.0006089040 3.181476e-05 0.003223001    FALSE    FALSE
+#> 4 0.009013509 0.0026778144 9.380368e-05 0.011677918    FALSE    FALSE
+#> 5 0.005913081 0.0013648526 7.160985e-05 0.005937196    FALSE    FALSE
+#> 6 0.009580514 0.0016526417 6.866434e-05 0.008186972    FALSE    FALSE
+#> 7 0.017319689 0.0013712013 5.504464e-05 0.008600883    FALSE    FALSE
+#> 8 0.003206851 0.0006049855 2.721974e-05 0.002968244    FALSE    FALSE
+#> 9 0.056866827 0.0173443460 8.194327e-04 0.061586412    FALSE    FALSE
 ```
 
 The ICCs lie between 0.0005 and 0.02 in both groups: teams differ little
