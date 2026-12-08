@@ -27,7 +27,7 @@ permutation()."><meta property="og:image" content="https://pak.dynasite.org/Nest
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.17</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.18</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -251,6 +251,12 @@ The <code>netobject</code>'s fields:</p><dl><dt>data</dt>
 <dt>metadata</dt>
 <dd><p>Data frame of the non-state columns of the cleaned input
 (and, for long input, the per-sequence metadata), or NULL.</p></dd>
+
+<dt>event_metadata</dt>
+<dd><p>For an event log, the other columns of every event
+(<code>.row</code> and <code>.position</code> give its cell in <code>data</code>), which <code>periods =</code> in
+<code><a href="landscape_trend.html">landscape_trend()</a></code> and <code><a href="sequence_plot.html">sequence_plot()</a></code> reads. Text columns whose
+values mostly occur once (ids, free text) are left out.</p></dd>
 
 <dt>weights</dt>
 <dd><p>The estimated network weight matrix.</p></dd>

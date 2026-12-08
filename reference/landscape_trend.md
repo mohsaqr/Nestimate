@@ -163,15 +163,16 @@ plot(
 - periods:
 
   The column that holds the periods (days, weeks, semesters), for a
-  network built with `actor` and with this column in `session`; anything
-  else raises an error of class `nestimate_bad_input`, because the
-  metadata then holds one aggregated value per sequence. Each period in
-  the data is one point and one tick, labelled as in the data: numbers
-  and dates at their own place on the axis, factors in level order,
-  labels such as `"day 1"`, `"day 10"` by their number, other text
-  sorted. An actor's sequences in several periods are resampled
-  together. It replaces `along`; giving both raises an error. Default
-  `NULL`.
+  network built from an event log with `actor`. The column need not be
+  in `session`: each sequence is split by the period of every event, and
+  a transition from one period to the next is in neither. A column the
+  network does not hold raises an error of class `nestimate_bad_input`.
+  Each period in the data is one point and one tick, labelled as in the
+  data: numbers and dates at their own place on the axis, factors in
+  level order, labels such as `"day 1"`, `"day 10"` by their number,
+  other text sorted. An actor's sequences in several periods are
+  resampled together. It replaces `along`; giving both raises an error.
+  Default `NULL`.
 
 - object:
 
@@ -221,7 +222,10 @@ plot(
   table) as arrows over the ridges between neighbouring states. The
   block size is the cup depth for `depth = "stay"` and the stationary
   share of time, \\\pi = e^{-\mathrm{potential}}\\, for
-  `depth = "occupancy"`.
+  `depth = "occupancy"`. With more than 20 windows along time, the
+  timeline, rings and wheel draw at most 12 evenly spaced ones, windows
+  that do not overlap when that leaves at least 6, and the caption says
+  so.
 
 - theta, phi:
 

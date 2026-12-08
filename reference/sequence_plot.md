@@ -230,24 +230,25 @@ print(x, ...)
   The column that splits each actor's sequence into periods (days,
   weeks, ...): a column of the event log, or of the network's metadata.
   `x` must be an event log with `actor` and `action`, or a network built
-  with `actor` and `session = periods`, so that each actor-period pair
-  holds one sequence; anything else raises an error of class
-  `nestimate_bad_input`. A grouped network (`build_network(group = )`),
-  and a clustering or mixture fit of such a network, gives one panel per
-  group or cluster; an actor with periods in several of them has a row
-  in each. The plot then has one row per actor and the time axis is
-  split into equal-width blocks, one per period. A `Date` column gives
-  one block per calendar day and a whole-number column (a day or week
-  counter) one block per number, from the first to the last, so a period
-  in which nobody acted is an empty block; factor levels give their
-  order (an unused level is an empty block); labels that end in a number
-  after the same text (`"day 1"`, `"day 10"`) go by the number, and
-  other columns are sorted. Ticks mark the period boundaries and each
-  label sits under its block; `tick` thins the labels, and the x-axis
-  label defaults to the column name. Heatmap and index views only (the
-  distribution view raises an error of class `nestimate_bad_input`).
-  `trim` then counts periods, not time points. Default `NULL` plots the
-  sequences as they are.
+  from one with `actor`; a network not built with `session = periods`
+  has its sequences split by the period of every event. Each
+  actor-period pair must hold one sequence; anything else raises an
+  error of class `nestimate_bad_input`. A grouped network
+  (`build_network(group = )`), and a clustering or mixture fit of such a
+  network, gives one panel per group or cluster; an actor with periods
+  in several of them has a row in each. The plot then has one row per
+  actor and the time axis is split into equal-width blocks, one per
+  period. A `Date` column gives one block per calendar day and a
+  whole-number column (a day or week counter) one block per number, from
+  the first to the last, so a period in which nobody acted is an empty
+  block; factor levels give their order (an unused level is an empty
+  block); labels that end in a number after the same text (`"day 1"`,
+  `"day 10"`) go by the number, and other columns are sorted. Ticks mark
+  the period boundaries and each label sits under its block; `tick`
+  thins the labels, and the x-axis label defaults to the column name.
+  Heatmap and index views only (the distribution view raises an error of
+  class `nestimate_bad_input`). `trim` then counts periods, not time
+  points. Default `NULL` plots the sequences as they are.
 
 - period_unit:
 

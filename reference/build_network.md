@@ -240,6 +240,16 @@ input invisibly. The `netobject`'s fields:
   Data frame of the non-state columns of the cleaned input (and, for
   long input, the per-sequence metadata), or NULL.
 
+- event_metadata:
+
+  For an event log, the other columns of every event (`.row` and
+  `.position` give its cell in `data`), which `periods =` in
+  [`landscape_trend()`](https://pak.dynasite.org/Nestimate/reference/landscape_trend.md)
+  and
+  [`sequence_plot()`](https://pak.dynasite.org/Nestimate/reference/sequence_plot.md)
+  reads. Text columns whose values mostly occur once (ids, free text)
+  are left out.
+
 - weights:
 
   The estimated network weight matrix.

@@ -61,7 +61,7 @@ what is drawn, never the data."><meta property="og:image" content="https://pak.d
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.17</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.18</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -296,9 +296,10 @@ error of class <code>nestimate_bad_input</code>.</p></dd>
 <dd><p>The column that splits each actor's sequence into periods
 (days, weeks, ...): a column of the event log, or of the network's
 metadata. <code>x</code> must be an event log with <code>actor</code> and <code>action</code>, or a
-network built with <code>actor</code> and <code>session = periods</code>, so that each
-actor-period pair holds one sequence; anything else raises an error of
-class <code>nestimate_bad_input</code>. A grouped network (<code>build_network(group = )</code>), and a clustering or mixture fit of such a network, gives one panel
+network built from one with <code>actor</code>; a network not built with
+<code>session = periods</code> has its sequences split by the period of every
+event. Each actor-period pair must hold one sequence; anything else
+raises an error of class <code>nestimate_bad_input</code>. A grouped network (<code>build_network(group = )</code>), and a clustering or mixture fit of such a network, gives one panel
 per group or cluster; an actor with periods in several of them has a
 row in each. The plot then has one row per actor and
 the time axis is split into equal-width blocks, one per period. A
