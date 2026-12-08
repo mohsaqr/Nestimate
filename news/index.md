@@ -1,5 +1,12 @@
 # Changelog
 
+## Nestimate 1.3.16
+
+- New tutorial on the website: Regression Transition Network Analysis
+  (RTNA) with the Nestimate R package. It shows how to test what
+  transitions depend on, such as skill, course week or grades, on
+  simulated data that can be downloaded.
+
 ## Nestimate 1.3.15
 
 - The declared equivalence tests cover

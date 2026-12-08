@@ -1378,6 +1378,9 @@ Full tutorials
 - [Model Assessment for Transition
   Networks](https://pak.dynasite.org/Nestimate/articles/tutorial_model_assessment.md):
 
+- [Regression Transition Network Analysis (RTNA) with the Nestimate R
+  package](https://pak.dynasite.org/Nestimate/articles/tutorial_rtna.md):
+
 - [Nested sequences and the permutation
   test](https://pak.dynasite.org/Nestimate/articles/permutation-nested-data.md):
 
