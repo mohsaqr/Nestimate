@@ -166,25 +166,15 @@ utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "directi
 }
 
 #' @noRd
-.ls_flow_caption <- function(x, arrows, size_text, missing) {
-  arrow_text <- switch(arrows,
-    supported = if (x$iter > 0L) sprintf(
-      "Only net movements whose %d%% interval excludes 0 are drawn", round(100 * x$ci_level))
-    else "No resamples (iter = 0), so no movement is drawn; arrows = \"all\" draws them",
-    all = "Every net movement is drawn", none = "No movement is drawn")
-  paste0(size_text, if (missing > 0L) sprintf(" %d block%s not estimable, not drawn.",
-                                              missing, if (missing == 1L) "" else "s") else "",
-         "\nArrow width at its start: net movement between two states (share of the ",
-         "transitions).\n", arrow_text, ".",
-         if (!is.null(x$drawn_every)) sprintf(
-           "\nOne window drawn every %d time steps.", as.integer(x$drawn_every)),
-         .ls_sparse_text(x))
-}
-
-#' @noRd
-.ls_size_text <- function(x) {
-  if (x$depth == "stay") "Block thickness: attraction (cup depth, log of the expected stay)." else
-    "Block thickness: stationary share of time (exp(-potential))."
+.ls_flow_caption <- function(x, arrows, missing) {
+  .ls_caption(
+    if (missing > 0L) sprintf("%d block%s not estimable, not drawn.", missing,
+                              if (missing == 1L) "" else "s"),
+    if (arrows == "supported" && x$iter == 0L)
+      "No resamples (iter = 0), so no arrows; arrows = \"all\" draws them.",
+    if (!is.null(x$drawn_every)) sprintf(
+      "One window drawn every %d time steps.", as.integer(x$drawn_every)),
+    .ls_sparse_text(x))
 }
 
 #' @noRd
@@ -261,9 +251,7 @@ utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "directi
       ggplot2::coord_cartesian()) +
     ggplot2::labs(x = if (.ls_is_phase(x)) sprintf(
       "Window (%d time steps)", x$window) else x$along, y = NULL,
-      caption = .ls_flow_caption(x, arrows, paste(.ls_size_text(x),
-                                                  "First and last values in the end caps."),
-                                 sum(!is.finite(b$size)))) +
+      caption = .ls_flow_caption(x, arrows, sum(!is.finite(b$size)))) +
     ggplot2::theme_minimal(base_size = 12) +
     ggplot2::theme(panel.grid = ggplot2::element_blank(), legend.position = "bottom",
                    strip.text = ggplot2::element_text(face = "bold"))
@@ -343,10 +331,7 @@ utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "directi
     .ls_fill_scale(fill, empty = !nrow(shapes) && !any(is.finite(b$size) & b$size > 0)) +
     ggplot2::scale_colour_manual(values = pal, guide = "none") +
     ggplot2::coord_fixed() +
-    ggplot2::labs(caption = .ls_flow_caption(x, arrows, paste(
-      "Clockwise from the top; first and last values beside the gap.\n",
-      sub("Block thickness", "Ring thickness", .ls_size_text(x)), sep = ""),
-      sum(!is.finite(b$size)))) +
+    ggplot2::labs(caption = .ls_flow_caption(x, arrows, sum(!is.finite(b$size)))) +
     ggplot2::theme_void(base_size = 12) +
     ggplot2::theme(legend.position = "bottom",
                    strip.text = ggplot2::element_text(size = 13, face = "bold"))
@@ -439,11 +424,7 @@ utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "directi
     .ls_fill_scale(fill, empty = !nrow(shapes) && !any(is.finite(b$size) & b$size > 0)) +
     ggplot2::scale_colour_manual(values = pal, guide = "none") +
     ggplot2::coord_fixed() +
-    ggplot2::labs(caption = .ls_flow_caption(x, arrows, paste0(
-      "Clockwise from the first to the last position.\nEach block: its state's share of the ",
-      "position's total ", if (x$depth == "stay") "attraction (cup depth)" else
-        "stationary share", "; first and last values in the end caps."),
-      sum(!is.finite(b$size)))) +
+    ggplot2::labs(caption = .ls_flow_caption(x, arrows, sum(!is.finite(b$size)))) +
     ggplot2::theme_void(base_size = 12) +
     ggplot2::theme(legend.position = "bottom",
                    strip.text = ggplot2::element_text(size = 13, face = "bold"))
@@ -519,14 +500,7 @@ utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "directi
     }
     NULL
   }, grids, x$groups))
-  graphics::mtext(switch(arrows,
-    supported = sprintf("Arrows: net circulation where its %d%% interval excludes 0; width: its size; blue towards %s, red towards %s.",
-                        round(100 * x$ci_level), x$states[kk], x$states[1L]),
-    all = sprintf("Arrows: every net circulation; width: its size; blue towards %s, red towards %s.",
-                  x$states[kk], x$states[1L]),
-    none = "Floors of the cups over the second axis."),
-    side = 1, line = 0, cex = 0.8, outer = FALSE)
-  graphics::mtext(sub("^\n", "", .ls_sparse_text(x)), side = 1, line = 1,
+  graphics::mtext(.ls_flow_caption(x, arrows, 0L) %||% "", side = 1, line = 1,
                   cex = 0.7, adj = 1)
   invisible(x)
 }

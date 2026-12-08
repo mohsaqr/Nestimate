@@ -592,12 +592,7 @@ plot.net_landscape <- function(x, state_colors = NULL, ...) {
       sec.axis = ggplot2::sec_axis(
         ~ exp(-.), name = "Expected stay (steps)",
         breaks = c(1, 1.5, 2, 3, 5, 10, 20, 50, 100))) +
-    ggplot2::labs(
-      x = NULL, fill = NULL, shape = NULL,
-      caption = sprintf(paste(
-        "Bars: %d%% interval, %d resamples of sequences. Under each cup:",
-        "expected stay, share of time steps, exit probabilities."),
-        round(100 * x$ci_level), x$iter)) +
+    ggplot2::labs(x = NULL, fill = NULL, shape = NULL) +
     ggplot2::theme_minimal(base_size = 12) +
     ggplot2::theme(legend.position = "bottom",
                    panel.grid.minor = ggplot2::element_blank(),
@@ -989,10 +984,11 @@ plot.net_landscape_surface <- function(x, max_stay = 50, theta = 10, phi = 30,
                                                  2))),
                    cex = 0.65, pos = 4)
   }, surfs, panels$group, panels$measure))
-  graphics::mtext(sprintf(paste(
-    "Front: the most stable end of each measure. Cup depth = log expected",
-    "stay; stays above %g steps drawn at log(%g)."),
-    max_stay, max_stay), side = 1, outer = TRUE, line = 0.3, cex = 0.7)
+  if (any(x$slices$depth > floor_depth, na.rm = TRUE)) {
+    graphics::mtext(sprintf("Stays above %g steps drawn as %g (max_stay).",
+                            max_stay, max_stay),
+                    side = 1, outer = TRUE, line = 0.3, cex = 0.7)
+  }
   invisible(x)
 }
 
@@ -1232,8 +1228,8 @@ plot.net_landscape_surface <- function(x, max_stay = 50, theta = 10, phi = 30,
 #' (more than one closed class of states) is `NA` throughout, a state
 #' outside the closed class (transient) has an infinite potential, and a
 #' ridge never crossed is `NA`. Such points are kept
-#' in `summary()`, left out of the lines and the surface, and counted in the
-#' plot caption. Interval bands are clipped at the panel edge, which is set
+#' in `summary()`, left out of the lines and the surface, and counted in a
+#' note under the plot. Interval bands are clipped at the panel edge, which is set
 #' by the estimates.
 #'
 #' Along a covariate, sequences without its value or with fewer than two
@@ -1319,7 +1315,8 @@ plot.net_landscape_surface <- function(x, max_stay = 50, theta = 10, phi = 30,
 #'   Four views add the net movements between states (the `"flows"` table
 #'   of `summary()`), as straight arrows that are thick where they start and
 #'   thin at the tip, blue towards the last state of `states`, red towards
-#'   the first: `"timeline"` draws one row of blocks per state (the first
+#'   the first. An arrow's width at its start is the size of the net
+#'   movement, as a share of the transitions. `"timeline"` draws one row of blocks per state (the first
 #'   state at the bottom), a block per window or slice as thick as the
 #'   state's height, with the first and last value in a cap at each end;
 #'   `"rings"` draws the same on concentric rings, the first state inside,
@@ -1333,8 +1330,8 @@ plot.net_landscape_surface <- function(x, max_stay = 50, theta = 10, phi = 30,
 #'   stationary share of time, \eqn{\pi = e^{-\mathrm{potential}}}, for
 #'   `depth = "occupancy"`. With more than 20 windows along time, the
 #'   timeline, rings and wheel draw at most 12 evenly spaced ones, windows
-#'   that do not overlap when that leaves at least 6, and the caption says
-#'   so.
+#'   that do not overlap when that leaves at least 6, and a note under the
+#'   figure says so.
 #' @param theta,phi For `plot(type = "surface")` and
 #'   `plot(type = "circulation")`: the viewing angles. Defaults `10`
 #'   (`-35` for `"circulation"`) and `30`.
@@ -1817,14 +1814,10 @@ plot.net_landscape_trend <- function(x, type = c("lines", "surface", "circulatio
     y_scale +
     ggplot2::coord_cartesian(ylim = lims) +
     ggplot2::labs(x = xlab, colour = NULL, fill = NULL, linetype = NULL,
-                  caption = paste0(sprintf(
-                    "Bands: %d%% interval, %d resamples of %s, clipped at the panel edge.",
-                    round(100 * x$ci_level), x$iter,
-                    if (is.null(x$periods)) "sequences" else "actors"),
-                    if (bad > 0L) sprintf(
-                      " %d point%s not estimable, not drawn; lines break there.",
-                      bad, if (bad == 1L) "" else "s")
-                    else "", .ls_sparse_text(x))) +
+                  caption = .ls_caption(
+                    if (bad > 0L) sprintf("%d point%s not estimable, not drawn.",
+                                          bad, if (bad == 1L) "" else "s"),
+                    .ls_sparse_text(x))) +
     ggplot2::theme_minimal(base_size = 12) +
     ggplot2::theme(legend.position = "bottom",
                    panel.grid.minor = ggplot2::element_blank())
@@ -1880,12 +1873,20 @@ plot.net_landscape_trend <- function(x, type = c("lines", "surface", "circulatio
   x
 }
 
-# The caption sentence for the windows .ls_drop_sparse() left out.
+# A landscape figure explains itself on the help page; its caption only says
+# what was not drawn, one note a line, and is NULL when nothing is missing.
+#' @noRd
+.ls_caption <- function(...) {
+  notes <- c(...)
+  if (length(notes)) paste(notes, collapse = "\n")
+}
+
+# The note for the windows .ls_drop_sparse() left out, or NULL.
 #' @noRd
 .ls_sparse_text <- function(x) {
   n <- x$sparse %||% 0L
-  if (n == 0L) return("")
-  sprintf("\n%d window%s with under %s%% of the fullest window's transitions not drawn (min_share).",
+  if (n == 0L) return(NULL)
+  sprintf("%d window%s with under %s%% of the fullest window's transitions not drawn (min_share).",
           n, if (n == 1L) "" else "s", format(100 * x$min_share))
 }
 
@@ -1976,7 +1977,7 @@ plot.net_landscape_trend <- function(x, type = c("lines", "surface", "circulatio
     graphics::text(grDevices::trans3d(seq(0, kk - 1), min(s$y), zlim[1], pm),
                    labels = x$states, cex = 0.8, font = 2, adj = c(0.5, 1.6))
   }, surfs, x$groups))
-  graphics::mtext(sub("^\n", "", .ls_sparse_text(x)), side = 1, line = 0.5,
+  graphics::mtext(.ls_sparse_text(x) %||% "", side = 1, line = 0.5,
                   cex = 0.7, adj = 1)
   invisible(x)
 }

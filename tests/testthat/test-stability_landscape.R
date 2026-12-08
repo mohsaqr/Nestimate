@@ -488,7 +488,7 @@ test_that("plot.net_landscape_trend leaves out windows almost no sequence reache
   expect_identical(max(drawn$flows$value), 6)
   expect_identical(.ls_drop_sparse(tr, 0), tr)
   expect_match(plot(tr)$labels$caption, "5 windows with under 10%", fixed = TRUE)
-  expect_no_match(plot(tr, min_share = 0)$labels$caption, "min_share")
+  expect_no_match(paste(plot(tr, min_share = 0)$labels$caption), "min_share")
   expect_error(plot(tr, min_share = 1), class = "nestimate_bad_input")
   # sequences of one length keep every window
   full <- landscape_trend(trajectories, iter = 0)
@@ -648,4 +648,15 @@ test_that("a sequence is split by period with its start and end markers", {
   expect_identical(unname(parts$states),
                    rbind(c("Start", "x", "y"), c("y", "x", "End")))
   expect_identical(parts$period, c("Jan", "Feb"))
+})
+
+test_that("landscape figures carry no caption unless something is not drawn", {
+  skip_on_cran()
+  net <- .ls_daily_net(daily_actions)
+  tr <- landscape_trend(net, periods = "day", iter = 5, seed = 1)
+  invisible(lapply(c("lines", "timeline", "rings", "wheel"), \(type)
+    expect_null(plot(tr, type = type)$labels$caption)))
+  expect_null(plot(stability_landscape(net, iter = 5, seed = 1))$labels$caption)
+  none <- landscape_trend(net, periods = "day", iter = 0)
+  expect_match(plot(none, type = "timeline")$labels$caption, "iter = 0", fixed = TRUE)
 })

@@ -135,7 +135,8 @@ height scale, ridges included with \code{depth = "occupancy"}.
 Four views add the net movements between states (the \code{"flows"} table
 of \code{summary()}), as straight arrows that are thick where they start and
 thin at the tip, blue towards the last state of \code{states}, red towards
-the first: \code{"timeline"} draws one row of blocks per state (the first
+the first. An arrow's width at its start is the size of the net
+movement, as a share of the transitions. \code{"timeline"} draws one row of blocks per state (the first
 state at the bottom), a block per window or slice as thick as the
 state's height, with the first and last value in a cap at each end;
 \code{"rings"} draws the same on concentric rings, the first state inside,
@@ -149,8 +150,8 @@ states. The block size is the cup depth for \code{depth = "stay"} and the
 stationary share of time, \eqn{\pi = e^{-\mathrm{potential}}}, for
 \code{depth = "occupancy"}. With more than 20 windows along time, the
 timeline, rings and wheel draw at most 12 evenly spaced ones, windows
-that do not overlap when that leaves at least 6, and the caption says
-so.}
+that do not overlap when that leaves at least 6, and a note under the
+figure says so.}
 
 \item{theta, phi}{For \code{plot(type = "surface")} and
 \code{plot(type = "circulation")}: the viewing angles. Defaults \code{10}
@@ -272,8 +273,8 @@ states); a window whose chain has no unique stationary distribution
 (more than one closed class of states) is \code{NA} throughout, a state
 outside the closed class (transient) has an infinite potential, and a
 ridge never crossed is \code{NA}. Such points are kept
-in \code{summary()}, left out of the lines and the surface, and counted in the
-plot caption. Interval bands are clipped at the panel edge, which is set
+in \code{summary()}, left out of the lines and the surface, and counted in a
+note under the plot. Interval bands are clipped at the panel edge, which is set
 by the estimates.
 
 Along a covariate, sequences without its value or with fewer than two
