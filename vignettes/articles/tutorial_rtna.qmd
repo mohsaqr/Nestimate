@@ -1,0 +1,531 @@
+---
+title: "Regression Transition Network Analysis (RTNA) with the Nestimate R package"
+subtitle: "Covariate effects on transitions, predicted networks, trajectories, model comparison and nested data"
+author:
+  - name: Mohammed Saqr
+    url: https://saqr.me
+    affiliation: University of Eastern Finland
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: false
+execute:
+  warning: false
+  message: false
+---
+
+## Introduction
+
+Transition network analysis (TNA) estimates how likely each state is to follow
+another (Saqr et al., 2025; Tikka, López-Pernas, & Saqr, 2025). It gives one
+network for all the data. Regression transition network analysis (RTNA) goes
+one step further and asks what these probabilities depend on. For example, do
+skilled students move from coding to testing more often than less skilled
+students? Does this change over the weeks of a course?
+
+RTNA answers with regression. Each state has its own multinomial logit model
+(Agresti, 2002), which predicts the next state from the covariates. The
+probability of moving from state $i$ to state $j$ at covariate values $z$ is
+
+$$p_{ij}(z) = \frac{\exp(\alpha_{ij} + \beta_{ij}^\top z)}{\sum_k \exp(\alpha_{ik} + \beta_{ik}^\top z)}.$$
+
+Here $\alpha_{ij}$ is the intercept and $\beta_{ij}$ holds the covariate effects.
+One next state serves as the reference, with its coefficients set to zero. A
+model without covariates gives the ordinary TNA network.
+
+The Nestimate package (Saqr, López-Pernas, & Misiejuk, 2026) has a function for
+each step of the analysis.
+
+| Question | Function |
+|----------|----------|
+| How do the transitions depend on covariates? | `transition_regression()` |
+| What is the network at a given covariate value? | `predicted_network()` |
+| Which transitions differ between two values, and by how much? | `transition_effects()` |
+| How does a transition change along a covariate? | `transition_curve()` |
+| Do the covariates improve the prediction of the next state? | `transition_cv()` |
+| Do the effects hold with random intercepts for students? | `transition_regression(mixed = TRUE)`, `effects_agreement()` |
+| Does the model reproduce the data? | `simulate()` |
+
+The tutorial uses simulated data, so the true effects are known. The last
+section compares them with the estimates.
+
+## Data
+
+The data describe 120 simulated students learning to program. Each student has
+six weekly sessions. In a session, the student moves between five activities:
+`Plan`, `Read`, `Code`, `Test` and `Debug`.
+
+There are two tables. `sessions` has one row per activity. `students` has one row
+per student, with a `skill` score from 0 to 1.
+
+```{r setup}
+library(Nestimate)
+library(cograph)
+set.seed(2026)
+```
+
+```{r data-read}
+#| eval: false
+sessions <- read.csv("https://pak.dynasite.org/Nestimate/data/rtna-sessions.csv")
+students <- read.csv("https://pak.dynasite.org/Nestimate/data/rtna-students.csv")
+```
+
+```{r data-local}
+#| include: false
+# the same files, read from the repository when the site is built
+sessions <- read.csv("../../pkgdown/assets/data/rtna-sessions.csv")
+students <- read.csv("../../pkgdown/assets/data/rtna-students.csv")
+```
+
+```{r data}
+head(sessions)
+head(students)
+```
+
+Three covariates influence what a student does next: the student's skill, the
+week (1 to 6) and the position in the session. The simulation includes nine
+effects of these covariates. The table `truth` lists them. The column
+`true_difference` shows how much the probability of a transition changes when
+the covariate goes from its lower to its upper quartile.
+
+```{r truth-read}
+#| eval: false
+truth <- read.csv("https://pak.dynasite.org/Nestimate/data/rtna-truth.csv")
+```
+
+```{r truth-local}
+#| include: false
+# the same files, read from the repository when the site is built
+truth <- read.csv("../../pkgdown/assets/data/rtna-truth.csv")
+```
+
+```{r truth}
+subset(truth, built_in)
+```
+
+## The transition network
+
+The first step is an ordinary transition network. Each session is one sequence,
+and `step` gives the order of the activities.
+
+```{r network}
+net <- build_tna(sessions, action = "activity", actor = "session", order = "step")
+net
+```
+
+The strongest transitions are from `Plan` to `Code` (0.73), from `Code` to
+`Test` (0.72) and from `Read` to `Code` (0.68). This network combines all
+students and all weeks. It cannot show whether skilled students behave
+differently, or whether behaviour changes over time.
+
+```{r}
+#| label: network-plot
+#| fig-cap: "Pooled transition network estimated from all sessions of all students."
+#| fig-height: 6
+#| fig-width: 6
+plot(net)
+```
+
+## Fitting the regression
+
+`transition_regression()` fits the model. It needs the network, the covariates
+and the unit of resampling:
+
+- `week` is already in the event data.
+- `skill` is in the `students` table, which is joined by `student`.
+- `progress` is the position in the session, from 0 (start) to 1 (end). The
+  function computes it.
+- `actor` is the unit that the bootstrap resamples. Each student has six
+  sessions, and these resemble each other, so whole students are resampled. If
+  students worked in groups, whole groups would be resampled.
+
+```{r fit}
+fit <- transition_regression(net, covariates = c("skill", "week", "progress"), actor = "student",
+                             covariate_data = students, by = "student")
+fit
+```
+
+```{r fit-summary}
+summary(fit)
+```
+
+The data contain 15,889 transitions. The table has one row per activity, and
+all five models converged.
+
+## Predicted networks
+
+Regression coefficients are hard to read here, because each one compares two
+possible next activities. It is easier to look at the predicted networks. The
+plot shows the network of a less skilled student (lower quartile) beside that
+of a more skilled student (upper quartile).
+
+```{r}
+#| label: predicted-skill
+#| fig-cap: "Predicted transition networks at the lower and upper quartiles of skill; edges below 0.05 are not drawn."
+#| fig-height: 5.5
+#| fig-width: 11
+plot(fit, term = "skill", threshold = 0.05, edge_label_size = 1.4)
+```
+
+`predicted_network()` gives the network at any chosen value. At a skill of 0.9,
+`Code` leads to `Test` with a probability of 0.85. In the network of all
+students, it was 0.72.
+
+```{r predicted-object}
+skilled <- predicted_network(fit, term = "skill", value = 0.9)
+skilled
+```
+
+## Covariate effects
+
+`transition_effects()` measures how much each transition changes when a
+covariate goes from its lower to its upper quartile. This change is called the
+average marginal effect (AME). An AME of 0.10 means that the transition becomes
+10 percentage points more likely.
+
+Each AME has a 95% confidence interval from a bootstrap of 1,000 resamples of
+the students (Davison & Hinkley, 1997). With `adjust = TRUE`, the p-values are
+also adjusted for testing many transitions (Storey, 2002).
+
+```{r effects}
+set.seed(2026)
+eff <- transition_effects(fit, iter = 1000, cores = 8, adjust = TRUE)
+```
+
+```{r effects-summary}
+print(summary(eff))
+```
+
+Skill has the clearest effect on what follows `Code`. From low to high skill,
+the probability of moving to `Test` rises from 0.62 to 0.81 (AME 0.18 [0.15,
+0.21]). The probability of moving to `Debug` falls from 0.24 to 0.09 (AME -0.15
+[-0.18, -0.12]). Skilled students test their code more and debug less.
+
+The week has its largest effects on what follows `Debug` and `Plan`. In later
+weeks, students move more from `Debug` to `Test` and from `Plan` to `Code`.
+Position matters most after `Code`: late in a session, `Code` leads to `Test`
+more often.
+
+The change network shows the effects of skill whose interval excludes zero.
+Blue solid edges become more likely with skill. Red dashed edges become less
+likely.
+
+```{r}
+#| label: change-network
+#| fig-cap: "Average marginal effects of skill (upper against lower quartile) with 95% confidence intervals excluding zero."
+#| fig-height: 6
+#| fig-width: 7
+plot(eff, term = "skill")
+```
+
+Three other plots are available. The bars show the size of each effect with its
+interval.
+
+```{r}
+#| label: effects-bars
+#| fig-cap: "The ten largest average marginal effects per covariate with 95% confidence intervals; a star marks an interval that excludes zero."
+#| fig-height: 5.5
+#| fig-width: 13
+plot(eff, type = "bars", top_n = 10)
+```
+
+The dumbbell plot shows the probability at low skill and at high skill.
+
+```{r}
+#| label: effects-dumbbell
+#| fig-cap: "Effects of skill with intervals excluding zero: predicted probability at the lower quartile (open circle) and at the upper quartile (filled circle)."
+#| fig-height: 4.5
+#| fig-width: 8
+plot(eff, term = "skill", type = "dumbbell")
+```
+
+The last plot shows the three covariates side by side.
+
+```{r}
+#| label: effects-terms
+#| fig-cap: "The twelve transitions with the largest effect of any covariate, with the average marginal effect of each covariate."
+#| fig-height: 6.5
+#| fig-width: 9
+plot(eff, type = "terms", top_n = 12)
+```
+
+`Code` to `Test` depends on both skill and position. `Plan` to `Code` and `Debug`
+to `Test` depend only on the week.
+
+Other values can be compared with `values`. This example compares week 6 with
+week 1.
+
+```{r effects-values}
+set.seed(2026)
+first_last <- transition_effects(fit, term = "week", values = c(1, 6), iter = 300, cores = 8)
+head(summary(first_last), 4)
+```
+
+From week 1 to week 6, `Plan` to `Code` rises from 0.57 to 0.86 and `Plan` to
+`Read` falls from 0.30 to 0.06.
+
+## Trajectories along a covariate
+
+The previous section compared two values of a covariate. `transition_curve()`
+shows what happens at every value in between.
+
+```{r curve}
+set.seed(2026)
+curve_week <- transition_curve(fit, term = "week", iter = 300, cores = 8)
+```
+
+```{r curve-summary}
+print(head(summary(curve_week), 5))
+```
+
+The largest change is in `Plan` to `Code`, which rises from 0.57 in week 1 to
+0.86 in week 6.
+
+```{r}
+#| label: curve-lines
+#| fig-cap: "Predicted probabilities of the four transitions with the largest change between week 1 and week 6, with 95% bands."
+#| fig-height: 4.5
+#| fig-width: 8
+plot(curve_week)
+```
+
+The next plot shows where students go after `Plan` and after `Debug`, week by
+week. After `Plan`, they go to `Code` more and to `Read` less.
+
+```{r}
+#| label: curve-composition
+#| fig-cap: "Predicted distribution of the next activity after Plan and after Debug, by week."
+#| fig-height: 4.5
+#| fig-width: 9
+plot(curve_week, type = "composition", from = c("Plan", "Debug"))
+```
+
+## Model comparison
+
+Do the covariates improve the model? To find out, the model is compared with
+one that has no covariates.
+
+```{r fit-null}
+fit_plain <- update(fit, covariates = NULL)
+AIC(fit_plain, fit)
+BIC(fit_plain, fit)
+```
+
+The AIC and the BIC are both lower with the covariates, which means a better
+model. However, both treat all transitions as independent, and transitions of
+the same student are not. Cross-validation avoids this problem. It fits the
+models on 90% of the students and predicts the remaining 10%, until every
+student has been predicted once. A lower log loss means better predictions.
+
+```{r cv}
+set.seed(2026)
+transition_cv(fit_plain, fit, folds = 10)
+```
+
+The log loss falls from 0.997 to 0.975 (difference -0.022 [-0.028, -0.016]). The
+covariates help to predict what new students will do next.
+
+## Sessions nested in students
+
+Students differ from each other in ways that the covariates do not measure. A
+mixed model takes this into account. With `mixed = TRUE`, each student and each
+session gets its own random intercept (Baker, 1994). The covariates must stay
+constant within a session, so `progress` is left out.
+
+```{r mixed}
+fit_mixed <- transition_regression(net, covariates = c("skill", "week"), actor = "student",
+                                   covariate_data = students, by = "student", mixed = TRUE)
+summary(fit_mixed)
+```
+
+The effects are computed in the same way and compared with those of the first
+model.
+
+```{r mixed-effects}
+set.seed(2026)
+eff_mixed <- transition_effects(fit_mixed, iter = 2000, adjust = TRUE)
+```
+
+```{r mixed-agreement}
+effects_agreement(subset(eff, term == "skill"), subset(eff_mixed, term == "skill"))
+```
+
+The two models give almost the same effects of skill: they correlate at 1.00 and
+all have the same sign. The conclusions do not change when differences between
+students are taken into account.
+
+## Model check
+
+A good model should generate data that look like the real data. `simulate()`
+creates new sessions from the model.
+
+```{r simulate}
+drawn <- simulate(fit, nsim = 20, seed = 1)
+head(drawn)
+```
+
+```{r simulate-compare}
+observed <- transition_data(net, covariate_data = students, by = "student")
+prop.table(xtabs(~ to, data = observed))
+prop.table(xtabs(~ to, data = drawn))
+```
+
+The five activities are equally common in the observed and the simulated
+sessions, to within 0.001.
+
+## Starting from a tna model
+
+A model made with the tna package also works. `as_netobject()` converts it.
+
+```{r from-tna}
+#| message: false
+prepared <- tna::prepare_data(sessions, actor = "session", action = "activity", order = "step")
+model <- tna::tna(prepared)
+fit_from_tna <- transition_regression(as_netobject(model), covariates = "week", actor = "student")
+summary(fit_from_tna)
+```
+
+## A second example: grades and engagement
+
+The second example asks whether students with higher grades have different
+engagement patterns. `trajectories` records whether each of 138 students was
+`Active`, `Average` or `Disengaged` at up to 15 time points. The grades are
+simulated: students who were often `Active` and rarely changed state got higher
+grades.
+
+```{r grades-read}
+#| eval: false
+grades <- read.csv("https://pak.dynasite.org/Nestimate/data/rtna-grades.csv")
+```
+
+```{r grades-local}
+#| include: false
+# the same files, read from the repository when the site is built
+grades <- read.csv("../../pkgdown/assets/data/rtna-grades.csv")
+```
+
+```{r grades}
+head(grades)
+```
+
+```{r grades-by-group}
+aggregate(cbind(grade, switch_rate) ~ mostly, data = grades, FUN = mean)
+```
+
+Students who were mostly `Active` have a mean grade of 77. Those who were mostly
+`Average` have 54, and those who were mostly `Disengaged` have 51.
+
+Each student has only one sequence here, so `actor` is not needed.
+
+```{r engagement-network}
+engagement <- build_tna(trajectories)
+fit_grade <- transition_regression(engagement, covariates = "grade", covariate_data = grades, by = "sequence")
+summary(fit_grade)
+```
+
+```{r}
+#| label: grade-networks
+#| fig-cap: "Predicted engagement networks at the lower and upper quartiles of the grade."
+#| fig-height: 5
+#| fig-width: 10
+plot(fit_grade, term = "grade", edge_label_size = 1.4)
+```
+
+```{r grade-effects}
+set.seed(2026)
+eff_grade <- transition_effects(fit_grade, iter = 500, cores = 8, adjust = TRUE)
+```
+
+```{r grade-effects-summary}
+print(summary(eff_grade))
+```
+
+Students with a grade of 74 are compared with students with a grade of 51:
+
+- They are more likely to stay `Active` (0.74 against 0.22).
+- They are more likely to return from `Disengaged` to `Active` (0.62 against
+  0.07).
+- They are less likely to drop from `Average` to `Disengaged` (0.03 against
+  0.24).
+
+```{r}
+#| label: grade-dumbbell
+#| fig-cap: "All tested transitions: predicted probability at the lower-quartile grade (open circle) and at the upper-quartile grade (filled circle)."
+#| fig-height: 4.5
+#| fig-width: 8
+plot(eff_grade, type = "dumbbell")
+```
+
+```{r}
+#| label: grade-change-network
+#| fig-cap: "Average marginal effects of the grade (upper against lower quartile)."
+#| fig-height: 6
+#| fig-width: 7
+plot(eff_grade)
+```
+
+```{r grade-curve}
+set.seed(2026)
+curve_grade <- transition_curve(fit_grade, term = "grade", iter = 300, cores = 8)
+```
+
+```{r grade-curve-summary}
+print(summary(curve_grade))
+```
+
+```{r}
+#| label: grade-composition
+#| fig-cap: "Predicted distribution of the next engagement state from each current state, by grade."
+#| fig-height: 4.5
+#| fig-width: 11
+plot(curve_grade, type = "composition", from = c("Active", "Average", "Disengaged"))
+```
+
+The plot shows the same pattern over the whole range of grades. For students in
+the `Average` state, the probability of becoming `Active` is 0.04 at a grade of
+40 and 0.73 at a grade of 90.
+
+```{r grade-cv}
+fit_engagement <- update(fit_grade, covariates = NULL)
+set.seed(2026)
+transition_cv(fit_engagement, fit_grade, folds = 10)
+```
+
+The grade also improves the prediction for new students: the log loss falls from
+0.87 to 0.77.
+
+## Recovery of the simulated effects
+
+The data of the first example were simulated, so the true effects are known. The
+table shows each true effect (`true_difference`) next to its estimate
+(`difference`) and its confidence interval (`lower`, `upper`).
+
+```{r recovered}
+recovered <- merge(as.data.frame(eff), truth, by = c("term", "from", "to"))
+subset(recovered, built_in,
+       select = c(term, from, to, true_difference, difference, lower, upper, p_adjusted))
+```
+
+RTNA found all nine effects, each in the right direction. The estimates are close
+to the true values. For example, the true effect of skill on `Code` to `Test` is
+0.16, and the estimate is 0.18. Eight of the nine intervals contain the true
+value, and the ninth misses it by 0.002. Over all 51 transitions tested, the
+estimates and the true values correlate at 0.97, and 47 of the 51 intervals
+contain the true value.
+
+## References
+
+Agresti, A. (2002). *Categorical data analysis* (2nd ed.). Wiley. https://doi.org/10.1002/0471249688
+
+Baker, S. G. (1994). The multinomial-Poisson transformation. *The Statistician*, 43(4), 495--504. https://doi.org/10.2307/2348134
+
+Davison, A. C., & Hinkley, D. V. (1997). *Bootstrap methods and their application*. Cambridge University Press. https://doi.org/10.1017/CBO9780511802843
+
+Saqr, M., López-Pernas, S., & Misiejuk, K. (2026). Nestimate: An R package for dynamic, probabilistic, and high order network analysis. *Applied Psychological Measurement*. https://doi.org/10.1177/01466216261472019
+
+Saqr, M., López-Pernas, S., Törmänen, T., Kaliisa, R., Misiejuk, K., & Tikka, S. (2025). Transition network analysis: A novel framework for modeling, visualizing, and identifying the temporal patterns of learners and learning processes. In *Proceedings of the 15th International Learning Analytics and Knowledge Conference (LAK25)* (pp. 351--361). ACM. https://doi.org/10.1145/3706468.3706513
+
+Storey, J. D. (2002). A direct approach to false discovery rates. *Journal of the Royal Statistical Society: Series B*, 64(3), 479--498. https://doi.org/10.1111/1467-9868.00346
+
+Tikka, S., López-Pernas, S., & Saqr, M. (2025). tna: An R package for transition network analysis. *Applied Psychological Measurement*, 49(6), 326--328. https://doi.org/10.1177/01466216251348840
