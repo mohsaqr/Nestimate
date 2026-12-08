@@ -207,9 +207,10 @@ test_that("group with periods facets by a per-actor column", {
   net$metadata$klass <- factor(net$metadata$klass, levels = c("B", "A"))
   expect_identical(sequence_plot(net, periods = "day", type = "index",
                                  group = "klass")$groups, c("B", "A"))
-  # Heatmap ignores group, as it does without periods.
+  # The heatmap draws the same panels.
   heat <- sequence_plot(net, periods = "day", group = "klass")
-  expect_null(heat$groups)
+  expect_identical(heat$groups, c("B", "A"))
+  expect_identical(heat$orders[[1L]], 2L)
 })
 
 test_that("group with periods rejects what it cannot place", {
@@ -447,4 +448,67 @@ test_that("the row half of trim keeps cell widths and row order in periods", {
   expect_equal(kept$xright.x, kept$xright.y)
   # Rows are ordered from what they held before the cut.
   expect_identical(cut$trajectory, full$trajectory)
+})
+
+test_that("periods reads grouped networks, one panel per group", {
+  pdf(NULL); on.exit(dev.off(), add = TRUE)
+  d <- .daily_long()
+  d$klass <- ifelse(d$student == "s2", "B", "A")
+  net <- build_network(d, method = "relative", actor = "student",
+                       action = "action", session = "day", group = "klass",
+                       time_threshold = FALSE)
+  invisible(lapply(c("heatmap", "index"), function(type) {
+    res <- sequence_plot(net, periods = "day", type = type)
+    expect_identical(res$groups, c("A", "B"))
+    expect_setequal(res$orders[[1L]], c(1L, 3L))
+    expect_identical(res$orders[[2L]], 2L)
+    expect_identical(res$periods, c("d1", "d2", "d3"))
+    # the same cells as the event log gives
+    expect_identical(res$codes, .daily_layout("stretch")$grid)
+  }))
+})
+
+test_that("an actor with periods in two groups has a row in each panel", {
+  pdf(NULL); on.exit(dev.off(), add = TRUE)
+  d <- .daily_long()
+  d$half <- ifelse(d$day == "d1", "early", "late")
+  net <- build_network(d, method = "relative", actor = "student",
+                       action = "action", session = "day", group = "half",
+                       time_threshold = FALSE)
+  res <- sequence_plot(net, periods = "day")
+  expect_identical(res$groups, c("early", "late"))
+  expect_identical(lengths(res$orders), c(3L, 3L))
+  expect_identical(rownames(res$codes)[sort(res$orders[[1L]])],
+                   c("s1 | early", "s2 | early", "s3 | early"))
+  # no early row holds an action of a later day
+  late_days <- !startsWith(colnames(res$codes), "d1.")
+  expect_true(all(is.na(res$codes[res$orders[[1L]], late_days])))
+  expect_identical(sum(!is.na(res$codes)), nrow(d))
+})
+
+test_that("periods reads clusterings and mixture fits of a network", {
+  skip_on_cran()
+  pdf(NULL); on.exit(dev.off(), add = TRUE)
+  net <- build_network(daily_actions, method = "relative", actor = "student",
+                       action = "action", session = "day",
+                       time_threshold = FALSE)
+  fits <- list(build_clusters(net, k = 2), cluster_network(net, k = 2),
+               build_mmm(net, k = 2, n_starts = 2, seed = 1))
+  invisible(lapply(fits, function(fit) {
+    res <- sequence_plot(fit, periods = "day")
+    expect_identical(res$groups, c("Cluster 1", "Cluster 2"))
+    expect_identical(sum(!is.na(res$codes)), nrow(daily_actions))
+  }))
+  # a clustering of plain sequences has no actors
+  expect_error(sequence_plot(build_clusters(trajectories, k = 2),
+                             periods = "day"), class = "nestimate_bad_input")
+})
+
+test_that("numbered period labels go by their number", {
+  expect_identical(.period_levels(c("day 10", "day 2", "day 1")),
+                   c("day 1", "day 2", "day 10"))
+  expect_identical(.period_levels(c("d02", "d10", "d1")), c("d1", "d02", "d10"))
+  expect_identical(.period_levels(c("week 2", "day 10", "day 2")),
+                   c("day 10", "day 2", "week 2"))
+  expect_identical(.period_levels(c("pre", "post")), c("post", "pre"))
 })

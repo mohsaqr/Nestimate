@@ -59,7 +59,7 @@
           class = "nestimate_bad_input", call = NULL))
       }
       part_nrow <- vapply(parts, NROW, integer(1L))
-      data <- do.call(rbind, parts)
+      data <- .stack_positions(parts)
       if (is.null(group)) {
         labs  <- if (!is.null(names(x))) names(x) else as.character(seq_along(x))
         group <- factor(rep(labs, part_nrow), levels = labs)
@@ -111,8 +111,9 @@
 #' one coloured cell per time point, or the share of sequences in each state
 #' at every time point. Three views share one call:
 #' \itemize{
-#'   \item `type = "heatmap"` (default): a dense carpet in a single panel,
-#'     rows ordered by `sort` or a dendrogram.
+#'   \item `type = "heatmap"` (default): a dense carpet, rows ordered by
+#'     `sort` or a dendrogram, with one panel per group (`group`, or the
+#'     groups of a grouped network).
 #'   \item `type = "index"`: the same layout with optional thin gaps between
 #'     rows and no dendrogram, split into one panel per group (`group`, or
 #'     the clusters of a clustering) on an `ncol` x `nrow` grid.
@@ -194,28 +195,36 @@
 #'   order of the heatmap and is drawn beside it; it overrides `sort`. It
 #'   must have one leaf per row. Default `NULL`.
 #' @param group The groups to draw in separate panels, one value per
-#'   sequence (`nrow(x)` values), for the index and distribution views; the
-#'   heatmap ignores it. `NULL` (default) uses the cluster assignments of a
-#'   `net_clustering`, `net_mmm` or `netobject_group` input, and draws one
-#'   panel otherwise. Index panels are titled
-#'   `"Cluster <label>"`, whatever the grouping. With `periods`, `group` instead names a column of the
-#'   event log (or of the network's metadata) that is constant within
-#'   actor, such as a class or a condition: one panel per value, one row
-#'   per actor, all panels on the same period axis. With an event log it
-#'   works only together with `periods`; otherwise it raises an error of
-#'   class `nestimate_bad_input`.
+#'   sequence (`nrow(x)` values). `NULL` (default) uses the groups of a
+#'   `netobject_group` or `group_tna` and the cluster assignments of a
+#'   `net_clustering` or `net_mmm`, and draws one panel otherwise. The
+#'   heatmap orders each panel by its own dendrogram; a clustering with a
+#'   distance matrix (from [build_clusters()] or [cluster_network()]) and
+#'   any input with a `tree` stay one carpet, because that dendrogram spans
+#'   all rows, unless `group` is given (`group` with `tree` raises an error
+#'   of class `nestimate_bad_input`). Panels are titled by their group; a
+#'   bare number reads `"Cluster <number>"`. With `periods`, `group` instead
+#'   names a column of the event log (or of the network's metadata) that is
+#'   constant within actor, such as a class or a condition: one panel per
+#'   value, one row per actor, all panels on the same period axis. With an
+#'   event log it works only together with `periods`; otherwise it raises an
+#'   error of class `nestimate_bad_input`.
 #' @param periods The column that splits each actor's sequence into periods
 #'   (days, weeks, ...): a column of the event log, or of the network's
 #'   metadata. `x` must be an event log with `actor` and `action`, or a
-#'   netobject built with `actor` and `session = periods`, so that each
+#'   network built with `actor` and `session = periods`, so that each
 #'   actor-period pair holds one sequence; anything else raises an error of
-#'   class `nestimate_bad_input`. The plot then has one row per actor and
+#'   class `nestimate_bad_input`. A grouped network (`build_network(group =
+#'   )`), and a clustering or mixture fit of such a network, gives one panel
+#'   per group or cluster; an actor with periods in several of them has a
+#'   row in each. The plot then has one row per actor and
 #'   the time axis is split into equal-width blocks, one per period. A
 #'   `Date` column gives one block per calendar day and a whole-number
 #'   column (a day or week counter) one block per number, from the first to
 #'   the last, so a period in which nobody acted is an empty block; factor
-#'   levels give their order (an unused level is an empty block); other
-#'   columns are sorted. Ticks mark the period boundaries and each label
+#'   levels give their order (an unused level is an empty block); labels
+#'   that end in a number after the same text (`"day 1"`, `"day 10"`) go by
+#'   the number, and other columns are sorted. Ticks mark the period boundaries and each label
 #'   sits under its block; `tick` thins the labels, and the x-axis label
 #'   defaults to the column name. Heatmap and index views only (the
 #'   distribution view raises an error of class `nestimate_bad_input`).
@@ -327,7 +336,7 @@
 #'   stays in place; the row is white after that point. `NA` leaves an axis
 #'   alone (`trim = c(NA, 5)`). Either way only the drawing changes, not the
 #'   data.
-#' @param trim_clusterwise For a grouped index or distribution view with a
+#' @param trim_clusterwise For a grouped view (without `periods`) with a
 #'   fractional `trim`: `FALSE` (default) computes one cut on the pooled
 #'   data and applies it to every panel, so all panels share the same width
 #'   and the time axes stay aligned; `TRUE` judges the time points within
@@ -341,7 +350,9 @@
 #'   times as wide as the carpet. Used only when a dendrogram is drawn.
 #' @param k For the heatmap: the number of clusters to cut the dendrogram
 #'   into, a single number of at least 2 and less than the number of rows;
-#'   thin horizontal lines then separate them in the carpet. Ignored
+#'   thin horizontal lines then separate them in the carpet. With several
+#'   panels each dendrogram is cut into `k`, and a panel of `k` rows or
+#'   fewer gets no lines. Ignored
 #'   without a dendrogram (e.g. `sort = "start"`) and in the other views.
 #'   Default `NULL` (no separators).
 #' @param k_color The colour of the cluster separator lines. Default
@@ -389,17 +400,15 @@
 #'   `"Proportion"` or `"Count"` according to `scale`.
 #' @param tick Label every `tick`-th time point on the x-axis. Default
 #'   `NULL` thins the labels to about 15.
-#' @param ncol,nrow The panel grid of the grouped index and distribution
-#'   views. Default `NULL`: with neither given, `ncol = ceiling(sqrt(G))`
+#' @param ncol,nrow The panel grid of the grouped views. Default `NULL`: with neither given, `ncol = ceiling(sqrt(G))`
 #'   for `G` groups and `nrow = ceiling(G / ncol)`; with one given, the
 #'   other follows. With `combined = FALSE` the grid does not affect the
 #'   layout, but `ncol * nrow` must still be at least the number of groups
 #'   or an error is raised.
-#' @param combined For the grouped index and distribution views: `TRUE`
+#' @param combined For the grouped views: `TRUE`
 #'   (default) arranges the groups on one figure with `graphics::layout()`;
 #'   `FALSE` draws each group on its own page, at full size with its own
-#'   legend. A single group ignores it, and the heatmap is always one
-#'   figure.
+#'   legend. A single group ignores it.
 #' @param legend The legend position: `"right"`, `"bottom"` or `"none"`.
 #'   Default `NULL`, read as `"right"` for every view.
 #' @param legend_size The legend text size. Default `NULL` scales it with
@@ -467,7 +476,8 @@
 #'       `codes` (the integer-coded, trimmed sequence matrix), `palette`,
 #'       `levels` (the state labels, parallel to `palette`) and `sort_used`
 #'       (the ordering applied; `"net_clustering"` when a clustering's
-#'       dendrogram was used).}
+#'       dendrogram was used). With groups also `groups` (the panel labels)
+#'       and `orders` (the row indices of each panel).}
 #'     \item{index}{`codes`, `palette`, `levels`, `orders` (a list of row
 #'       orders, one per panel, indexing the original rows) and `groups`
 #'       (the panel labels).}
@@ -508,6 +518,13 @@
 #' daily_net <- build_network(daily, method = "relative", actor = "student",
 #'                            action = "action", session = "day")
 #' sequence_plot(daily_net, periods = "day")
+#'
+#' # A grouped network gives one panel per group.
+#' daily$class <- ifelse(daily$student == "s3", "B", "A")
+#' class_net <- build_network(daily, method = "relative", actor = "student",
+#'                            action = "action", session = "day",
+#'                            group = "class")
+#' sequence_plot(class_net, periods = "day")
 #'
 #' # Multichannel MCML view: one channel per cluster + a macro Summary.
 #' fit <- build_mcml(
@@ -663,7 +680,7 @@ sequence_plot <- function(x,
     }
     long <- .seqplot_from_long(x, actor = actor, action = action,
                                time = time, order = order, periods = periods,
-                               group = if (type == "index") group)
+                               group = group)
     if (is.null(periods)) x <- long$data
   } else if (!is.null(actor) || !is.null(time) || !is.null(order)) {
     .period_bad_input(paste0("`actor`, `time` and `order` describe long ",
@@ -727,17 +744,16 @@ sequence_plot <- function(x,
       legend = legend, legend_size = legend_size,
       legend_title = legend_title, legend_ncol = legend_ncol,
       legend_border = legend_border, legend_bty = legend_bty, trim = trim,
-      group = if (type == "index") group, ncol = ncol, nrow = nrow,
-      combined = combined))
+      group = group, ncol = ncol, nrow = nrow, combined = combined))
   }
 
   if (type == "heatmap") {
     return(.sequence_plot_heatmap(
-      x, sort, tree, dendrogram_width, k, k_color, k_line_width,
+      x, sort, tree, group, dendrogram_width, k, k_color, k_line_width,
       state_colors, na_color, cell_border, frame,
-      main, show_n, time_label, tick,
+      main, show_n, time_label, tick, ncol, nrow, combined,
       legend, legend_size, legend_title, legend_ncol,
-      legend_border, legend_bty, trim))
+      legend_border, legend_bty, trim, trim_clusterwise))
   }
 
   .sequence_plot_index(
@@ -769,135 +785,254 @@ sequence_plot <- function(x,
 }
 
 
-# ---- Heatmap (single-panel dense carpet with optional dendrogram) ---------
-.sequence_plot_heatmap <- function(x, sort, tree, dendrogram_width,
+# Stack the sequences of several groups. A group whose longest sequence is
+# shorter has fewer position columns; it is filled up with NA, position by
+# position, under the column names of the longest group.
+#' @noRd
+.stack_positions <- function(parts) {
+  widths <- vapply(parts, NCOL, integer(1))
+  if (length(unique(widths)) == 1L) return(do.call(rbind, parts))
+  cols <- colnames(parts[[which.max(widths)]])
+  do.call(rbind, lapply(parts, \(p) {
+    p <- as.data.frame(p, stringsAsFactors = FALSE)
+    p[seq.int(ncol(p) + 1L, length.out = length(cols) - ncol(p))] <- NA
+    stats::setNames(p, cols)
+  }))
+}
+
+# ---- Panels shared by the index, heatmap and period views ------------------
+# The panel grid for G groups: what is not given follows from the other.
+#' @noRd
+.panel_grid <- function(G, ncol, nrow) {
+  if (is.null(ncol) && is.null(nrow)) ncol <- as.integer(ceiling(sqrt(G)))
+  if (is.null(ncol)) ncol <- as.integer(ceiling(G / nrow))
+  if (is.null(nrow)) nrow <- as.integer(ceiling(G / ncol))
+  .assert("`ncol` * `nrow` must be at least the number of groups" =
+            ncol * nrow >= G)
+  list(ncol = ncol, nrow = nrow)
+}
+
+# Outer margins: the legend's side, and room above the panels for `main`.
+#' @noRd
+.panel_oma <- function(oma, legend, outer_main) {
+  c(if (legend == "bottom") oma[["oma_b"]] else 0.3, 0.3,
+    if (outer_main) 2 else 0.3,
+    if (legend == "right") oma[["oma_r"]] else 0.3)
+}
+
+# A page of G carpets on `grid`, each with a dendrogram cell on its left when
+# `has_tree`. The text size follows the panels, not the dendrogram cells.
+#' @noRd
+.heatmap_layout <- function(G, grid, has_tree, dendrogram_width) {
+  if (G == 1L && !has_tree) return(invisible(NULL))
+  cells <- matrix(c(seq_len(G), integer(grid$nrow * grid$ncol - G)),
+                  nrow = grid$nrow, ncol = grid$ncol, byrow = TRUE)
+  if (has_tree) {
+    wide  <- cells[, rep(seq_len(grid$ncol), each = 2L), drop = FALSE]
+    cells <- ifelse(wide == 0L, 0L,
+                    2L * wide - rep(c(1L, 0L), each = grid$nrow))
+  }
+  graphics::layout(cells, widths = if (has_tree)
+    rep(c(dendrogram_width, 4), grid$ncol) else rep(1, grid$ncol))
+  graphics::par(cex = if (grid$ncol > 2L || grid$nrow > 2L) 0.66 else
+    if (grid$ncol == 2L && grid$nrow == 2L) 0.83 else 1)
+  invisible(NULL)
+}
+
+# The dendrogram cell of one carpet; empty for a panel of one row.
+#' @noRd
+.heatmap_tree <- function(tree, n_rows, mar_bottom, mar_top) {
+  # mar[4] = 0.3: leave a sliver of room for the root branch, otherwise
+  # the joining line where all clades merge gets clipped at the panel
+  # boundary. `ylim = c(0.5, n_rows + 0.5)` aligns leaves with image
+  # cells (which span y = 0.5 .. n_rows + 0.5).
+  graphics::par(mar = c(mar_bottom, 0.5, mar_top, 0.3))
+  if (is.null(tree)) return(graphics::plot.new())
+  graphics::plot(tree, horiz = TRUE, axes = FALSE, yaxs = "i",
+                 ylim = c(0.5, n_rows + 0.5),
+                 leaflab = "none", xlab = "", ylab = "")
+}
+
+# Cluster separators: cut the dendrogram into k groups and draw a line where
+# group membership changes in the plotted row order. A panel with k rows or
+# fewer has nothing to separate.
+#' @noRd
+.heatmap_separators <- function(tree, ord, k, k_color, k_line_width) {
+  if (is.null(k) || is.null(tree) || k >= length(ord)) return(invisible(NULL))
+  mem <- stats::cutree(stats::as.hclust(tree), k = as.integer(k))[ord]
+  boundaries <- which(diff(mem) != 0L)
+  if (length(boundaries) > 0L) {
+    graphics::abline(h = boundaries + 0.5, col = k_color, lwd = k_line_width)
+  }
+  invisible(NULL)
+}
+
+#' @noRd
+.check_heatmap_k <- function(k, n_rows) {
+  if (is.null(k)) return(invisible(NULL))
+  .assert(
+    "`k` must be a single number from 2 to one less than the number of rows" =
+      is.numeric(k) && length(k) == 1L && !is.na(k) && k >= 2L && k < n_rows)
+}
+
+# One dendrogram spans one carpet, so it cannot order several panels.
+#' @noRd
+.refuse_tree_with_group <- function(tree, group) {
+  if (is.null(tree) || is.null(group)) return(invisible(NULL))
+  stop(errorCondition(
+    paste0("`tree` orders all rows of one heatmap, so it cannot be combined ",
+           "with `group`. Give one of them."),
+    class = "nestimate_bad_input", call = NULL))
+}
+
+
+# ---- Heatmap (dense carpet with optional dendrogram, one panel per group) --
+.sequence_plot_heatmap <- function(x, sort, tree, group, dendrogram_width,
                                    k, k_color, k_line_width,
                                    state_colors, na_color, cell_border, frame,
                                    main, show_n, time_label, tick,
+                                   ncol, nrow, combined,
                                    legend, legend_size, legend_title,
                                    legend_ncol, legend_border, legend_bty,
-                                   trim = NULL) {
+                                   trim = NULL, trim_clusterwise = FALSE) {
 
+  .refuse_tree_with_group(tree, group)
   # Extract data from various input types
-  extracted <- .extract_seqplot_input(x)
+  extracted  <- .extract_seqplot_input(x, group)
   clustering <- extracted$clustering
-  sort_used <- sort
-
-  # Build dendrogram from clustering distance matrix if available
-  if (!is.null(clustering) && is.null(tree) && !is.null(clustering$distance)) {
-    hc_method <- if (!is.null(clustering$method) &&
-                     clustering$method %in% c("ward.D", "ward.D2", "single",
-                                              "complete", "average", "mcquitty",
-                                              "median", "centroid")) {
-      clustering$method
-    } else "ward.D2"
-    tree <- stats::hclust(stats::as.dist(clustering$distance), method = hc_method)
-    sort_used <- "net_clustering"
+  x          <- extracted$data
+  distance   <- if (is.null(tree)) clustering$distance
+  # A tree over all rows (given, or a clustering's own) needs one carpet;
+  # any other grouping gets one panel per group.
+  if (is.null(group) && is.null(tree) && is.null(distance)) {
+    group <- extracted$group
   }
-
-  x <- extracted$data
+  if (!is.null(group)) {
+    .assert("`group` must have one value per sequence (row of `x`)" =
+              length(group) == nrow(x))
+  }
+  hc_method <- if (isTRUE(clustering$method %in%
+                          c("ward.D", "ward.D2", "single", "complete",
+                            "average", "mcquitty", "median", "centroid"))) {
+    clustering$method
+  } else "ward.D2"
 
   tr         <- .trim_axes(trim)
   enc        <- .encode_states(x)
-  codes      <- .trim_codes(enc$codes, tr$cols)
+  full_codes <- enc$codes
   levels_all <- enc$levels
-  n_rows     <- nrow(codes); n_cols <- ncol(codes)
+  global_keep <- .trim_keep(full_codes, tr$cols)
+  groups <- if (is.null(group)) factor(rep("all", nrow(full_codes))) else
+    droplevels(as.factor(group))
+  group_levels <- levels(groups)
+  G <- length(group_levels)
 
   # Ordered before the row half of `trim`, so a row ending earlier stays put.
-  ord  <- .row_order(codes, sort, tree, levels_all)
-  tree <- attr(ord, "tree")
-  codes <- .trim_rows_blank(codes, tr$rows)
-
-  if (length(ord) != n_rows) {
-    stop(errorCondition(sprintf("`tree` has %d leaves but `x` has %d rows.",
-                 length(ord), n_rows),
-                 class = "nestimate_bad_input", call = NULL))
-  }
+  panels <- lapply(group_levels, function(g) {
+    rows <- which(groups == g)
+    sub  <- full_codes[rows, , drop = FALSE]
+    keep <- if (isTRUE(trim_clusterwise) && G > 1L)
+      .trim_keep(sub, tr$cols) else global_keep
+    sub  <- .trim_columns(sub, keep)
+    row_tree <- if (!is.null(distance) && length(rows) > 1L) {
+      stats::hclust(stats::as.dist(as.matrix(distance)[rows, rows]),
+                    method = hc_method)
+    } else tree
+    ord <- .row_order(sub, sort, row_tree, levels_all)
+    if (length(ord) != length(rows)) {
+      stop(errorCondition(sprintf("`tree` has %d leaves but `x` has %d rows.",
+                                  length(ord), length(rows)),
+                          class = "nestimate_bad_input", call = NULL))
+    }
+    list(sub = .trim_rows_blank(sub, tr$rows)[ord, , drop = FALSE],
+         ord = as.integer(ord), order = rows[ord], tree = attr(ord, "tree"))
+  })
+  has_tree <- !all(vapply(panels, \(p) is.null(p$tree), logical(1)))
+  if (has_tree) .check_heatmap_k(k, nrow(full_codes))
 
   .report_unused_colors(state_colors, levels_all)
   palette <- .state_palette(state_colors, length(levels_all), levels_all)
-  z       <- t(codes[ord, , drop = FALSE])
+  grid <- .panel_grid(G, ncol, nrow)
+  if (!combined || G == 1L) grid <- list(ncol = 1L, nrow = 1L)
 
   op <- graphics::par(no.readonly = TRUE); on.exit(graphics::par(op), add = TRUE)
   oma <- .legend_oma_size(levels_all, legend, legend_size,
                           legend_ncol, legend_title)
-  graphics::par(oma = c(if (legend == "bottom") oma[["oma_b"]] else 0.3,
-                        0.3, 0.3,
-                        if (legend == "right")  oma[["oma_r"]] else 0.3))
-
-  if (!is.null(tree)) {
-    graphics::layout(matrix(c(1L, 2L), nrow = 1L),
-                     widths = c(dendrogram_width, 4))
+  outer_main <- combined && G > 1L && !is.null(main)
+  new_page <- function() {
+    graphics::par(oma = .panel_oma(oma, legend, outer_main))
+    .heatmap_layout(if (combined) G else 1L, grid, has_tree, dendrogram_width)
   }
-  mar_bottom <- if (!is.null(time_label) && nzchar(time_label)) 3 else 1
-  mar_top    <- if (!is.null(main) || isTRUE(show_n)) 2.5 else 1.5
-
-  if (!is.null(tree)) {
-    # mar[4] = 0.3: leave a sliver of room for the root branch, otherwise
-    # the joining line where all clades merge gets clipped at the panel
-    # boundary. `ylim = c(0.5, n_rows + 0.5)` aligns leaves with image
-    # cells (which span y = 0.5 .. n_rows + 0.5).
-    graphics::par(mar = c(mar_bottom, 0.5, mar_top, 0.3))
-    graphics::plot(tree, horiz = TRUE, axes = FALSE, yaxs = "i",
-                   ylim = c(0.5, n_rows + 0.5),
-                   leaflab = "none", xlab = "", ylab = "")
-  }
-  graphics::par(mar = c(mar_bottom, if (!is.null(tree)) 0 else 2,
-                        mar_top, 1))
-  graphics::plot.new()
-  graphics::plot.window(xlim = c(0.5, n_cols + 0.5),
-                        ylim = c(0.5, n_rows + 0.5), yaxs = "i", xaxs = "i")
-  graphics::rect(0.5, 0.5, n_cols + 0.5, n_rows + 0.5,
-                 col = na_color, border = NA)
-  # useRaster = TRUE: render as bitmap instead of one polygon per cell.
-  # Massively smaller output, crisper on hi-DPI displays, fine for our
-  # uniform grid. Safe: image() itself decides not to raster if the
-  # device can't handle it.
-  # breaks pin code k to palette[k]; without them image() rescales to the
-  # codes present, so a trimmed carpet missing some states is mis-coloured.
-  graphics::image(x = seq_len(n_cols), y = seq_len(n_rows),
-                  z = z, col = palette, add = TRUE, useRaster = TRUE,
-                  breaks = seq_len(length(palette) + 1L) - 0.5)
-  if (isTRUE(frame)) graphics::box()
-  ticks <- .tick_positions(n_cols, tick, colnames(codes))
-  graphics::axis(1, at = ticks$at, labels = ticks$labels,
-                 mgp = c(1, 0.5, 0), lwd = if (isTRUE(frame)) 1 else 0,
-                 lwd.ticks = 1)
-  if (!is.null(time_label) && nzchar(time_label)) {
-    graphics::mtext(time_label, side = 1, line = 1.7)
-  }
-  if (!is.na(cell_border)) {
-    graphics::abline(v = seq(0.5, n_cols + 0.5, 1),
-                     col = cell_border, lwd = 0.3)
-    graphics::abline(h = seq(0.5, n_rows + 0.5, 1),
-                     col = cell_border, lwd = 0.3)
-    if (isTRUE(frame)) graphics::box()
-  }
-
-  # Cluster separators: cut the dendrogram (if any) into k groups, find
-  # where group membership changes in the plotted row order, draw thin
-  # lines at those row boundaries.
-  if (!is.null(k) && !is.null(tree)) {
-    .assert(
-      "`k` must be a single number from 2 to one less than the number of rows" =
-        is.numeric(k) && length(k) == 1L && !is.na(k) && k >= 2L && k < n_rows)
-    hc  <- stats::as.hclust(tree)
-    mem <- stats::cutree(hc, k = as.integer(k))[ord]
-    boundaries <- which(diff(mem) != 0L)
-    if (length(boundaries) > 0L) {
-      graphics::abline(h = boundaries + 0.5, col = k_color, lwd = k_line_width)
-    }
-  }
-  t_line <- .title_line(main, show_n, n_rows)
-  if (!is.null(t_line)) graphics::mtext(t_line, side = 3, line = 1, font = 2)
-
-  if (legend != "none") {
+  draw_legend <- function() {
+    if (legend == "none") return(invisible(NULL))
     .draw_legend_in_oma(levels_all, palette, legend, legend_size,
                         legend_ncol, legend_title, legend_border, legend_bty)
   }
+  new_page()
+  mar_bottom <- if (!is.null(time_label) && nzchar(time_label)) 3 else 1
+  mar_top    <- if (!is.null(main) || isTRUE(show_n) || G > 1L) 2.5 else 1.5
 
-  invisible(list(ord = ord, codes = codes, palette = palette,
-                 levels = levels_all, sort_used = sort_used))
+  lapply(seq_len(G), function(g_idx) {
+    panel  <- panels[[g_idx]]
+    codes  <- panel$sub
+    n_rows <- nrow(codes); n_cols <- ncol(codes)
+    if (!combined && g_idx > 1L) new_page()
+    if (has_tree) .heatmap_tree(panel$tree, n_rows, mar_bottom, mar_top)
+    graphics::par(mar = c(mar_bottom, if (has_tree) 0 else 2, mar_top, 1))
+    graphics::plot.new()
+    graphics::plot.window(xlim = c(0.5, n_cols + 0.5),
+                          ylim = c(0.5, n_rows + 0.5), yaxs = "i", xaxs = "i")
+    graphics::rect(0.5, 0.5, n_cols + 0.5, n_rows + 0.5,
+                   col = na_color, border = NA)
+    # useRaster = TRUE: render as bitmap instead of one polygon per cell.
+    # Massively smaller output, crisper on hi-DPI displays, fine for our
+    # uniform grid. Safe: image() itself decides not to raster if the
+    # device can't handle it.
+    # breaks pin code k to palette[k]; without them image() rescales to the
+    # codes present, so a trimmed carpet missing some states is mis-coloured.
+    graphics::image(x = seq_len(n_cols), y = seq_len(n_rows),
+                    z = t(codes), col = palette, add = TRUE, useRaster = TRUE,
+                    breaks = seq_len(length(palette) + 1L) - 0.5)
+    if (isTRUE(frame)) graphics::box()
+    ticks <- .tick_positions(n_cols, tick, colnames(codes))
+    graphics::axis(1, at = ticks$at, labels = ticks$labels,
+                   mgp = c(1, 0.5, 0), lwd = if (isTRUE(frame)) 1 else 0,
+                   lwd.ticks = 1)
+    if (!is.null(time_label) && nzchar(time_label)) {
+      graphics::mtext(time_label, side = 1, line = 1.7)
+    }
+    if (!is.na(cell_border)) {
+      graphics::abline(v = seq(0.5, n_cols + 0.5, 1),
+                       col = cell_border, lwd = 0.3)
+      graphics::abline(h = seq(0.5, n_rows + 0.5, 1),
+                       col = cell_border, lwd = 0.3)
+      if (isTRUE(frame)) graphics::box()
+    }
+    .heatmap_separators(panel$tree, panel$ord, k, k_color, k_line_width)
+    title <- .title_line(
+      if (G > 1L) .group_panel_label(group_levels[g_idx]) else main,
+      show_n, n_rows)
+    if (!is.null(title)) {
+      graphics::mtext(title, side = 3, line = if (G > 1L) 0.5 else 1,
+                      font = 2, cex = if (G > 1L) 0.9 else 1)
+    }
+    if (!combined) draw_legend()
+  })
+  if (outer_main) {
+    graphics::mtext(main, side = 3, line = 0.5, font = 2, outer = TRUE)
+  }
+  if (combined) draw_legend()
+
+  out <- list(ord = unlist(lapply(panels, `[[`, "order")),
+              codes = .trim_rows_blank(.trim_columns(full_codes, global_keep),
+                                       tr$rows),
+              palette = palette, levels = levels_all,
+              sort_used = if (is.null(distance)) sort else "net_clustering")
+  if (!is.null(group)) {
+    out$orders <- lapply(panels, `[[`, "order")
+    out$groups <- group_levels
+  }
+  invisible(out)
 }
 
 
@@ -973,9 +1108,8 @@ sequence_plot <- function(x,
   op <- graphics::par(no.readonly = TRUE); on.exit(graphics::par(op), add = TRUE)
   oma <- .legend_oma_size(levels_all, legend, legend_size,
                           legend_ncol, legend_title)
-  graphics::par(oma = c(if (legend == "bottom") oma[["oma_b"]] else 0.3,
-                        0.3, 0.3,
-                        if (legend == "right")  oma[["oma_r"]] else 0.3))
+  outer_main <- combined && G > 1L && !is.null(main)
+  graphics::par(oma = .panel_oma(oma, legend, outer_main))
   use_layout <- combined && nrow * ncol > 1L
   if (use_layout) {
     lm <- matrix(c(seq_len(G), integer(nrow * ncol - G)),
@@ -994,9 +1128,7 @@ sequence_plot <- function(x,
     ticks <- .tick_positions(nc, tick, colnames(sub))
 
     if (!combined && g_idx > 1L) {
-      graphics::par(oma = c(if (legend == "bottom") oma[["oma_b"]] else 0.3,
-                            0.3, 0.3,
-                            if (legend == "right")  oma[["oma_r"]] else 0.3))
+      graphics::par(oma = .panel_oma(oma, legend, outer_main))
     }
     graphics::par(mar = c(mar_bottom, 2, mar_top, 1))
     graphics::plot.new()
@@ -1041,8 +1173,8 @@ sequence_plot <- function(x,
                           legend_ncol, legend_title, legend_border, legend_bty)
     }
   }))
-  if (combined && G > 1L && !is.null(main)) {
-    graphics::mtext(main, side = 3, line = 1.5, font = 2,
+  if (outer_main) {
+    graphics::mtext(main, side = 3, line = 0.5, font = 2,
                     outer = TRUE, cex = 1)
   }
 

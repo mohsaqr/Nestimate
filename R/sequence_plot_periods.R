@@ -55,14 +55,34 @@
   list(data = prep$sequence_data, metadata = prep$meta_data, actor = actor)
 }
 
-# The same three pieces from a netobject built with `actor =` and `session =`.
+# The same three pieces from a network built with `actor =` and `session =`.
+# A grouped network, a clustering or a mixture fit adds `panel`, the group of
+# each sequence.
 #' @noRd
 .seqplot_from_network <- function(x, periods) {
+  cl <- if (inherits(x, c("net_clustering", "net_mmm"))) x else
+    if (inherits(x, "netobject_group")) attr(x, "clustering")
+  if (!is.null(cl$data)) {
+    ids <- sort(unique(cl$assignments))
+    return(list(data = cl$data, metadata = cl$metadata,
+                actor = cl$build_args$actor,
+                panel = factor(cl$assignments, levels = ids,
+                               labels = .group_panel_label(ids))))
+  }
+  if (inherits(x, "netobject_group")) {
+    extracted <- .extract_seqplot_input(x)
+    metas  <- lapply(x, `[[`, "metadata")
+    shared <- Reduce(intersect, lapply(metas, names))
+    return(list(data = extracted$data,
+                metadata = do.call(rbind, c(
+                  lapply(unname(metas), \(m) m[shared]), make.row.names = FALSE)),
+                actor = x[[1L]]$build_args$actor, panel = extracted$group))
+  }
   if (!inherits(x, "netobject")) {
     .period_bad_input(sprintf(paste0(
       "`periods` needs long data (with `actor =` and `action =`) or a ",
-      "netobject from build_network() with `actor =` and `session =`; ",
-      "got '%s'."), class(x)[1L]))
+      "network from build_network() with `actor =` and `session =` (also ",
+      "grouped or clustered); got '%s'."), class(x)[1L]))
   }
   list(data = x$data, metadata = x$metadata, actor = x$build_args$actor)
 }
@@ -90,6 +110,14 @@
     .period_bad_input(sprintf("`%s` or `%s` has missing values.",
                               periods, actor))
   }
+  # The input's own groups: an actor with sequences in several of them (a
+  # student in two courses, days in two clusters) has a row in each panel.
+  panel <- if (is.null(group)) src$panel
+  if (!is.null(panel)) {
+    several <- nrow(unique(data.frame(who = as.character(who), panel))) >
+      length(unique(who))
+    if (several) who <- paste(who, panel, sep = " | ")
+  }
   key <- paste(who, per, sep = "\r")
   dup <- duplicated(key)
   if (any(dup)) {
@@ -101,7 +129,7 @@
       sum(dup), actor, first[1L], periods, first[2L], periods))
   }
   list(data = src$data, actor = who, period = per,
-       group = .period_group(meta, who, group))
+       group = panel %||% .period_group(meta, who, group))
 }
 
 # With `periods`, `group` names a metadata column (a covariate of the long
@@ -156,7 +184,7 @@
   if (is.factor(period)) return(levels(period))
   gridded <- inherits(period, "Date") ||
     (is.numeric(period) && all(period == round(period)))
-  if (!gridded) return(as.character(sort(unique(period))))
+  if (!gridded) return(.sort_labels(period))
   first <- min(period)
   last  <- max(period)
   n <- as.numeric(last - first) + 1
@@ -171,6 +199,21 @@
       format(n, big.mark = ","), format(first), format(last)))
   }
   as.character(seq(first, last, by = 1))
+}
+
+# Distinct labels in order. Labels that share one prefix and end in a number
+# ("day 1", ..., "day 10") go by the number, not alphabetically, which would
+# put "day 10" before "day 2".
+#' @noRd
+.sort_labels <- function(x) {
+  labels <- as.character(sort(unique(x)))
+  prefix <- sub("[0-9]+$", "", labels)
+  if (is.character(x) && length(unique(prefix)) == 1L &&
+      all(nchar(labels) > nchar(prefix))) {
+    number <- as.numeric(substring(labels, nchar(prefix) + 1L))
+    labels <- labels[order(number, labels)]
+  }
+  labels
 }
 
 # Dates grouped into weeks (starting Monday) or months, as a factor whose
@@ -342,6 +385,11 @@
       is.numeric(row_gap) && length(row_gap) == 1L && row_gap >= 0 &&
       row_gap < 1
   )
+  if (type == "heatmap") {
+    .refuse_tree_with_group(tree, group)
+    # a tree over all actors needs one carpet
+    if (!is.null(tree)) src$panel <- NULL
+  }
   src <- .period_source(src, periods, group)
   src$period <- .period_bin(src$period, period_unit, periods)
   lay <- .period_layout(src$data, src$actor, src$period, fill, trim)
@@ -352,7 +400,7 @@
   palette <- .state_palette(state_colors, length(levels_all), levels_all)
   gap <- if (type == "heatmap") 0 else row_gap
 
-  # One panel per group value (index type), else one panel of all actors.
+  # One panel per group value, else one panel of all actors.
   # `actor_group` is one value per actor, in `lay$actors` order.
   actor_group <- if (is.null(src$group)) {
     factor(rep("all", n_rows))
@@ -364,73 +412,46 @@
   group_levels <- levels(actor_group)
   G <- length(group_levels)
 
-  # Rows of each panel in plotted order (indices into lay$actors). The
-  # dendrogram, when drawn, orders all actors at once.
+  # Rows of each panel in plotted order (indices into lay$actors), with the
+  # panel's own order and dendrogram.
   panels <- lapply(group_levels, function(g) {
     rows <- which(actor_group == g)
     ord  <- .row_order(lay$trajectory[rows, , drop = FALSE], sort,
                        if (G == 1L) tree else NULL, levels_all)
-    structure(rows[ord], tree = attr(ord, "tree"))
+    structure(rows[ord], ord = as.integer(ord),
+              tree = if (type == "heatmap") attr(ord, "tree"))
   })
-  tree <- if (type == "heatmap" && G == 1L) attr(panels[[1L]], "tree") else
-    NULL
+  has_tree <- !all(vapply(panels, \(p) is.null(attr(p, "tree")), logical(1)))
   if (G == 1L && length(panels[[1L]]) != n_rows) {
     .period_bad_input(sprintf("`tree` has %d leaves but there are %d actors.",
                               length(panels[[1L]]), n_rows))
   }
-
-  if (is.null(ncol) && is.null(nrow)) {
-    ncol <- as.integer(ceiling(sqrt(G)))
-    nrow <- as.integer(ceiling(G / ncol))
-  } else if (is.null(ncol)) {
-    ncol <- as.integer(ceiling(G / nrow))
-  } else if (is.null(nrow)) {
-    nrow <- as.integer(ceiling(G / ncol))
-  }
-  .assert("`ncol * nrow` must hold every group" = ncol * nrow >= G)
+  if (has_tree) .check_heatmap_k(k, n_rows)
+  grid <- .panel_grid(G, ncol, nrow)
+  if (!combined || G == 1L) grid <- list(ncol = 1L, nrow = 1L)
 
   op <- graphics::par(no.readonly = TRUE); on.exit(graphics::par(op), add = TRUE)
   oma <- .legend_oma_size(levels_all, legend, legend_size,
                           legend_ncol, legend_title)
-  set_oma <- function() {
-    graphics::par(oma = c(if (legend == "bottom") oma[["oma_b"]] else 0.3,
-                          0.3, 0.3,
-                          if (legend == "right")  oma[["oma_r"]] else 0.3))
+  outer_main <- combined && G > 1L && !is.null(main)
+  new_page <- function() {
+    graphics::par(oma = .panel_oma(oma, legend, outer_main))
+    .heatmap_layout(if (combined) G else 1L, grid, has_tree, dendrogram_width)
   }
-  set_oma()
-  use_layout <- combined && G > 1L
-  if (!is.null(tree)) {
-    graphics::layout(matrix(c(1L, 2L), nrow = 1L),
-                     widths = c(dendrogram_width, 4))
-  } else if (use_layout) {
-    graphics::layout(matrix(c(seq_len(G), integer(nrow * ncol - G)),
-                            nrow = nrow, ncol = ncol, byrow = TRUE))
-  }
+  new_page()
   mar_bottom <- if (!is.null(time_label) && nzchar(time_label)) 3 else 1
   mar_top    <- if (!is.null(main) || isTRUE(show_n) || G > 1L) 2.5 else 1.5
-  if (!is.null(tree)) {
-    graphics::par(mar = c(mar_bottom, 0.5, mar_top, 0.3))
-    graphics::plot(tree, horiz = TRUE, axes = FALSE, yaxs = "i",
-                   ylim = c(0.5, n_rows + 0.5),
-                   leaflab = "none", xlab = "", ylab = "")
-  }
 
   lapply(seq_len(G), function(g_idx) {
     ord <- as.integer(panels[[g_idx]])
-    if (!combined && g_idx > 1L) set_oma()
-    graphics::par(mar = c(mar_bottom, if (!is.null(tree)) 0 else 2,
-                          mar_top, 1))
+    panel_tree <- attr(panels[[g_idx]], "tree")
+    if (!combined && g_idx > 1L) new_page()
+    if (has_tree) .heatmap_tree(panel_tree, length(ord), mar_bottom, mar_top)
+    graphics::par(mar = c(mar_bottom, if (has_tree) 0 else 2, mar_top, 1))
     .period_panel(lay, ord, palette, gap, na_color, cell_border, frame,
                   fill, tick, time_label)
-    if (!is.null(k) && !is.null(tree)) {
-      .assert(is.numeric(k), length(k) == 1L, k >= 2L, k < n_rows)
-      mem <- stats::cutree(stats::as.hclust(tree), k = as.integer(k))[ord]
-      boundaries <- which(diff(mem) != 0L)
-      if (length(boundaries) > 0L) {
-        graphics::abline(h = boundaries + 0.5, col = k_color,
-                         lwd = k_line_width)
-      }
-    }
+    .heatmap_separators(panel_tree, attr(panels[[g_idx]], "ord"), k, k_color,
+                        k_line_width)
     t_line <- if (G > 1L) {
       .title_line(group_levels[g_idx], show_n, length(ord))
     } else .title_line(main, show_n, n_rows)
@@ -444,8 +465,8 @@
                           legend_bty)
     }
   })
-  if (combined && G > 1L && !is.null(main)) {
-    graphics::mtext(main, side = 3, line = 1.5, font = 2, outer = TRUE)
+  if (outer_main) {
+    graphics::mtext(main, side = 3, line = 0.5, font = 2, outer = TRUE)
   }
   if (combined && legend != "none") {
     .draw_legend_in_oma(levels_all, palette, legend, legend_size,

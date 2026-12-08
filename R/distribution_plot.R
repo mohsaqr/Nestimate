@@ -288,9 +288,8 @@ distribution_plot <- function(x,
 
   oma <- .legend_oma_size(legend_labels, legend, legend_size,
                           legend_ncol, legend_title)
-  graphics::par(oma = c(if (legend == "bottom") oma[["oma_b"]] else 0.3,
-                        0.3, 0.3,
-                        if (legend == "right")  oma[["oma_r"]] else 0.3))
+  outer_main <- combined && G > 1L && !is.null(main)
+  graphics::par(oma = .panel_oma(oma, legend, outer_main))
 
   use_layout <- combined && nrow * ncol > 1L
   if (use_layout) {
@@ -311,9 +310,7 @@ distribution_plot <- function(x,
     # has room (graphics::layout() preserves oma for the whole page; with
     # no layout, every plot.new() starts a fresh page that resets oma).
     if (!combined && g_idx > 1L) {
-      graphics::par(oma = c(if (legend == "bottom") oma[["oma_b"]] else 0.3,
-                            0.3, 0.3,
-                            if (legend == "right")  oma[["oma_r"]] else 0.3))
+      graphics::par(oma = .panel_oma(oma, legend, outer_main))
     }
     graphics::par(mar = c(mar_bottom, 4, mar_top, 1))
     graphics::plot.new()
@@ -370,8 +367,8 @@ distribution_plot <- function(x,
                           legend_ncol, legend_title, legend_border, legend_bty)
     }
   }))
-  if (combined && G > 1L && !is.null(main)) {
-    graphics::mtext(main, side = 3, line = 1.5, font = 2,
+  if (outer_main) {
+    graphics::mtext(main, side = 3, line = 0.5, font = 2,
                     outer = TRUE, cex = 1)
   }
 

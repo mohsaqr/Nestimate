@@ -551,3 +551,58 @@ test_that("a fractional column trim removes a long tail", {
     expect_gte(sum(counts[.trim_keep(d, share)]) / sum(counts), share - 1e-8)
   }))
 })
+
+test_that("groups of different length are drawn in every view", {
+  pdf(NULL); on.exit(dev.off(), add = TRUE)
+  long <- data.frame(id = rep(c("a", "b", "c", "d"), times = c(2, 3, 5, 4)),
+                     grp = rep(c("short", "long"), times = c(5, 9)),
+                     act = c("x", "y", "y", "x", "y", "x", "x", "y", "x", "y",
+                             "y", "y", "x", "x"))
+  net <- build_network(long, method = "relative", actor = "id", action = "act",
+                       group = "grp")
+  expect_false(ncol(net$short$data) == ncol(net$long$data))
+  heat <- sequence_plot(net)
+  expect_setequal(heat$groups, c("short", "long"))
+  expect_identical(dim(heat$codes), c(4L, 5L))
+  expect_identical(sum(!is.na(heat$codes)), nrow(long))
+  expect_setequal(heat$ord, 1:4)
+  index <- sequence_plot(net, type = "index")
+  expect_identical(index$codes, heat$codes)
+  expect_identical(index$orders, heat$orders)
+  expect_setequal(sequence_plot(net, type = "distribution")$groups,
+                  c("short", "long"))
+})
+
+test_that("the heatmap draws one panel per group, a clustering one carpet", {
+  pdf(NULL); on.exit(dev.off(), add = TRUE)
+  grp <- rep(c("u", "v"), c(100, 38))
+  res <- sequence_plot(trajectories, group = grp, k = 3, main = "Two groups")
+  expect_identical(res$groups, c("u", "v"))
+  expect_setequal(res$orders[[1L]], 1:100)
+  expect_setequal(res$orders[[2L]], 101:138)
+  # each panel is ordered as that group alone
+  alone <- sequence_plot(as.data.frame(trajectories)[101:138, ])
+  expect_identical(res$orders[[2L]], 100L + alone$ord)
+  expect_null(alone$groups)
+  # one page per group; a one-row group has no dendrogram
+  one <- sequence_plot(trajectories, group = rep(c("u", "v"), c(137, 1)),
+                       combined = FALSE)
+  expect_identical(one$orders[[2L]], 138L)
+  cl <- build_clusters(trajectories, k = 3)
+  expect_null(sequence_plot(cl)$groups)
+  expect_identical(sequence_plot(cl)$sort_used, "net_clustering")
+  expect_null(sequence_plot(cluster_network(trajectories, k = 3))$groups)
+  expect_identical(sequence_plot(cl, group = grp)$groups, c("u", "v"))
+  tree <- stats::hclust(stats::dist(seq_len(138)))
+  expect_error(sequence_plot(trajectories, tree = tree, group = grp),
+               class = "nestimate_bad_input")
+  expect_error(sequence_plot(trajectories, group = "u"),
+               class = "nestimate_bad_input")
+})
+
+test_that("main has room above grouped panels", {
+  expect_identical(.panel_oma(c(oma_b = 4, oma_r = 9), "right", TRUE),
+                   c(0.3, 0.3, 2, 9))
+  expect_identical(.panel_oma(c(oma_b = 4, oma_r = 9), "bottom", FALSE),
+                   c(4, 0.3, 0.3, 0.3))
+})
