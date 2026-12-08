@@ -52,7 +52,8 @@
   prep <- prepare(x[cols], actor = actor, action = action, time = time,
                   order = order, session = periods,
                   time_threshold = if (is.null(periods)) 900 else FALSE)
-  list(data = prep$sequence_data, metadata = prep$meta_data, actor = actor)
+  list(data = prep$sequence_data, metadata = prep$meta_data, actor = actor,
+       session = periods)
 }
 
 # The same three pieces from a network built with `actor =` and `session =`.
@@ -65,7 +66,8 @@
   if (!is.null(cl$data)) {
     ids <- sort(unique(cl$assignments))
     return(list(data = cl$data, metadata = cl$metadata,
-                actor = cl$build_args$actor,
+                actor = cl$build_args$actor, session = cl$build_args$session,
+                events = cl$event_metadata,
                 panel = factor(cl$assignments, levels = ids,
                                labels = .group_panel_label(ids))))
   }
@@ -76,7 +78,9 @@
     return(list(data = extracted$data,
                 metadata = do.call(rbind, c(
                   lapply(unname(metas), \(m) m[shared]), make.row.names = FALSE)),
-                actor = x[[1L]]$build_args$actor, panel = extracted$group))
+                actor = x[[1L]]$build_args$actor,
+                session = x[[1L]]$build_args$session,
+                events = .stack_events(x), panel = extracted$group))
   }
   if (!inherits(x, "netobject")) {
     .period_bad_input(sprintf(paste0(
@@ -84,7 +88,8 @@
       "network from build_network() with `actor =` and `session =` (also ",
       "grouped or clustered); got '%s'."), class(x)[1L]))
   }
-  list(data = x$data, metadata = x$metadata, actor = x$build_args$actor)
+  list(data = x$data, metadata = x$metadata, actor = x$build_args$actor,
+       session = x$build_args$session, events = x$event_metadata)
 }
 
 # Check that the source has one sequence per actor-period and return the
@@ -98,6 +103,22 @@
     .period_bad_input(paste0(
       "`periods` needs sequences split by actor: give `actor =` (for a ",
       "network, build it with `actor =` and `session = \"", periods, "\"`)."))
+  }
+  # A column the sequences were not split by: split them by its value at
+  # every event (the metadata holds one aggregated value per sequence).
+  if (!periods %in% src$session && periods %in% names(src$events)) {
+    if (anyNA(src$events[[periods]])) {
+      .period_bad_input(sprintf("`%s` has missing values.", periods))
+    }
+    parts <- .split_by_period(as.matrix(src$data), src$events, periods)
+    src$data <- as.data.frame(parts$states)
+    src$panel <- src$panel[parts$row]
+    meta <- meta[parts$row, , drop = FALSE]
+    meta[[periods]] <- parts$period
+  } else if (!periods %in% src$session && periods %in% names(meta)) {
+    .period_bad_input(sprintf(paste0(
+      "The network holds one `%s` per sequence, not one per record. Build ",
+      "it again with `session = \"%s\"`."), periods, periods))
   }
   if (!periods %in% names(meta)) {
     .period_bad_input(sprintf(

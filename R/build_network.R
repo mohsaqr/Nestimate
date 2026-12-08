@@ -90,6 +90,10 @@
 #'   \item{data}{The state columns of the cleaned input data, as a data frame.}
 #'   \item{metadata}{Data frame of the non-state columns of the cleaned input
 #'     (and, for long input, the per-sequence metadata), or NULL.}
+#'   \item{event_metadata}{For an event log, the other columns of every event
+#'     (`.row` and `.position` give its cell in `data`), which `periods =` in
+#'     [landscape_trend()] and [sequence_plot()] reads. Text columns whose
+#'     values mostly occur once (ids, free text) are left out.}
 #'   \item{weights}{The estimated network weight matrix.}
 #'   \item{nodes}{Data frame with columns \code{id}, \code{label}, \code{name},
 #'     \code{x}, \code{y}.}
@@ -263,7 +267,8 @@ build_network <- function(data, method, ..., group = NULL, scaling = NULL,
         sub <- .keep_window_attrs(raw_data[assignments == m, , drop = FALSE],
                                   raw_data)
         net <- do.call(build_network, c(list(data = sub, method = method), call_args))
-        net <- .attach_set_aside_metadata(net, data$metadata, assignments == m)
+        net <- .attach_set_aside_metadata(net, data$metadata, assignments == m,
+                                          data$event_metadata)
         # Inject EM-fitted initials only for directed sequence methods
         if (resolved %in% c("relative", "frequency", "attention")) {
           net$initial <- data$models[[m]]$initial
@@ -299,7 +304,8 @@ build_network <- function(data, method, ..., group = NULL, scaling = NULL,
     # Default: wrap pre-built "relative" models (retain $initial from EM)
     nets <- Map(function(net, m) {
       net <- .reshape_weights(net, reshape$scaling, reshape$threshold %||% 0)
-      .attach_set_aside_metadata(net, data$metadata, data$assignments == m)
+      .attach_set_aside_metadata(net, data$metadata, data$assignments == m,
+                                 data$event_metadata)
     }, data$models, seq_along(data$models))
     if (is.null(names(nets))) names(nets) <- paste0("Cluster ", seq_along(nets))
     class(nets) <- "netobject_group"
@@ -983,12 +989,14 @@ build_network <- function(data, method, ..., group = NULL, scaling = NULL,
   # A column is a state column if all its non-void/non-NA values are in nodes
   raw_data <- est_result$cleaned_data
   metadata <- NULL
+  event_metadata <- NULL
   # Use prepared$meta_data when available (long format path)
   if (!is.null(prepared) && !is.null(prepared$meta_data)) {
     md <- prepared$meta_data
     # Drop internal .session_id column
     md <- md[, setdiff(names(md), ".session_id"), drop = FALSE]
     if (ncol(md) > 0L) metadata <- md
+    event_metadata <- .event_metadata(prepared, action, actor, session)
   }
   if (is.data.frame(raw_data)) {
     # If the user passed explicit overrides that name columns present in
@@ -1105,6 +1113,9 @@ build_network <- function(data, method, ..., group = NULL, scaling = NULL,
     ), .splot_contract(method)),
     node_groups = NULL
   )
+
+  # absent, not NULL, when there is none
+  result$event_metadata <- event_metadata
 
   # Carry over method-specific extras (exclude cleaned_data - identical to $data)
   extras <- setdiff(names(est_result),

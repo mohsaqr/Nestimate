@@ -162,6 +162,10 @@ The \code{netobject}'s fields:
 \item{data}{The state columns of the cleaned input data, as a data frame.}
 \item{metadata}{Data frame of the non-state columns of the cleaned input
 (and, for long input, the per-sequence metadata), or NULL.}
+\item{event_metadata}{For an event log, the other columns of every event
+(\code{.row} and \code{.position} give its cell in \code{data}), which \verb{periods =} in
+\code{\link[=landscape_trend]{landscape_trend()}} and \code{\link[=sequence_plot]{sequence_plot()}} reads. Text columns whose
+values mostly occur once (ids, free text) are left out.}
 \item{weights}{The estimated network weight matrix.}
 \item{nodes}{Data frame with columns \code{id}, \code{label}, \code{name},
 \code{x}, \code{y}.}

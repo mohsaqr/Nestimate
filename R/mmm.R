@@ -577,6 +577,7 @@ build_mmm <- function(data,
   build_args     <- NULL
   network_settings <- NULL
   metadata       <- NULL
+  event_metadata <- NULL
   if (inherits(data, "tna") || inherits(data, "ftna")) {
     raw_data <- data$data
     states <- data$labels
@@ -630,6 +631,7 @@ build_mmm <- function(data,
     # only with `inherit = TRUE`
     network_settings <- if (bare) NULL else .network_settings(data)
     metadata       <- data$metadata
+    event_metadata <- data$event_metadata
     raw_data <- data$data
     states <- data$nodes$label
     # The rows of a one-hot network are time points, not sequences.
@@ -639,6 +641,7 @@ build_mmm <- function(data,
       # co-occurrence network's `type`) make its type
       build_args <- .onehot_rebuild_args(data)
       metadata <- NULL
+      event_metadata <- NULL
       # its units are windowed state sequences now, which the wtna methods
       # (they read 0/1 codes) cannot rebuild; their counting methods can
       if (!is.null(network_method)) {
@@ -756,6 +759,7 @@ build_mmm <- function(data,
       cov_df <- cov_df[complete, , drop = FALSE]
       raw_data <- raw_data[complete, , drop = FALSE]
       if (!is.null(metadata)) metadata <- metadata[complete, , drop = FALSE]
+      event_metadata <- .event_rows(event_metadata, complete)
       N <- nrow(counts)
     }
   }
@@ -989,6 +993,7 @@ build_mmm <- function(data,
     build_args     = build_args,
     network_settings = network_settings,
     metadata       = metadata,
+    event_metadata = event_metadata,
     htna_partition = htna_partition
   ), class = "net_mmm") |>
     # the colours of the clustered network follow its clusters and the

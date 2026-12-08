@@ -574,7 +574,7 @@ test_that("landscape periods resample actors, with all their days", {
                class = "nestimate_single_sequence")
 })
 
-test_that("landscape periods read groups and clusters, and refuse aggregated days", {
+test_that("landscape periods read groups and clusters", {
   skip_on_cran()
   d <- transform(daily_actions, class = ifelse(student < "s16", "A", "B"))
   grouped <- landscape_trend(.ls_daily_net(d, group = "class"), periods = "day",
@@ -586,11 +586,6 @@ test_that("landscape periods read groups and clusters, and refuse aggregated day
   expect_output(print(grouped), "along day (7 periods)", fixed = TRUE)
   clusters <- cluster_network(.ls_daily_net(d), k = 2)
   expect_length(landscape_trend(clusters, periods = "day", iter = 0)$groups, 2L)
-  # one sequence per student: the stored day is the student's most frequent one
-  whole <- suppressMessages(build_network(d, method = "relative", actor = "student",
-                                          action = "action"))
-  expect_error(landscape_trend(whole, periods = "day", iter = 0),
-               class = "nestimate_bad_input")
   expect_error(landscape_trend(trajectories, periods = "day", iter = 0),
                class = "nestimate_bad_input")
   expect_error(landscape_trend(.ls_daily_net(d), along = "phase", periods = "day"),
@@ -620,4 +615,37 @@ test_that("the block views of a long trend draw separate windows", {
     expect_match(p$labels$caption, "every 50 time steps", fixed = TRUE)
     expect_silent(ggplot2::ggplot_build(p))
   }))
+})
+
+test_that("landscape periods need no session: the day of every event is read", {
+  skip_on_cran()
+  d <- transform(daily_actions, class = ifelse(student < "s16", "A", "B"))
+  whole <- function(...) suppressMessages(build_network(
+    d, method = "relative", actor = "student", action = "action", ...))
+  trend <- function(net) landscape_trend(net, periods = "day", iter = 5, seed = 1)
+  expect_equal(trend(whole()), trend(.ls_daily_net(d)))
+  expect_equal(trend(whole(group = "class")), trend(.ls_daily_net(d, group = "class")))
+  # clusters of students, followed over the days
+  clusters <- trend(cluster_network(whole(), k = 2))
+  expect_length(clusters$groups, 2L)
+  expect_setequal(summary(clusters)$label, paste("day", 1:7))
+  # an unknown column, and a network that lost its events
+  expect_error(landscape_trend(whole(), periods = "week", iter = 0),
+               class = "nestimate_bad_input")
+  old <- whole()
+  old$event_metadata <- NULL
+  expect_error(landscape_trend(old, periods = "day", iter = 0),
+               class = "nestimate_bad_input")
+})
+
+test_that("a sequence is split by period with its start and end markers", {
+  d <- data.frame(id = "a", month = c("Jan", "Jan", "Feb", "Feb"),
+                  act = c("x", "y", "y", "x"))
+  net <- suppressMessages(build_network(d, method = "relative", actor = "id",
+                                        action = "act", start = TRUE, end = TRUE))
+  parts <- .split_by_period(.ls_sequences(net)$states, net$event_metadata,
+                            "month", begin = TRUE)
+  expect_identical(unname(parts$states),
+                   rbind(c("Start", "x", "y"), c("y", "x", "End")))
+  expect_identical(parts$period, c("Jan", "Feb"))
 })

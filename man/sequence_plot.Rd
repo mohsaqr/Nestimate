@@ -141,9 +141,10 @@ error of class \code{nestimate_bad_input}.}
 \item{periods}{The column that splits each actor's sequence into periods
 (days, weeks, ...): a column of the event log, or of the network's
 metadata. \code{x} must be an event log with \code{actor} and \code{action}, or a
-network built with \code{actor} and \code{session = periods}, so that each
-actor-period pair holds one sequence; anything else raises an error of
-class \code{nestimate_bad_input}. A grouped network (\code{build_network(group = )}), and a clustering or mixture fit of such a network, gives one panel
+network built from one with \code{actor}; a network not built with
+\code{session = periods} has its sequences split by the period of every
+event. Each actor-period pair must hold one sequence; anything else
+raises an error of class \code{nestimate_bad_input}. A grouped network (\code{build_network(group = )}), and a clustering or mixture fit of such a network, gives one panel
 per group or cluster; an actor with periods in several of them has a
 row in each. The plot then has one row per actor and
 the time axis is split into equal-width blocks, one per period. A

@@ -104,9 +104,11 @@ is called \code{action}; such a frame without \code{cols} raises an error of cla
 \code{nestimate_bad_input}. Default \code{NULL}.}
 
 \item{periods}{The column that holds the periods (days, weeks, semesters),
-for a network built with \code{actor} and with this column in \code{session};
-anything else raises an error of class \code{nestimate_bad_input}, because
-the metadata then holds one aggregated value per sequence. Each period
+for a network built from an event log with \code{actor}. The column need not
+be in \code{session}: each sequence is split by the period of every event,
+and a transition from one period to the next is in neither. A column
+the network does not hold raises an error of class
+\code{nestimate_bad_input}. Each period
 in the data is one point and one tick, labelled as in the data: numbers
 and dates at their own place on the axis, factors in level order, labels
 such as \code{"day 1"}, \code{"day 10"} by their number, other text sorted. An

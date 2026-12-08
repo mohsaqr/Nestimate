@@ -1023,6 +1023,7 @@ build_clusters <- function(data, k, dissimilarity = "hamming", method = "pam",
       # only with `inherit = TRUE`
       network_settings = if (inherits(raw_data, "netobject")) .network_settings(raw_data),
       metadata       = if (onehot_net) NULL else if (inherits(raw_data, "netobject")) raw_data$metadata else set_aside,
+      event_metadata = if (!onehot_net && inherits(raw_data, "netobject")) raw_data$event_metadata,
       htna_partition = .capture_htna_partition(raw_data)
     ),
     class = "net_clustering"
@@ -2277,7 +2278,7 @@ print.tidy_covariates <- function(x, ...) {
     sub <- seq_data[rows, , drop = FALSE]
     net <- do.call(build_network, c(list(data = sub, method = method),
                                     build_args))
-    .attach_set_aside_metadata(net, x$metadata, rows)
+    .attach_set_aside_metadata(net, x$metadata, rows, x$event_metadata)
   })
 
   names(nets) <- paste("Cluster", seq_len(k))
@@ -2387,7 +2388,8 @@ print.tidy_covariates <- function(x, ...) {
 # rebuild can find metadata of its own (a position that is empty in this
 # component), so it joins what is there instead of giving way to it.
 #' @noRd
-.attach_set_aside_metadata <- function(net, metadata, rows) {
+.attach_set_aside_metadata <- function(net, metadata, rows, events = NULL) {
+  net$event_metadata <- .event_rows(events, rows)
   if (is.null(metadata)) return(net)
   new_cols <- setdiff(names(metadata), names(net$metadata))
   if (length(new_cols) == 0L) return(net)

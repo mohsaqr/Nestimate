@@ -212,9 +212,10 @@
 #' @param periods The column that splits each actor's sequence into periods
 #'   (days, weeks, ...): a column of the event log, or of the network's
 #'   metadata. `x` must be an event log with `actor` and `action`, or a
-#'   network built with `actor` and `session = periods`, so that each
-#'   actor-period pair holds one sequence; anything else raises an error of
-#'   class `nestimate_bad_input`. A grouped network (`build_network(group =
+#'   network built from one with `actor`; a network not built with
+#'   `session = periods` has its sequences split by the period of every
+#'   event. Each actor-period pair must hold one sequence; anything else
+#'   raises an error of class `nestimate_bad_input`. A grouped network (`build_network(group =
 #'   )`), and a clustering or mixture fit of such a network, gives one panel
 #'   per group or cluster; an actor with periods in several of them has a
 #'   row in each. The plot then has one row per actor and

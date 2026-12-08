@@ -1099,27 +1099,49 @@ plot.net_landscape_surface <- function(x, max_stay = 50, theta = 10, phi = 30,
     n_used = length(keep))
 }
 
-# The period and the actor of every sequence of one network, for
-# landscape_trend(periods = ). The column must be one the network was split
-# by: for any other, the metadata holds one aggregated value per sequence (the
-# most frequent day, the mean day number), not the day of its transitions.
+# The sequences of one network for landscape_trend(periods = ), each within
+# one period, with the `period` and the `actor` of each. A network split by
+# the column (`session =`) has such sequences already. In any other, the
+# metadata holds one aggregated value per sequence (the most frequent day, the
+# mean day number), so its sequences are split by the value at every event.
 #' @noRd
-.ls_period_units <- function(part, seqs, periods, build_args) {
-  args <- if (inherits(part, "netobject")) part$build_args
+.ls_period_sequences <- function(part, seqs, periods, build_args) {
+  net <- if (inherits(part, "netobject")) part
+  args <- net$build_args
   if (is.null(args$actor)) args <- build_args
-  if (is.null(args$actor) ||
-      !periods %in% args$session ||
-      !all(c(args$actor, periods) %in% names(seqs$units))) {
-    .ls_bad(sprintf(paste(
-      "`periods = \"%s\"` needs a network built with `actor =` and",
-      "`session = \"%s\"`, so that every sequence lies in one period."),
-      periods, periods))
+  if (is.null(args$actor) || !all(args$actor %in% names(seqs$units))) {
+    .ls_bad(sprintf(
+      "`periods = \"%s\"` needs a network built from an event log with `actor =`.",
+      periods))
   }
-  period <- seqs$units[[periods]]
-  if (anyNA(period)) .ls_bad(sprintf("`%s` has missing values.", periods))
-  list(period = period,
-       actor = do.call(paste, c(unname(as.list(seqs$units[args$actor])),
-                                sep = "\r")))
+  if (periods %in% args$session && periods %in% names(seqs$units)) {
+    seqs$period <- seqs$units[[periods]]
+  } else {
+    events <- net$event_metadata
+    if (!periods %in% setdiff(names(events), c(".row", ".position"))) {
+      .ls_bad(sprintf(paste(
+        "The network does not hold `%s` for every record (found: %s). Build it",
+        "again from data with that column, or with `session = \"%s\"`."),
+        periods, paste(setdiff(names(events), c(".row", ".position")),
+                       collapse = ", "), periods))
+    }
+    if (nrow(seqs$states) != nrow(net$data)) {
+      .ls_bad("`periods` cannot split concatenated sequences (`params$concat`).")
+    }
+    if (anyNA(events[[periods]])) {
+      .ls_bad(sprintf("`%s` has missing values.", periods))
+    }
+    parts <- .split_by_period(seqs$states, events, periods,
+                              begin = !is.null(.param_get(net$params, "begin_state")))
+    seqs$states <- parts$states
+    seqs$units <- seqs$units[parts$row, , drop = FALSE]
+    seqs$sequence_weights <- seqs$sequence_weights[parts$row]
+    seqs$period <- parts$period
+  }
+  if (anyNA(seqs$period)) .ls_bad(sprintf("`%s` has missing values.", periods))
+  seqs$actor <- do.call(paste, c(unname(as.list(seqs$units[args$actor])),
+                                 sep = "\r"))
+  seqs
 }
 
 # The periods of all networks in order, with their place on the axis: the
@@ -1140,15 +1162,15 @@ plot.net_landscape_surface <- function(x, max_stay = 50, theta = 10, phi = 30,
 # the actors, who bring all their periods along: the same people act in every
 # period, so the sequences are not independent.
 #' @noRd
-.ls_period_slices <- function(seqs, unit, axis, states) {
+.ls_period_slices <- function(seqs, axis, states) {
   kk <- length(states)
   counts <- .ls_counts(seqs$states, states, seqs$sequence_weights)
-  actors <- unique(unit$actor)
-  who  <- factor(unit$actor, levels = actors)
-  axis <- axis[axis$label %in% as.character(unit$period), ]
+  actors <- unique(seqs$actor)
+  who  <- factor(seqs$actor, levels = actors)
+  axis <- axis[axis$label %in% as.character(seqs$period), ]
   by_actor <- lapply(axis$label, \(p) {
     out  <- matrix(0, length(actors), kk * kk)
-    rows <- which(as.character(unit$period) == p)
+    rows <- which(as.character(seqs$period) == p)
     sums <- rowsum(counts[rows, , drop = FALSE], as.integer(who)[rows])
     out[as.integer(rownames(sums)), ] <- sums
     out
@@ -1241,9 +1263,11 @@ plot.net_landscape_surface <- function(x, max_stay = 50, theta = 10, phi = 30,
 #'   varies within a concatenated sequence raises an error of class
 #'   `nestimate_bad_input`.
 #' @param periods The column that holds the periods (days, weeks, semesters),
-#'   for a network built with `actor` and with this column in `session`;
-#'   anything else raises an error of class `nestimate_bad_input`, because
-#'   the metadata then holds one aggregated value per sequence. Each period
+#'   for a network built from an event log with `actor`. The column need not
+#'   be in `session`: each sequence is split by the period of every event,
+#'   and a transition from one period to the next is in neither. A column
+#'   the network does not hold raises an error of class
+#'   `nestimate_bad_input`. Each period
 #'   in the data is one point and one tick, labelled as in the data: numbers
 #'   and dates at their own place on the axis, factors in level order, labels
 #'   such as `"day 1"`, `"day 10"` by their number, other text sorted. An
@@ -1464,9 +1488,9 @@ landscape_trend <- function(x, along = "phase",
   if (!is.null(periods)) {
     along <- periods
     shared_args <- attr(x, "clustering")$build_args
-    units <- Map(.ls_period_units, parts, seqs, periods, list(shared_args))
-    axis <- .ls_period_axis(do.call(c, unname(lapply(units, `[[`, "period"))))
-    one_actor <- vapply(units, \(u) length(unique(u$actor)) == 1L, logical(1))
+    seqs <- Map(.ls_period_sequences, parts, seqs, periods, list(shared_args))
+    axis <- .ls_period_axis(do.call(c, unname(lapply(seqs, `[[`, "period"))))
+    one_actor <- vapply(seqs, \(u) length(unique(u$actor)) == 1L, logical(1))
     if (iter > 0 && any(one_actor)) {
       .ls_bad(paste("With `periods` the actors are resampled, and this network",
                     "has one. Pass `iter = 0` for the estimates alone."),
@@ -1499,7 +1523,7 @@ landscape_trend <- function(x, along = "phase",
   metric <- if (depth == "stay") .ls_depth else .ls_occupancy
   n_metric <- if (depth == "stay") kk else kk + .ls_n_ridges(kk)
   tabs <- Map(\(s, cv, g) {
-    sl <- if (!is.null(periods)) .ls_period_slices(s, units[[g]], axis, states) else
+    sl <- if (!is.null(periods)) .ls_period_slices(s, axis, states) else
       .ls_trend_slices(s$states, cv, states, along, as.integer(window),
                            as.integer(k), as.integer(n_grid),
                            s$sequence_weights)
@@ -1713,6 +1737,7 @@ plot.net_landscape_trend <- function(x, type = c("lines", "surface", "circulatio
     return(invisible(input))
   }
   if (type %in% c("timeline", "rings", "wheel")) {
+    x <- .ls_thin_windows(x)
     pal <- .figure_palette(x, x$states, state_colors)
     return(switch(type,
       timeline = .ls_plot_timeline(x, arrows, pal),
@@ -1737,7 +1762,6 @@ plot.net_landscape_trend <- function(x, type = c("lines", "surface", "circulatio
   # the panel follows the estimates; bands wider than that are clipped
   lims <- range(tab$h)
   lims <- lims + c(-0.15, 0.15) * max(diff(lims), 0.5)
-    x <- .ls_thin_windows(x)
   if (x$depth == "stay") lims[1] <- max(lims[1], 0)
   last <- do.call(rbind, lapply(split(tab, list(tab$group, tab$state),
                                       drop = TRUE), \(r) r[which.max(r$value), ]))
@@ -1834,6 +1858,28 @@ plot.net_landscape_trend <- function(x, type = c("lines", "surface", "circulatio
   x
 }
 
+# The block views give every position a block, an axis label and its arrows,
+# which holds up to about 20. Windows along time slide by one step, so
+# neighbours repeat each other: a longer trend keeps every `by`-th window, at
+# most 12, and windows that do not overlap when that leaves at least 6.
+#' @noRd
+.ls_thin_windows <- function(x, most = 20L, keep = 12L, least = 6L) {
+  if (!.ls_is_phase(x)) return(x)
+  n <- max(.ls_positions(x$table$group, x$table$value))
+  if (n <= most) return(x)
+  by <- ceiling(n / keep)
+  if (ceiling(n / x$window) >= least) by <- max(by, x$window)
+  thin <- function(tab) {
+    if (is.null(tab)) return(NULL)
+    tab[(.ls_positions(tab$group, tab$value) - 1L) %% by == 0, ]
+  }
+  x$table <- thin(x$table)
+  x$flows <- thin(x$flows)
+  x$circulation <- thin(x$circulation)
+  x$drawn_every <- by
+  x
+}
+
 # The caption sentence for the windows .ls_drop_sparse() left out.
 #' @noRd
 .ls_sparse_text <- function(x) {
@@ -1858,28 +1904,6 @@ plot.net_landscape_trend <- function(x, type = c("lines", "surface", "circulatio
   if (n < 2L) return(y)
   gap <- min(gap, diff(lims) / (n - 1L))
   o <- order(y)
-# The block views give every position a block, an axis label and its arrows,
-# which holds up to about 20. Windows along time slide by one step, so
-# neighbours repeat each other: a longer trend keeps every `by`-th window, at
-# most 12, and windows that do not overlap when that leaves at least 6.
-#' @noRd
-.ls_thin_windows <- function(x, most = 20L, keep = 12L, least = 6L) {
-  if (!.ls_is_phase(x)) return(x)
-  n <- max(.ls_positions(x$table$group, x$table$value))
-  if (n <= most) return(x)
-  by <- ceiling(n / keep)
-  if (ceiling(n / x$window) >= least) by <- max(by, x$window)
-  thin <- function(tab) {
-    if (is.null(tab)) return(NULL)
-    tab[(.ls_positions(tab$group, tab$value) - 1L) %% by == 0, ]
-  }
-  x$table <- thin(x$table)
-  x$flows <- thin(x$flows)
-  x$circulation <- thin(x$circulation)
-  x$drawn_every <- by
-  x
-}
-
   shift <- (seq_len(n) - 1L) * gap
   base <- stats::isoreg(y[o] - shift)$yf
   out <- numeric(n)

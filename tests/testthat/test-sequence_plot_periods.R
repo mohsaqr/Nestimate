@@ -512,3 +512,13 @@ test_that("numbered period labels go by their number", {
                    c("day 10", "day 2", "week 2"))
   expect_identical(.period_levels(c("pre", "post")), c("post", "pre"))
 })
+
+test_that("periods split a network that was not built with the session", {
+  pdf(NULL); on.exit(dev.off(), add = TRUE)
+  whole <- suppressMessages(build_network(.daily_long(), method = "relative",
+                                          actor = "student", action = "action"))
+  expect_equal(sequence_plot(whole, periods = "day", type = "index"),
+               sequence_plot(.daily_net(), periods = "day", type = "index"))
+  whole$event_metadata <- NULL
+  expect_error(sequence_plot(whole, periods = "day"), class = "nestimate_bad_input")
+})
