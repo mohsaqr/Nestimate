@@ -1,3 +1,8 @@
+# Nestimate 1.3.18
+
+- `landscape_trend(periods = "Month")` and `sequence_plot(periods = "Month")` read the column from the network; it no longer has to be in `session`. `build_network()` keeps the columns of every event in the new `$event_metadata` (ids and free text excepted), and the sequences are split by it. `sequence_plot()` drew all of an actor's actions in their most frequent period before.
+- `plot(type = "timeline")`, `"rings"` and `"wheel"` of a `landscape_trend()` with more than 20 windows draw at most 12 evenly spaced ones, separate windows (1-50, 51-100, ...) where possible, and the caption says so. Hundreds of overlapping windows squeezed the figure into an unreadable strip.
+
 # Nestimate 1.3.17
 
 - Fixed: `sequence_plot()` and `distribution_plot()` of a grouped network stopped with "numbers of columns of arguments do not match" when the groups' longest sequences differed in length.
