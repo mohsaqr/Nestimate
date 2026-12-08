@@ -1,3 +1,7 @@
+# Nestimate 1.3.19
+
+- The figures of `stability_landscape()`, `landscape_surface()` and `landscape_trend()` no longer carry explanatory text underneath; the help pages hold it. A short note remains only when something is not drawn or is capped.
+
 # Nestimate 1.3.18
 
 - `landscape_trend(periods = "Month")` and `sequence_plot(periods = "Month")` read the column from the network; it no longer has to be in `session`. `build_network()` keeps the columns of every event in the new `$event_metadata` (ids and free text excepted), and the sequences are split by it. `sequence_plot()` drew all of an actor's actions in their most frequent period before.
