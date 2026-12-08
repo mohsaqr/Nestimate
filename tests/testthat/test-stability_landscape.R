@@ -469,3 +469,130 @@ test_that("per-session metadata is looked up by session, not by position", {
   expect_identical(unname(meta$school), c("x", "y", "z"))
 })
 
+
+test_that("plot.net_landscape_trend leaves out windows almost no sequence reaches", {
+  # 20 sequences of 6 steps and one of 12: windows past step 6 hold 1/21
+  pat <- rep(c("A", "A", "B", "B"), 4)
+  d <- as.data.frame(t(vapply(1:21, \(i) {
+    s <- pat[(i %% 4) + 1:12]
+    if (i < 21) s[7:12] <- NA
+    s
+  }, character(12))))
+  names(d) <- paste0("T", 1:12)
+  tr <- landscape_trend(d, window = 3, iter = 0)
+  drawn <- .ls_drop_sparse(tr, 0.1)
+  # ten windows, centred on 2 to 11: 5-7 (centre 6) still holds a transition
+  # of every short sequence, the five after it hold none
+  expect_identical(max(drawn$table$value), 6)
+  expect_identical(drawn$sparse, 5L)
+  expect_identical(max(drawn$flows$value), 6)
+  expect_identical(.ls_drop_sparse(tr, 0), tr)
+  expect_match(plot(tr)$labels$caption, "5 windows with under 10%", fixed = TRUE)
+  expect_no_match(plot(tr, min_share = 0)$labels$caption, "min_share")
+  expect_error(plot(tr, min_share = 1), class = "nestimate_bad_input")
+  # sequences of one length keep every window
+  full <- landscape_trend(trajectories, iter = 0)
+  expect_identical(.ls_drop_sparse(full, 0.1)$table, full$table)
+})
+
+test_that(".ls_spread keeps labels apart, in order and inside the panel", {
+  expect_equal(.ls_spread(c(1, 1), 0.2, c(0, 2)), c(0.9, 1.1))
+  expect_equal(.ls_spread(c(0, 0, 1.5), 0.2, c(0, 2)), c(0, 0.2, 1.5))
+  expect_equal(.ls_spread(c(1.5, 0.5), 0.2, c(0, 2)), c(1.5, 0.5))
+  expect_equal(.ls_spread(rep(1, 3), 5, c(0, 2)), c(0, 1, 2))
+})
+
+test_that("the trend lines carry no markers, except a point without a neighbour", {
+  tab <- data.frame(group = "g", state = "A", value = 1:4, run = c(0, 0, 1, 2))
+  expect_identical(.ls_alone(tab), c(FALSE, FALSE, TRUE, TRUE))
+  built <- ggplot2::ggplot_build(plot(landscape_trend(trajectories, iter = 0)))
+  geoms <- vapply(built$plot$layers, \(l) class(l$geom)[1L], character(1))
+  expect_identical(nrow(built$data[[which(geoms == "GeomPoint")]]), 0L)
+})
+
+# two students, three days, one sequence per student-day
+.ls_daily <- function(days = c("day 1", "day 2", "day 10")) {
+  data.frame(
+    student = rep(c("s1", "s2"), each = 12),
+    day = rep(rep(days, each = 4), 2),
+    action = c("A", "A", "B", "A", "A", "B", "B", "A", "B", "A", "A", "B",
+               "B", "A", "A", "A", "B", "B", "A", "A", "A", "B", "A", "A"))
+}
+.ls_daily_net <- function(d, ...) {
+  build_network(d, method = "relative", actor = "student", action = "action",
+                session = "day", time_threshold = FALSE, ...)
+}
+
+test_that("landscape_trend(periods =) gives one landscape per period in the data", {
+  d <- .ls_daily()
+  tr <- landscape_trend(.ls_daily_net(d), periods = "day", iter = 0)
+  s <- summary(tr)
+  # by number, not alphabetically, and only the days that occur
+  expect_identical(unique(s$label), c("day 1", "day 2", "day 10"))
+  expect_identical(unique(s$value), c(1, 2, 3))
+  # day 1: A A B A and B A A A. From A: A, B, A, A (3 of 4 stay), so log 4;
+  # from B: A, A, so depth 0
+  expect_equal(s$depth[s$label == "day 1"], c(log(4), 0))
+  expect_equal(s$n_from[s$label == "day 1"], c(4, 2))
+  # every period equals the landscape of that day alone
+  only <- subset(d, day == "day 10")
+  alone <- summary(stability_landscape(.ls_daily_net(only), iter = 0))
+  expect_equal(s$depth[s$label == "day 10"], alone$depth)
+  expect_identical(tr$along, "day")
+})
+
+test_that("landscape periods keep numbers and dates at their place", {
+  num <- summary(landscape_trend(.ls_daily_net(.ls_daily(c(1L, 2L, 10L))),
+                                 periods = "day", iter = 0))
+  expect_identical(unique(num$value), c(1, 2, 10))
+  dates <- as.Date("2026-03-01") + c(0, 1, 9)
+  dt <- landscape_trend(.ls_daily_net(.ls_daily(dates)), periods = "day", iter = 0)
+  expect_identical(unique(summary(dt)$label), as.character(dates))
+  expect_equal(diff(unique(summary(dt)$value)), c(1, 8))
+  # the ticks of the plot are the periods of the data
+  b <- ggplot2::ggplot_build(plot(dt))
+  x_scale <- b$layout$panel_params[[1]]$x
+  expect_equal(x_scale$get_breaks(), as.numeric(dates))
+  expect_identical(x_scale$get_labels(), as.character(dates))
+  fac <- factor(c("pre", "mid", "post"), levels = c("pre", "mid", "post"))
+  f <- summary(landscape_trend(.ls_daily_net(.ls_daily(fac)), periods = "day",
+                               iter = 0))
+  expect_identical(unique(f$label), c("pre", "mid", "post"))
+})
+
+test_that("landscape periods resample actors, with all their days", {
+  # identical students: every resample of students equals the data
+  one <- subset(daily_actions, student == "s01")
+  twins <- do.call(rbind, lapply(1:5, \(i) transform(one, student = paste0("s", i))))
+  s <- summary(landscape_trend(.ls_daily_net(twins), periods = "day", iter = 20,
+                               seed = 1))
+  ok <- is.finite(s$depth)
+  expect_true(any(ok))
+  expect_equal(s$ci_lower[ok], s$depth[ok])
+  expect_equal(s$ci_upper[ok], s$depth[ok])
+  expect_error(landscape_trend(.ls_daily_net(one), periods = "day", iter = 5),
+               class = "nestimate_single_sequence")
+})
+
+test_that("landscape periods read groups and clusters, and refuse aggregated days", {
+  skip_on_cran()
+  d <- transform(daily_actions, class = ifelse(student < "s16", "A", "B"))
+  grouped <- landscape_trend(.ls_daily_net(d, group = "class"), periods = "day",
+                             iter = 5, seed = 1)
+  expect_identical(grouped$groups, c("A", "B"))
+  expect_identical(unique(summary(grouped)$label), paste("day", 1:7))
+  invisible(lapply(c("lines", "timeline", "rings", "wheel"), \(type)
+    expect_silent(ggplot2::ggplot_build(plot(grouped, type = type)))))
+  expect_output(print(grouped), "along day (7 periods)", fixed = TRUE)
+  clusters <- cluster_network(.ls_daily_net(d), k = 2)
+  expect_length(landscape_trend(clusters, periods = "day", iter = 0)$groups, 2L)
+  # one sequence per student: the stored day is the student's most frequent one
+  whole <- suppressMessages(build_network(d, method = "relative", actor = "student",
+                                          action = "action"))
+  expect_error(landscape_trend(whole, periods = "day", iter = 0),
+               class = "nestimate_bad_input")
+  expect_error(landscape_trend(trajectories, periods = "day", iter = 0),
+               class = "nestimate_bad_input")
+  expect_error(landscape_trend(.ls_daily_net(d), along = "phase", periods = "day"),
+               class = "nestimate_bad_input")
+})

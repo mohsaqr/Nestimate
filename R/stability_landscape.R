@@ -1099,7 +1099,67 @@ plot.net_landscape_surface <- function(x, max_stay = 50, theta = 10, phi = 30,
     n_used = length(keep))
 }
 
-#' Trace a stability landscape along time or a covariate
+# The period and the actor of every sequence of one network, for
+# landscape_trend(periods = ). The column must be one the network was split
+# by: for any other, the metadata holds one aggregated value per sequence (the
+# most frequent day, the mean day number), not the day of its transitions.
+#' @noRd
+.ls_period_units <- function(part, seqs, periods, build_args) {
+  args <- if (inherits(part, "netobject")) part$build_args
+  if (is.null(args$actor)) args <- build_args
+  if (is.null(args$actor) ||
+      !periods %in% args$session ||
+      !all(c(args$actor, periods) %in% names(seqs$units))) {
+    .ls_bad(sprintf(paste(
+      "`periods = \"%s\"` needs a network built with `actor =` and",
+      "`session = \"%s\"`, so that every sequence lies in one period."),
+      periods, periods))
+  }
+  period <- seqs$units[[periods]]
+  if (anyNA(period)) .ls_bad(sprintf("`%s` has missing values.", periods))
+  list(period = period,
+       actor = do.call(paste, c(unname(as.list(seqs$units[args$actor])),
+                                sep = "\r")))
+}
+
+# The periods of all networks in order, with their place on the axis: the
+# value itself for numbers and dates, otherwise 1, 2, ... in level order.
+#' @noRd
+.ls_period_axis <- function(period) {
+  observed <- unique(as.character(period))
+  if (is.numeric(period) || inherits(period, "Date")) {
+    v <- sort(unique(period))
+    return(data.frame(label = as.character(v), value = as.numeric(v)))
+  }
+  labels <- if (is.factor(period)) intersect(levels(period), observed) else
+    .sort_labels(period)
+  data.frame(label = labels, value = as.numeric(seq_along(labels)))
+}
+
+# One slice per period that occurs in the network. The resampling units are
+# the actors, who bring all their periods along: the same people act in every
+# period, so the sequences are not independent.
+#' @noRd
+.ls_period_slices <- function(seqs, unit, axis, states) {
+  kk <- length(states)
+  counts <- .ls_counts(seqs$states, states, seqs$sequence_weights)
+  actors <- unique(unit$actor)
+  who  <- factor(unit$actor, levels = actors)
+  axis <- axis[axis$label %in% as.character(unit$period), ]
+  by_actor <- lapply(axis$label, \(p) {
+    out  <- matrix(0, length(actors), kk * kk)
+    rows <- which(as.character(unit$period) == p)
+    sums <- rowsum(counts[rows, , drop = FALSE], as.integer(who)[rows])
+    out[as.integer(rownames(sums)), ] <- sums
+    out
+  })
+  list(value = axis$value, label = axis$label,
+       pooled_of = function(idx) lapply(by_actor, \(m)
+         .ls_pool(m[idx, , drop = FALSE], 1, kk)),
+       n_used = length(actors))
+}
+
+#' Trace a stability landscape along time, periods or a covariate
 #'
 #' @description
 #' `landscape_trend()` traces the landscape of [stability_landscape()] along
@@ -1110,9 +1170,12 @@ plot.net_landscape_surface <- function(x, max_stay = 50, theta = 10, phi = 30,
 #' 20% of the sequence length (`window = 0.2`); or
 #' a numeric per-sequence covariate such as a grade, `along = "grade"`: at
 #' each value of the covariate it comes from the `k` nearest sequences,
-#' weighted by a tricube kernel (Cleveland 1979). Intervals come from
-#' resampling whole sequences, and the same resamples serve every window or
-#' slice. A grouped network gives one trend per group.
+#' weighted by a tricube kernel (Cleveland 1979). `periods = "day"` uses the
+#' periods in the data instead: one landscape per day (week, session, ...),
+#' from the transitions inside it. Intervals come from
+#' resampling whole sequences (whole actors with `periods`), and the same
+#' resamples serve every window, slice or period. A grouped network gives one
+#' trend per group.
 #'
 #' Two heights are available. `depth = "stay"` (default) is the depth of
 #' [stability_landscape()], the log of each state's expected stay,
@@ -1177,6 +1240,15 @@ plot.net_landscape_surface <- function(x, max_stay = 50, theta = 10, phi = 30,
 #'   sequences, a covariate that is the same for every sequence, or one that
 #'   varies within a concatenated sequence raises an error of class
 #'   `nestimate_bad_input`.
+#' @param periods The column that holds the periods (days, weeks, semesters),
+#'   for a network built with `actor` and with this column in `session`;
+#'   anything else raises an error of class `nestimate_bad_input`, because
+#'   the metadata then holds one aggregated value per sequence. Each period
+#'   in the data is one point and one tick, labelled as in the data: numbers
+#'   and dates at their own place on the axis, factors in level order, labels
+#'   such as `"day 1"`, `"day 10"` by their number, other text sorted. An
+#'   actor's sequences in several periods are resampled together. It replaces
+#'   `along`; giving both raises an error. Default `NULL`.
 #' @param depth The height: `"stay"` (default) or `"occupancy"`, as described
 #'   above.
 #' @param states Every state, each named once, in drawing order; with
@@ -1215,7 +1287,8 @@ plot.net_landscape_surface <- function(x, max_stay = 50, theta = 10, phi = 30,
 #'   session's random state is restored afterwards. Default `NULL`.
 #' @param type For the `plot()` method: `"lines"` (default) draws one line
 #'   per state with its interval band, the states told apart by colour,
-#'   point shape, line type and a label at the end of each line;
+#'   line type and a label at the right (a point with no estimable neighbour
+#'   is a dot);
 #'   `"surface"` draws a 3D [graphics::persp()] landscape with the states
 #'   across and the second axis in depth, one panel per network on a shared
 #'   height scale, ridges included with `depth = "occupancy"`.
@@ -1242,6 +1315,13 @@ plot.net_landscape_surface <- function(x, max_stay = 50, theta = 10, phi = 30,
 #'   `"circulation"`): `"supported"` (default) draws the movements whose
 #'   interval excludes 0, none when `iter = 0`; `"all"` draws every
 #'   movement; `"none"` draws none.
+#' @param min_share For the `plot()` method with `along = "phase"`: windows at
+#'   the start or the end with fewer transitions than this share of the
+#'   fullest window's (within each network) are not drawn, and the figure
+#'   says how many. When sequences differ in length, the last windows rest on
+#'   the few longest ones. Default `0.1`; `0` draws every window. `summary()`
+#'   always returns them all. A value outside \[0, 1) raises an error of class
+#'   `nestimate_bad_input`.
 #' @param digits For the `print()` method: decimal places. Default `2`.
 #' @param ... Ignored.
 #'
@@ -1255,8 +1335,9 @@ plot.net_landscape_surface <- function(x, max_stay = 50, theta = 10, phi = 30,
 #'   `print()` returns its input invisibly.
 #'
 #'   `summary()` returns a data frame with one row per network, position and
-#'   feature: `group`, `along`, `value` (window centre or covariate value),
-#'   `label` (window steps or value), `feature` (`"well"`, or `"ridge"` with
+#'   feature: `group`, `along` (with `periods`, its column), `value` (window
+#'   centre, covariate value, or the period's place on the axis),
+#'   `label` (window steps, value or period), `feature` (`"well"`, or `"ridge"` with
 #'   `depth = "occupancy"`), `state` (a state, or two for a ridge), the height
 #'   (`depth` for `"stay"`, `potential` for `"occupancy"`), `ci_lower`,
 #'   `ci_upper`, `n_from` (transitions out of the state in the window, or
@@ -1268,7 +1349,8 @@ plot.net_landscape_surface <- function(x, max_stay = 50, theta = 10, phi = 30,
 #'     \item{table}{The table `summary()` returns.}
 #'     \item{states, groups}{The states in drawing order and the network
 #'       names (`"network"` for a single one).}
-#'     \item{along, depth, window, k, iter, ci_level}{The settings used;
+#'     \item{along, periods, depth, window, k, iter, ci_level}{The settings
+#'       used (`periods` is `NULL` without periods, and `along` its column with);
 #'       `window` is the number of time steps the windows had.}
 #'     \item{window_share, n_positions}{The share `window` was given as
 #'       (`NA` for a whole number) and the sequence length it was taken of.}
@@ -1293,7 +1375,8 @@ plot.net_landscape_surface <- function(x, max_stay = 50, theta = 10, phi = 30,
 #' @section Errors:
 #' `nestimate_latency_resampling` for a latency network (or a group holding
 #' one); `nestimate_single_sequence` along `"phase"` for a network or data
-#' resting on one sequence when `iter > 0`;
+#' resting on one sequence, and with `periods` for one resting on one actor,
+#' when `iter > 0`;
 #' `nestimate_not_markov` for a network that is not a transition network;
 #' `nestimate_bad_input` for an unknown, non-numeric or constant covariate,
 #' a covariate that varies within a concatenated sequence, bad `states`, a
@@ -1314,6 +1397,11 @@ plot.net_landscape_surface <- function(x, max_stay = 50, theta = 10, phi = 30,
 #' plot(occupancy, type = "surface")
 #' summary(trend, table = "flows")
 #' plot(trend, type = "timeline")
+#'
+#' # One landscape per day, resampling students.
+#' daily <- build_network(daily_actions, method = "relative",
+#'   actor = "student", action = "action", session = "day")
+#' plot(landscape_trend(daily, periods = "day", iter = 20, seed = 1))
 #' }
 #'
 #' @seealso \code{\link{stability_landscape}}, \code{\link{landscape_surface}}
@@ -1334,9 +1422,14 @@ landscape_trend <- function(x, along = "phase",
                             depth = c("stay", "occupancy"), states = NULL,
                             window = 0.2, window_limits = c(3, Inf), k = 30L,
                             n_grid = 20L, iter = 500L, ci_level = 0.95,
-                            seed = NULL, cols = NULL) {
+                            seed = NULL, cols = NULL, periods = NULL) {
   depth <- match.arg(depth)
+  if (!is.null(periods) && !missing(along)) {
+    .ls_bad("Give `periods` or `along`, not both.")
+  }
   .assert(
+    "`periods` must be a single column name" = is.null(periods) ||
+      (is.character(periods) && length(periods) == 1L && !is.na(periods)),
     "`along` must be a single string" =
       is.character(along) && length(along) == 1L,
     "`window` must be a share between 0 and 1 or a whole number >= 2" =
@@ -1365,8 +1458,20 @@ landscape_trend <- function(x, along = "phase",
   alphabet <- sort(unique(unlist(lapply(seqs, \(s) s$alphabet))))
   if (length(alphabet) < 2L) .ls_bad("A landscape needs at least two states.")
   states <- .ls_states(states, alphabet)
+  if (!is.null(periods)) {
+    along <- periods
+    shared_args <- attr(x, "clustering")$build_args
+    units <- Map(.ls_period_units, parts, seqs, periods, list(shared_args))
+    axis <- .ls_period_axis(do.call(c, unname(lapply(units, `[[`, "period"))))
+    one_actor <- vapply(units, \(u) length(unique(u$actor)) == 1L, logical(1))
+    if (iter > 0 && any(one_actor)) {
+      .ls_bad(paste("With `periods` the actors are resampled, and this network",
+                    "has one. Pass `iter = 0` for the estimates alone."),
+              class = c("nestimate_single_sequence", "nestimate_bad_input"))
+    }
+  }
   covariates <- lapply(seqs, \(s) {
-    if (identical(along, "phase")) return(NULL)
+    if (!is.null(periods) || identical(along, "phase")) return(NULL)
     if (along %in% s$ambiguous_covariates) {
       .ls_bad(sprintf("`%s` must be constant within each concatenated sequence.",
                       along))
@@ -1380,7 +1485,9 @@ landscape_trend <- function(x, along = "phase",
     v
   })
   # along a covariate a slice needs five sequences, which refuses one already
-  if (identical(along, "phase")) .ls_refuse_single(seqs, iter)
+  if (is.null(periods) && identical(along, "phase")) {
+    .ls_refuse_single(seqs, iter)
+  }
   if (!is.null(seed)) .local_seed(seed)
   n_positions <- min(vapply(seqs, \(s) ncol(s$states), integer(1)))
   window <- .ls_resolve_window(window, window_limits, n_positions)
@@ -1389,7 +1496,8 @@ landscape_trend <- function(x, along = "phase",
   metric <- if (depth == "stay") .ls_depth else .ls_occupancy
   n_metric <- if (depth == "stay") kk else kk + .ls_n_ridges(kk)
   tabs <- Map(\(s, cv, g) {
-    sl <- .ls_trend_slices(s$states, cv, states, along, as.integer(window),
+    sl <- if (!is.null(periods)) .ls_period_slices(s, units[[g]], axis, states) else
+      .ls_trend_slices(s$states, cv, states, along, as.integer(window),
                            as.integer(k), as.integer(n_grid),
                            s$sequence_weights)
     pooled <- sl$pooled_of(seq_len(sl$n_used))
@@ -1429,7 +1537,8 @@ landscape_trend <- function(x, along = "phase",
   stack <- \(what) do.call(rbind, c(lapply(tabs, `[[`, what), make.row.names = FALSE))
   structure(list(table = stack("table"), flows = stack("flows"),
                  circulation = stack("circulation"),
-                 states = states, along = along, depth = depth,
+                 states = states, along = along, periods = periods,
+                 depth = depth,
                  window = as.integer(window), window_share = attr(window, "share"),
                  n_positions = n_positions, k = as.integer(k),
                  iter = as.integer(iter), ci_level = ci_level,
@@ -1504,6 +1613,11 @@ landscape_trend <- function(x, along = "phase",
              resamples = as.integer(ci[3, ]))
 }
 
+# Whether a trend runs over sliding windows of time steps; a period column
+# may itself be called "phase".
+#' @noRd
+.ls_is_phase <- function(x) is.null(x$periods) && identical(x$along, "phase")
+
 #' @noRd
 .ls_height_col <- function(x) if (x$depth == "stay") "depth" else "potential"
 
@@ -1522,11 +1636,13 @@ summary.net_landscape_trend <- function(object,
 #' @rdname landscape_trend
 #' @export
 print.net_landscape_trend <- function(x, digits = 2, ...) {
-  axis <- if (identical(x$along, "phase")) {
+  axis <- if (.ls_is_phase(x)) {
     share <- x$window_share %||% NA_real_
     if (is.na(share)) sprintf("time (%d-step windows)", x$window) else
       sprintf("time (%d-step windows, %s%% of %d steps)", x$window,
               format(100 * share), x$n_positions)
+  } else if (!is.null(x$periods)) {
+    sprintf("%s (%d periods)", x$along, length(unique(x$table$label)))
   } else
     sprintf("%s (%d nearest sequences per slice)", x$along, x$k)
   cat(sprintf("Stability landscape along %s: %d states, %d network%s, %d resamples\n\n",
@@ -1574,14 +1690,28 @@ plot.net_landscape_trend <- function(x, type = c("lines", "surface", "circulatio
                                                   "timeline", "rings", "wheel"),
                                      theta = NULL, phi = 30,
                                      arrows = c("supported", "all", "none"),
-                                     state_colors = NULL, ...) {
+                                     state_colors = NULL, min_share = 0.1,
+                                     ...) {
   type <- match.arg(type)
   arrows <- match.arg(arrows)
-  if (type == "surface") return(.ls_trend_surface(x, theta %||% 10, phi))
-  if (type %in% c("circulation", "timeline", "rings", "wheel")) {
+  .assert("`min_share` must be a single number from 0 up to, but not including, 1" =
+            is.numeric(min_share) && length(min_share) == 1L &&
+            !is.na(min_share) && min_share >= 0 && min_share < 1)
+  # the base-graphics views return their input, not the cut copy they draw
+  input <- x
+  x <- .ls_drop_sparse(x, min_share)
+  if (type == "surface") {
+    .ls_trend_surface(x, theta %||% 10, phi)
+    return(invisible(input))
+  }
+  if (type == "circulation") {
+    .ls_plot_circulation(x, theta %||% -35, phi, arrows,
+                         .figure_palette(x, x$states, state_colors))
+    return(invisible(input))
+  }
+  if (type %in% c("timeline", "rings", "wheel")) {
     pal <- .figure_palette(x, x$states, state_colors)
     return(switch(type,
-      circulation = .ls_plot_circulation(x, theta %||% -35, phi, arrows, pal),
       timeline = .ls_plot_timeline(x, arrows, pal),
       rings = .ls_plot_rings(x, arrows, pal),
       wheel = .ls_plot_wheel(x, arrows, pal)))
@@ -1607,7 +1737,25 @@ plot.net_landscape_trend <- function(x, type = c("lines", "surface", "circulatio
   if (x$depth == "stay") lims[1] <- max(lims[1], 0)
   last <- do.call(rbind, lapply(split(tab, list(tab$group, tab$state),
                                       drop = TRUE), \(r) r[which.max(r$value), ]))
-  xlab <- if (identical(x$along, "phase"))
+  # one column of labels right of the longest line, moved apart where lines
+  # end at the same height
+  last$x_label <- max(tab$value)
+  last$y_label <- stats::ave(last$h, last$group, FUN = \(h) .ls_spread(
+    h, 0.05 * length(x$groups) * diff(lims), lims))
+  # no ticks under the labels, where there are no data
+  x_breaks <- pretty(tab$value)
+  x_breaks <- x_breaks[x_breaks <= max(tab$value)]
+  x_labels <- ggplot2::waiver()
+  if (!is.null(x$periods)) {
+    # a tick for every period in the data, thinned to about 15 labels
+    ticks <- unique(x$table[c("value", "label")])
+    ticks <- ticks[order(ticks$value), ]
+    ticks <- ticks[seq(1L, nrow(ticks), by = ceiling(nrow(ticks) / 15)), ]
+    x_breaks <- ticks$value
+    x_labels <- ticks$label
+  }
+  label_share <- min(0.02 + 0.011 * max(nchar(x$states)), 0.4)
+  xlab <- if (.ls_is_phase(x))
     sprintf("Time step (centre of a %d-step window)", x$window) else
     x$along
   y_scale <- if (x$depth == "stay") {
@@ -1620,39 +1768,97 @@ plot.net_landscape_trend <- function(x, type = c("lines", "surface", "circulatio
       name = "Cup potential, -log pi (lower = more time in the state)")
   }
   p <- ggplot2::ggplot(tab, ggplot2::aes(value, h, colour = state,
-                                         fill = state, shape = state,
-                                         linetype = state)) +
+                                         fill = state, linetype = state)) +
     ggplot2::geom_ribbon(ggplot2::aes(ymin = ci_lower, ymax = ci_upper,
                                       group = interaction(state, run)),
                          alpha = 0.15, colour = NA, na.rm = TRUE) +
     ggplot2::geom_line(ggplot2::aes(group = interaction(state, run)),
                        linewidth = 0.9) +
-    ggplot2::geom_point(size = 2.2, fill = "white") +
-    ggplot2::geom_text(data = last, ggplot2::aes(label = state), hjust = -0.15,
-                       size = 3.4, show.legend = FALSE) +
+    ggplot2::geom_point(data = tab[.ls_alone(tab), ], size = 1.6,
+                        show.legend = FALSE) +
+    ggplot2::geom_text(data = last, ggplot2::aes(x_label, y_label,
+                                                 label = paste0("  ", state)),
+                       hjust = 0, size = 3.4, show.legend = FALSE) +
     ggplot2::scale_colour_manual(values = pal) +
     ggplot2::scale_fill_manual(values = pal) +
-    ggplot2::scale_shape_manual(values = rep_len(c(21, 22, 24, 23, 25), kk)) +
     ggplot2::scale_linetype_manual(
       values = rep_len(c("solid", "dashed", "dotdash", "longdash", "twodash"),
                        kk)) +
-    ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = c(0.02, 0.15))) +
+    ggplot2::scale_x_continuous(breaks = x_breaks, labels = x_labels, expand = ggplot2::expansion(
+      mult = c(0.02, 1.02 * label_share / (1 - label_share)))) +
     y_scale +
     ggplot2::coord_cartesian(ylim = lims) +
-    ggplot2::labs(x = xlab, colour = NULL, fill = NULL, shape = NULL,
-                  linetype = NULL,
+    ggplot2::labs(x = xlab, colour = NULL, fill = NULL, linetype = NULL,
                   caption = paste0(sprintf(
-                    "Bands: %d%% interval, %d resamples of sequences, clipped at the panel edge.",
-                    round(100 * x$ci_level), x$iter),
+                    "Bands: %d%% interval, %d resamples of %s, clipped at the panel edge.",
+                    round(100 * x$ci_level), x$iter,
+                    if (is.null(x$periods)) "sequences" else "actors"),
                     if (bad > 0L) sprintf(
                       " %d point%s not estimable, not drawn; lines break there.",
                       bad, if (bad == 1L) "" else "s")
-                    else "")) +
+                    else "", .ls_sparse_text(x))) +
     ggplot2::theme_minimal(base_size = 12) +
     ggplot2::theme(legend.position = "bottom",
                    panel.grid.minor = ggplot2::element_blank())
   if (length(x$groups) > 1L) p <- p + ggplot2::facet_wrap(~ group, ncol = 1L)
   p
+}
+
+# Windows along time rest on the sequences still running, so a few long ones
+# leave a tail of windows that hold almost no transitions. Every table of the
+# trend is cut, network by network, to the stretch between the first and the
+# last window with at least `min_share` of the transitions of that network's
+# fullest window. Slices along a covariate are all `k` sequences wide and stay.
+#' @noRd
+.ls_drop_sparse <- function(x, min_share) {
+  if (!.ls_is_phase(x) || min_share == 0) return(x)
+  wells <- x$table[x$table$feature == "well", ]
+  size <- stats::aggregate(n_from ~ value + group, data = wells, FUN = sum)
+  full <- size[size$n_from >= min_share *
+                 stats::ave(size$n_from, size$group, FUN = max), ]
+  from <- tapply(full$value, full$group, min)
+  to   <- tapply(full$value, full$group, max)
+  cut_table <- function(tab) {
+    if (is.null(tab)) return(NULL)
+    tab[tab$value >= from[tab$group] & tab$value <= to[tab$group], ]
+  }
+  x$sparse <- nrow(size) - nrow(cut_table(size))
+  x$min_share <- min_share
+  x$table <- cut_table(x$table)
+  x$flows <- cut_table(x$flows)
+  x$circulation <- cut_table(x$circulation)
+  x
+}
+
+# The caption sentence for the windows .ls_drop_sparse() left out.
+#' @noRd
+.ls_sparse_text <- function(x) {
+  n <- x$sparse %||% 0L
+  if (n == 0L) return("")
+  sprintf("\n%d window%s with under %s%% of the fullest window's transitions not drawn (min_share).",
+          n, if (n == 1L) "" else "s", format(100 * x$min_share))
+}
+
+# Points with no neighbour in their run: no line shows them, so they are the
+# only ones drawn as a dot.
+#' @noRd
+.ls_alone <- function(tab) {
+  stats::ave(tab$value, tab$group, tab$state, tab$run, FUN = length) == 1
+}
+
+# Heights at least `gap` apart and inside `lims`, as close to `y` as possible:
+# least squares under the spacing is an isotonic regression of y - rank * gap.
+#' @noRd
+.ls_spread <- function(y, gap, lims) {
+  n <- length(y)
+  if (n < 2L) return(y)
+  gap <- min(gap, diff(lims) / (n - 1L))
+  o <- order(y)
+  shift <- (seq_len(n) - 1L) * gap
+  base <- stats::isoreg(y[o] - shift)$yf
+  out <- numeric(n)
+  out[o] <- pmin(pmax(base, lims[1L]), lims[2L] - (n - 1L) * gap) + shift
+  out
 }
 
 # The surface of one network as persp() takes it: the states across (x),
@@ -1694,7 +1900,7 @@ plot.net_landscape_trend <- function(x, type = c("lines", "surface", "circulatio
   ramp <- grDevices::colorRampPalette(c("#009E73", "#F0E442", "#E69F00"))(100L)
   old_par <- graphics::par(mfrow = c(1L, length(surfs)), mar = c(2, 3, 3, 3))
   on.exit(graphics::par(old_par), add = TRUE)
-  ylab <- if (identical(x$along, "phase")) "Time step (window centre)" else
+  ylab <- if (.ls_is_phase(x)) "Time step (window centre)" else
     x$along
   zlab <- if (x$depth == "stay") "-depth (log stay)" else "Potential"
   invisible(Map(\(s, g) {
@@ -1707,7 +1913,7 @@ plot.net_landscape_trend <- function(x, type = c("lines", "surface", "circulatio
       graphics::title(main = if (length(x$groups) > 1L) g else "")
       graphics::text(0.5, 0.5, cex = 0.9, labels = sprintf(
         "Not estimable:\nfewer than two neighbouring %s\nwith a value for every state.",
-        if (identical(x$along, "phase")) "windows" else "slices"))
+        if (.ls_is_phase(x)) "windows" else "slices"))
       return(invisible(NULL))
     }
     col <- ramp[cut(zf, breaks = seq(zlim[1], zlim[2], length.out = 101L),
@@ -1720,5 +1926,7 @@ plot.net_landscape_trend <- function(x, type = c("lines", "surface", "circulatio
     graphics::text(grDevices::trans3d(seq(0, kk - 1), min(s$y), zlim[1], pm),
                    labels = x$states, cex = 0.8, font = 2, adj = c(0.5, 1.6))
   }, surfs, x$groups))
+  graphics::mtext(sub("^\n", "", .ls_sparse_text(x)), side = 1, line = 0.5,
+                  cex = 0.7, adj = 1)
   invisible(x)
 }

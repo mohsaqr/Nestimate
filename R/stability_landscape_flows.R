@@ -4,7 +4,7 @@
 # the blocks come from its heights, the arrows from its flows table.
 
 utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "direction",
-                         "id", "hjust"))
+                         "id", "hjust", "x_label", "y_label"))
 
 # Blocks of a trend: one row per network, position and state, with the size
 # a block is drawn at (the cup depth, or the stationary share for an
@@ -175,7 +175,7 @@ utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "directi
   paste0(size_text, if (missing > 0L) sprintf(" %d block%s not estimable, not drawn.",
                                               missing, if (missing == 1L) "" else "s") else "",
          "\nArrow width at its start: net movement between two states (share of the ",
-         "transitions).\n", arrow_text, ".")
+         "transitions).\n", arrow_text, ".", .ls_sparse_text(x))
 }
 
 #' @noRd
@@ -186,7 +186,7 @@ utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "directi
 
 #' @noRd
 .ls_end_names <- function(x) {
-  if (identical(x$along, "phase")) c("Start", "End") else c("Lowest", "Highest")
+  if (.ls_is_phase(x) || !is.null(x$periods)) c("Start", "End") else c("Lowest", "Highest")
 }
 
 # Timeline: one row of blocks per state, the second axis left to right, a
@@ -253,7 +253,7 @@ utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "directi
     .ls_fill_scale(fill, empty = !nrow(shapes) && !any(is.finite(b$size) & b$size > 0)) +
     ggplot2::scale_colour_manual(values = pal, guide = "none") +
     ggplot2::coord_fixed(ratio = 1) +
-    ggplot2::labs(x = if (identical(x$along, "phase")) sprintf(
+    ggplot2::labs(x = if (.ls_is_phase(x)) sprintf(
       "Window (%d time steps)", x$window) else x$along, y = NULL,
       caption = .ls_flow_caption(x, arrows, paste(.ls_size_text(x),
                                                   "First and last values in the end caps."),
@@ -460,7 +460,7 @@ utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "directi
   if (diff(zlim) == 0) zlim <- zlim + c(-0.5, 0.5)   # a flat surface
   old_par <- graphics::par(mfrow = c(1L, length(grids)), mar = c(2, 3, 3, 3))
   on.exit(graphics::par(old_par), add = TRUE)
-  ylab <- if (identical(x$along, "phase")) "Time step (window centre)" else x$along
+  ylab <- if (.ls_is_phase(x)) "Time step (window centre)" else x$along
   shapes_pch <- rep_len(c(21, 22, 24, 23, 25), kk)
   invisible(Map(\(s, g) {
     # a surface needs two positions with a height, as in plot(type = "surface")
@@ -469,7 +469,7 @@ utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "directi
       graphics::title(main = if (length(x$groups) > 1L) g else "")
       graphics::text(0.5, 0.5, cex = 0.9, labels = sprintf(
         "Not estimable:\nfewer than two %s with a value for every state.",
-        if (identical(x$along, "phase")) "windows" else "slices"))
+        if (.ls_is_phase(x)) "windows" else "slices"))
       return(NULL)
     }
     pm <- graphics::persp(s$x, s$y, s$z, zlim = zlim, theta = theta, phi = phi,
@@ -520,5 +520,7 @@ utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "directi
                   x$states[kk], x$states[1L]),
     none = "Floors of the cups over the second axis."),
     side = 1, line = 0, cex = 0.8, outer = FALSE)
+  graphics::mtext(sub("^\n", "", .ls_sparse_text(x)), side = 1, line = 1,
+                  cex = 0.7, adj = 1)
   invisible(x)
 }

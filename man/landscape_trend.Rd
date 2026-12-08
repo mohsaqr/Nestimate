@@ -5,7 +5,7 @@
 \alias{summary.net_landscape_trend}
 \alias{print.net_landscape_trend}
 \alias{plot.net_landscape_trend}
-\title{Trace a stability landscape along time or a covariate}
+\title{Trace a stability landscape along time, periods or a covariate}
 \usage{
 landscape_trend(
   x,
@@ -19,7 +19,8 @@ landscape_trend(
   iter = 500L,
   ci_level = 0.95,
   seed = NULL,
-  cols = NULL
+  cols = NULL,
+  periods = NULL
 )
 
 \method{summary}{net_landscape_trend}(object, table = c("heights", "flows", "circulation"), ...)
@@ -33,6 +34,7 @@ landscape_trend(
   phi = 30,
   arrows = c("supported", "all", "none"),
   state_colors = NULL,
+  min_share = 0.1,
   ...
 )
 }
@@ -101,6 +103,16 @@ Needed when they are not a numbered run (\code{T1}, \code{T2}, ...) or one of th
 is called \code{action}; such a frame without \code{cols} raises an error of class
 \code{nestimate_bad_input}. Default \code{NULL}.}
 
+\item{periods}{The column that holds the periods (days, weeks, semesters),
+for a network built with \code{actor} and with this column in \code{session};
+anything else raises an error of class \code{nestimate_bad_input}, because
+the metadata then holds one aggregated value per sequence. Each period
+in the data is one point and one tick, labelled as in the data: numbers
+and dates at their own place on the axis, factors in level order, labels
+such as \code{"day 1"}, \code{"day 10"} by their number, other text sorted. An
+actor's sequences in several periods are resampled together. It replaces
+\code{along}; giving both raises an error. Default \code{NULL}.}
+
 \item{object}{For the \code{summary()} method: a \code{net_landscape_trend} object.}
 
 \item{table}{For the \code{summary()} method: \code{"heights"} (default), the
@@ -113,7 +125,8 @@ states; \code{"circulation"}, the net flux of the stationary chain.}
 
 \item{type}{For the \code{plot()} method: \code{"lines"} (default) draws one line
 per state with its interval band, the states told apart by colour,
-point shape, line type and a label at the end of each line;
+line type and a label at the right (a point with no estimable neighbour
+is a dot);
 \code{"surface"} draws a 3D \code{\link[graphics:persp]{graphics::persp()}} landscape with the states
 across and the second axis in depth, one panel per network on a shared
 height scale, ridges included with \code{depth = "occupancy"}.
@@ -149,6 +162,14 @@ it names; unnamed, it gives one colour per state in \code{states} order.
 Default \code{NULL}: the colours of the network the result came from (set
 with \code{\link[=set_state_colors]{set_state_colors()}}), Okabe-Ito for the rest, as every figure of
 that network draws them.}
+
+\item{min_share}{For the \code{plot()} method with \code{along = "phase"}: windows at
+the start or the end with fewer transitions than this share of the
+fullest window's (within each network) are not drawn, and the figure
+says how many. When sequences differ in length, the last windows rest on
+the few longest ones. Default \code{0.1}; \code{0} draws every window. \code{summary()}
+always returns them all. A value outside [0, 1) raises an error of class
+\code{nestimate_bad_input}.}
 }
 \value{
 A \code{net_landscape_trend} object. \code{print()} shows each state's
@@ -161,8 +182,9 @@ table below, or with \verb{table =} the flows or circulation table;
 \code{print()} returns its input invisibly.
 
 \code{summary()} returns a data frame with one row per network, position and
-feature: \code{group}, \code{along}, \code{value} (window centre or covariate value),
-\code{label} (window steps or value), \code{feature} (\code{"well"}, or \code{"ridge"} with
+feature: \code{group}, \code{along} (with \code{periods}, its column), \code{value} (window
+centre, covariate value, or the period's place on the axis),
+\code{label} (window steps, value or period), \code{feature} (\code{"well"}, or \code{"ridge"} with
 \code{depth = "occupancy"}), \code{state} (a state, or two for a ridge), the height
 (\code{depth} for \code{"stay"}, \code{potential} for \code{"occupancy"}), \code{ci_lower},
 \code{ci_upper}, \code{n_from} (transitions out of the state in the window, or
@@ -174,7 +196,8 @@ The object's fields:
 \item{table}{The table \code{summary()} returns.}
 \item{states, groups}{The states in drawing order and the network
 names (\code{"network"} for a single one).}
-\item{along, depth, window, k, iter, ci_level}{The settings used;
+\item{along, periods, depth, window, k, iter, ci_level}{The settings
+used (\code{periods} is \code{NULL} without periods, and \code{along} its column with);
 \code{window} is the number of time steps the windows had.}
 \item{window_share, n_positions}{The share \code{window} was given as
 (\code{NA} for a whole number) and the sequence length it was taken of.}
@@ -204,9 +227,12 @@ inside a window of time steps that slides one step at a time, by default
 20\% of the sequence length (\code{window = 0.2}); or
 a numeric per-sequence covariate such as a grade, \code{along = "grade"}: at
 each value of the covariate it comes from the \code{k} nearest sequences,
-weighted by a tricube kernel (Cleveland 1979). Intervals come from
-resampling whole sequences, and the same resamples serve every window or
-slice. A grouped network gives one trend per group.
+weighted by a tricube kernel (Cleveland 1979). \code{periods = "day"} uses the
+periods in the data instead: one landscape per day (week, session, ...),
+from the transitions inside it. Intervals come from
+resampling whole sequences (whole actors with \code{periods}), and the same
+resamples serve every window, slice or period. A grouped network gives one
+trend per group.
 
 Two heights are available. \code{depth = "stay"} (default) is the depth of
 \code{\link[=stability_landscape]{stability_landscape()}}, the log of each state's expected stay,
@@ -255,7 +281,8 @@ few distinct values), they weigh equally.
 
 \code{nestimate_latency_resampling} for a latency network (or a group holding
 one); \code{nestimate_single_sequence} along \code{"phase"} for a network or data
-resting on one sequence when \code{iter > 0};
+resting on one sequence, and with \code{periods} for one resting on one actor,
+when \code{iter > 0};
 \code{nestimate_not_markov} for a network that is not a transition network;
 \code{nestimate_bad_input} for an unknown, non-numeric or constant covariate,
 a covariate that varies within a concatenated sequence, bad \code{states}, a
@@ -277,6 +304,11 @@ occupancy <- landscape_trend(net, depth = "occupancy",
 plot(occupancy, type = "surface")
 summary(trend, table = "flows")
 plot(trend, type = "timeline")
+
+# One landscape per day, resampling students.
+daily <- build_network(daily_actions, method = "relative",
+  actor = "student", action = "action", session = "day")
+plot(landscape_trend(daily, periods = "day", iter = 20, seed = 1))
 }
 
 }
