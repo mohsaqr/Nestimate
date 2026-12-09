@@ -144,10 +144,41 @@ utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "directi
             c(-h0, -h2, -hh, 0, hh, h2, h0))
 }
 
-# Arrows between two states sit on one side of a column, their offset
-# growing with the number of states they span.
+# Where the arrows of a column stand. One between neighbouring states sits
+# left of the middle, in the gap between their blocks. Longer ones pass other
+# states, so each gets its own place right of the middle. `shrink` narrows
+# every arrow of the figure alike when a column holds many.
 #' @noRd
-.ls_arrow_offset <- function(span) ifelse(span == 1L, -0.15, 0.2 + 0.08 * (span - 2L))
+.ls_place_arrows <- function(a) {
+  span <- abs(a$target - a$source)
+  column <- paste(a$group, a$pos, span > 1L, sep = "\r")
+  n <- stats::ave(span, column, FUN = length)
+  i <- stats::ave(pmin(a$source, a$target) + span / 100, column,
+                  FUN = \(v) rank(v, ties.method = "first"))
+  step <- pmin(0.2, 0.46 / n)
+  a$offset <- ifelse(span == 1L, -0.15, 0.2 + (i - (n + 1) / 2) * step)
+  a$shrink <- min(1, step[span > 1L] / 0.2)
+  a
+}
+
+# State colours for text: a light one (yellow) is darkened to a contrast of
+# at least 3 with white.
+#' @noRd
+.ls_text_colors <- function(pal) {
+  rgb <- grDevices::col2rgb(pal) / 255
+  linear <- ifelse(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055)^2.4)
+  light <- colSums(linear * c(0.2126, 0.7152, 0.0722))
+  f <- pmin(1, 0.3 / pmax(light, 0.01))^(1 / 2.2)
+  out <- grDevices::rgb(t(rgb) * f)
+  stats::setNames(out, names(pal))
+}
+
+# Long state names on several lines.
+#' @noRd
+.ls_wrap <- function(states, width = 13L) {
+  vapply(strwrap(states, width, simplify = FALSE), paste, character(1),
+         collapse = "\n")
+}
 
 #' @noRd
 .ls_arrow_polygons <- function(a, outline) {
@@ -197,22 +228,26 @@ utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "directi
   }
   a <- .ls_flow_arrows(x, arrows)
   if (nrow(a)) {
+    a <- .ls_place_arrows(a)
     s <- sign(a$target - a$source)
-    a$h0 <- 0.012 + 0.1 * a$size / max(a$size)
+    a$h0 <- a$shrink * (0.012 + 0.085 * a$size / max(a$size))
     a$y0 <- a$source * row_gap + s * (half_at(a$group, a$source, a$pos) + 0.02)
     a$y1 <- a$target * row_gap - s * (half_at(a$group, a$target, a$pos) + 0.02)
-    a$x0 <- a$pos + .ls_arrow_offset(abs(a$target - a$source))
+    a$x0 <- a$pos + a$offset
     a$direction <- .ls_flow_direction(x, s > 0)
   }
   shapes <- .ls_arrow_polygons(a, .ls_tapered_arrow)
   n_pos <- max(b$pos)
   ends_name <- .ls_end_names(x)
+  # caps wide enough for their values when many positions share the width
+  cap_half <- 0.42 * max(1, n_pos / 14)
+  cap_x <- c(0.32 - cap_half, n_pos + 0.68 + cap_half)
   caps <- data.frame(group = rep(x$groups, each = 2L), label = rep(ends_name, length(x$groups)),
-                     x = rep(c(-0.1, n_pos + 1.1), length(x$groups)))
+                     x = rep(cap_x, length(x$groups)))
   y_low <- row_gap - 0.55 * row_gap
   y_high <- kk * row_gap + 0.55 * row_gap
   ends <- .ls_end_rows(b)
-  ends$x <- ifelse(ends$end == "first", -0.1, n_pos + 1.1)
+  ends$x <- ifelse(ends$end == "first", cap_x[1L], cap_x[2L])
   ends$label <- ifelse(is.finite(ends$size), sprintf("%.2f", round(ends$size, 2) + 0), "")
   b$state <- factor(b$state, levels = x$states)
   ends$state <- factor(ends$state, levels = x$states)
@@ -228,7 +263,7 @@ utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "directi
                        alpha = 0.9, na.rm = TRUE) +
     ggplot2::geom_polygon(data = shapes, ggplot2::aes(x, y, group = id, fill = direction),
                           colour = NA) +
-    ggplot2::geom_rect(data = caps, ggplot2::aes(xmin = x - 0.42, xmax = x + 0.42),
+    ggplot2::geom_rect(data = caps, ggplot2::aes(xmin = x - cap_half, xmax = x + cap_half),
                        ymin = y_low, ymax = y_high, fill = "grey92", colour = "grey60",
                        linewidth = 0.3) +
     ggplot2::geom_text(data = caps, ggplot2::aes(x, label = label), y = y_high + 0.12,
@@ -245,7 +280,7 @@ utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "directi
                                 guide = ggplot2::guide_axis(check.overlap = TRUE),
                                 expand = ggplot2::expansion(add = 0.2)) +
     .ls_fill_scale(fill, empty = !nrow(shapes) && !any(is.finite(b$size) & b$size > 0)) +
-    ggplot2::scale_colour_manual(values = pal, guide = "none") +
+    ggplot2::scale_colour_manual(values = .ls_text_colors(pal), guide = "none") +
     # square blocks, until many periods would flatten the rows to nothing
     (if (n_pos <= 20L) ggplot2::coord_fixed(ratio = 1) else
       ggplot2::coord_cartesian()) +
@@ -267,6 +302,11 @@ utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "directi
                 (n_pos + 1.5 * reserved + gap / 2) * slot))
 }
 
+# Slots of the gap at the top that holds the state names: two, or a little
+# over a fifth of the circle.
+#' @noRd
+.ls_gap_slots <- function(n) max(2, 0.27 * n)
+
 # Rings: one ring per state, the first state inside, the second axis
 # clockwise from the top; a sector is as thick as the state's attraction.
 #' @noRd
@@ -276,7 +316,7 @@ utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "directi
   ring_gap <- 1
   b <- .ls_flow_blocks(x)
   n_pos <- max(b$pos)
-  ang <- .ls_circle_angles(n_pos, gap = 2)
+  ang <- .ls_circle_angles(n_pos, gap = .ls_gap_slots(n_pos))
   b$r <- inner + (b$lane - 1) * ring_gap
   b$half <- .ls_half(b$size, 0.45 * ring_gap)
   b$theta <- ang$angle[b$pos]
@@ -289,11 +329,12 @@ utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "directi
   }
   a <- .ls_flow_arrows(x, arrows)
   if (nrow(a)) {
+    a <- .ls_place_arrows(a)
     s <- sign(a$target - a$source)
-    a$h0 <- 0.012 + 0.1 * a$size / max(a$size)
+    a$h0 <- a$shrink * (0.012 + 0.085 * a$size / max(a$size))
     a$y0 <- inner + (a$source - 1) * ring_gap + s * (half_at(a$group, a$source, a$pos) + 0.02)
     a$y1 <- inner + (a$target - 1) * ring_gap - s * (half_at(a$group, a$target, a$pos) + 0.02)
-    a$x0 <- ang$angle[a$pos] + .ls_arrow_offset(abs(a$target - a$source)) * ang$slot
+    a$x0 <- ang$angle[a$pos] + a$offset * ang$slot
     a$direction <- .ls_flow_direction(x, s > 0)
   }
   shapes <- .ls_arrow_polygons(a, .ls_radial_arrow)
@@ -307,8 +348,8 @@ utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "directi
   ends$side <- ifelse(ends$end == "first", 1, -1)
   ends <- cbind(ends, .ls_polar(ends$r, 0, ends$side * 0.08))
   ends$label <- ifelse(is.finite(ends$size), sprintf("%.2f", round(ends$size, 2) + 0), "")
-  names_d <- data.frame(x = 0, y = inner + (seq_len(kk) - 1) * ring_gap + 0.45 * ring_gap + 0.08,
-                        label = x$states, state = factor(x$states, levels = x$states))
+  names_d <- data.frame(x = 0, y = inner + (seq_len(kk) - 1) * ring_gap + 0.18,
+                        label = .ls_wrap(x$states), state = factor(x$states, levels = x$states))
   end_words <- data.frame(x = c(-0.08, 0.08), y = inner - 0.55,
                           label = rev(tolower(.ls_end_names(x))), hjust = c(1, 0))
   sectors$state <- factor(sectors$state, levels = x$states)
@@ -321,7 +362,7 @@ utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "directi
     ggplot2::geom_text(data = position_labels, ggplot2::aes(x, y, label = label), size = 3.2,
                        colour = "grey30") +
     ggplot2::geom_text(data = names_d, ggplot2::aes(x, y, label = label, colour = state),
-                       size = 3.1, vjust = 0, show.legend = FALSE) +
+                       size = 3, vjust = 0, lineheight = 0.85, show.legend = FALSE) +
     ggplot2::geom_text(data = ends, ggplot2::aes(x, y, label = label, colour = state,
                                                  hjust = ifelse(side < 0, 1, 0)),
                        size = 2.9, fontface = "bold", show.legend = FALSE) +
@@ -329,7 +370,7 @@ utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "directi
                        size = 3, colour = "grey40") +
     .ls_facets(x) +
     .ls_fill_scale(fill, empty = !nrow(shapes) && !any(is.finite(b$size) & b$size > 0)) +
-    ggplot2::scale_colour_manual(values = pal, guide = "none") +
+    ggplot2::scale_colour_manual(values = .ls_text_colors(pal), guide = "none") +
     ggplot2::coord_fixed() +
     ggplot2::labs(caption = .ls_flow_caption(x, arrows, sum(!is.finite(b$size)))) +
     ggplot2::theme_void(base_size = 12) +
@@ -347,7 +388,7 @@ utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "directi
   b <- .ls_flow_blocks(x)
   n_pos <- max(b$pos)
   # the gap at the top holds the state names
-  ang <- .ls_circle_angles(n_pos, gap = 2, reserved = 1)
+  ang <- .ls_circle_angles(n_pos, gap = .ls_gap_slots(n_pos + 2), reserved = 1)
   b <- b[order(b$group, b$pos, b$lane), ]
   height <- ifelse(is.finite(b$size), b$size, 0)
   total <- stats::ave(height, b$group, b$pos, FUN = sum)
@@ -362,11 +403,12 @@ utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "directi
   mid_at <- function(g, lane, p) b$r_mid[match(paste(g, lane, p), paste(b$group, b$lane, b$pos))]
   a <- .ls_flow_arrows(x, arrows)
   if (nrow(a)) {
+    a <- .ls_place_arrows(a)
     s <- sign(a$target - a$source)
-    a$h0 <- 0.012 + 0.1 * a$size / max(a$size)
+    a$h0 <- a$shrink * (0.012 + 0.085 * a$size / max(a$size))
     a$y0 <- mid_at(a$group, a$source, a$pos)
     a$y1 <- mid_at(a$group, a$target, a$pos)
-    a$x0 <- ang$angle[a$pos] + .ls_arrow_offset(abs(a$target - a$source)) * ang$slot
+    a$x0 <- ang$angle[a$pos] + a$offset * ang$slot
     a$direction <- .ls_flow_direction(x, s > 0)
     a <- a[is.finite(a$y0) & is.finite(a$y1) & a$y0 != a$y1, ]
   }
@@ -386,7 +428,7 @@ utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "directi
   ends$label <- ifelse(is.finite(ends$size), sprintf("%.2f", round(ends$size, 2) + 0), "")
   ends$r <- ifelse(ends$share > 0, ends$r_mid, ends$r_in)
   # values of thin blocks would overlap in a cap: keep them apart, inside out
-  gap <- 0.06 * span
+  gap <- 0.06 * span * max(lengths(strsplit(.ls_wrap(x$states), "\n")))
   ends <- do.call(rbind, lapply(split(ends, list(ends$group, ends$side), drop = TRUE), \(e) {
     e <- e[order(e$r), ]
     e$r <- Reduce(\(prev, r) max(r, prev + gap), e$r[-1L], accumulate = TRUE,
@@ -418,11 +460,12 @@ utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "directi
                        fontface = "bold", colour = "grey25") +
     ggplot2::geom_text(data = ends, ggplot2::aes(x, y, label = label, colour = state), size = 2.8,
                        fontface = "bold", show.legend = FALSE) +
-    ggplot2::geom_text(data = names_d, ggplot2::aes(x, r, label = state, colour = state), size = 2.7,
+    ggplot2::geom_text(data = names_d, ggplot2::aes(x, r, label = .ls_wrap(as.character(state)),
+                                                    colour = state), size = 2.7, lineheight = 0.85,
                        show.legend = FALSE) +
     .ls_facets(x) +
     .ls_fill_scale(fill, empty = !nrow(shapes) && !any(is.finite(b$size) & b$size > 0)) +
-    ggplot2::scale_colour_manual(values = pal, guide = "none") +
+    ggplot2::scale_colour_manual(values = .ls_text_colors(pal), guide = "none") +
     ggplot2::coord_fixed() +
     ggplot2::labs(caption = .ls_flow_caption(x, arrows, sum(!is.finite(b$size)))) +
     ggplot2::theme_void(base_size = 12) +
@@ -445,10 +488,10 @@ utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "directi
   heights <- unlist(lapply(grids, \(s) s$z))
   zlim <- if (any(is.finite(heights))) range(heights, finite = TRUE) else c(0, 1)
   if (diff(zlim) == 0) zlim <- zlim + c(-0.5, 0.5)   # a flat surface
-  old_par <- graphics::par(mfrow = c(1L, length(grids)), mar = c(2, 3, 3, 3))
+  old_par <- graphics::par(mfrow = c(1L, length(grids)), mar = c(3, 3, 3, 3))
   on.exit(graphics::par(old_par), add = TRUE)
-  ylab <- if (.ls_is_phase(x)) "Time step (window centre)" else x$along
-  shapes_pch <- rep_len(c(21, 22, 24, 23, 25), kk)
+  ylab <- if (.ls_is_phase(x)) "Time step" else x$along
+  ink <- .ls_text_colors(pal)
   invisible(Map(\(s, g) {
     # a surface needs two positions with a height, as in plot(type = "surface")
     if (length(s$y) < 2L || !any(is.finite(s$z))) {
@@ -459,11 +502,12 @@ utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "directi
         if (.ls_is_phase(x)) "windows" else "slices"))
       return(NULL)
     }
-    pm <- graphics::persp(s$x, s$y, s$z, zlim = zlim, theta = theta, phi = phi,
-                          col = grDevices::adjustcolor("grey90", 0.9), border = "grey70",
-                          lwd = 0.3, shade = 0.2, ticktype = "detailed", nticks = 4,
-                          expand = 0.7, xlab = "", ylab = ylab, zlab = "Potential",
-                          main = if (length(x$groups) > 1L) g else "")
+    pm <- .ls_persp(s$x, s$y, s$z, zlim, width = .ls_box_width(kk),
+                    theta = theta, phi = phi,
+                    col = grDevices::adjustcolor("grey90", 0.9), border = "grey70",
+                    lwd = 0.3, shade = 0.2, axes = FALSE,
+                    main = if (length(x$groups) > 1L) g else "")
+    .ls_persp_axes(x, s, zlim, pm, ylab, "Potential")
     tab <- x$table[x$table$group == g, ]
     wells <- vapply(s$y, \(v) tab$potential[tab$value == v & tab$feature == "well"], numeric(kk))
     wells[!is.finite(wells)] <- NA_real_
@@ -471,14 +515,15 @@ utils::globalVariables(c("x", "y", "r", "label", "side", "half", "pos", "directi
     invisible(lapply(seq_len(kk), \(i) {
       p <- grDevices::trans3d(i - 1, s$y, wells[i, ], pm)
       graphics::lines(p, col = pal[i], lwd = 4, lty = i)
-      graphics::points(p, col = pal[i], pch = shapes_pch[i], bg = "white", cex = 1.1)
       ends <- c(1L, length(s$y))
       graphics::text(p$x[ends], p$y[ends], ifelse(is.na(wells[i, ends]), "",
                                                  sprintf("%.2f", wells[i, ends])),
-                     col = pal[i], font = 2, cex = 0.85, pos = c(2, 3))
+                     col = ink[i], font = 2, cex = 0.85, pos = c(2, 3))
     }))
     graphics::text(grDevices::trans3d(seq(0, kk - 1), min(s$y), zlim[1], pm),
-                   labels = x$states, col = pal, font = 2, cex = 0.9, adj = c(0.5, 1.6))
+                   labels = .ls_wrap(x$states), col = ink, font = 2,
+                   cex = if (length(x$groups) > 1L) 0.65 else 0.9,
+                   adj = c(0.5, 1.4), xpd = NA)
     # circulation over the ridges between neighbouring states (not the outer wall)
     cg <- circ[circ$group == g & match(circ$to, x$states) == match(circ$from, x$states) + 1L, ]
     cg <- cg[is.finite(cg$net) & cg$net != 0, ]

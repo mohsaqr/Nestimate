@@ -660,3 +660,47 @@ test_that("landscape figures carry no caption unless something is not drawn", {
   none <- landscape_trend(net, periods = "day", iter = 0)
   expect_match(plot(none, type = "timeline")$labels$caption, "iter = 0", fixed = TRUE)
 })
+
+test_that("long arrows of one column stand apart, and light text is darkened", {
+  a <- data.frame(group = "g", pos = c(1, 1, 1, 2), source = c(2, 3, 1, 1),
+                  target = c(4, 1, 2, 3), size = 1)
+  placed <- .ls_place_arrows(a)
+  expect_equal(placed$offset, c(0.3, 0.1, -0.15, 0.2))
+  expect_equal(unique(placed$shrink), 1)
+  # ten states, every long arrow drawn: still inside the column
+  all_pairs <- subset(expand.grid(source = 1:10, target = 1:10), source < target)
+  crowd <- .ls_place_arrows(transform(all_pairs, group = "g", pos = 1, size = 1))
+  expect_true(all(abs(crowd$offset) < 0.47))
+  ink <- .ls_text_colors(c(a = "#F0E442", b = "#0072B2"))
+  expect_identical(ink[["b"]], "#0072B2")
+  expect_false(ink[["a"]] == "#F0E442")
+  expect_named(ink, c("a", "b"))
+  expect_identical(.ls_wrap(c("Ambivalent motivation", "Active")),
+                   c("Ambivalent\nmotivation", "Active"))
+})
+
+test_that("surfaces draw a wider box; its projection maps the original coordinates", {
+  skip_on_cran()
+  x <- seq(0, 4, length.out = 9)
+  y <- 1:7
+  z <- outer(sin(x), cos(y)) + 2
+  zlim <- range(z)
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  own <- graphics::persp(x, y, z, zlim = zlim, theta = 10, phi = 30, expand = 0.7)
+  same <- .ls_persp(x, y, z, zlim, width = 1, theta = 10, phi = 30)
+  expect_equal(unname(same), unname(own))
+  wide <- .ls_persp(x, y, z, zlim, width = 2, theta = 0, phi = 0)
+  # persp() fits the whole box to the device, so compare its shape: the
+  # width of the front edge over its height, seen straight on
+  shape <- \(pm) {
+    across <- diff(grDevices::trans3d(range(x), 1, zlim[1], pm)$x)
+    tall <- diff(grDevices::trans3d(0, 1, zlim, pm)$y)
+    across / tall
+  }
+  square <- .ls_persp(x, y, z, zlim, width = 1, theta = 0, phi = 0)
+  expect_equal(shape(wide) / shape(square), 2, tolerance = 1e-6)
+  expect_equal(.ls_box_width(3), 1)
+  expect_equal(.ls_box_width(5), 5 / 3)
+  expect_equal(.ls_box_width(12), 2.5)
+})

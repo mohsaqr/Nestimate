@@ -377,8 +377,8 @@ utils::globalVariables(c("u", "y", "ymin", "ymax", "label", "state", "group", "v
 #'   its interval, expected stay, stay probability and share, and the net
 #'   circulation for three states; `summary()` returns the tables below;
 #'   `plot()` returns the landscape as a `ggplot`, one panel per network, with
-#'   the intervals as bars and the expected stay, share and exit
-#'   probabilities written under each cup, and with three states the net
+#'   the intervals as bars and the expected stay and share written under
+#'   each cup (with two or three states also the exit probabilities), and with three states the net
 #'   circulation and its interval at the top of the panel. `print()` returns its input
 #'   invisibly.
 #'
@@ -560,8 +560,10 @@ plot.net_landscape <- function(x, state_colors = NULL, ...) {
   deepest <- max(c(cups$depth, cups$ci_upper[is.finite(cups$ci_upper)]),
                  na.rm = TRUE)
   span <- max(deepest, 0.5)
-  cups$label <- sprintf("dwell %.1f, share %.2f\n%s", cups$dwell, cups$share,
-                        cups$exit_text)
+  # the exits of more than three states do not fit under a cup
+  cups$label <- if (k <= 3L) sprintf("dwell %.1f, share %.2f\n%s", cups$dwell,
+                                     cups$share, cups$exit_text) else
+    sprintf("dwell %.1f\nshare %.2f", cups$dwell, cups$share)
   cups$label_y <- pmin(cups$y, -ifelse(is.finite(cups$ci_upper),
                                        cups$ci_upper, deepest),
                        na.rm = TRUE) - 0.08 * span
@@ -583,7 +585,7 @@ plot.net_landscape <- function(x, state_colors = NULL, ...) {
       size = 3.1, vjust = 1, lineheight = 0.95) +
     ggplot2::scale_fill_manual(values = pal) +
     ggplot2::scale_shape_manual(values = rep_len(c(21, 22, 24, 23, 25), k)) +
-    ggplot2::scale_x_continuous(breaks = seq(0, k - 1), labels = states,
+    ggplot2::scale_x_continuous(breaks = seq(0, k - 1), labels = .ls_wrap(states),
                                 expand = ggplot2::expansion(add = 0.05)) +
     ggplot2::scale_y_continuous(
       name = "Cup depth, log of the expected stay",
@@ -940,7 +942,7 @@ plot.net_landscape_surface <- function(x, max_stay = 50, theta = 10, phi = 30,
   ramp <- grDevices::colorRampPalette(c("#009E73", "#F0E442", "#E69F00"))(100L)
   ncol <- ncol %||% length(x$measure)
   old_par <- graphics::par(mfrow = c(ceiling(nrow(panels) / ncol), ncol),
-                           mar = c(1, 2, 3, 6), oma = c(1.5, 0, 0, 0),
+                           mar = c(1, 2, 3, 6), oma = c(1.5, 0, 0, 4),
                            xpd = NA)
   on.exit(graphics::par(old_par), add = TRUE)
   invisible(Map(\(s, g, m) {
@@ -952,10 +954,10 @@ plot.net_landscape_surface <- function(x, max_stay = 50, theta = 10, phi = 30,
     label <- unname(.ls_measure_labels[m])
     if (is.na(label)) label <- m
     main_title <- if (length(x$groups) > 1L) paste0(g, ": ", label) else label
-    pm <- graphics::persp(s$x, s$y, z, zlim = zlim, theta = theta, phi = phi,
-                          col = col, border = "grey25", lwd = 0.3,
-                          shade = 0.35, box = FALSE, expand = 0.7,
-                          main = main_title, cex.main = 0.9)
+    pm <- .ls_persp(s$x, s$y, z, zlim, width = .ls_box_width(kk),
+                    theta = theta, phi = phi, col = col, border = "grey25",
+                    lwd = 0.3, shade = 0.35, box = FALSE,
+                    main = main_title, cex.main = 0.9)
     front <- min(s$y)
     back <- max(s$y)
     left <- min(s$x)
@@ -984,6 +986,7 @@ plot.net_landscape_surface <- function(x, max_stay = 50, theta = 10, phi = 30,
                                                  2))),
                    cex = 0.65, pos = 4)
   }, surfs, panels$group, panels$measure))
+  .ls_colour_key(ramp, zlim, "Depth", \(z) -z)
   if (any(x$slices$depth > floor_depth, na.rm = TRUE)) {
     graphics::mtext(sprintf("Stays above %g steps drawn as %g (max_stay).",
                             max_stay, max_stay),
@@ -1803,6 +1806,7 @@ plot.net_landscape_trend <- function(x, type = c("lines", "surface", "circulatio
                         show.legend = FALSE) +
     ggplot2::geom_text(data = last, ggplot2::aes(x_label, y_label,
                                                  label = paste0("  ", state)),
+                       colour = .ls_text_colors(pal)[as.character(last$state)],
                        hjust = 0, size = 3.4, show.legend = FALSE) +
     ggplot2::scale_colour_manual(values = pal) +
     ggplot2::scale_fill_manual(values = pal) +
@@ -1938,6 +1942,100 @@ plot.net_landscape_trend <- function(x, type = c("lines", "surface", "circulatio
        z = vapply(profs, \(p) p$u, numeric(nrow(profs[[1]]))))
 }
 
+# A persp() panel whose box is wider than deep: the states axis spans
+# `width` times the second axis (persp(scale = TRUE) draws a cube, so five or
+# more cups were squeezed side by side). It draws on rescaled coordinates and
+# returns the projection for the original ones (S %*% pm, S the affine map in
+# trans3d()'s row-vector convention), so every label placed with trans3d()
+# stays where it was. At width 1 it equals persp()'s own scaling exactly.
+#' @noRd
+.ls_persp <- function(x, y, z, zlim, width, expand = 0.7, ...) {
+  map <- \(lim, half) {
+    span <- diff(lim)
+    if (span == 0) span <- 1
+    c(b = 2 * half / span, c = -half - 2 * half / span * lim[1L])
+  }
+  mx <- map(range(x), width)
+  my <- map(range(y), 1)
+  mz <- map(zlim, expand)
+  pm <- graphics::persp(mx[["c"]] + mx[["b"]] * x, my[["c"]] + my[["b"]] * y,
+                        mz[["c"]] + mz[["b"]] * z, scale = FALSE,
+                        xlim = c(-width, width), ylim = c(-1, 1),
+                        zlim = c(-expand, expand), ...)
+  S <- diag(c(mx[["b"]], my[["b"]], mz[["b"]], 1))
+  S[4L, 1:3] <- c(mx[["c"]], my[["c"]], mz[["c"]])
+  S %*% pm
+}
+
+# The colour key of a surface figure, once in the right outer margin (the
+# panels share one height scale). The bar runs as the heights do, low at the
+# bottom; `label_of` turns a height into the value printed (stay surfaces
+# draw -depth, the key prints depth).
+#' @noRd
+.ls_colour_key <- function(ramp, zlim, title, label_of = identity) {
+  x <- graphics::grconvertX(c(0.93, 0.945), from = "ndc", to = "user")
+  y <- graphics::grconvertY(c(0.3, 0.7), from = "ndc", to = "user")
+  steps <- seq(y[1L], y[2L], length.out = length(ramp) + 1L)
+  graphics::rect(x[1L], utils::head(steps, -1L), x[2L], steps[-1L],
+                 col = ramp, border = NA, xpd = NA)
+  graphics::rect(x[1L], y[1L], x[2L], y[2L], border = "grey40", lwd = 0.5,
+                 xpd = NA)
+  at <- pretty(zlim, 4L)
+  at <- at[at >= zlim[1L] & at <= zlim[2L]]
+  graphics::text(x[2L], y[1L] + (at - zlim[1L]) / diff(zlim) * diff(y),
+                 labels = format(label_of(at), trim = TRUE), pos = 4,
+                 cex = 0.7, xpd = NA)
+  graphics::text(mean(x), y[2L], labels = title, pos = 3, offset = 0.8,
+                 cex = 0.75, font = 3, xpd = NA)
+}
+
+# How much wider than deep the box of a surface is: a third of the number of
+# states, within 1 and 2.5, so each cup keeps about the same width.
+#' @noRd
+.ls_box_width <- function(k) min(max(k / 3, 1), 2.5)
+
+# The second axis and the height axis of a persp() panel. persp()'s own axes
+# number the states 0, 1, 2 across their names and the periods 1, 2, 3. The
+# second axis runs along the bottom edge that has nothing beside it: the left
+# one when it recedes to the left, otherwise the right one. The height is at
+# the leftmost corner.
+#' @noRd
+.ls_persp_axes <- function(x, s, zlim, pm, ylab, zlab) {
+  at <- pretty(s$y, 4L)
+  at <- at[at >= min(s$y) & at <= max(s$y)]
+  labels <- format(at, trim = TRUE)
+  if (!is.null(x$periods)) {
+    at <- s$y[seq(1L, length(s$y), by = ceiling(length(s$y) / 8))]
+    labels <- x$table$label[match(at, x$table$value)]
+  }
+  ends <- range(s$x)
+  left_edge <- grDevices::trans3d(ends[1L], range(s$y), zlim[1L], pm)$x
+  recedes_left <- left_edge[2L] < left_edge[1L]
+  edge <- ends[if (recedes_left) 1L else 2L]
+  side <- if (recedes_left) 2L else 4L
+  tick <- grDevices::trans3d(edge, at, zlim[1L], pm)
+  # seen almost end-on, the edge lies under the side wall of the surface: its
+  # labels move out to the top of the box
+  run <- grDevices::trans3d(edge, range(s$y), zlim[1L], pm)
+  if (abs(diff(run$x)) < 0.5 * abs(diff(run$y))) {
+    top_x <- grDevices::trans3d(edge, at, zlim[2L], pm)$x
+    tick$x <- if (recedes_left) pmin(tick$x, top_x) else pmax(tick$x, top_x)
+  }
+  graphics::text(tick, labels = labels, cex = 0.75, pos = side, xpd = NA)
+  # the axis title under its first label
+  graphics::text(tick$x[1L], tick$y[1L] - 1.6 * graphics::strheight("M", cex = 0.85),
+                 labels = ylab, cex = 0.85, font = 3, pos = side, xpd = NA)
+  corners <- expand.grid(x = ends, y = range(s$y))
+  left <- corners[which.min(grDevices::trans3d(corners$x, corners$y, zlim[1L], pm)$x), ]
+  heights <- pretty(zlim, 4L)
+  heights <- heights[heights >= zlim[1L] & heights <= zlim[2L]]
+  graphics::text(grDevices::trans3d(left$x, left$y, heights, pm),
+                 labels = format(heights, trim = TRUE), cex = 0.75, pos = 2, xpd = NA)
+  top <- grDevices::trans3d(left$x, left$y, zlim[2L], pm)
+  graphics::text(top, labels = zlab, cex = 0.85, pos = 3, offset = 0.8, xpd = NA)
+  invisible(NULL)
+}
+
 # 3D landscape: states across (each once; with occupancy the last-first
 # ridge is the outer wall at both ends), the second axis in depth.
 #' @noRd
@@ -1949,9 +2047,10 @@ plot.net_landscape_trend <- function(x, type = c("lines", "surface", "circulatio
   if (x$depth == "stay") zlim[2] <- max(zlim[2], 0)
   if (diff(zlim) == 0) zlim <- zlim + c(-0.5, 0.5)   # a flat surface
   ramp <- grDevices::colorRampPalette(c("#009E73", "#F0E442", "#E69F00"))(100L)
-  old_par <- graphics::par(mfrow = c(1L, length(surfs)), mar = c(2, 3, 3, 3))
+  old_par <- graphics::par(mfrow = c(1L, length(surfs)), mar = c(3, 3, 3, 3),
+                           oma = c(0, 0, 0, 4))
   on.exit(graphics::par(old_par), add = TRUE)
-  ylab <- if (.ls_is_phase(x)) "Time step (window centre)" else
+  ylab <- if (.ls_is_phase(x)) "Time step" else
     x$along
   zlab <- if (x$depth == "stay") "-depth (log stay)" else "Potential"
   invisible(Map(\(s, g) {
@@ -1969,14 +2068,21 @@ plot.net_landscape_trend <- function(x, type = c("lines", "surface", "circulatio
     }
     col <- ramp[cut(zf, breaks = seq(zlim[1], zlim[2], length.out = 101L),
                     include.lowest = TRUE)]
-    pm <- graphics::persp(s$x, s$y, z, zlim = zlim, theta = theta, phi = phi,
-                          col = col, border = "grey25", lwd = 0.3,
-                          shade = 0.35, ticktype = "detailed", nticks = 4,
-                          expand = 0.7, xlab = "", ylab = ylab, zlab = zlab,
-                          main = if (length(x$groups) > 1L) g else "")
+    pm <- .ls_persp(s$x, s$y, z, zlim, width = .ls_box_width(kk),
+                    theta = theta, phi = phi, col = col, border = "grey25",
+                    lwd = 0.3, shade = 0.35, axes = FALSE,
+                    main = if (length(x$groups) > 1L) g else "")
+    .ls_persp_axes(x, s, zlim, pm, ylab, zlab)
     graphics::text(grDevices::trans3d(seq(0, kk - 1), min(s$y), zlim[1], pm),
-                   labels = x$states, cex = 0.8, font = 2, adj = c(0.5, 1.6))
+                   labels = .ls_wrap(x$states), font = 2,
+                   cex = if (length(x$groups) > 1L) 0.62 else 0.8,
+                   adj = c(0.5, 1.4), xpd = NA)
   }, surfs, x$groups))
+  if (x$depth == "stay") {
+    .ls_colour_key(ramp, zlim, "Depth", \(z) -z)
+  } else {
+    .ls_colour_key(ramp, zlim, "Potential")
+  }
   graphics::mtext(.ls_sparse_text(x) %||% "", side = 1, line = 0.5,
                   cex = 0.7, adj = 1)
   invisible(x)

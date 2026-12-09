@@ -78,8 +78,8 @@ A \code{net_landscape} object. \code{print()} shows each state's depth with
 its interval, expected stay, stay probability and share, and the net
 circulation for three states; \code{summary()} returns the tables below;
 \code{plot()} returns the landscape as a \code{ggplot}, one panel per network, with
-the intervals as bars and the expected stay, share and exit
-probabilities written under each cup, and with three states the net
+the intervals as bars and the expected stay and share written under
+each cup (with two or three states also the exit probabilities), and with three states the net
 circulation and its interval at the top of the panel. \code{print()} returns its input
 invisibly.
 
