@@ -410,6 +410,7 @@ plot(trend)
 occupancy <- landscape_trend(net, depth = "occupancy",
   states = c("Disengaged", "Average", "Active"), iter = 20, seed = 1)
 plot(occupancy, type = "surface")
+#> Warning: surface extends beyond the box
 
 summary(trend, table = "flows")
 #>      group along value label       from      to          net      ci_lower

@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.19</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.20</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -43,6 +43,11 @@
       <small>Source: <a href="https://github.com/mohsaqr/Nestimate/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.3.20" id="nestimate-1320">Nestimate 1.3.20<a class="anchor" aria-label="anchor" href="#nestimate-1320"></a></h2>
+<ul><li>Landscape figures: long state names are wrapped and no longer run into the rings, state names and values in light colours are darkened, long arrows of one window no longer lie on top of each other, the end caps stay wide enough with many periods, and the 3D views label the second axis with its periods instead of numbering the states. <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> of a <code><a href="../reference/stability_landscape.html">stability_landscape()</a></code> with more than three states writes the dwell and the share under each cup; the exit probabilities are in <code>summary(x, table = "exits")</code>. The circulation view carries no point markers.</li>
+<li>The 3D surfaces of <code><a href="../reference/landscape_trend.html">landscape_trend()</a></code>, <code><a href="../reference/landscape_surface.html">landscape_surface()</a></code> and the circulation view draw a box wider than deep: the states axis takes a third of the number of states times the depth (between 1 and 2.5), so five or more cups are no longer squeezed side by side. Each surface figure has a colour key for its depth (or potential).</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.3.19" id="nestimate-1319">Nestimate 1.3.19<a class="anchor" aria-label="anchor" href="#nestimate-1319"></a></h2>
 <ul><li>The figures of <code><a href="../reference/stability_landscape.html">stability_landscape()</a></code>, <code><a href="../reference/landscape_surface.html">landscape_surface()</a></code> and <code><a href="../reference/landscape_trend.html">landscape_trend()</a></code> no longer carry explanatory text underneath; the help pages hold it. A short note remains only when something is not drawn or is capped.</li>

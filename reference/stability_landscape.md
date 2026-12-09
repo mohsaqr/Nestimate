@@ -141,9 +141,9 @@ probability and share, and the net circulation for three states;
 [`summary()`](https://rdrr.io/r/base/summary.html) returns the tables
 below; [`plot()`](https://rdrr.io/r/graphics/plot.default.html) returns
 the landscape as a `ggplot`, one panel per network, with the intervals
-as bars and the expected stay, share and exit probabilities written
-under each cup, and with three states the net circulation and its
-interval at the top of the panel.
+as bars and the expected stay and share written under each cup (with two
+or three states also the exit probabilities), and with three states the
+net circulation and its interval at the top of the panel.
 [`print()`](https://rdrr.io/r/base/print.html) returns its input
 invisibly.
 
