@@ -1,3 +1,8 @@
+# Nestimate 1.3.20
+
+- Landscape figures: long state names are wrapped and no longer run into the rings, state names and values in light colours are darkened, long arrows of one window no longer lie on top of each other, the end caps stay wide enough with many periods, and the 3D views label the second axis with its periods instead of numbering the states. `plot()` of a `stability_landscape()` with more than three states writes the dwell and the share under each cup; the exit probabilities are in `summary(x, table = "exits")`. The circulation view carries no point markers.
+- The 3D surfaces of `landscape_trend()`, `landscape_surface()` and the circulation view draw a box wider than deep: the states axis takes a third of the number of states times the depth (between 1 and 2.5), so five or more cups are no longer squeezed side by side. Each surface figure has a colour key for its depth (or potential).
+
 # Nestimate 1.3.19
 
 - The figures of `stability_landscape()`, `landscape_surface()` and `landscape_trend()` no longer carry explanatory text underneath; the help pages hold it. A short note remains only when something is not drawn or is capped.
