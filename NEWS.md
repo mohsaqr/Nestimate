@@ -1,3 +1,9 @@
+# Nestimate 1.3.21
+
+- New `nested_method = "permutation"` in `mosaic_analysis()` and `mosaic_plot()`, and `method = "permutation"` in `mosaic_test()`: Pearson's chi-square referred to 10,000 shuffles of whole actors between the levels of the variable that is constant within actors (a group, a condition, a grade band). `mosaic_plot(seed = )` fixes the shuffles.
+- New `nested_method = "gee_adjusted"` (`method = "gee_adjusted"` in `mosaic_test()`): the GEE Wald test with the bias-reduced cluster-robust covariance of Bell and McCaffrey (2002), reported as an F statistic with estimated denominator degrees of freedom (Pustejovsky and Tipton 2018).
+- `mosaic_test()` runs the two new tests only when asked for, and its `note` column no longer carries a remark on the GEE row. The help pages of the nested tests say what each computes.
+
 # Nestimate 1.3.20
 
 - Landscape figures: long state names are wrapped and no longer run into the rings, state names and values in light colours are darkened, long arrows of one window no longer lie on top of each other, the end caps stay wide enough with many periods, and the 3D views label the second axis with its periods instead of numbering the states. `plot()` of a `stability_landscape()` with more than three states writes the dwell and the share under each cup; the exit probabilities are in `summary(x, table = "exits")`. The circulation view carries no point markers.
