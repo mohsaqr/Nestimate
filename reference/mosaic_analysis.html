@@ -43,7 +43,7 @@ predicts; with many cells, some pass that line by chance."><meta property="og:im
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.20</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.21</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -115,7 +115,8 @@ predicts; with many cells, some pass that line by chance.</p>
 <span>  title <span class="op">=</span> <span class="st">""</span>,</span>
 <span>  <span class="va">...</span>,</span>
 <span>  nested <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  nested_method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"rao_scott"</span>, <span class="st">"donner_klar"</span>, <span class="st">"cmh"</span>, <span class="st">"gee"</span>, <span class="st">"glmm"</span><span class="op">)</span>,</span>
+<span>  nested_method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"rao_scott"</span>, <span class="st">"donner_klar"</span>, <span class="st">"cmh"</span>, <span class="st">"gee"</span>, <span class="st">"glmm"</span>, <span class="st">"permutation"</span>,</span>
+<span>    <span class="st">"gee_adjusted"</span><span class="op">)</span>,</span>
 <span>  actor <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  report <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span>
@@ -202,7 +203,9 @@ allow for it. Default <code>FALSE</code>: every row is independent, as before.
 
 <dt id="arg-nested-method">nested_method<a class="anchor" aria-label="anchor" href="#arg-nested-method"></a></dt>
 <dd><p>With <code>nested = TRUE</code>, the test: <code>"rao_scott"</code>
-(default), <code>"donner_klar"</code>, <code>"cmh"</code>, <code>"gee"</code> or <code>"glmm"</code>. A test that cannot run on the design raises <code>nestimate_bad_input</code>; <code>"glmm"</code> needs the lme4 package.</p></dd>
+(default), <code>"donner_klar"</code>, <code>"cmh"</code>, <code>"gee"</code>, <code>"glmm"</code>,
+<code>"permutation"</code> or <code>"gee_adjusted"</code>. A test that cannot run on the design raises
+<code>nestimate_bad_input</code>; <code>"glmm"</code> needs the lme4 package.</p></dd>
 
 
 <dt id="arg-actor">actor<a class="anchor" aria-label="anchor" href="#arg-actor"></a></dt>
@@ -297,88 +300,64 @@ kept so <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="exte
 
 <p>Pearson's test treats every row as an independent observation. When rows
 are nested in actors (events within students, students within classes),
-rows of one actor resemble each other and the test is too liberal. Set
-<code>nested = TRUE</code> and name the actor column(s) in <code>actor</code> (as in
-<code><a href="permutation.html">permutation()</a></code>). The test is then <code>nested_method</code>, one of five that
+set <code>nested = TRUE</code> and name the actor column(s) in <code>actor</code> (as in
+<code><a href="permutation.html">permutation()</a></code>). The test is then <code>nested_method</code>, one of seven that
 allow for the nesting; each gives a test and its own residual per cell,
 which fills the mosaic.</p><dl><dt><code>"rao_scott"</code> (default)</dt>
 <dd><p>Rao-Scott second-order corrected chi-square,
-reported as an F statistic on fractional degrees of freedom (the
-default of <code>survey::svychisq()</code>, which it reproduces for an
-unweighted cluster sample). Works for any cluster sizes and when both
-variables vary within clusters. <code>design_effect</code> is the mean
-generalised design effect; 1 means the clustering costs nothing.
-Residual: the standardised residual divided by the square root of
-the cell's design effect (cluster-robust over simple-random-sampling
-variance of <code>p_ij - p_i. p_.j</code>); with one row per cluster it is
-<code><a href="https://rdrr.io/r/stats/chisq.test.html" class="external-link">chisq.test()</a></code>'s, and it is <code>NA</code> where the cell's design effect is
-zero. With empty cells the design effects are those of the estimable
-contrasts. The test is liberal with few actors when one variable is
-constant within actors: in simulations of 3 x 4 tables its type I
-error at alpha = 0.05 was 0.22 with 10 actors, 0.10 with 30 and 0.06
-with 100.</p></dd>
+reported as an F statistic on fractional degrees of freedom (as
+<code>survey::svychisq()</code>). <code>design_effect</code> is the mean generalised design
+effect. Residual: the standardised residual divided by the square
+root of the cell's design effect.</p></dd>
 
 <dt><code>"donner_klar"</code></dt>
 <dd><p>Pearson's chi-square divided, group by group, by
-the inflation factor <code>1 + (m - 1) * rho</code> (its weighted form for
-unequal cluster sizes), where <code>rho</code> is the ANOVA intracluster
-correlation of <code>var2</code>, pooled within the levels of the other
-variable. For designs where one variable is constant within each
-cluster, as in a cluster-randomised trial; otherwise an error is
-raised. <code>icc</code> is <code>rho</code>; a negative estimate is reported and used as
-0. Residual: the standardised residual divided by the square root of
-its group's factor.</p></dd>
+the inflation factor <code>1 + (m - 1) * rho</code>, where <code>rho</code> (<code>icc</code>) is the
+ANOVA intracluster correlation of <code>var2</code>. Needs one variable that is
+constant within each cluster. Residual: the standardised residual
+divided by the square root of its group's factor.</p></dd>
 
 <dt><code>"cmh"</code></dt>
 <dd><p>Generalised Cochran-Mantel-Haenszel test with each
-cluster as a stratum: is there an association within clusters? Suits
-a few clusters with enough rows each; both variables must vary within
-clusters, and clusters with fewer than two rows are left out
-(<code>clusters</code> counts those that inform the test). Residual: summed
-observed minus expected over the square root of the summed
-hypergeometric variances. This tests conditional association, whereas
-Rao-Scott and GEE test marginal association; the null hypotheses can
-differ. Stratification does not correct arbitrary serial dependence
-among observations within an actor.</p></dd>
+cluster as a stratum. Needs both variables to vary within clusters.
+Residual: summed observed minus expected over the square root of the
+summed hypergeometric variances.</p></dd>
 
 <dt><code>"gee"</code></dt>
 <dd><p>Marginal model for <code>var2</code> given <code>var1</code> with an identity
 link and independence working correlation; Wald chi-square with the
-cluster-robust (sandwich) covariance for equal distributions of
-<code>var2</code> across <code>var1</code>, on <code>(rows - 1) (columns - 1)</code> degrees of
-freedom. When the covariance has lower rank (fewer actors than
-degrees of freedom, or cells that never occur) the test would depend
-on the order of rows and columns, and an error of class
-<code>nestimate_bad_input</code> is raised. The Wald test is liberal unless the
-actors are many relative to the degrees of freedom: in simulations
-of 3 x 4 tables its type I error at alpha = 0.05 was 0.28 with 30
-actors and 0.11 with 100. Residual: the share of <code>var2</code> within the
-level of <code>var1</code> minus the pooled share, over its cluster-robust
-standard error.</p></dd>
+cluster-robust (sandwich) covariance, on <code>(rows - 1) (columns - 1)</code>
+degrees of freedom. Residual: the share of <code>var2</code> within the level
+of <code>var1</code> minus the pooled share, over its cluster-robust standard
+error.</p></dd>
 
 <dt><code>"glmm"</code></dt>
 <dd><p>Log-linear Poisson mixed model of the cluster-by-cell
 counts with random intercepts for cluster-by-<code>var1</code> and
-cluster-by-<code>var2</code> at every level of <code>actor</code>, so several columns
-give nested random effects (outermost first); Wald chi-square on the
-interaction. Fitted by <code>lme4::glmer(nAGQ = 0)</code>, a faster, less exact
-approximation than the default Laplace fit; needs lme4, and a
-failed fit raises an error of class <code>nestimate_bad_input</code>. With an
-empty cell the Wald test loses power (its interaction term runs to
-minus infinity). Residual: observed minus expected count under
-independence, over its cluster-robust standard error (the
-GLMM supplies the test, the residual is model-free). With several
-actor levels, this standard error clusters at the outermost level;
-it is undefined with fewer than two outer actors. With about 10
-actors this standard error is small and 7 to 8% of null cells
-pass 1.96.</p></dd>
+cluster-by-<code>var2</code> at every level of <code>actor</code>; Wald chi-square on the
+interaction. Fitted by <code>lme4::glmer(nAGQ = 0)</code>; needs lme4. Residual:
+observed minus expected count under independence, over its
+cluster-robust standard error.</p></dd>
+
+<dt><code>"gee_adjusted"</code></dt>
+<dd><p>The <code>"gee"</code> Wald statistic with the bias-reduced
+("CR2") cluster-robust covariance of Bell and McCaffrey (2002),
+reported as an F statistic with estimated denominator degrees of
+freedom (Pustejovsky and Tipton 2018). Residual: as <code>"gee"</code>.</p></dd>
+
+<dt><code>"permutation"</code></dt>
+<dd><p>Pearson's chi-square referred to 10,000
+shuffles of whole actors between the levels of the variable that is
+constant within actors. <code>df</code> is <code>NA</code>; <code>design_effect</code> is the mean
+shuffled statistic over <code>(rows - 1) (columns - 1)</code>. Residual: the
+cell count minus its mean over the shuffles, over their standard
+deviation.</p></dd>
 
 
-</dl><p>With several <code>actor</code> columns, the four other tests use the outermost
-(the first), which carries the dependence of every level below it.
-Cramer's V is the pooled-table effect
-size whatever the test: the clustering changes the uncertainty, not the
-size of the association.</p>
+</dl><p>With several <code>actor</code> columns, the tests other than <code>"glmm"</code> use the
+outermost (the first). A test that cannot run on the design raises an
+error of class <code>nestimate_bad_input</code>. Cramer's V is the pooled-table
+effect size whatever the test.</p>
     </div>
     <div class="section level2">
     <h2 id="methods">Methods<a class="anchor" aria-label="anchor" href="#methods"></a></h2>
@@ -402,6 +381,20 @@ contingency tables with cell proportions estimated from survey data.
 intervention studies when the unit of allocation is a cluster.
 <em>American Journal of Epidemiology</em>, 140(3), 279–289.
 <a href="https://doi.org/10.1093/oxfordjournals.aje.a117247" class="external-link">doi:10.1093/oxfordjournals.aje.a117247</a></p>
+<p>Gail, M. H., Mark, S. D., Carroll, R. J., Green, S. B., &amp; Pee, D. (1996).
+On design considerations and randomization-based inference for community
+intervention trials. <em>Statistics in Medicine</em>, 15(11), 1069–1092.</p>
+<p>Bell, R. M., &amp; McCaffrey, D. F. (2002). Bias reduction in standard errors
+for linear regression with multi-stage samples. <em>Survey
+Methodology</em>, 28(2), 169–181.</p>
+<p>Pustejovsky, J. E., &amp; Tipton, E. (2018). Small-sample methods for
+cluster-robust variance estimation and hypothesis testing in fixed
+effects models. <em>Journal of Business &amp; Economic Statistics</em>, 36(4),
+672–683. <a href="https://doi.org/10.1080/07350015.2016.1247004" class="external-link">doi:10.1080/07350015.2016.1247004</a></p>
+<p>Phipson, B., &amp; Smyth, G. K. (2010). Permutation p-values should never be
+zero: Calculating exact p-values when permutations are randomly drawn.
+<em>Statistical Applications in Genetics and Molecular Biology</em>, 9(1),
+Article 39. <a href="https://doi.org/10.2202/1544-6115.1585" class="external-link">doi:10.2202/1544-6115.1585</a></p>
 <p>Landis, J. R., Heyman, E. R., &amp; Koch, G. G. (1978). Average partial
 association in three-way contingency tables: A review and discussion of
 alternative tests. <em>International Statistical Review</em>, 46(3),

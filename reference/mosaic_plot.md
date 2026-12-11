@@ -55,7 +55,8 @@ mosaic_plot(
   style = c("classic", "flat"),
   ...,
   nested = FALSE,
-  nested_method = c("rao_scott", "donner_klar", "cmh", "gee", "glmm"),
+  nested_method = c("rao_scott", "donner_klar", "cmh", "gee", "glmm", "permutation",
+    "gee_adjusted"),
   actor = NULL,
   report = FALSE
 )
@@ -75,7 +76,8 @@ mosaic_plot(
   style = c("classic", "flat"),
   ...,
   nested = FALSE,
-  nested_method = c("rao_scott", "donner_klar", "cmh", "gee", "glmm"),
+  nested_method = c("rao_scott", "donner_klar", "cmh", "gee", "glmm", "permutation",
+    "gee_adjusted"),
   actor = NULL,
   report = FALSE
 )
@@ -114,7 +116,8 @@ mosaic_plot(
   style = c("classic", "flat"),
   ...,
   nested = FALSE,
-  nested_method = c("rao_scott", "donner_klar", "cmh", "gee", "glmm"),
+  nested_method = c("rao_scott", "donner_klar", "cmh", "gee", "glmm", "permutation",
+    "gee_adjusted"),
   actor = NULL,
   report = FALSE
 )
@@ -134,7 +137,8 @@ mosaic_plot(
   style = c("classic", "flat"),
   ...,
   nested = FALSE,
-  nested_method = c("rao_scott", "donner_klar", "cmh", "gee", "glmm"),
+  nested_method = c("rao_scott", "donner_klar", "cmh", "gee", "glmm", "permutation",
+    "gee_adjusted"),
   report = FALSE
 )
 
@@ -225,7 +229,8 @@ mosaic_plot(
 
   A seed for the shuffles, so the residuals repeat exactly. The
   session's own random stream is left as it was. Default `NULL`. Ignored
-  with `residuals = "asymptotic"`.
+  with `residuals = "asymptotic"`. Also fixes the shuffles of
+  `nested_method = "permutation"`.
 
 - values:
 
@@ -258,9 +263,9 @@ mosaic_plot(
 - nested_method:
 
   With `nested = TRUE`, the method: `"rao_scott"` (default),
-  `"donner_klar"`, `"cmh"`, `"gee"` or `"glmm"`; see *Nested data*. A
-  method that cannot run on the design raises an error of class
-  `nestimate_bad_input`.
+  `"donner_klar"`, `"cmh"`, `"gee"`, `"glmm"`, `"permutation"` or
+  `"gee_adjusted"`; see *Nested data*. A method that cannot run on the
+  design raises an error of class `nestimate_bad_input`.
 
 - actor:
 
@@ -401,41 +406,43 @@ response. The `nested_method` choices:
 - `"rao_scott"` (default):
 
   Rao-Scott second-order corrected chi-square, an F statistic on
-  fractional degrees of freedom (as `survey::svychisq()`); any cluster
-  sizes. Residual: the standardised residual divided by the square root
-  of the cell's design effect. With one observation per actor it equals
-  the default asymptotic residual, so it corrects only as much as the
-  data are clustered.
+  fractional degrees of freedom (as `survey::svychisq()`).
 
 - `"donner_klar"`:
 
   Pearson's chi-square divided by the cluster-size inflation factor
   `1 + (m - 1) * rho`. Needs one variable that is constant within every
-  cluster, as the group of a `netobject_group`; a single network raises
-  an error.
+  cluster, as the group of a `netobject_group`.
 
 - `"cmh"`:
 
   Generalised Cochran-Mantel-Haenszel test with each cluster as a
-  stratum; both variables must vary within clusters, so a
-  `netobject_group` raises an error.
+  stratum. Needs both variables to vary within clusters, as the states
+  of a network.
 
 - `"gee"`:
 
   Wald chi-square of a marginal model (identity link, independence
-  working correlation) with the cluster-robust covariance; refused when
-  that covariance is rank-deficient, and liberal unless the actors are
-  many relative to the degrees of freedom. Residual: conditional minus
-  pooled share, over its cluster-robust standard error.
+  working correlation) with the cluster-robust covariance.
 
 - `"glmm"`:
 
   Wald chi-square on the interaction of a log-linear Poisson mixed model
   with cluster random effects at every level of `actor`; needs lme4.
-  Residual: observed minus expected count under independence, over its
-  cluster-robust standard error.
 
-The methods are described in full under *Nested data* in
+- `"gee_adjusted"`:
+
+  The `"gee"` Wald statistic with the bias-reduced cluster-robust
+  covariance, as an F statistic with estimated denominator degrees of
+  freedom.
+
+- `"permutation"`:
+
+  Pearson's chi-square referred to 10,000 shuffles of whole actors
+  between the levels of the variable that is constant within actors;
+  `seed` fixes the shuffles.
+
+The methods and their residuals are described under *Nested data* in
 [`mosaic_analysis()`](https://pak.dynasite.org/Nestimate/reference/mosaic_analysis.md).
 `nested = TRUE` needs per-sequence counts: a network built with
 `method = "relative"` or `"frequency"` that keeps its sequence data, or

@@ -300,13 +300,13 @@ mosaic_test(achievers, actor = "Group")
     ## 4 27533       NA            NA            NA
     ## 5 27533      200            NA            NA
     ## 6 27533      200            NA            NA
-    ##                                                                                                                                       note
-    ## 1                                                                                                                                     <NA>
-    ## 2                                                                                                                                     <NA>
-    ## 3                                                                                                                                     <NA>
-    ## 4                                               Cochran-Mantel-Haenszel stratifies by cluster, so both variables must vary within clusters
-    ## 5 Wald test with a cluster-robust covariance; liberal unless the actors are many relative to the degrees of freedom (see ?mosaic_analysis)
-    ## 6                                                                                                                                     <NA>
+    ##                                                                                         note
+    ## 1                                                                                       <NA>
+    ## 2                                                                                       <NA>
+    ## 3                                                                                       <NA>
+    ## 4 Cochran-Mantel-Haenszel stratifies by cluster, so both variables must vary within clusters
+    ## 5                                                                                       <NA>
+    ## 6                                                                                       <NA>
 
 [`mosaic_test()`](https://pak.dynasite.org/Nestimate/reference/mosaic_test.md)
 returns one row per test: Pearson’s chi-square on the pooled counts and

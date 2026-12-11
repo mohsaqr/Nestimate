@@ -1,5 +1,27 @@
 # Changelog
 
+## Nestimate 1.3.21
+
+- New `nested_method = "permutation"` in
+  [`mosaic_analysis()`](https://pak.dynasite.org/Nestimate/reference/mosaic_analysis.md)
+  and
+  [`mosaic_plot()`](https://pak.dynasite.org/Nestimate/reference/mosaic_plot.md),
+  and `method = "permutation"` in
+  [`mosaic_test()`](https://pak.dynasite.org/Nestimate/reference/mosaic_test.md):
+  Pearson’s chi-square referred to 10,000 shuffles of whole actors
+  between the levels of the variable that is constant within actors (a
+  group, a condition, a grade band). `mosaic_plot(seed = )` fixes the
+  shuffles.
+- New `nested_method = "gee_adjusted"` (`method = "gee_adjusted"` in
+  [`mosaic_test()`](https://pak.dynasite.org/Nestimate/reference/mosaic_test.md)):
+  the GEE Wald test with the bias-reduced cluster-robust covariance of
+  Bell and McCaffrey (2002), reported as an F statistic with estimated
+  denominator degrees of freedom (Pustejovsky and Tipton 2018).
+- [`mosaic_test()`](https://pak.dynasite.org/Nestimate/reference/mosaic_test.md)
+  runs the two new tests only when asked for, and its `note` column no
+  longer carries a remark on the GEE row. The help pages of the nested
+  tests say what each computes.
+
 ## Nestimate 1.3.20
 
 - Landscape figures: long state names are wrapped and no longer run into

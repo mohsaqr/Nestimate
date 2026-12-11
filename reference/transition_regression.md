@@ -322,6 +322,10 @@ if (requireNamespace("glmmTMB", quietly = TRUE)) {
   set.seed(1)
   transition_effects(mixed, iter = 200, adjust = TRUE)
 }
+#> Warning: package version mismatch: 
+#> glmmTMB was built with TMB package version 1.9.25
+#> Current TMB package version is 1.9.27
+#> Please re-install glmmTMB from source or restore original ‘TMB’ package (see '?reinstalling' for more information)
 #> Transition effects of Achiever: Low against High
 #>   42 transitions tested, 11 with an interval that excludes zero
 #>   [95% interval]; * the interval of the difference excludes zero

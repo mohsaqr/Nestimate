@@ -118,13 +118,13 @@ mosaic_test(net, actor = "session_id")
 #> 4 10796      421            NA  NA
 #> 5 10796      429            NA  NA
 #> 6 10796      429            NA  NA
-#>                                                                                                                                       note
-#> 1                                                                                                                                     <NA>
-#> 2                                                                                                                                     <NA>
-#> 3                                                                     Donner-Klar needs one variable that is constant within every cluster
-#> 4                                                                                                                                     <NA>
-#> 5 Wald test with a cluster-robust covariance; liberal unless the actors are many relative to the degrees of freedom (see ?mosaic_analysis)
-#> 6                                                                                                                                     <NA>
+#>                                                                   note
+#> 1                                                                 <NA>
+#> 2                                                                 <NA>
+#> 3 Donner-Klar needs one variable that is constant within every cluster
+#> 4                                                                 <NA>
+#> 5                                                                 <NA>
+#> 6                                                                 <NA>
 ```
 
 The Pearson chi-square test treats the 10,796 actions as independent.
