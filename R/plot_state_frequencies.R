@@ -356,29 +356,28 @@
 #' \describe{
 #'   \item{`"rao_scott"` (default)}{Rao-Scott second-order corrected
 #'     chi-square, an F statistic on fractional degrees of freedom (as
-#'     `survey::svychisq()`); any cluster sizes. Residual: the standardised
-#'     residual divided by the square root of the cell's design effect. With
-#'     one observation per actor it equals the default asymptotic residual,
-#'     so it corrects only as much as the data are clustered.}
+#'     `survey::svychisq()`).}
 #'   \item{`"donner_klar"`}{Pearson's chi-square divided by the
 #'     cluster-size inflation factor `1 + (m - 1) * rho`. Needs one variable
 #'     that is constant within every cluster, as the group of a
-#'     `netobject_group`; a single network raises an error.}
+#'     `netobject_group`.}
 #'   \item{`"cmh"`}{Generalised Cochran-Mantel-Haenszel test with each
-#'     cluster as a stratum; both variables must vary within clusters, so a
-#'     `netobject_group` raises an error.}
+#'     cluster as a stratum. Needs both variables to vary within clusters,
+#'     as the states of a network.}
 #'   \item{`"gee"`}{Wald chi-square of a marginal model (identity link,
 #'     independence working correlation) with the cluster-robust
-#'     covariance; refused when that covariance is rank-deficient, and
-#'     liberal unless the actors are many relative to the degrees of
-#'     freedom. Residual: conditional minus pooled share, over its
-#'     cluster-robust standard error.}
+#'     covariance.}
 #'   \item{`"glmm"`}{Wald chi-square on the interaction of a log-linear
 #'     Poisson mixed model with cluster random effects at every level of
-#'     `actor`; needs lme4. Residual: observed minus expected count under
-#'     independence, over its cluster-robust standard error.}
+#'     `actor`; needs lme4.}
+#'   \item{`"gee_adjusted"`}{The `"gee"` Wald statistic with the bias-reduced
+#'     cluster-robust covariance, as an F statistic with estimated
+#'     denominator degrees of freedom.}
+#'   \item{`"permutation"`}{Pearson's chi-square referred to 10,000
+#'     shuffles of whole actors between the levels of the variable that is
+#'     constant within actors; `seed` fixes the shuffles.}
 #' }
-#' The methods are described in full under *Nested data* in
+#' The methods and their residuals are described under *Nested data* in
 #' [mosaic_analysis()]. `nested = TRUE` needs per-sequence counts: a
 #' network built with `method = "relative"` or `"frequency"` that keeps its
 #' sequence data, or a `netobject_group` whose groups keep theirs. Other
@@ -498,8 +497,8 @@
 #'   `nested = TRUE`, Pearson's chi-square otherwise. Default `FALSE`. Not
 #'   available for an `mcml`.
 #' @param nested_method With `nested = TRUE`, the method: `"rao_scott"`
-#'   (default), `"donner_klar"`, `"cmh"`, `"gee"` or `"glmm"`; see *Nested
-#'   data*. A method that cannot run on the design raises an error of class
+#'   (default), `"donner_klar"`, `"cmh"`, `"gee"`, `"glmm"`,
+#'   `"permutation"` or `"gee_adjusted"`; see *Nested data*. A method that cannot run on the design raises an error of class
 #'   `nestimate_bad_input`.
 #' @param actor With `nested = TRUE`, on a network or `netobject_group`:
 #'   `NULL` (default) makes every sequence its own actor; the name of a
@@ -516,7 +515,8 @@
 #'   tails.
 #' @param seed A seed for the shuffles, so the residuals repeat exactly. The
 #'   session's own random stream is left as it was. Default `NULL`. Ignored with
-#'   `residuals = "asymptotic"`.
+#'   `residuals = "asymptotic"`. Also fixes the shuffles of
+#'   `nested_method = "permutation"`.
 #' @param ncol For an `mcml` with `level = "clusters"`: the number of panel
 #'   columns. Default `2`. Accepted by the `netobject_group` method, whose
 #'   single mosaic does not use it.
@@ -630,7 +630,9 @@ mosaic_plot.netobject <- function(x,
                                   nested = FALSE,
                                   nested_method = c("rao_scott",
                                                     "donner_klar", "cmh",
-                                                    "gee", "glmm"),
+                                                    "gee", "glmm",
+                                                    "permutation",
+                                                    "gee_adjusted"),
                                   actor = NULL,
                                   report = FALSE) {
   method <- .resolve_nesting(nested, match.arg(nested_method),
@@ -661,7 +663,9 @@ mosaic_plot.htna <- function(x,
                              ...,
                              nested = FALSE,
                              nested_method = c("rao_scott", "donner_klar",
-                                               "cmh", "gee", "glmm"),
+                                               "cmh", "gee", "glmm",
+                                               "permutation",
+                                               "gee_adjusted"),
                              actor = NULL,
                              report = FALSE) {
   method <- .resolve_nesting(nested, match.arg(nested_method),
@@ -766,7 +770,9 @@ mosaic_plot.netobject_group <- function(x,
                                         nested_method = c("rao_scott",
                                                           "donner_klar",
                                                           "cmh", "gee",
-                                                          "glmm"),
+                                                          "glmm",
+                                                          "permutation",
+                                                          "gee_adjusted"),
                                         actor = NULL,
                                         report = FALSE) {
   method <- .resolve_nesting(nested, match.arg(nested_method),
@@ -798,7 +804,9 @@ mosaic_plot.table <- function(x,
                               ...,
                               nested = FALSE,
                               nested_method = c("rao_scott", "donner_klar",
-                                                "cmh", "gee", "glmm"),
+                                                "cmh", "gee", "glmm",
+                                                "permutation",
+                                                "gee_adjusted"),
                               report = FALSE) {
   method <- .resolve_nesting(nested, match.arg(nested_method),
                              !missing(residuals), !missing(nested_method),
@@ -898,7 +906,8 @@ mosaic_plot.data.frame <- function(x,
       .mosaic_cluster_array(x, source_class, actor, tab)
     nested <- .mosaic_fit_report(tab, nested_method, report,
                                  counts = arr$counts, levels = arr$levels,
-                                 predictor = arr$predictor %||% "rows")
+                                 predictor = arr$predictor %||% "rows",
+                                 seed = seed)
   } else {
     .assert("`report` must be TRUE or FALSE" =
               is.logical(report) && length(report) == 1L && !is.na(report))

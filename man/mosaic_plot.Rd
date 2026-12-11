@@ -31,7 +31,8 @@ mosaic_plot(x, ...)
   style = c("classic", "flat"),
   ...,
   nested = FALSE,
-  nested_method = c("rao_scott", "donner_klar", "cmh", "gee", "glmm"),
+  nested_method = c("rao_scott", "donner_klar", "cmh", "gee", "glmm", "permutation",
+    "gee_adjusted"),
   actor = NULL,
   report = FALSE
 )
@@ -50,7 +51,8 @@ mosaic_plot(x, ...)
   style = c("classic", "flat"),
   ...,
   nested = FALSE,
-  nested_method = c("rao_scott", "donner_klar", "cmh", "gee", "glmm"),
+  nested_method = c("rao_scott", "donner_klar", "cmh", "gee", "glmm", "permutation",
+    "gee_adjusted"),
   actor = NULL,
   report = FALSE
 )
@@ -87,7 +89,8 @@ mosaic_plot(x, ...)
   style = c("classic", "flat"),
   ...,
   nested = FALSE,
-  nested_method = c("rao_scott", "donner_klar", "cmh", "gee", "glmm"),
+  nested_method = c("rao_scott", "donner_klar", "cmh", "gee", "glmm", "permutation",
+    "gee_adjusted"),
   actor = NULL,
   report = FALSE
 )
@@ -106,7 +109,8 @@ mosaic_plot(x, ...)
   style = c("classic", "flat"),
   ...,
   nested = FALSE,
-  nested_method = c("rao_scott", "donner_klar", "cmh", "gee", "glmm"),
+  nested_method = c("rao_scott", "donner_klar", "cmh", "gee", "glmm", "permutation",
+    "gee_adjusted"),
   report = FALSE
 )
 
@@ -172,7 +176,8 @@ tails.}
 
 \item{seed}{A seed for the shuffles, so the residuals repeat exactly. The
 session's own random stream is left as it was. Default \code{NULL}. Ignored with
-\code{residuals = "asymptotic"}.}
+\code{residuals = "asymptotic"}. Also fixes the shuffles of
+\code{nested_method = "permutation"}.}
 
 \item{values}{Whether to print each tile's residual (one decimal) inside
 it. Default \code{FALSE}. In the classic style the text is white on
@@ -198,8 +203,8 @@ before. \code{TRUE} draws the residuals of \code{nested_method}; see \emph{Neste
 data}.}
 
 \item{nested_method}{With \code{nested = TRUE}, the method: \code{"rao_scott"}
-(default), \code{"donner_klar"}, \code{"cmh"}, \code{"gee"} or \code{"glmm"}; see \emph{Nested
-data}. A method that cannot run on the design raises an error of class
+(default), \code{"donner_klar"}, \code{"cmh"}, \code{"gee"}, \code{"glmm"},
+\code{"permutation"} or \code{"gee_adjusted"}; see \emph{Nested data}. A method that cannot run on the design raises an error of class
 \code{nestimate_bad_input}.}
 
 \item{actor}{With \code{nested = TRUE}, on a network or \code{netobject_group}:
@@ -349,29 +354,28 @@ state the response. The \code{nested_method} choices:
 \describe{
 \item{\code{"rao_scott"} (default)}{Rao-Scott second-order corrected
 chi-square, an F statistic on fractional degrees of freedom (as
-\code{survey::svychisq()}); any cluster sizes. Residual: the standardised
-residual divided by the square root of the cell's design effect. With
-one observation per actor it equals the default asymptotic residual,
-so it corrects only as much as the data are clustered.}
+\code{survey::svychisq()}).}
 \item{\code{"donner_klar"}}{Pearson's chi-square divided by the
 cluster-size inflation factor \code{1 + (m - 1) * rho}. Needs one variable
 that is constant within every cluster, as the group of a
-\code{netobject_group}; a single network raises an error.}
+\code{netobject_group}.}
 \item{\code{"cmh"}}{Generalised Cochran-Mantel-Haenszel test with each
-cluster as a stratum; both variables must vary within clusters, so a
-\code{netobject_group} raises an error.}
+cluster as a stratum. Needs both variables to vary within clusters,
+as the states of a network.}
 \item{\code{"gee"}}{Wald chi-square of a marginal model (identity link,
 independence working correlation) with the cluster-robust
-covariance; refused when that covariance is rank-deficient, and
-liberal unless the actors are many relative to the degrees of
-freedom. Residual: conditional minus pooled share, over its
-cluster-robust standard error.}
+covariance.}
 \item{\code{"glmm"}}{Wald chi-square on the interaction of a log-linear
 Poisson mixed model with cluster random effects at every level of
-\code{actor}; needs lme4. Residual: observed minus expected count under
-independence, over its cluster-robust standard error.}
+\code{actor}; needs lme4.}
+\item{\code{"gee_adjusted"}}{The \code{"gee"} Wald statistic with the bias-reduced
+cluster-robust covariance, as an F statistic with estimated
+denominator degrees of freedom.}
+\item{\code{"permutation"}}{Pearson's chi-square referred to 10,000
+shuffles of whole actors between the levels of the variable that is
+constant within actors; \code{seed} fixes the shuffles.}
 }
-The methods are described in full under \emph{Nested data} in
+The methods and their residuals are described under \emph{Nested data} in
 \code{\link[=mosaic_analysis]{mosaic_analysis()}}. \code{nested = TRUE} needs per-sequence counts: a
 network built with \code{method = "relative"} or \code{"frequency"} that keeps its
 sequence data, or a \code{netobject_group} whose groups keep theirs. Other

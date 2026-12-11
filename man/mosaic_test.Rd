@@ -64,10 +64,8 @@ sequences), a \code{netobject_group}, a three-way
 \code{table} or array (rows x columns x actors), or a data frame (with \code{var1},
 \code{var2} and \code{actor}). A co-occurrence network raises an error of class
 \code{nestimate_mosaic_undirected}: it counts each pair of states in both
-mirrored cells and the pairs of a sequence share its positions, so its
-counts are not independent and the tests would not hold their level
-(under independence Pearson's test rejected 200 of 200 simulated tables
-at 0.05). \code{\link[=mosaic_plot]{mosaic_plot()}} still draws it. A \code{tna} model or a
+mirrored cells, so its counts are not independent. \code{\link[=mosaic_plot]{mosaic_plot()}}
+still draws it. A \code{tna} model or a
 \code{group_tna} (package tna) is first rebuilt as a network from its own
 sequences (see \code{\link[=as_netobject]{as_netobject()}}).
 \code{actor} is read from the metadata the model keeps (\code{attr(model$data, "meta")}, kept when the model is built from \code{tna::prepare_data()}); a
@@ -77,7 +75,8 @@ model without it raises \code{nestimate_actor_missing}.}
 \code{nestimate_bad_input}.}
 
 \item{method}{The tests to run, any of \code{"chisq"}, \code{"rao_scott"},
-\code{"donner_klar"}, \code{"cmh"}, \code{"gee"} and \code{"glmm"}. Default: all six.}
+\code{"donner_klar"}, \code{"cmh"}, \code{"gee"}, \code{"glmm"}, \code{"permutation"} and
+\code{"gee_adjusted"}. Default: the first six.}
 
 \item{actor}{The actor column(s), as in \code{\link[=permutation]{permutation()}}: for a network
 or \code{netobject_group}, \code{NULL} (default) makes every sequence its own
@@ -96,12 +95,13 @@ row per cell per test with the cell's residual.}
 }
 \value{
 A data frame. With \code{level = "test"}, one row per test: \code{method},
-\code{test} (its name), \code{statistic} (F for Rao-Scott, chi-square otherwise),
-\code{df}, \code{df2} (the Rao-Scott denominator degrees of freedom), \code{p_value},
+\code{test} (its name), \code{statistic} (F for Rao-Scott and the adjusted GEE, chi-square otherwise),
+\code{df} (\code{NA} for the actor permutation), \code{df2} (the denominator degrees of freedom of an F), \code{p_value},
 \code{n} (counts in the table), \code{clusters} (actors the test used),
-\code{design_effect} (Rao-Scott's mean generalised design effect, or
-Donner-Klar's mean inflation factor), \code{icc} (Donner-Klar's
-intracluster correlation) and \code{note} (why a test did not run, the caution on the GEE Wald test, else
+\code{design_effect} (Rao-Scott's mean generalised design effect,
+Donner-Klar's mean inflation factor, or the actor permutation's mean
+shuffled statistic over \code{(rows - 1) (columns - 1)}), \code{icc} (Donner-Klar's
+intracluster correlation) and \code{note} (why a test did not run, else
 \code{NA}). With \code{level = "cells"}, one row per cell and test: \code{method},
 the two variables (\code{from}/\code{to} for a network, \code{group}/\code{state} for a
 group, the variable names for a data frame, \code{row}/\code{column} for a
@@ -124,11 +124,15 @@ by the cluster-size inflation factor), \code{"cmh"} (generalised
 Cochran-Mantel-Haenszel with each actor as a stratum), \code{"gee"} (Wald
 test of a marginal model with cluster-robust covariance) and \code{"glmm"}
 (Wald test of a log-linear mixed model, needs lme4). \code{"chisq"} is
-Pearson's test on the pooled table. As in the mosaics, a network's
+Pearson's test on the pooled table. \code{"permutation"} (Pearson's statistic
+referred to 10,000 shuffles of whole actors) and \code{"gee_adjusted"} (the
+GEE Wald test with the bias-reduced covariance, as an F) are run when
+asked for. As in the mosaics, a network's
 source state and a group are the predictors.
 
-Not every test fits every design: Donner-Klar needs one variable that is
-constant within actors (the group of a \code{netobject_group}), and CMH needs
+Not every test fits every design: Donner-Klar and the actor permutation
+need one variable that is constant within actors (the group of a
+\code{netobject_group}), and CMH needs
 both to vary within actors (the states of a network). When several
 methods are asked for, a test that cannot run on the design gives a row
 of \code{NA} with the reason in \code{note}; asked for alone, it raises the error.

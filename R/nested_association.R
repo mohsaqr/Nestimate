@@ -13,6 +13,8 @@
 #   donner_klar Pearson X2 divided by the cluster-size inflation factor
 #               1 + (m - 1) rho; one margin must be constant within clusters
 #   cmh         generalised Cochran-Mantel-Haenszel, clusters as strata
+#   permutation Pearson X2 referred to shuffles of whole actors between the
+#               levels of the variable that is constant within actors
 #   gee         marginal model of the response given the predictor
 #               (identity link, independence working correlation), Wald X2
 #               with the Liang-Zeger cluster-robust covariance
@@ -20,15 +22,22 @@
 #               (lme4), Wald X2 on the row-by-column interaction
 
 
-.nested_methods <- c("rao_scott", "donner_klar", "cmh", "gee", "glmm")
+.nested_methods <- c("rao_scott", "donner_klar", "cmh", "gee", "glmm",
+                     "permutation", "gee_adjusted")
 
 .nested_labels <- c(
   rao_scott   = "Rao-Scott",
   donner_klar = "Donner-Klar",
   cmh         = "Cochran-Mantel-Haenszel",
   gee         = "GEE Wald",
-  glmm        = "GLMM Wald"
+  glmm        = "GLMM Wald",
+  permutation = "Actor permutation",
+  gee_adjusted = "GEE adjusted F"
 )
+
+# Shuffles behind the actor permutation test: the p-value cannot fall below
+# 1 / (.NEST_PERM_ITER + 1), as Fisher's simulated p-value in mosaic_analysis().
+.NEST_PERM_ITER <- 10000L
 
 
 #' Clustered association test and residuals for an R x C x K count array
@@ -40,12 +49,15 @@
 #'   means one level.
 #' @param predictor `"rows"` or `"cols"`: which margin `gee` and `glmm`
 #'   condition on (the other is the response).
+#' @param seed For `permutation`: a seed for the shuffles, restored on exit;
+#'   `NULL` draws from the session's stream.
 #' @return A list: `residuals` (R x C matrix, `NA` where undefined; empty
 #'   rows and columns are `NA`) and `test` (one-row data frame).
 #' @noRd
 .nested_association <- function(counts, method = .nested_methods,
                                 levels = NULL,
-                                predictor = c("rows", "cols")) {
+                                predictor = c("rows", "cols"),
+                                seed = NULL) {
   method    <- match.arg(method)
   predictor <- match.arg(predictor)
   .assert(
@@ -105,14 +117,17 @@
       class = "nestimate_bad_input", call = NULL))
   }
 
-  flip <- identical(predictor, "cols") && method %in% c("gee", "glmm")
+  flip <- identical(predictor, "cols") &&
+    method %in% c("gee", "glmm", "gee_adjusted")
   work <- if (flip) aperm(sub, c(2L, 1L, 3L)) else sub
   fit <- switch(method,
     rao_scott   = .nest_rao_scott(work),
     donner_klar = .nest_donner_klar(work),
     cmh         = .nest_cmh(work),
     gee         = .nest_gee(work),
-    glmm        = .nest_glmm(work, levels)
+    glmm        = .nest_glmm(work, levels),
+    permutation = .nest_permutation(work, seed),
+    gee_adjusted = .nest_gee(work, adjusted = TRUE)
   )
   res_sub <- if (flip) t(fit$residuals) else fit$residuals
 
@@ -312,6 +327,74 @@
 }
 
 
+# ---- Actor permutation ----
+# Pitman (1937); for clusters as the unit, Edgington (1995) and Gail et al.
+# (1996). One variable is constant within every actor, so under H0 its labels
+# are exchangeable among the actors: Pearson's X2 of the pooled table is
+# referred to its distribution over shuffles of whole actors between the
+# levels, each level keeping its number of actors. No covariance is
+# estimated, so the test holds its size with few actors (24 actors, 9 x 2:
+# 0.05 where the GEE Wald test gave 0.45). p = (b + 1) / (B + 1) with b the
+# shuffles at or above the observed X2 (Phipson & Smyth 2010). Residuals:
+# the cell count minus its mean over the shuffles, over their standard
+# deviation. design_effect: the mean shuffled X2 over (R - 1)(C - 1), the
+# value it has when actors do not differ.
+#' @noRd
+.nest_permutation <- function(n, seed = NULL) {
+  rows_per_k <- colSums(apply(n, c(1L, 3L), sum) > 0)
+  cols_per_k <- colSums(apply(n, c(2L, 3L), sum) > 0)
+  if (all(rows_per_k == 1L)) return(.nest_permutation_groups(n, seed))
+  if (all(cols_per_k == 1L)) {
+    fit <- .nest_permutation_groups(aperm(n, c(2L, 1L, 3L)), seed)
+    fit$residuals <- t(fit$residuals)
+    return(fit)
+  }
+  stop(errorCondition(paste0(
+    "The actor permutation test shuffles whole actors between the levels of ",
+    "a variable that is constant within every actor; here both variables ",
+    "vary within actors. Use \"rao_scott\", \"cmh\", \"gee\" or \"glmm\"."),
+    class = "nestimate_bad_input", call = NULL))
+}
+
+#' @noRd
+.nest_permutation_groups <- function(n, seed) {
+  G <- dim(n)[1L]; C <- dim(n)[2L]; K <- dim(n)[3L]
+  if (K - G < 1L) {
+    stop(errorCondition(sprintf(paste0(
+      "The actor permutation test needs more actors than levels of the ",
+      "variable that is constant within actors (found %d actors, %d levels): ",
+      "with one actor per level every shuffle gives the same table."), K, G),
+      class = "nestimate_bad_input", call = NULL))
+  }
+  tab <- rowSums(n, dims = 2L)
+  N <- sum(tab)
+  col_total <- colSums(tab)
+  group_k <- apply(apply(n, c(1L, 3L), sum) > 0, 2L, which)
+  y <- t(apply(n, c(2L, 3L), sum))
+  # sum((O - E)^2 / E) = N * sum(O^2 / (row total * column total)) - N.
+  pearson <- function(tb) {
+    N * sum(tb^2 / outer(rowSums(tb), col_total)) - N
+  }
+  if (!is.null(seed)) .local_seed(seed)
+  shuffled <- vapply(seq_len(.NEST_PERM_ITER), function(b) {
+    tb <- rowsum(y, sample(group_k), reorder = TRUE)
+    c(pearson(tb), as.vector(tb))
+  }, numeric(1L + G * C))
+  observed <- pearson(tab)
+  null <- shuffled[1L, ]
+  # The identity shuffle sums the same counts in another order.
+  tol <- sqrt(.Machine$double.eps) * max(1, observed)
+  cells <- shuffled[-1L, , drop = FALSE]
+  cell_mean <- rowMeans(cells)
+  cell_sd <- sqrt(rowSums((cells - cell_mean)^2) / (.NEST_PERM_ITER - 1L))
+  list(residuals = matrix(.nest_safe_div(as.vector(tab) - cell_mean, cell_sd),
+                          G, C),
+       statistic = observed, df = NA_real_,
+       p_value = (sum(null >= observed - tol) + 1) / (.NEST_PERM_ITER + 1),
+       design_effect = mean(null) / ((G - 1) * (C - 1)))
+}
+
+
 # ---- Cochran-Mantel-Haenszel ----
 # Mantel & Haenszel (1959); generalised to R x C by Landis, Heyman & Koch
 # (1978). Each cluster is a stratum, so the test asks whether the variables
@@ -374,7 +457,7 @@
 # with a pseudo-inverse and df = its rank. Residuals: row-conditional minus
 # pooled proportion, over its cluster-robust standard error.
 #' @noRd
-.nest_gee <- function(n) {
+.nest_gee <- function(n, adjusted = FALSE) {
   R <- dim(n)[1L]; C <- dim(n)[2L]; K <- dim(n)[3L]
   tab <- rowSums(n, dims = 2L)
   N <- sum(tab)
@@ -384,9 +467,12 @@
   njk <- apply(n, c(2L, 3L), sum)
   m <- colSums(nik)
   U <- (n - .nest_spread_rows(nik, C) * as.vector(pc)) / ni
+  # The residuals below keep the plain scores; the adjusted test rescales
+  # its own copy.
+  u_test <- if (adjusted) U * .nest_spread_rows(.nest_cr2_factor(nik), C) else U
 
   # Parameters: P(column j | row i) for j < C, row index fastest.
-  u_theta <- t(matrix(U[, -C, , drop = FALSE], R * (C - 1L), K))
+  u_theta <- t(matrix(u_test[, -C, , drop = FALSE], R * (C - 1L), K))
   v_theta <- crossprod(u_theta)
   theta <- as.vector(pc[, -C, drop = FALSE])
   L <- kronecker(diag(C - 1L), cbind(diag(R - 1L), -1))
@@ -409,15 +495,68 @@
   proj <- crossprod(eig$vectors[, pos, drop = FALSE], lt)
   wald <- sum(proj^2 / eig$values[pos])
   df <- sum(pos)
+  test <- if (adjusted) .nest_htz(wald, nik, C) else {
+    list(statistic = wald, df = df,
+         p_value = stats::pchisq(wald, df, lower.tail = FALSE))
+  }
 
   pj <- colSums(tab) / N
   u_pool <- aperm(array(njk - outer(pj, m), c(C, K, R)), c(3L, 1L, 2L)) / N
   ue <- U - u_pool
   v_e <- rowSums(ue^2, dims = 2L)
   e <- pc - matrix(pj, R, C, byrow = TRUE)
-  list(residuals = .nest_safe_div(e, sqrt(v_e)),
-       statistic = wald, df = df,
-       p_value = stats::pchisq(wald, df, lower.tail = FALSE))
+  c(list(residuals = .nest_safe_div(e, sqrt(v_e))), test)
+}
+
+# Bias-reduced ("CR2") covariance of Bell & McCaffrey (2002) for the model
+# above. Its design is one indicator per predictor row, so an actor's block
+# of the hat matrix has the eigenvalue n_ik / n_i on the row's indicator and
+# the adjustment (I - H_kk)^(-1/2) multiplies that row's score by
+# (1 - n_ik / n_i)^(-1/2). A row held by one actor has a zero score.
+#' @noRd
+.nest_cr2_factor <- function(nik) {
+  share <- nik / rowSums(nik)
+  ifelse(share < 1, 1 / sqrt(1 - share), 0)
+}
+
+# The Wald statistic with the CR2 covariance referred to Hotelling's T2 with
+# estimated degrees of freedom ("HTZ", Pustejovsky & Tipton 2018):
+# F = (eta - q + 1) / (eta q) Q on (q, eta - q + 1), with
+# eta = q (q + 1) / sum_st Var(d_st) under the working model, d the
+# standardised covariance of the tested contrasts. For indicator designs
+# Var(d_st) sums, over pairs of actors, quadratic forms in
+# t_kl[i] = a_ik a_il (delta_kl n_ik - n_ik n_il / n_i), which reduce to
+# products of R x R matrices.
+#' @noRd
+.nest_htz <- function(wald, nik, C) {
+  R <- nrow(nik)
+  ni <- rowSums(nik)
+  q <- (R - 1L) * (C - 1L)
+  a <- .nest_cr2_factor(nik)
+  l0 <- cbind(diag(R - 1L), -1)
+  m0 <- l0 %*% diag(1 / ni, R)
+  om <- eigen(tcrossprod(m0 * rep(sqrt(ni), each = R - 1L)), symmetric = TRUE)
+  w <- om$vectors %*% (crossprod(om$vectors, m0) / sqrt(om$values))
+  s <- crossprod(w)
+  c_k <- a^2 * nik
+  b_k <- a * nik / sqrt(ni)
+  bb <- tcrossprod(b_k)
+  pair_sum <- function(qm) {
+    sum(c_k * (qm %*% c_k)) - 2 * sum(c_k * (qm %*% b_k^2)) + sum(qm * bb^2)
+  }
+  var_d <- (C - 1L) * pair_sum(s^2) + (C - 1L)^2 * pair_sum(tcrossprod(diag(s)))
+  eta <- q * (q + 1) / var_d
+  df2 <- eta - q + 1
+  if (!(is.finite(df2) && df2 > 0)) {
+    stop(errorCondition(sprintf(paste0(
+      "GEE adjusted F: the estimated denominator degrees of freedom are ",
+      "%.2f, so the test cannot be formed (too few actors for the %d ",
+      "degrees of freedom of the test). Use \"rao_scott\"."), df2, q),
+      class = "nestimate_bad_input", call = NULL))
+  }
+  f_stat <- df2 / (eta * q) * wald
+  list(statistic = f_stat, df = q, df2 = df2,
+       p_value = stats::pf(f_stat, q, df2, lower.tail = FALSE))
 }
 
 
@@ -658,7 +797,9 @@
 # One line naming the clustered test, for a plot subtitle or a print.
 #' @noRd
 .nested_test_label <- function(test) {
-  stat <- if (is.na(test$df2)) {
+  stat <- if (is.na(test$df)) {   # a permutation test has no reference df
+    sprintf("X2 = %.2f", test$statistic)
+  } else if (is.na(test$df2)) {
     sprintf("X2(%s) = %.2f", format(round(test$df, 2)), test$statistic)
   } else {
     sprintf("F(%.2f, %.1f) = %.2f", test$df, test$df2, test$statistic)
@@ -727,7 +868,8 @@
 # report = TRUE the test is also printed as a one-row table.
 #' @noRd
 .mosaic_fit_report <- function(tab, method, report, counts = NULL,
-                               levels = NULL, predictor = "rows") {
+                               levels = NULL, predictor = "rows",
+                               seed = NULL) {
   .assert("`report` must be TRUE or FALSE" =
             is.logical(report) && length(report) == 1L && !is.na(report))
   if (is.null(method) && !report) return(list(stdres = NULL, subtitle = NULL))
@@ -737,7 +879,7 @@
     method <- "chisq"
   } else {
     fit <- .nested_association(counts, method, levels = levels,
-                               predictor = predictor)
+                               predictor = predictor, seed = seed)
   }
   if (report) .mosaic_report(fit$test, method, sum(tab))
   list(stdres = fit$residuals,

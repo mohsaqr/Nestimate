@@ -254,7 +254,7 @@ test_that("mosaic_test returns one tidy row per test, matching the engine", {
   expect_true(is.na(dk$statistic))
   expect_match(dk$note, "^Donner-Klar needs")
   expect_true(all(is.na(out$note[out$method %in% c("chisq", "rao_scott", "cmh")])))
-  expect_match(out$note[out$method == "gee"], "liberal")
+  expect_true(is.na(out$note[out$method == "gee"]))
 })
 
 test_that("mosaic_test raises the error when one inapplicable test is asked", {
@@ -419,4 +419,193 @@ test_that("GLMM residuals are calibrated O - E over a cluster-robust SE", {
     Nestimate:::.nested_association(flat, "glmm")))$residuals,
     nestimate_bad_input = function(e) NULL)
   if (!is.null(res)) expect_false(any(is.infinite(res)))
+})
+
+
+# ---- Actor permutation ----
+
+# Six actors, three per level of the row variable, three response columns.
+.na_between <- function() {
+  y <- matrix(c(12, 9, 14,  7, 15, 10,  11, 8, 13,
+                6, 16, 9,   9, 13, 12,   5, 17, 8), 6, 3, byrow = TRUE)
+  arr <- array(0, c(2, 3, 6), dimnames = list(c("a", "b"), c("x", "y", "z"),
+                                              paste0("k", 1:6)))
+  arr["a", , 1:3] <- t(y[1:3, ])
+  arr["b", , 4:6] <- t(y[4:6, ])
+  list(arr = arr, y = y)
+}
+
+test_that("actor permutation matches the complete enumeration of 20 splits", {
+  des <- .na_between()
+  x2 <- function(idx) {
+    tb <- rbind(colSums(des$y[idx, ]), colSums(des$y[-idx, ]))
+    e <- outer(rowSums(tb), colSums(tb)) / sum(tb)
+    sum((tb - e)^2 / e)
+  }
+  all_x2 <- combn(6, 3, x2)
+  exact_p <- mean(all_x2 >= x2(1:3) - 1e-9)
+  fit <- Nestimate:::.nested_association(des$arr, "permutation", seed = 1)
+  expect_identical(fit$test$test, "Actor permutation")
+  expect_equal(fit$test$statistic, x2(1:3), tolerance = 1e-10)
+  expect_true(is.na(fit$test$df))
+  # 10,000 shuffles: Monte Carlo SE of the p-value below 0.005.
+  expect_lt(abs(fit$test$p_value - exact_p), 0.02)
+  expect_equal(fit$test$design_effect, mean(all_x2) / 2, tolerance = 0.02)
+  # Residual: the cell count minus its mean over the splits, over their SD.
+  a_x <- combn(6, 3, function(idx) sum(des$y[idx, 1]))
+  expect_equal(fit$residuals["a", "x"],
+               (sum(des$y[1:3, 1]) - mean(a_x)) / stats::sd(a_x),
+               tolerance = 0.05)
+})
+
+test_that("actor permutation repeats with a seed and leaves the stream alone", {
+  des <- .na_between()
+  set.seed(11); before <- runif(1)
+  set.seed(11)
+  a <- Nestimate:::.nested_association(des$arr, "permutation", seed = 5)
+  expect_identical(runif(1), before)
+  b <- Nestimate:::.nested_association(des$arr, "permutation", seed = 5)
+  expect_identical(a, b)
+})
+
+test_that("actor permutation ignores orientation, actor order and level labels", {
+  des <- .na_between()
+  a <- Nestimate:::.nested_association(des$arr, "permutation", seed = 2)
+  flipped <- Nestimate:::.nested_association(aperm(des$arr, c(2, 1, 3)),
+                                             "permutation", seed = 2)
+  reordered <- Nestimate:::.nested_association(des$arr[, , 6:1],
+                                               "permutation", seed = 2)
+  relabelled <- Nestimate:::.nested_association(des$arr[2:1, , ],
+                                                "permutation", seed = 2)
+  expect_equal(flipped$test$statistic, a$test$statistic, tolerance = 1e-10)
+  expect_identical(dim(flipped$residuals), c(3L, 2L))
+  expect_equal(reordered$test$statistic, a$test$statistic, tolerance = 1e-10)
+  expect_equal(relabelled$test$statistic, a$test$statistic, tolerance = 1e-10)
+  # Different shuffles of the same 20 splits: p agrees within Monte Carlo error.
+  expect_lt(max(abs(c(flipped$test$p_value, reordered$test$p_value,
+                      relabelled$test$p_value) - a$test$p_value)), 0.03)
+  expect_true(a$test$p_value > 0 && a$test$p_value <= 1)
+})
+
+test_that("actor permutation refuses designs it cannot shuffle, by class", {
+  # Both variables vary within actors.
+  expect_error(Nestimate:::.nested_association(.na_array(), "permutation"),
+               class = "nestimate_bad_input")
+  # One actor per level: every shuffle is the same table.
+  des <- .na_between()
+  expect_error(Nestimate:::.nested_association(des$arr[, , c(1, 4)],
+                                               "permutation"),
+               class = "nestimate_bad_input")
+})
+
+test_that("mosaic verbs run the actor permutation test", {
+  des <- .na_between()
+  cells <- which(des$arr > 0, arr.ind = TRUE)
+  reps <- rep(seq_len(nrow(cells)), des$arr[cells])
+  d <- data.frame(v1 = rownames(des$arr)[cells[reps, 1]],
+                  v2 = colnames(des$arr)[cells[reps, 2]],
+                  cl = dimnames(des$arr)[[3]][cells[reps, 3]])
+  set.seed(4)
+  res <- mosaic_analysis(d, "v1", "v2", min_count = 1, nested = TRUE,
+                         nested_method = "permutation", actor = "cl")
+  expect_identical(res$stats$test, "Actor permutation")
+  expect_identical(res$stats$clusters, 6L)
+  expect_true(is.na(res$stats$df))
+  expect_output(print(res), "Actor permutation: X2 = ")
+  expect_false(anyNA(summary(res)$residual))
+
+  set.seed(4)
+  tests <- mosaic_test(d, "v1", "v2", actor = "cl",
+                       method = c("chisq", "permutation"))
+  expect_identical(tests$method, c("chisq", "permutation"))
+  expect_equal(tests$statistic[2], tests$statistic[1], tolerance = 1e-10)
+  expect_equal(tests$p_value[2], res$stats$p_value, tolerance = 1e-3)
+  # The default set of tests is unchanged: the shuffled test is asked for.
+  expect_false("permutation" %in%
+                 mosaic_test(d, "v1", "v2", actor = "cl")$method)
+
+  p <- mosaic_plot(des$arr, nested = TRUE, nested_method = "permutation",
+                   report = FALSE, seed = 3)
+  expect_true(inherits(p, "ggplot"))
+})
+
+
+# ---- Adjusted GEE (CR2 covariance, HTZ F) ----
+
+test_that("adjusted GEE matches the hat-matrix computation on a 2 x 2 table", {
+  arr <- .na_array()
+  # One row per observation: y = column x, design = one indicator per row.
+  cells <- which(arr > 0, arr.ind = TRUE)
+  reps <- rep(seq_len(nrow(cells)), arr[cells])
+  row <- cells[reps, 1]; k <- cells[reps, 3]
+  y <- as.numeric(cells[reps, 2] == 1)
+  X <- cbind(as.numeric(row == 1), as.numeric(row == 2))
+  M <- solve(crossprod(X))
+  H <- X %*% M %*% t(X)
+  e <- y - H %*% y
+  inv_sqrt <- function(m) {
+    ed <- eigen(m, symmetric = TRUE)
+    ok <- ed$values > 1e-10
+    ed$vectors[, ok, drop = FALSE] %*%
+      (t(ed$vectors[, ok, drop = FALSE]) / sqrt(ed$values[ok]))
+  }
+  ids <- split(seq_along(y), k)
+  A <- lapply(ids, function(i) inv_sqrt(diag(length(i)) - H[i, i]))
+  meat <- Reduce(`+`, Map(function(i, a) {
+    tcrossprod(t(X[i, , drop = FALSE]) %*% a %*% e[i])
+  }, ids, A))
+  V <- M %*% meat %*% M
+  L <- matrix(c(1, -1), 1)
+  beta <- M %*% crossprod(X, y)
+  Q <- as.numeric((L %*% beta)^2 / (L %*% V %*% t(L)))
+  # Satterthwaite degrees of freedom of the one contrast (q = 1).
+  omega <- as.numeric(L %*% M %*% t(L))
+  G <- lapply(seq_along(ids), function(j) {
+    i <- ids[[j]]
+    (L %*% M %*% t(X[i, , drop = FALSE]) %*% A[[j]] %*%
+       (diag(length(y)) - H)[i, , drop = FALSE]) / sqrt(omega)
+  })
+  P <- vapply(G, function(g) vapply(G, function(h) sum(g * h), numeric(1)),
+              numeric(length(G)))
+  eta <- 2 / (2 * sum(P^2))
+
+  fit <- Nestimate:::.nested_association(arr, "gee_adjusted")
+  expect_identical(fit$test$test, "GEE adjusted F")
+  expect_equal(fit$test$statistic, Q, tolerance = 1e-10)
+  expect_equal(fit$test$df, 1)
+  expect_equal(fit$test$df2, eta, tolerance = 1e-10)
+  expect_equal(fit$test$p_value,
+               stats::pf(Q, 1, eta, lower.tail = FALSE), tolerance = 1e-10)
+})
+
+test_that("adjusted GEE keeps the GEE residuals and its invariances", {
+  arr <- .na_array()
+  plain <- Nestimate:::.nested_association(arr, "gee")
+  adj <- Nestimate:::.nested_association(arr, "gee_adjusted")
+  expect_equal(adj$residuals, plain$residuals, tolerance = 1e-12)
+  # The bias-reduced covariance is larger, so the statistic is smaller.
+  expect_lt(adj$test$statistic, plain$test$statistic)
+  reordered <- Nestimate:::.nested_association(arr[2:1, , 5:1], "gee_adjusted")
+  expect_equal(reordered$test[c("statistic", "df", "df2", "p_value")],
+               adj$test[c("statistic", "df", "df2", "p_value")],
+               tolerance = 1e-10, ignore_attr = TRUE)
+})
+
+test_that("adjusted GEE is refused without denominator degrees of freedom", {
+  # Three actors, 3 x 3 table: fewer actors than the test's 4 df.
+  arr <- array(c(4, 2, 3, 1, 5, 2, 3, 3, 4,
+                 2, 4, 1, 3, 2, 5, 4, 1, 3,
+                 5, 1, 2, 2, 4, 3, 1, 5, 2), c(3, 3, 3))
+  expect_error(Nestimate:::.nested_association(arr, "gee_adjusted"),
+               class = "nestimate_bad_input")
+})
+
+test_that("mosaic verbs run the adjusted GEE", {
+  arr <- .na_array()
+  out <- mosaic_test(arr, method = c("gee", "gee_adjusted"))
+  expect_identical(out$method, c("gee", "gee_adjusted"))
+  expect_false(is.na(out$df2[2]))
+  expect_false("gee_adjusted" %in% mosaic_test(arr)$method)
+  p <- mosaic_plot(arr, nested = TRUE, nested_method = "gee_adjusted")
+  expect_true(inherits(p, "ggplot"))
 })

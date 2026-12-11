@@ -1,7 +1,7 @@
 # ---- mosaic_test(): the association tests behind a mosaic, as a table ----
 
 .mosaic_test_methods <- c("chisq", "rao_scott", "donner_klar", "cmh", "gee",
-                          "glmm")
+                          "glmm", "permutation", "gee_adjusted")
 
 #' Test the association of a mosaic with and without clustering
 #'
@@ -20,11 +20,15 @@
 #' Cochran-Mantel-Haenszel with each actor as a stratum), `"gee"` (Wald
 #' test of a marginal model with cluster-robust covariance) and `"glmm"`
 #' (Wald test of a log-linear mixed model, needs lme4). `"chisq"` is
-#' Pearson's test on the pooled table. As in the mosaics, a network's
+#' Pearson's test on the pooled table. `"permutation"` (Pearson's statistic
+#' referred to 10,000 shuffles of whole actors) and `"gee_adjusted"` (the
+#' GEE Wald test with the bias-reduced covariance, as an F) are run when
+#' asked for. As in the mosaics, a network's
 #' source state and a group are the predictors.
 #'
-#' Not every test fits every design: Donner-Klar needs one variable that is
-#' constant within actors (the group of a `netobject_group`), and CMH needs
+#' Not every test fits every design: Donner-Klar and the actor permutation
+#' need one variable that is constant within actors (the group of a
+#' `netobject_group`), and CMH needs
 #' both to vary within actors (the states of a network). When several
 #' methods are asked for, a test that cannot run on the design gives a row
 #' of `NA` with the reason in `note`; asked for alone, it raises the error.
@@ -34,17 +38,16 @@
 #'   `table` or array (rows x columns x actors), or a data frame (with `var1`,
 #'   `var2` and `actor`). A co-occurrence network raises an error of class
 #'   `nestimate_mosaic_undirected`: it counts each pair of states in both
-#'   mirrored cells and the pairs of a sequence share its positions, so its
-#'   counts are not independent and the tests would not hold their level
-#'   (under independence Pearson's test rejected 200 of 200 simulated tables
-#'   at 0.05). [mosaic_plot()] still draws it. A `tna` model or a
+#'   mirrored cells, so its counts are not independent. [mosaic_plot()]
+#'   still draws it. A `tna` model or a
 #'   `group_tna` (package tna) is first rebuilt as a network from its own
 #'   sequences (see [as_netobject()]).
 #'   `actor` is read from the metadata the model keeps (`attr(model$data,
 #'   "meta")`, kept when the model is built from `tna::prepare_data()`); a
 #'   model without it raises `nestimate_actor_missing`.
 #' @param method The tests to run, any of `"chisq"`, `"rao_scott"`,
-#'   `"donner_klar"`, `"cmh"`, `"gee"` and `"glmm"`. Default: all six.
+#'   `"donner_klar"`, `"cmh"`, `"gee"`, `"glmm"`, `"permutation"` and
+#'   `"gee_adjusted"`. Default: the first six.
 #' @param actor The actor column(s), as in [permutation()]: for a network
 #'   or `netobject_group`, `NULL` (default) makes every sequence its own
 #'   actor, and the name of a metadata column (such as a team) pools the
@@ -61,12 +64,13 @@
 #'   `nestimate_bad_input`.
 #'
 #' @return A data frame. With `level = "test"`, one row per test: `method`,
-#'   `test` (its name), `statistic` (F for Rao-Scott, chi-square otherwise),
-#'   `df`, `df2` (the Rao-Scott denominator degrees of freedom), `p_value`,
+#'   `test` (its name), `statistic` (F for Rao-Scott and the adjusted GEE, chi-square otherwise),
+#'   `df` (`NA` for the actor permutation), `df2` (the denominator degrees of freedom of an F), `p_value`,
 #'   `n` (counts in the table), `clusters` (actors the test used),
-#'   `design_effect` (Rao-Scott's mean generalised design effect, or
-#'   Donner-Klar's mean inflation factor), `icc` (Donner-Klar's
-#'   intracluster correlation) and `note` (why a test did not run, the caution on the GEE Wald test, else
+#'   `design_effect` (Rao-Scott's mean generalised design effect,
+#'   Donner-Klar's mean inflation factor, or the actor permutation's mean
+#'   shuffled statistic over `(rows - 1) (columns - 1)`), `icc` (Donner-Klar's
+#'   intracluster correlation) and `note` (why a test did not run, else
 #'   `NA`). With `level = "cells"`, one row per cell and test: `method`,
 #'   the two variables (`from`/`to` for a network, `group`/`state` for a
 #'   group, the variable names for a data frame, `row`/`column` for a
@@ -313,8 +317,7 @@ mosaic_test.data.frame <- function(x, var1, var2, actor,
                df = t$df, df2 = t$df2, p_value = t$p_value, n = sum(tab),
                clusters = as.integer(t$clusters),
                design_effect = t$design_effect, icc = t$icc,
-               note = if (identical(method[i], "gee")) .mosaic_gee_note else
-                 NA_character_,
+               note = NA_character_,
                stringsAsFactors = FALSE)
   }))
   rownames(out) <- NULL
@@ -343,9 +346,3 @@ mosaic_test.data.frame <- function(x, var1, var2, actor,
                          icc = NA_real_, stringsAsFactors = FALSE))
 }
 
-# The GEE Wald test is liberal unless the actors are many relative to its
-# degrees of freedom (simulated type I error at alpha = 0.05, 3 x 4 tables:
-# 0.28 with 30 actors, 0.11 with 100); the row says so.
-.mosaic_gee_note <- paste0(
-  "Wald test with a cluster-robust covariance; liberal unless the actors ",
-  "are many relative to the degrees of freedom (see ?mosaic_analysis)")
