@@ -21,7 +21,7 @@ sibling ../cograph
 include ../equivalence/nestimate/local
 include ../equivalence/nestimate/import-tests.R
 include ../equivalence/import-tests-common.R
-include ../prova/.claude/worktrees/verify/reporters/verify-capture.R
+include ../prova/reporters/verify-capture.R
 fetch .ci/verify-capture
 
 # The declared equivalence tests (tests/equivalence, the standard: ../equivalence/STANDARD.md): every
