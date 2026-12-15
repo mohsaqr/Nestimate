@@ -401,3 +401,38 @@ test_that("members of a team keep their own sequence through `session`", {
                          indices = "valid_n")
   expect_equal(res$data$valid_n, rep(2, 4))
 })
+
+test_that("summary(table = \"data\") returns the values tested", {
+  log <- mark_phases(group_regulation_long, actor = "Actor", time = "Time")
+  run <- function(...) {
+    summary(compare_metrics(log, actor = "Actor", action = "Action",
+                            time = "Time", indices = "transition_rate", ...),
+            table = "data")
+  }
+  by_group <- run(group = "Achiever")
+  expect_identical(names(by_group), c("id", "group", "transition_rate"))
+  raw <- sequence_metrics(group_regulation_long, actor = "Actor",
+                          action = "Action", time = "Time")
+  at <- match(by_group$id, raw$Actor)
+  expect_identical(nrow(by_group), nrow(raw))
+  expect_equal(by_group$transition_rate, raw$transition_rate[at])
+  expect_identical(as.character(by_group$group), as.character(raw$Achiever[at]))
+  expect_identical(names(run(period = "phase")),
+                   c("id", "period", "transition_rate"))
+  expect_identical(names(run(group = "Achiever", period = "phase")),
+                   c("id", "group", "period", "transition_rate"))
+})
+
+test_that("the object keeps every table summary() returns", {
+  x <- compare_metrics(group_regulation_long, group = "Achiever",
+                       actor = "Actor", action = "Action", time = "Time")
+  tables <- eval(formals(summary.net_metric_comparison)$table)
+  expect_identical(setdiff(tables, names(x)), character(0))
+  same <- setdiff(tables, "data")
+  expect_identical(lapply(same, \(t) summary(x, table = t)), unname(unclass(x)[same]))
+  raw <- sequence_metrics(group_regulation_long, actor = "Actor",
+                          action = "Action", time = "Time")
+  expect_identical(x$raw, raw)
+  expect_identical(x$raw[names(x$meta)], x$meta)
+  expect_true(all(c("Actor", "Achiever", "Course") %in% names(x$meta)))
+})

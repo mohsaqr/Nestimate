@@ -299,3 +299,21 @@ test_that("as_htna() networks equal tna::tna() and tna::ftna() of the same seque
                      tolerance = 0, key = c("from", "to"))
   }))
 })
+
+test_that("the stacked bars of plot_state_frequencies() are as wide as prop.table()'s shares", {
+  group <- rep(c("a", "b"), length.out = nrow(wide))
+  net <- build_network(cbind(group = group, wide), method = "relative", group = "group")
+  plotted <- plot_state_frequencies(net, style = "stacked")
+  built <- ggplot2::ggplot_build(plotted$plot)
+  bars <- built$data[[1L]]
+  plotted_colours <- built$plot$scales$get_scales("fill")$map(states)
+  shares <- do.call(rbind, lapply(c("a", "b"), \(g) {
+    events <- prop.table(table(factor(unlist(tn_sequences(subset(wide, group == g))), levels = states), dnn = NULL))
+    data.frame(bar = g, colour = unname(plotted_colours), share = as.numeric(events))
+  }))
+  drawn <- data.frame(bar = built$layout$panel_params[[1L]]$y$get_labels()[as.integer(bars$y)], colour = bars$fill,
+                      share = bars$xmax - bars$xmin)
+  expect_reference(drawn, subset(shares, share > 0), reference = "independent: prop.table() of the events per group, base R",
+                   covers = "plot_state_frequencies.netobject_group()", quantity = "width of each segment",
+                   tolerance = 1e-12, key = c("bar", "colour"))
+})

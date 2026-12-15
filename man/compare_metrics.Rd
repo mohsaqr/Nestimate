@@ -24,7 +24,7 @@ compare_metrics(
 
 \method{summary}{net_metric_comparison}(
   object,
-  table = c("tests", "means", "pairs", "report"),
+  table = c("tests", "means", "pairs", "report", "data", "raw", "meta"),
   digits = 2L,
   ...
 )
@@ -73,8 +73,8 @@ and F values. Default \code{2}.}
 
 \item{object}{For \code{summary()}: the result of \code{compare_metrics()}.}
 
-\item{table}{For \code{summary()}: \code{"tests"} (default), \code{"means"}, \code{"pairs"} or
-\code{"report"}; see \emph{Value}.}
+\item{table}{For \code{summary()}: \code{"tests"} (default), \code{"means"}, \code{"pairs"},
+\code{"report"}, \code{"data"}, \code{"raw"} or \code{"meta"}; see \emph{Value}.}
 
 \item{type}{For \code{plot()}. \code{"anova"} (default) draws, for groups or
 periods, the distribution with the mean written beside it, the F test
@@ -87,8 +87,9 @@ distribution over people as boxplots, with the mean as a white point.
 \item{ncol}{For \code{plot()}: the number of columns of panels. Default \code{3}.}
 }
 \value{
-An object of class \code{net_metric_comparison}. \code{summary()} returns one
-of its tables as a plain data frame:
+An object of class \code{net_metric_comparison}. It holds the tables
+below, as \code{x$tests}, \code{x$means} and so on; \code{summary(x, table = )} returns
+one as a plain data frame:
 \describe{
 \item{\code{"tests"}}{One row per metric and effect: \code{metric}, \code{effect}
 (\code{"group"}, \code{"period"} or \code{"group:period"}), \code{statistic} (F), \code{df1},
@@ -107,6 +108,14 @@ the period or group they are compared in. Then \code{a}, \code{b}, \code{differe
 \item{\code{"report"}}{The printed table of tests, formatted as text, ready
 for \code{knitr::kable()}. With one factor it includes the mean (SD) of
 every level; with both the means are in \code{"means"}.}
+\item{\code{"data"}}{The values tested: one row per person, and per period
+with \code{period}, with \code{id}, the \code{group} and \code{period} compared and a
+column per metric.}
+\item{\code{"raw"}}{One row per sequence, before any averaging: its
+covariates and then every metric of \code{\link[=sequence_metrics]{sequence_metrics()}}, also those
+not compared.}
+\item{\code{"meta"}}{The covariates of the sequences alone (actor, session,
+group, metadata), in the rows of \code{"raw"}.}
 }
 \code{plot()} returns a ggplot.
 }

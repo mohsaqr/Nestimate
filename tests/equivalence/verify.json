@@ -3,6 +3,24 @@
   "collection": "equivalence",
   "title": "Equivalence tests",
   "references": {
+    "codyna": {
+      "authority": "open-source"
+    },
+    "effectsize": {
+      "authority": "open-source"
+    },
+    "effsize": {
+      "authority": "open-source"
+    },
+    "afex": {
+      "authority": "open-source"
+    },
+    "rstatix": {
+      "authority": "open-source"
+    },
+    "lubridate": {
+      "authority": "open-source"
+    },
     "stats": {
       "authority": "open-source"
     },
@@ -361,6 +379,8 @@
       "summary.net_outcome_model()",
       "sequence_metrics()",
       "compare_metrics()",
+      "mark_phases()",
+      "plot_state_frequencies.netobject_group()",
       "cluster_diagnostics.net_mmm_clustering()",
       "composites()",
       "composites.mcml_pc()",
@@ -443,7 +463,6 @@
       "plot_state_frequencies.netobject()": "draws a bar chart of state frequencies",
       "state_colors.netobject_group()": "returns the colours assigned to states",
       "set_state_colors.netobject_group()": "assigns colours to states",
-      "plot_state_frequencies.netobject_group()": "draws a bar chart of state frequencies",
       "state_colors<-()": "assigns colours to states",
       "set_state_colors()": "assigns colours to states",
       "plot_state_frequencies()": "draws a bar chart of state frequencies",
@@ -463,7 +482,6 @@
       "session_ids.net_mmm()": "returns the session identifiers of the sequences",
       "session_ids.netobject()": "returns the session identifiers of the sequences",
       "mark_first_state()": "adds a start-state label to the sequences; labels only",
-      "mark_phases()": "adds a phase label to each event of an event log; labels only",
       "summary.net_markov_stability_group()": "stacks the summary() tables of the per-group results, which are covered; computes nothing of its own",
       "summary.net_mpt_group()": "stacks the summary() tables of the per-group results, which are covered; computes nothing of its own",
       "mark_terminal_state()": "adds an end-state label to the sequences; labels only",
@@ -497,6 +515,7 @@
       "[.net_sequence_patterns()": "subsets a sequence-pattern group comparison and returns a plain data frame; computes nothing of its own",
       "print.net_sequence_patterns()": "prints the first rows of the group comparison sequence_patterns() computed, rounded; computes nothing of its own",
       "summary.net_sequence_patterns()": "returns the group comparison sequence_patterns() computed as a plain data frame; computes nothing of its own",
+      "$.net_sequence_metrics()": "field access on a sequence-metrics group comparison: returns a column, or the stored per-sequence table; computes nothing of its own",
       "[.net_sequence_metrics()": "subsets a sequence-metrics group comparison and returns a plain data frame; computes nothing of its own",
       "plot.net_metric_comparison()": "draws the values and means compare_metrics() computed, its p-values in the panel titles; computes nothing else of its own",
       "print.net_metric_comparison()": "prints the means and tests compare_metrics() computed, rounded; computes nothing of its own",

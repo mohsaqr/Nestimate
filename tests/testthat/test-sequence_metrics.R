@@ -138,7 +138,7 @@ test_that("sequence_metrics(group =) reproduces hand-computed means and Hedges' 
 
 test_that("sequence_metrics(group =) leaves the per-sequence output unchanged without group", {
   d <- .sm_groups_data()
-  expect_identical(names(sequence_metrics(d)),
+  expect_identical(names(sequence_metrics(d, meta = FALSE)),
                    names(sequence_metrics(d[, 1:4])))
   # invariant: eta squared lies in [0, 1]
   set.seed(2)
@@ -182,7 +182,8 @@ test_that("sequence_metrics(group =) refuses an unknown or single group", {
 
 test_that("indices = returns the named indices only, per sequence and compared", {
   d <- .sm_groups_data()
-  per_seq <- sequence_metrics(d, indices = c("transition_rate", "valid_n"))
+  per_seq <- sequence_metrics(d, indices = c("transition_rate", "valid_n"),
+                              meta = FALSE)
   expect_identical(names(per_seq), c("transition_rate", "valid_n"))
   expect_equal(per_seq$valid_n, sequence_metrics(d)$valid_n)
   set.seed(4)
@@ -365,4 +366,50 @@ test_that("a state left by the end of the burn-in can only return", {
   # burn-in BAA ends in it: the opening spell counts
   expect_equal(sequence_metrics(.burn_seq("BAAAAB"), burn_in = 3)$
                  initial_state_persistence, 2 / 3)
+})
+
+test_that("the covariates come with the indices", {
+  d <- data.frame(T1 = c("A", "B", "A", "B"), T2 = c("B", "B", "A", "A"),
+                  T3 = c("A", "A", "B", "B"), grp = c("x", "y", "x", "y"))
+  out <- sequence_metrics(d)
+  expect_identical(names(out)[1:2], c("grp", "valid_n"))
+  # `meta`, an argument of earlier versions, is still read
+  expect_false("meta" %in% names(formals(sequence_metrics)))
+  expect_identical(out, sequence_metrics(d, meta = TRUE))
+  expect_identical(out[-1], sequence_metrics(d, meta = FALSE))
+  expect_identical(names(sequence_metrics(d, indices = "last_state")),
+                   c("grp", "last_state"))
+})
+
+test_that("a covariate named like an index does not hide the index", {
+  d <- data.frame(T1 = c("A", "B"), T2 = c("A", "B"),
+                  dominant_state = c("mine", "mine"), grp = c("x", "y"))
+  expect_message(out <- sequence_metrics(d), "`dominant_state`",
+                 class = "nestimate_set_aside")
+  expect_identical(out$dominant_state, c("A", "B"))
+  expect_identical(out$grp, c("x", "y"))
+  expect_silent(sequence_metrics(d, meta = FALSE))
+})
+
+test_that("a group comparison keeps its raw and meta tables", {
+  net <- build_network(group_regulation_long, actor = "Actor",
+                       action = "Action", time = "Time", group = "Achiever",
+                       method = "relative")
+  set.seed(1)
+  compared <- sequence_metrics(net, iter = 5)
+  expect_s3_class(compared, "net_sequence_metrics")
+  values <- summary(compared, table = "raw")
+  expect_identical(compared$raw, values)
+  expect_identical(compared$meta, summary(compared, table = "meta"))
+  expect_identical(values[names(compared$meta)], compared$meta)
+  # the columns of the comparison are still read by `$`
+  expect_identical(compared$mean, summary(compared)$mean)
+  expect_null(compared$absent)
+  expect_identical(values, sequence_metrics(net, meta = TRUE))
+  shown <- summary(compared)
+  expect_null(attr(shown, "raw"))
+  high <- shown$index == "transition_rate" & shown$group == "High"
+  expect_equal(shown$mean[high],
+               mean(values$transition_rate[values$Achiever == "High"],
+                    na.rm = TRUE))
 })

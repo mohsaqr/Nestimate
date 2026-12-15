@@ -12,7 +12,6 @@ sequence_metrics(
   x,
   favorable = NULL,
   omega = 1,
-  meta = FALSE,
   cols = NULL,
   actor = NULL,
   action = NULL,
@@ -29,7 +28,7 @@ sequence_metrics(
 
 \method{print}{net_sequence_metrics}(x, n = 10L, digits = 2L, ...)
 
-\method{summary}{net_sequence_metrics}(object, ...)
+\method{summary}{net_sequence_metrics}(object, table = c("comparison", "raw", "meta"), ...)
 
 \method{plot}{net_sequence_metrics}(x, ncol = 3L, ...)
 
@@ -49,9 +48,6 @@ weight, \code{0} weights every position equally and a negative value gives
 earlier positions more weight; any single finite number is accepted.
 Ignored without \code{favorable}. Default \code{1}.}
 
-\item{meta}{Whether to put each sequence's covariates (actor, session,
-group, metadata) before the indices. Default \code{FALSE}.}
-
 \item{cols}{The state columns of a wide data frame, as in
 \code{\link[=extract_sequences]{extract_sequences()}}. Default \code{NULL}.}
 
@@ -70,7 +66,8 @@ for a grouped network its group column (for example \code{"phase"} after
 \code{\link[=mark_phases]{mark_phases()}}), for a wide table one of its non-state columns. With
 \code{group}, the result compares the indices between the groups instead of
 listing them per sequence. A grouped network is compared by its own
-groups by default; \code{meta = TRUE} lists its sequences instead. A name that is not a covariate of the
+groups by default; \code{summary(x, table = "raw")} lists its
+sequences. A name that is not a covariate of the
 sequences, or fewer than two groups, raises an error of class
 \code{nestimate_bad_input}. Default \code{NULL}.}
 
@@ -111,6 +108,10 @@ sizes. Default \code{2}; p-values show 3 significant digits.}
 \item{object}{For \code{summary()}: a group comparison from
 \code{sequence_metrics(group = )}.}
 
+\item{table}{For \code{summary()}: \code{"comparison"} (default), the indices compared
+between the groups; \code{"raw"}, the indices of every sequence after its
+covariates; or \code{"meta"}, the covariates alone.}
+
 \item{ncol}{For \code{plot()}: the number of columns of panels. Default \code{3}.}
 
 \item{i, j}{For \code{[}: rows and columns, as for a data frame. A subset of a
@@ -119,8 +120,9 @@ group comparison is a plain data frame.}
 \value{
 A data frame with one row per sequence, in the order of
 \code{\link[=extract_sequences]{extract_sequences()}}, and the columns described in \emph{Details}
-(\code{integrative_potential} only with \code{favorable}). With \code{meta = TRUE},
-the input's covariate columns, if it has any, come first.
+(\code{integrative_potential} only with \code{favorable}). The input's covariate
+columns (actor, session, group, metadata), if it has any, come first; one
+named like an index is left out, with a message.
 
 With \code{group}, a data frame of class \code{c("net_sequence_metrics", "data.frame")} with one row per numeric index and group: \code{index},
 \code{group}, \code{n} (the group's sequences with a value of the index), \code{mean}
@@ -133,8 +135,12 @@ With \code{format = "wide"}, one row per index with \verb{n_<group>},
 \verb{mean_<group>} and \verb{sd_<group>} columns instead. The settings are
 attributes (\code{groups}, \code{group}, \code{actor}, \code{iter}, \code{adjust}, \code{format},
 \code{n_indices}). \code{print()} shows the first \code{n} indices, rounded;
-\code{summary()} returns the whole table as a plain data frame, and a subset
-is a plain data frame. \code{plot()} returns a ggplot with one panel per
+\code{summary()} returns the whole table as a plain data frame,
+and a subset is a plain data frame.
+The object also keeps the tables it was computed from, returned by
+\code{summary(x, table = "raw")} or \code{x$raw} (one row per sequence, its
+covariates and then its indices) and \code{summary(x, table = "meta")} or
+\code{x$meta} (the covariates alone). \code{plot()} returns a ggplot with one panel per
 index: each group's mean with its 95\% interval from the t distribution,
 which treats the sequences as independent.
 }

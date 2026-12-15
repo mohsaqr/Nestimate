@@ -127,8 +127,9 @@ test_that("sequence verbs take actor/action/time by name", {
   seqs <- extract_sequences(g, actor = "Actor", action = "Action",
                             time = "Time")
   expect_identical(
-    sequence_metrics(g, actor = "Actor", action = "Action", time = "Time"),
-    sequence_metrics(seqs))
+    sequence_metrics(g, actor = "Actor", action = "Action", time = "Time",
+                     meta = FALSE),
+    sequence_metrics(seqs, meta = FALSE))
   expect_identical(
     sequence_patterns(g, actor = "Actor", action = "Action", time = "Time"),
     sequence_patterns(seqs))

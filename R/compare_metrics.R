@@ -94,8 +94,9 @@
 #'   [sequence_metrics()], such as `burn_in` or `favorable`. Ignored by the
 #'   methods.
 #'
-#' @return An object of class `net_metric_comparison`. `summary()` returns one
-#'   of its tables as a plain data frame:
+#' @return An object of class `net_metric_comparison`. It holds the tables
+#'   below, as `x$tests`, `x$means` and so on; `summary(x, table = )` returns
+#'   one as a plain data frame:
 #'   \describe{
 #'     \item{`"tests"`}{One row per metric and effect: `metric`, `effect`
 #'       (`"group"`, `"period"` or `"group:period"`), `statistic` (F), `df1`,
@@ -114,6 +115,14 @@
 #'     \item{`"report"`}{The printed table of tests, formatted as text, ready
 #'       for `knitr::kable()`. With one factor it includes the mean (SD) of
 #'       every level; with both the means are in `"means"`.}
+#'     \item{`"data"`}{The values tested: one row per person, and per period
+#'       with `period`, with `id`, the `group` and `period` compared and a
+#'       column per metric.}
+#'     \item{`"raw"`}{One row per sequence, before any averaging: its
+#'       covariates and then every metric of [sequence_metrics()], also those
+#'       not compared.}
+#'     \item{`"meta"`}{The covariates of the sequences alone (actor, session,
+#'       group, metadata), in the rows of `"raw"`.}
 #'   }
 #'   `plot()` returns a ggplot.
 #'
@@ -190,6 +199,7 @@ compare_metrics <- function(x, group = NULL, period = NULL, indices = NULL,
   table <- computed[seq_len(from - 1L)]
   table <- table[!duplicated(names(table))]
   scores <- computed[seq(from, ncol(computed))]
+  meta <- table
 
   factors <- if (inherits(x, "netobject_group")) attr(x, "group_col")
   if (length(factors) > 1L) table <- .mc_split_groups(table, factors)
@@ -259,11 +269,14 @@ compare_metrics <- function(x, group = NULL, period = NULL, indices = NULL,
     counted <- if (is.null(group)) TRUE else !is.na(table[[group]])
     tapply(scores$valid_n[counted], at[counted], mean)
   }
-  structure(
+  out <- structure(
     list(tests = tests, means = bind("means"), pairs = bind("pairs"),
-         data = cells, steps = steps, metrics = metrics, group = group, period = period,
+         data = cells, raw = .sm_with_units(scores, meta, quiet = TRUE),
+         meta = meta, steps = steps, metrics = metrics, group = group, period = period,
          actor = person$name, adjust = adjust),
     class = "net_metric_comparison")
+  out$report <- .mc_report(out)
+  out
 }
 
 .mc_stop <- function(msg) {
@@ -719,15 +732,23 @@ print.net_metric_comparison <- function(x, digits = 2L, ...) {
 
 #' @rdname compare_metrics
 #' @param object For `summary()`: the result of `compare_metrics()`.
-#' @param table For `summary()`: `"tests"` (default), `"means"`, `"pairs"` or
-#'   `"report"`; see *Value*.
+#' @param table For `summary()`: `"tests"` (default), `"means"`, `"pairs"`,
+#'   `"report"`, `"data"`, `"raw"` or `"meta"`; see *Value*.
 #' @export
 summary.net_metric_comparison <- function(object,
                                           table = c("tests", "means", "pairs",
-                                                    "report"),
+                                                    "report", "data", "raw",
+                                                    "meta"),
                                           digits = 2L, ...) {
   table <- match.arg(table)
-  if (table == "report") .mc_report(object, digits) else object[[table]]
+  if (table == "report") return(.mc_report(object, digits))
+  if (table != "data") return(object[[table]])
+  # `group` and `period` only when they are compared
+  unused <- c(if (is.null(object$group)) "group",
+              if (is.null(object$period)) "period")
+  out <- object$data[setdiff(names(object$data), unused)]
+  rownames(out) <- NULL
+  out
 }
 
 #' @rdname compare_metrics

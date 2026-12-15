@@ -102,8 +102,6 @@
 #'   weight, `0` weights every position equally and a negative value gives
 #'   earlier positions more weight; any single finite number is accepted.
 #'   Ignored without `favorable`. Default `1`.
-#' @param meta Whether to put each sequence's covariates (actor, session,
-#'   group, metadata) before the indices. Default `FALSE`.
 #' @param cols The state columns of a wide data frame, as in
 #'   [extract_sequences()]. Default `NULL`.
 #' @param actor,action,time The actor, action and timestamp columns of a
@@ -120,7 +118,8 @@
 #'   [mark_phases()]), for a wide table one of its non-state columns. With
 #'   `group`, the result compares the indices between the groups instead of
 #'   listing them per sequence. A grouped network is compared by its own
-#'   groups by default; `meta = TRUE` lists its sequences instead. A name that is not a covariate of the
+#'   groups by default; `summary(x, table = "raw")` lists its
+#'   sequences. A name that is not a covariate of the
 #'   sequences, or fewer than two groups, raises an error of class
 #'   `nestimate_bad_input`. Default `NULL`.
 #' @param indices The indices to return, by name (for example
@@ -147,8 +146,9 @@
 #'
 #' @return A data frame with one row per sequence, in the order of
 #'   [extract_sequences()], and the columns described in *Details*
-#'   (`integrative_potential` only with `favorable`). With `meta = TRUE`,
-#'   the input's covariate columns, if it has any, come first.
+#'   (`integrative_potential` only with `favorable`). The input's covariate
+#'   columns (actor, session, group, metadata), if it has any, come first; one
+#'   named like an index is left out, with a message.
 #'
 #'   With `group`, a data frame of class `c("net_sequence_metrics",
 #'   "data.frame")` with one row per numeric index and group: `index`,
@@ -162,8 +162,12 @@
 #'   `mean_<group>` and `sd_<group>` columns instead. The settings are
 #'   attributes (`groups`, `group`, `actor`, `iter`, `adjust`, `format`,
 #'   `n_indices`). `print()` shows the first `n` indices, rounded;
-#'   `summary()` returns the whole table as a plain data frame, and a subset
-#'   is a plain data frame. `plot()` returns a ggplot with one panel per
+#'   `summary()` returns the whole table as a plain data frame,
+#'   and a subset is a plain data frame.
+#'   The object also keeps the tables it was computed from, returned by
+#'   `summary(x, table = "raw")` or `x$raw` (one row per sequence, its
+#'   covariates and then its indices) and `summary(x, table = "meta")` or
+#'   `x$meta` (the covariates alone). `plot()` returns a ggplot with one panel per
 #'   index: each group's mean with its 95% interval from the t distribution,
 #'   which treats the sequences as independent.
 #'
@@ -246,7 +250,7 @@
 #'
 #' @seealso \code{\link{sequence_patterns}}, \code{\link{extract_sequences}}
 #' @export
-sequence_metrics <- function(x, favorable = NULL, omega = 1, meta = FALSE,
+sequence_metrics <- function(x, favorable = NULL, omega = 1,
                              cols = NULL, actor = NULL, action = NULL,
                              time = NULL, group = NULL, indices = NULL,
                              iter = 1000L, adjust = "BH",
@@ -254,13 +258,19 @@ sequence_metrics <- function(x, favorable = NULL, omega = 1, meta = FALSE,
                              burn_in_for = c("comparison", "all"), ...) {
   format <- match.arg(format)
   burn_in_for <- match.arg(burn_in_for)
+  # `meta` was an argument: TRUE lists the sequences of a grouped network,
+  # FALSE leaves the covariates out. Calls that give it work as before.
+  meta <- list(...)[["meta"]]
+  listed <- isTRUE(meta)
+  read <- \(..., meta) .as_sequences(...)
   .check_burn_in(burn_in)
   .assert(
     "`favorable` must be NULL or character" = is.null(favorable) ||
       is.character(favorable),
     "`omega` must be a single finite number" = is.numeric(omega) &&
       length(omega) == 1L && is.finite(omega),
-    "`meta` must be TRUE or FALSE" = isTRUE(meta) || isFALSE(meta),
+    "`meta` must be TRUE or FALSE" = is.null(meta) || isTRUE(meta) ||
+      isFALSE(meta),
     "`group` must be NULL or one column name" = is.null(group) ||
       (is.character(group) && length(group) == 1L && !is.na(group)),
     "`iter` must be a single whole number of at least 1" = is.numeric(iter) &&
@@ -273,9 +283,9 @@ sequence_metrics <- function(x, favorable = NULL, omega = 1, meta = FALSE,
   # an event log's actor defines its sequences; for other input it is a
   # covariate, so it is kept out of the states like `group`
   is_log <- !is.null(action)
-  seqs <- .as_sequences(x, cols = cols, actor = if (is_log) actor,
-                        action = action, time = time,
-                        exclude = c(group, if (!is_log) actor), ...)
+  seqs <- read(x, cols = cols, actor = if (is_log) actor,
+               action = action, time = time,
+               exclude = c(group, if (!is_log) actor), ...)
   alphabet <- seqs$alphabet
   a <- length(alphabet)
   codes <- matrix(match(seqs$states, alphabet), nrow = nrow(seqs$states))
@@ -355,9 +365,7 @@ sequence_metrics <- function(x, favorable = NULL, omega = 1, meta = FALSE,
     }
     out <- out[unique(indices)]
   }
-  # a grouped network is compared by its own groups unless its sequences
-  # are asked for (meta = TRUE)
-  if (is.null(group) && !meta && inherits(x, "netobject_group")) {
+  if (is.null(group) && !listed && inherits(x, "netobject_group")) {
     group <- .group_col_name(x)
   }
   if (!is.null(group)) {
@@ -371,9 +379,32 @@ sequence_metrics <- function(x, favorable = NULL, omega = 1, meta = FALSE,
       attr(compared, "burn_in") <- burn_in
       attr(compared, "burn_in_for") <- burn_in_for
     }
+    # the tables behind the comparison, for `$` and summary()
+    attr(compared, "raw") <- .sm_with_units(out, seqs$units)
+    attr(compared, "meta") <- seqs$units
     return(compared)
   }
-  if (meta && ncol(seqs$units) > 0L) out <- cbind(seqs$units, out)
+  if (listed && ncol(seqs$units) > 0L) out <- cbind(seqs$units, out)
+  if (is.null(meta)) out <- .sm_with_units(out, seqs$units)
+  rownames(out) <- NULL
+  out
+}
+
+# The sequences' covariates before their indices. A covariate named like an
+# index is left out: `$` would return it instead of the index.
+#' @noRd
+.sm_with_units <- function(out, units, quiet = FALSE) {
+  taken <- intersect(names(units), names(out))
+  if (length(taken)) {
+    if (!quiet) message(structure(
+      class = c("nestimate_set_aside", "message", "condition"),
+      list(message = sprintf(paste0(
+        "sequence_metrics(): the data's own column(s) %s are left out, because ",
+        "an index has the same name.\n"),
+        paste(sprintf("`%s`", taken), collapse = ", ")), call = NULL)))
+    units <- units[setdiff(names(units), taken)]
+  }
+  if (ncol(units) > 0L) out <- cbind(units, out)
   rownames(out) <- NULL
   out
 }
@@ -661,9 +692,28 @@ print.net_sequence_metrics <- function(x, n = 10L, digits = 2L, ...) {
 #' @rdname sequence_metrics
 #' @param object For `summary()`: a group comparison from
 #'   `sequence_metrics(group = )`.
+#' @param table For `summary()`: `"comparison"` (default), the indices compared
+#'   between the groups; `"raw"`, the indices of every sequence after its
+#'   covariates; or `"meta"`, the covariates alone.
 #' @export
-summary.net_sequence_metrics <- function(object, ...) {
-  .plain_df(object)
+summary.net_sequence_metrics <- function(object,
+                                         table = c("comparison", "raw",
+                                                   "meta"),
+                                         ...) {
+  table <- match.arg(table)
+  if (table == "comparison") return(.plain_df(object))
+  attr(object, table, exact = TRUE)
+}
+
+# The comparison is a data frame, so its other tables are attributes; `$`
+# reads them by name, after the columns.
+#' @noRd
+#' @export
+`$.net_sequence_metrics` <- function(x, name) {
+  column <- .subset2(x, name)
+  if (is.null(column) && name %in% c("raw", "meta")) {
+    attr(x, name, exact = TRUE)
+  } else column
 }
 
 
