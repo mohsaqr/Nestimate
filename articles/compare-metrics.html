@@ -15,6 +15,9 @@
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Comparing sequence metrics with compare_metrics()">
+<meta name="description" content="Do groups or periods differ in how sequences unfold? ANOVA tables and plots of the sequence metrics.">
+<meta property="og:description" content="Do groups or periods differ in how sequences unfold? ANOVA tables and plots of the sequence metrics.">
+<meta property="og:image" content="https://pak.dynasite.org/Nestimate/logo.svg">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -24,7 +27,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.22</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -37,13 +40,22 @@
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="../articles/transition-entropy.html">Transition Matrix Entropy</a></li>
+<li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Start here</h6></li>
     <li><a class="dropdown-item" href="../articles/transition-networks.html">Network Estimation and Analysis with Nestimate</a></li>
-    <li><a class="dropdown-item" href="../articles/bayesian-inference.html">Bayesian Inference for Transition Networks</a></li>
+    <li><a class="dropdown-item" href="../articles/cograph-tutorial-nestimate.html">Network Estimation and Visualization with Nestimate + cograph</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Sequences</h6></li>
     <li><a class="dropdown-item" href="../articles/sequence-plots.html">Sequence Plots</a></li>
-    <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
     <li><a class="dropdown-item" href="../articles/clustering.html">Sequence Clustering</a></li>
-    <li><a class="dropdown-item" href="../articles/markov-stability.html">Markov Stability Analysis</a></li>
+    <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
+    <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
+    <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
+    <li><a class="dropdown-item" href="../articles/permutation-nested-data.html">Nested sequences and the permutation test</a></li>
+    <li><a class="dropdown-item" href="../articles/tutorial_rtna.html">Regression Transition Network Analysis (RTNA) with the Nestimate R package</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul>
@@ -153,13 +165,301 @@ phases.</p>
 third, which leaves 129.</p>
 </div>
 <div class="section level2">
+<h2 id="what-the-metrics-measure">What the metrics measure<a class="anchor" aria-label="anchor" href="#what-the-metrics-measure"></a>
+</h2>
+<p><code><a href="../reference/sequence_metrics.html">sequence_metrics()</a></code> computes the metrics of each
+sequence, one row per student, after the columns that describe the
+student (<code>trajectories</code> has none). Here are four of them for
+the first four students:</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">trajectories</span>, <span class="fl">4</span><span class="op">)</span></span></code></pre></div>
+<pre><code>     1         2            3            4            5         6         7         8        
+[1,] "Active"  "Disengaged" "Disengaged" "Disengaged" "Active"  "Active"  "Active"  "Active" 
+[2,] "Average" "Average"    "Average"    "Average"    "Average" "Average" "Average" "Average"
+[3,] "Average" "Active"     "Active"     "Active"     "Active"  "Active"  "Active"  "Active" 
+[4,] "Active"  "Active"     "Active"     "Active"     "Active"  "Average" "Average" "Active" 
+     9         10        11        12        13        14        15       
+[1,] "Average" "Active"  "Average" "Active"  NA        NA        NA       
+[2,] "Average" "Active"  "Average" "Average" "Average" "Average" "Average"
+[3,] "Active"  "Average" "Active"  "Active"  "Active"  "Active"  "Active" 
+[4,] "Active"  "Active"  "Average" "Active"  "Average" "Active"  "Average"</code></pre>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="../reference/sequence_metrics.html">sequence_metrics</a></span><span class="op">(</span><span class="va">trajectories</span>,</span>
+<span>                      indices <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"valid_n"</span>, <span class="st">"transition_rate"</span>,</span>
+<span>                                  <span class="st">"longitudinal_entropy"</span>, <span class="st">"dominant_state"</span><span class="op">)</span><span class="op">)</span>, <span class="fl">4</span><span class="op">)</span></span></code></pre></div>
+<pre><code>  valid_n transition_rate longitudinal_entropy dominant_state
+1      12       0.5454545            0.8734790         Active
+2      15       0.1428571            0.2229449        Average
+3      15       0.2142857            0.3574277         Active
+4      15       0.5000000            0.5793802         Active</code></pre>
+<p>The second student is in the Average state in 14 of 15 courses and
+has the lowest entropy of the four, 0.22. The first student changes
+state in 6 of 11 steps, a transition rate of 0.55, and has the highest
+entropy, 0.87.</p>
+<p>The table gives every metric and how it is computed. A spell is a run
+of one state, a transition is a pair of adjacent courses, <em>p</em> is
+the position of the last observed state and <em>a</em> the number of
+states in the data.</p>
+<table class="table">
+<colgroup>
+<col width="38%">
+<col width="61%">
+</colgroup>
+<thead><tr class="header">
+<th>Metric</th>
+<th>Computation</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td><strong>Length</strong></td>
+<td></td>
+</tr>
+<tr class="even">
+<td><code>valid_n</code></td>
+<td>Number of observed states</td>
+</tr>
+<tr class="odd">
+<td><code>valid_proportion</code></td>
+<td>
+<code>valid_n</code> / <em>p</em>
+</td>
+</tr>
+<tr class="even">
+<td><strong>Variety</strong></td>
+<td></td>
+</tr>
+<tr class="odd">
+<td><code>unique_states</code></td>
+<td>Number of distinct states</td>
+</tr>
+<tr class="even">
+<td><code>longitudinal_entropy</code></td>
+<td>Shannon entropy of the state shares / log(<em>a</em>); 0 for one
+state, 1 for equal shares</td>
+</tr>
+<tr class="odd">
+<td><code>simpson_diversity</code></td>
+<td>1 − sum of the squared state shares</td>
+</tr>
+<tr class="even">
+<td><strong>Change</strong></td>
+<td></td>
+</tr>
+<tr class="odd">
+<td><code>transition_rate</code></td>
+<td>Share of transitions that change the state</td>
+</tr>
+<tr class="even">
+<td><code>self_loop_tendency</code></td>
+<td>Share of transitions that keep it; 1 −
+<code>transition_rate</code>
+</td>
+</tr>
+<tr class="odd">
+<td><code>transition_complexity</code></td>
+<td>Number of distinct changes made / <em>a</em>(<em>a</em> − 1), the
+possible ones</td>
+</tr>
+<tr class="even">
+<td>
+<code>mean_spell_duration</code>,
+<code>max_spell_duration</code>
+</td>
+<td>Mean and longest spell</td>
+</tr>
+<tr class="odd">
+<td><code>cyclic_feedback_strength</code></td>
+<td>Share of courses whose state recurs after a fixed number of courses,
+the largest over distances of 2 or more</td>
+</tr>
+<tr class="even">
+<td><code>complexity_index</code></td>
+<td>0.4 × entropy + 0.4 × transition rate + 0.2 × min(SD / mean of the
+spell durations, 1)</td>
+</tr>
+<tr class="odd">
+<td><strong>Start and end</strong></td>
+<td></td>
+</tr>
+<tr class="even">
+<td>
+<code>first_state</code>, <code>last_state</code>
+</td>
+<td>First and last observed state</td>
+</tr>
+<tr class="odd">
+<td><code>initial_state</code></td>
+<td>Most frequent state of the burn-in; of tied states, the one that
+appears first. Only with <code>burn_in</code>
+</td>
+</tr>
+<tr class="even">
+<td><code>initial_state_proportion</code></td>
+<td>Share of the observed courses in the initial state</td>
+</tr>
+<tr class="odd">
+<td><code>initial_state_persistence</code></td>
+<td>Length of the opening spell / <em>p</em>
+</td>
+</tr>
+<tr class="even">
+<td><code>initial_state_influence_decay</code></td>
+<td>Share of the first third in the initial state − share of the last
+third</td>
+</tr>
+<tr class="odd">
+<td><strong>Dominant state</strong></td>
+<td></td>
+</tr>
+<tr class="even">
+<td><code>dominant_state</code></td>
+<td>Most frequent state; of tied states, the first alphabetically</td>
+</tr>
+<tr class="odd">
+<td>
+<code>dominant_proportion</code>,
+<code>dominant_max_spell</code>
+</td>
+<td>Its share and its longest spell</td>
+</tr>
+<tr class="even">
+<td><strong>Emergent state</strong></td>
+<td></td>
+</tr>
+<tr class="odd">
+<td><code>emergent_state</code></td>
+<td>State that settles in later, in a spell of at least 3;
+<code>NA</code> when there is none</td>
+</tr>
+<tr class="even">
+<td>
+<code>emergent_state_persistence</code>,
+<code>emergent_state_proportion</code>
+</td>
+<td>Its spell and its share</td>
+</tr>
+<tr class="odd">
+<td><strong>Favourable states</strong></td>
+<td></td>
+</tr>
+<tr class="even">
+<td><code>integrative_potential</code></td>
+<td>Share of the states named in <code>favorable</code>, later courses
+weighing more (Brzinsky-Fay, 2018)</td>
+</tr>
+</tbody>
+</table>
+<p>Where TraMineR (Gabadinho et al., 2011) has the same metric, the
+values are equal on sequences without gaps.
+<code>complexity_index</code> is not the complexity index of TraMineR
+but a different composite, and the two are not interchangeable.
+<code>cyclic_feedback_strength</code> separates short sequences poorly:
+at long distances few courses are compared, and 73 of the 136 students
+reach its maximum of 1.</p>
+<p><code><a href="../reference/compare_metrics.html">compare_metrics()</a></code> tests six of them by default:
+<code>valid_n</code> (with groups only),
+<code>dominant_proportion</code>, <code>transition_rate</code>,
+<code>mean_spell_duration</code>, <code>longitudinal_entropy</code> and
+<code>complexity_index</code>. <code>indices</code> selects others by
+name, and <code>indices = "all"</code> tests every numeric one.</p>
+</div>
+<div class="section level2">
+<h2 id="initial-state-and-burn-in">Initial state and burn-in<a class="anchor" aria-label="anchor" href="#initial-state-and-burn-in"></a>
+</h2>
+<p>Without a burn-in, the initial state is the first observed one, so
+the metrics of the start rest on a single course. A burn-in replaces it
+with the most frequent state of the opening courses.</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">start_metrics</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"initial_state_proportion"</span>, <span class="st">"initial_state_persistence"</span>,</span>
+<span>                   <span class="st">"initial_state_influence_decay"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="../reference/sequence_metrics.html">sequence_metrics</a></span><span class="op">(</span><span class="va">trajectories</span>,</span>
+<span>                      indices <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"first_state"</span>, <span class="va">start_metrics</span><span class="op">)</span><span class="op">)</span>, <span class="fl">4</span><span class="op">)</span></span></code></pre></div>
+<pre><code>  first_state initial_state_proportion initial_state_persistence initial_state_influence_decay
+1      Active                0.5833333                0.08333333                   -0.35000000
+2     Average                0.9333333                0.60000000                    0.16666667
+3     Average                0.1333333                0.06666667                    0.03333333
+4      Active                0.6666667                0.33333333                    0.50000000</code></pre>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="../reference/sequence_metrics.html">sequence_metrics</a></span><span class="op">(</span><span class="va">trajectories</span>, burn_in <span class="op">=</span> <span class="fl">3</span>,</span>
+<span>                      indices <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"first_state"</span>, <span class="st">"initial_state"</span>,</span>
+<span>                                  <span class="va">start_metrics</span><span class="op">)</span><span class="op">)</span>, <span class="fl">4</span><span class="op">)</span></span></code></pre></div>
+<pre><code>  first_state initial_state initial_state_proportion initial_state_persistence
+1      Active    Disengaged                0.1111111                 0.1111111
+2     Average       Average                0.9166667                 0.5000000
+3     Average        Active                0.9166667                 0.5000000
+4      Active        Active                0.5833333                 0.1666667
+  initial_state_influence_decay
+1                     0.6666667
+2                     0.0000000
+3                    -0.3333333
+4                     0.6000000</code></pre>
+<p>The third student starts in the Average state for one course and is
+then Active for eight. By the first course, the initial state covers 13%
+of the sequence; by the burn-in it is Active and covers 92% of the
+courses that follow. The first student is the opposite case: one Active
+course, then three Disengaged ones. The burn-in reads the start as
+Disengaged, a state that covers 11% of the later courses.</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/with.html" class="external-link">with</a></span><span class="op">(</span><span class="fu"><a href="../reference/sequence_metrics.html">sequence_metrics</a></span><span class="op">(</span><span class="va">trajectories</span>, burn_in <span class="op">=</span> <span class="fl">3</span><span class="op">)</span>,</span>
+<span>     <span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span>first <span class="op">=</span> <span class="va">first_state</span>, initial <span class="op">=</span> <span class="va">initial_state</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<pre><code>            initial
+first        Active Average Disengaged
+  Active         41       9          2
+  Average         9      33          8
+  Disengaged      0      10         24</code></pre>
+<p>The two disagree for 38 of the 136 students with an observed course
+(28%). A single course is therefore a weak basis for grouping these
+students by their start, and the groups above use three.</p>
+<p>With a burn-in, the metrics compared with the initial state read only
+the courses after it, so the courses that define the state do not also
+count as evidence that it lasted:</p>
+<ul>
+<li>
+<code>initial_state_proportion</code> is the share of the later
+courses in the initial state.</li>
+<li>
+<code>initial_state_persistence</code> is the share of the later
+courses before the initial state is first left, and 0 when it has been
+left by the end of the burn-in.</li>
+<li>
+<code>initial_state_influence_decay</code> is the share of the
+burn-in in the initial state minus its share of the last third of the
+later courses.</li>
+<li>
+<code>emergent_state</code> is looked for after the burn-in.</li>
+</ul>
+<p>The other metrics still describe the whole sequence.
+<code>burn_in_for = "all"</code> computes them after the burn-in as
+well:</p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="../reference/sequence_metrics.html">sequence_metrics</a></span><span class="op">(</span><span class="va">trajectories</span>, burn_in <span class="op">=</span> <span class="fl">3</span>, burn_in_for <span class="op">=</span> <span class="st">"all"</span>,</span>
+<span>                      indices <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"valid_n"</span>, <span class="st">"transition_rate"</span>,</span>
+<span>                                  <span class="st">"longitudinal_entropy"</span>, <span class="st">"dominant_state"</span><span class="op">)</span><span class="op">)</span>, <span class="fl">4</span><span class="op">)</span></span></code></pre></div>
+<pre><code>  valid_n transition_rate longitudinal_entropy dominant_state
+1       9       0.6250000            0.7725069         Active
+2      12       0.1818182            0.2610894        Average
+3      12       0.1818182            0.2610894         Active
+4      12       0.6363636            0.6182284         Active</code></pre>
+<p>Every sequence is three courses shorter. The transition rate of the
+first student rises from 0.55 (6 of 11 steps) to 0.63 (5 of 8): of the
+three steps left out, two kept the state.</p>
+<p><code>burn_in</code> is a number of steps, or a share of each
+sequence: <code>burn_in = 0.3</code> takes 5 courses of a 15-course
+sequence and 3 of a 9-course one. A number suits sequences on a common
+calendar, such as the courses of a program, and a share suits sequences
+of very different lengths, where three steps can be most of one sequence
+and a fraction of another. The choice matters: with a share of 0.3
+instead of three courses, 27 of the 136 students have a different
+initial state.</p>
+</div>
+<div class="section level2">
 <h2 id="do-the-groups-differ">Do the groups differ?<a class="anchor" aria-label="anchor" href="#do-the-groups-differ"></a>
 </h2>
 <p>Does the way students start tell how they continue?
 <code><a href="../reference/build_network.html">build_network()</a></code> with <code>group = "start"</code> gives one
 network per starting state, and <code><a href="../reference/compare_metrics.html">compare_metrics()</a></code> compares
 the sequences behind them.</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">by_start</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/compare_metrics.html">compare_metrics</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="../reference/build_network.html">build_network</a></span><span class="op">(</span><span class="va">after</span>, method <span class="op">=</span> <span class="st">"relative"</span>, actor <span class="op">=</span> <span class="st">"student"</span>,</span>
 <span>                action <span class="op">=</span> <span class="st">"state"</span>, time <span class="op">=</span> <span class="st">"course"</span>, group <span class="op">=</span> <span class="st">"start"</span><span class="op">)</span><span class="op">)</span></span>
@@ -193,7 +493,7 @@ started Active, and stay in a state for 2.4 courses on average, against
 4.7. The number of later courses (<code>valid_n</code>) does not differ
 significantly (adjusted p = 0.058), although students who started
 Disengaged have the fewest, 10.1 against 11.9 and 11.7.</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">by_start</span><span class="op">)</span></span></code></pre></div>
 <p><img src="compare-metrics_files/figure-html/groups-plot-1.png" class="r-plt" alt="" width="864"></p>
 <p>Each panel shows the distribution over students, a box from the first
@@ -205,7 +505,7 @@ and complexity. Active and Disengaged starters are not joined on any
 metric.</p>
 <p>The sizes of the pairwise differences are in the <code>"pairs"</code>
 table:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">by_start</span>, table <span class="op">=</span> <span class="st">"pairs"</span><span class="op">)</span>, <span class="va">metric</span> <span class="op">==</span> <span class="st">"longitudinal_entropy"</span>,</span>
 <span>       select <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">a</span>, <span class="va">b</span>, <span class="va">difference</span>, <span class="va">ci_lower</span>, <span class="va">ci_upper</span>, <span class="va">p_adj</span>, <span class="va">hedges_g</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <pre><code>         a          b  difference   ci_lower    ci_upper       p_adj   hedges_g
@@ -220,7 +520,7 @@ g of 0.84), and 0.19 above that of Disengaged starters.</p>
 <h2 id="do-students-change-over-time">Do students change over time?<a class="anchor" aria-label="anchor" href="#do-students-change-over-time"></a>
 </h2>
 <p><code>period</code> compares the three phases within students.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">by_phase</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/compare_metrics.html">compare_metrics</a></span><span class="op">(</span><span class="va">after</span>, period <span class="op">=</span> <span class="st">"phase"</span>, actor <span class="op">=</span> <span class="st">"student"</span>,</span>
 <span>                            action <span class="op">=</span> <span class="st">"state"</span>, time <span class="op">=</span> <span class="st">"course"</span><span class="op">)</span></span>
 <span><span class="va">by_phase</span></span></code></pre></div>
@@ -247,7 +547,7 @@ who are missing from some phases contribute the phases they have.</p>
 state in 29% of its steps, against 40% and 41% before, and their
 dominant state covers 82% of it, against 74% and 72%. Engagement settles
 at the end of the program.</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">by_phase</span><span class="op">)</span></span></code></pre></div>
 <p><img src="compare-metrics_files/figure-html/periods-plot-1.png" class="r-plt" alt="" width="864"></p>
 <p>The brackets show where the change lies: the last phase differs from
@@ -259,7 +559,7 @@ on any.</p>
 </h2>
 <p>With a group and a period, the third test is the interaction.
 Networks grouped by both columns are compared by both.</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">both</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/compare_metrics.html">compare_metrics</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="../reference/build_network.html">build_network</a></span><span class="op">(</span><span class="va">after</span>, method <span class="op">=</span> <span class="st">"relative"</span>, actor <span class="op">=</span> <span class="st">"student"</span>,</span>
 <span>                action <span class="op">=</span> <span class="st">"state"</span>, time <span class="op">=</span> <span class="st">"course"</span>,</span>
@@ -298,7 +598,7 @@ Tests
  longitudinal entropy start x phase 1.39  3.9, 238.8 0.239  0.239  0.022  
 
 p adj.: BH over the metrics. Pairwise comparisons: summary(x, table = "pairs")</code></pre>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">both</span><span class="op">)</span></span></code></pre></div>
 <p><img src="compare-metrics_files/figure-html/both-plot-1.png" class="r-plt" alt="" width="864"></p>
 <p>The group effect is tested on the students with a value in all three
@@ -322,7 +622,7 @@ not vary the most in any phase.</p>
 average of different changes, and the changes of each group are the
 result to report. They are in the <code>"pairs"</code> table, where
 <code>within</code> names the group:</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">both</span>, table <span class="op">=</span> <span class="st">"pairs"</span><span class="op">)</span>,</span>
 <span>       <span class="va">metric</span> <span class="op">==</span> <span class="st">"mean_spell_duration"</span> <span class="op">&amp;</span> <span class="va">comparison</span> <span class="op">==</span> <span class="st">"period"</span>,</span>
 <span>       select <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">within</span>, <span class="va">a</span>, <span class="va">b</span>, <span class="va">difference</span>, <span class="va">p_adj</span>, <span class="va">hedges_g</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
@@ -371,15 +671,68 @@ their own sequence.</p>
 <div class="section level2">
 <h2 id="other-plots-and-tables">Other plots and tables<a class="anchor" aria-label="anchor" href="#other-plots-and-tables"></a>
 </h2>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">by_start</span>, type <span class="op">=</span> <span class="st">"box"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="compare-metrics_files/figure-html/box-1.png" class="r-plt" alt="" width="864"></p>
 <p><code>type = "box"</code> draws boxplots and
-<code>type = "bar"</code> the means with their 95% intervals.
-<code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> returns the tables as data frames:
-<code>"tests"</code>, <code>"means"</code>, <code>"pairs"</code>, and
-<code>"report"</code>, the printed table formatted for a manuscript.</p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<code>type = "bar"</code> the means with their 95% intervals.</p>
+<p>The object keeps every table behind the comparison, and
+<code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> returns them as data frames:</p>
+<table class="table">
+<colgroup>
+<col width="50%">
+<col width="50%">
+</colgroup>
+<thead><tr class="header">
+<th><code>table</code></th>
+<th>Content</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td><code>"tests"</code></td>
+<td>F, degrees of freedom, p and eta squared of each metric</td>
+</tr>
+<tr class="even">
+<td><code>"means"</code></td>
+<td>Mean, SD, median and interval of each group and phase</td>
+</tr>
+<tr class="odd">
+<td><code>"pairs"</code></td>
+<td>Pairwise comparisons</td>
+</tr>
+<tr class="even">
+<td><code>"data"</code></td>
+<td>The values tested, one row per student (and phase)</td>
+</tr>
+<tr class="odd">
+<td><code>"raw"</code></td>
+<td>Every metric of every sequence, after the student’s own columns</td>
+</tr>
+<tr class="even">
+<td><code>"meta"</code></td>
+<td>The student’s own columns alone</td>
+</tr>
+<tr class="odd">
+<td><code>"report"</code></td>
+<td>The printed table, formatted for a manuscript</td>
+</tr>
+</tbody>
+</table>
+<p><code>"data"</code> and <code>"raw"</code> are the tables for a plot
+or a model of one’s own.</p>
+<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">by_start</span>, table <span class="op">=</span> <span class="st">"data"</span><span class="op">)</span>, <span class="fl">4</span><span class="op">)</span></span></code></pre></div>
+<pre><code>   id  group valid_n dominant_proportion transition_rate mean_spell_duration longitudinal_entropy
+1 111 Active      12           0.5833333       0.6363636                 1.5            0.8080142
+2 115 Active      12           1.0000000       0.0000000                12.0            0.0000000
+3 117 Active      12           0.8333333       0.2727273                 3.0            0.4101185
+4 119 Active      12           0.5833333       0.6363636                 1.5            0.6182284
+  complexity_index
+1        0.7202904
+2        0.0000000
+3        0.4731383
+4        0.6026273</code></pre>
+<div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">knitr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">kable</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">by_start</span>, table <span class="op">=</span> <span class="st">"report"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <table class="table">
 <colgroup>
@@ -508,6 +861,10 @@ their own sequence.</p>
 <td>What are the metrics of each sequence?</td>
 <td><code><a href="../reference/sequence_metrics.html">sequence_metrics()</a></code></td>
 </tr>
+<tr class="odd">
+<td>How does each sequence start, and does it stay there?</td>
+<td><code>sequence_metrics(burn_in = )</code></td>
+</tr>
 </tbody>
 </table>
 <p>A difference in metrics and a difference in networks are separate
@@ -525,6 +882,12 @@ describe the clusters and are not evidence that the clusters exist.</p>
 discovery rate: A practical and powerful approach to multiple testing.
 <em>Journal of the Royal Statistical Society: Series B
 (Methodological)</em>, 57(1), 289–300. <a href="https://doi.org/10.1111/j.2517-6161.1995.tb02031.x" class="external-link uri">https://doi.org/10.1111/j.2517-6161.1995.tb02031.x</a></p>
+<p>Brzinsky-Fay, C. (2018). Unused resources: Sequence and trajectory
+indicators. <em>International Symposium on Sequence Analysis and Related
+Methods</em>, Monte Verità, Switzerland.</p>
+<p>Gabadinho, A., Ritschard, G., Müller, N. S., &amp; Studer, M. (2011).
+Analyzing and visualizing state sequences in R with TraMineR.
+<em>Journal of Statistical Software</em>, 40(4), 1–37. <a href="https://doi.org/10.18637/jss.v040.i04" class="external-link uri">https://doi.org/10.18637/jss.v040.i04</a></p>
 <p>Greenhouse, S. W., &amp; Geisser, S. (1959). On methods in the
 analysis of profile data. <em>Psychometrika</em>, 24(2), 95–112. <a href="https://doi.org/10.1007/BF02289823" class="external-link uri">https://doi.org/10.1007/BF02289823</a></p>
 <p>Morey, R. D. (2008). Confidence intervals from normalized data: A

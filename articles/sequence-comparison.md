@@ -737,16 +737,16 @@ p-values overstate the evidence.
 The same kind of model relates the half to several sequence indices at
 once.
 [`outcome_model()`](https://pak.dynasite.org/Nestimate/reference/outcome_model.md)
-fits a logistic regression of the half on the indices returned by
-[`sequence_metrics()`](https://pak.dynasite.org/Nestimate/reference/sequence_metrics.md)
-with `meta = TRUE`, which keeps the half and the session of each
-sequence, with a random intercept per session (`group = "session_id"`;
-Bates et al. 2015). Three indices are entered: `unique_states`,
-`longitudinal_entropy` and `transition_rate`.
+fits a logistic regression of the half on the indices of each sequence,
+with a random intercept per session (`group = "session_id"`; Bates et
+al. 2015). [`summary()`](https://rdrr.io/r/base/summary.html) with
+`table = "raw"` returns them beside the half and the session. Three
+indices are entered: `unique_states`, `longitudinal_entropy` and
+`transition_rate`.
 
 ``` r
 
-indices <- sequence_metrics(net, meta = TRUE)
+indices <- summary(sequence_metrics(net), table = "raw")
 index_model <- outcome_model(indices, outcome = "phase",
                              predictors = c("unique_states",
                                             "longitudinal_entropy",

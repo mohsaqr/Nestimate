@@ -63,6 +63,198 @@ after <- subset(phased, phase != "burn-in")
 Two students have no observed course and seven have none after the
 third, which leaves 129.
 
+## What the metrics measure
+
+[`sequence_metrics()`](https://pak.dynasite.org/Nestimate/reference/sequence_metrics.md)
+computes the metrics of each sequence, one row per student, after the
+columns that describe the student (`trajectories` has none). Here are
+four of them for the first four students:
+
+``` r
+
+head(trajectories, 4)
+```
+
+         1         2            3            4            5         6         7         8        
+    [1,] "Active"  "Disengaged" "Disengaged" "Disengaged" "Active"  "Active"  "Active"  "Active" 
+    [2,] "Average" "Average"    "Average"    "Average"    "Average" "Average" "Average" "Average"
+    [3,] "Average" "Active"     "Active"     "Active"     "Active"  "Active"  "Active"  "Active" 
+    [4,] "Active"  "Active"     "Active"     "Active"     "Active"  "Average" "Average" "Active" 
+         9         10        11        12        13        14        15       
+    [1,] "Average" "Active"  "Average" "Active"  NA        NA        NA       
+    [2,] "Average" "Active"  "Average" "Average" "Average" "Average" "Average"
+    [3,] "Active"  "Average" "Active"  "Active"  "Active"  "Active"  "Active" 
+    [4,] "Active"  "Active"  "Average" "Active"  "Average" "Active"  "Average"
+
+``` r
+
+head(sequence_metrics(trajectories,
+                      indices = c("valid_n", "transition_rate",
+                                  "longitudinal_entropy", "dominant_state")), 4)
+```
+
+      valid_n transition_rate longitudinal_entropy dominant_state
+    1      12       0.5454545            0.8734790         Active
+    2      15       0.1428571            0.2229449        Average
+    3      15       0.2142857            0.3574277         Active
+    4      15       0.5000000            0.5793802         Active
+
+The second student is in the Average state in 14 of 15 courses and has
+the lowest entropy of the four, 0.22. The first student changes state in
+6 of 11 steps, a transition rate of 0.55, and has the highest entropy,
+0.87.
+
+The table gives every metric and how it is computed. A spell is a run of
+one state, a transition is a pair of adjacent courses, *p* is the
+position of the last observed state and *a* the number of states in the
+data.
+
+| Metric | Computation |
+|----|----|
+| **Length** |  |
+| `valid_n` | Number of observed states |
+| `valid_proportion` | `valid_n` / *p* |
+| **Variety** |  |
+| `unique_states` | Number of distinct states |
+| `longitudinal_entropy` | Shannon entropy of the state shares / log(*a*); 0 for one state, 1 for equal shares |
+| `simpson_diversity` | 1 − sum of the squared state shares |
+| **Change** |  |
+| `transition_rate` | Share of transitions that change the state |
+| `self_loop_tendency` | Share of transitions that keep it; 1 − `transition_rate` |
+| `transition_complexity` | Number of distinct changes made / *a*(*a* − 1), the possible ones |
+| `mean_spell_duration`, `max_spell_duration` | Mean and longest spell |
+| `cyclic_feedback_strength` | Share of courses whose state recurs after a fixed number of courses, the largest over distances of 2 or more |
+| `complexity_index` | 0.4 × entropy + 0.4 × transition rate + 0.2 × min(SD / mean of the spell durations, 1) |
+| **Start and end** |  |
+| `first_state`, `last_state` | First and last observed state |
+| `initial_state` | Most frequent state of the burn-in; of tied states, the one that appears first. Only with `burn_in` |
+| `initial_state_proportion` | Share of the observed courses in the initial state |
+| `initial_state_persistence` | Length of the opening spell / *p* |
+| `initial_state_influence_decay` | Share of the first third in the initial state − share of the last third |
+| **Dominant state** |  |
+| `dominant_state` | Most frequent state; of tied states, the first alphabetically |
+| `dominant_proportion`, `dominant_max_spell` | Its share and its longest spell |
+| **Emergent state** |  |
+| `emergent_state` | State that settles in later, in a spell of at least 3; `NA` when there is none |
+| `emergent_state_persistence`, `emergent_state_proportion` | Its spell and its share |
+| **Favourable states** |  |
+| `integrative_potential` | Share of the states named in `favorable`, later courses weighing more (Brzinsky-Fay, 2018) |
+
+Where TraMineR (Gabadinho et al., 2011) has the same metric, the values
+are equal on sequences without gaps. `complexity_index` is not the
+complexity index of TraMineR but a different composite, and the two are
+not interchangeable. `cyclic_feedback_strength` separates short
+sequences poorly: at long distances few courses are compared, and 73 of
+the 136 students reach its maximum of 1.
+
+[`compare_metrics()`](https://pak.dynasite.org/Nestimate/reference/compare_metrics.md)
+tests six of them by default: `valid_n` (with groups only),
+`dominant_proportion`, `transition_rate`, `mean_spell_duration`,
+`longitudinal_entropy` and `complexity_index`. `indices` selects others
+by name, and `indices = "all"` tests every numeric one.
+
+## Initial state and burn-in
+
+Without a burn-in, the initial state is the first observed one, so the
+metrics of the start rest on a single course. A burn-in replaces it with
+the most frequent state of the opening courses.
+
+``` r
+
+start_metrics <- c("initial_state_proportion", "initial_state_persistence",
+                   "initial_state_influence_decay")
+head(sequence_metrics(trajectories,
+                      indices = c("first_state", start_metrics)), 4)
+```
+
+      first_state initial_state_proportion initial_state_persistence initial_state_influence_decay
+    1      Active                0.5833333                0.08333333                   -0.35000000
+    2     Average                0.9333333                0.60000000                    0.16666667
+    3     Average                0.1333333                0.06666667                    0.03333333
+    4      Active                0.6666667                0.33333333                    0.50000000
+
+``` r
+
+head(sequence_metrics(trajectories, burn_in = 3,
+                      indices = c("first_state", "initial_state",
+                                  start_metrics)), 4)
+```
+
+      first_state initial_state initial_state_proportion initial_state_persistence
+    1      Active    Disengaged                0.1111111                 0.1111111
+    2     Average       Average                0.9166667                 0.5000000
+    3     Average        Active                0.9166667                 0.5000000
+    4      Active        Active                0.5833333                 0.1666667
+      initial_state_influence_decay
+    1                     0.6666667
+    2                     0.0000000
+    3                    -0.3333333
+    4                     0.6000000
+
+The third student starts in the Average state for one course and is then
+Active for eight. By the first course, the initial state covers 13% of
+the sequence; by the burn-in it is Active and covers 92% of the courses
+that follow. The first student is the opposite case: one Active course,
+then three Disengaged ones. The burn-in reads the start as Disengaged, a
+state that covers 11% of the later courses.
+
+``` r
+
+with(sequence_metrics(trajectories, burn_in = 3),
+     table(first = first_state, initial = initial_state))
+```
+
+                initial
+    first        Active Average Disengaged
+      Active         41       9          2
+      Average         9      33          8
+      Disengaged      0      10         24
+
+The two disagree for 38 of the 136 students with an observed course
+(28%). A single course is therefore a weak basis for grouping these
+students by their start, and the groups above use three.
+
+With a burn-in, the metrics compared with the initial state read only
+the courses after it, so the courses that define the state do not also
+count as evidence that it lasted:
+
+- `initial_state_proportion` is the share of the later courses in the
+  initial state.
+- `initial_state_persistence` is the share of the later courses before
+  the initial state is first left, and 0 when it has been left by the
+  end of the burn-in.
+- `initial_state_influence_decay` is the share of the burn-in in the
+  initial state minus its share of the last third of the later courses.
+- `emergent_state` is looked for after the burn-in.
+
+The other metrics still describe the whole sequence.
+`burn_in_for = "all"` computes them after the burn-in as well:
+
+``` r
+
+head(sequence_metrics(trajectories, burn_in = 3, burn_in_for = "all",
+                      indices = c("valid_n", "transition_rate",
+                                  "longitudinal_entropy", "dominant_state")), 4)
+```
+
+      valid_n transition_rate longitudinal_entropy dominant_state
+    1       9       0.6250000            0.7725069         Active
+    2      12       0.1818182            0.2610894        Average
+    3      12       0.1818182            0.2610894         Active
+    4      12       0.6363636            0.6182284         Active
+
+Every sequence is three courses shorter. The transition rate of the
+first student rises from 0.55 (6 of 11 steps) to 0.63 (5 of 8): of the
+three steps left out, two kept the state.
+
+`burn_in` is a number of steps, or a share of each sequence:
+`burn_in = 0.3` takes 5 courses of a 15-course sequence and 3 of a
+9-course one. A number suits sequences on a common calendar, such as the
+courses of a program, and a share suits sequences of very different
+lengths, where three steps can be most of one sequence and a fraction of
+another. The choice matters: with a share of 0.3 instead of three
+courses, 27 of the 136 students have a different initial state.
+
 ## Do the groups differ?
 
 Does the way students start tell how they continue?
@@ -328,9 +520,39 @@ plot(by_start, type = "box")
 ![](compare-metrics_files/figure-html/box-1.png)
 
 `type = "box"` draws boxplots and `type = "bar"` the means with their
-95% intervals. [`summary()`](https://rdrr.io/r/base/summary.html)
-returns the tables as data frames: `"tests"`, `"means"`, `"pairs"`, and
-`"report"`, the printed table formatted for a manuscript.
+95% intervals.
+
+The object keeps every table behind the comparison, and
+[`summary()`](https://rdrr.io/r/base/summary.html) returns them as data
+frames:
+
+| `table` | Content |
+|----|----|
+| `"tests"` | F, degrees of freedom, p and eta squared of each metric |
+| `"means"` | Mean, SD, median and interval of each group and phase |
+| `"pairs"` | Pairwise comparisons |
+| `"data"` | The values tested, one row per student (and phase) |
+| `"raw"` | Every metric of every sequence, after the student’s own columns |
+| `"meta"` | The student’s own columns alone |
+| `"report"` | The printed table, formatted for a manuscript |
+
+`"data"` and `"raw"` are the tables for a plot or a model of one’s own.
+
+``` r
+
+head(summary(by_start, table = "data"), 4)
+```
+
+       id  group valid_n dominant_proportion transition_rate mean_spell_duration longitudinal_entropy
+    1 111 Active      12           0.5833333       0.6363636                 1.5            0.8080142
+    2 115 Active      12           1.0000000       0.0000000                12.0            0.0000000
+    3 117 Active      12           0.8333333       0.2727273                 3.0            0.4101185
+    4 119 Active      12           0.5833333       0.6363636                 1.5            0.6182284
+      complexity_index
+    1        0.7202904
+    2        0.0000000
+    3        0.4731383
+    4        0.6026273
 
 ``` r
 
@@ -354,6 +576,7 @@ knitr::kable(summary(by_start, table = "report"))
 | Do they differ in which transitions are made? | [`compare_networks()`](https://pak.dynasite.org/Nestimate/reference/compare_networks.md), [`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md) |
 | Do they differ in which patterns occur? | `sequence_patterns(group = )`, [`sequence_compare()`](https://pak.dynasite.org/Nestimate/reference/sequence_compare.md) |
 | What are the metrics of each sequence? | [`sequence_metrics()`](https://pak.dynasite.org/Nestimate/reference/sequence_metrics.md) |
+| How does each sequence start, and does it stay there? | `sequence_metrics(burn_in = )` |
 
 A difference in metrics and a difference in networks are separate
 findings. Two groups can change state equally often and move between
@@ -371,6 +594,15 @@ Benjamini, Y., & Hochberg, Y. (1995). Controlling the false discovery
 rate: A practical and powerful approach to multiple testing. *Journal of
 the Royal Statistical Society: Series B (Methodological)*, 57(1),
 289–300. <https://doi.org/10.1111/j.2517-6161.1995.tb02031.x>
+
+Brzinsky-Fay, C. (2018). Unused resources: Sequence and trajectory
+indicators. *International Symposium on Sequence Analysis and Related
+Methods*, Monte Verità, Switzerland.
+
+Gabadinho, A., Ritschard, G., Müller, N. S., & Studer, M. (2011).
+Analyzing and visualizing state sequences in R with TraMineR. *Journal
+of Statistical Software*, 40(4), 1–37.
+<https://doi.org/10.18637/jss.v040.i04>
 
 Greenhouse, S. W., & Geisser, S. (1959). On methods in the analysis of
 profile data. *Psychometrika*, 24(2), 95–112.

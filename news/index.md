@@ -1,5 +1,36 @@
 # Changelog
 
+## Nestimate 1.4.0
+
+- [`compare_metrics()`](https://pak.dynasite.org/Nestimate/reference/compare_metrics.md)
+  and a
+  [`sequence_metrics()`](https://pak.dynasite.org/Nestimate/reference/sequence_metrics.md)
+  group comparison keep every table they were computed from, and
+  `summary(x, table = )` returns them. `"raw"` (`x$raw`) has one row per
+  sequence, its covariates and then its indices; `"meta"` (`x$meta`) has
+  the covariates alone.
+  [`compare_metrics()`](https://pak.dynasite.org/Nestimate/reference/compare_metrics.md)
+  also gives `"data"`, the values tested, one row per person and period,
+  and `x$report`.
+- [`sequence_metrics()`](https://pak.dynasite.org/Nestimate/reference/sequence_metrics.md)
+  returns the covariates of each sequence (actor, group, metadata)
+  before its indices. A covariate named like an index is left out, with
+  a message. The `meta` argument is gone from the usage, because the
+  tables above replace it; calls that give it by name work as before.
+- [`mark_phases()`](https://pak.dynasite.org/Nestimate/reference/mark_phases.md)
+  and the widths of the stacked bars of
+  [`plot_state_frequencies()`](https://pak.dynasite.org/Nestimate/reference/plot_state_frequencies.md)
+  are now in the declared equivalence tests, and those of
+  [`sequence_metrics()`](https://pak.dynasite.org/Nestimate/reference/sequence_metrics.md)
+  and
+  [`compare_metrics()`](https://pak.dynasite.org/Nestimate/reference/compare_metrics.md)
+  cover every index, the burn-in, the effect sizes, the intervals and
+  the adjusted p-values.
+- New articles on the website: *Centrality analysis with Nestimate* and
+  *Plotting MCML descriptives*. *Comparing sequence metrics with
+  compare_metrics()* now defines every metric and explains the initial
+  state and the burn-in.
+
 ## Nestimate 1.3.22
 
 - [`compare_networks()`](https://pak.dynasite.org/Nestimate/reference/compare_networks.md)

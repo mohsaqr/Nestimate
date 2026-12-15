@@ -36,7 +36,7 @@ print(x, digits = 2L, ...)
 # S3 method for class 'net_metric_comparison'
 summary(
   object,
-  table = c("tests", "means", "pairs", "report"),
+  table = c("tests", "means", "pairs", "report", "data", "raw", "meta"),
   digits = 2L,
   ...
 )
@@ -117,7 +117,8 @@ plot(x, type = c("anova", "box", "bar"), ncol = 3L, ...)
 - table:
 
   For [`summary()`](https://rdrr.io/r/base/summary.html): `"tests"`
-  (default), `"means"`, `"pairs"` or `"report"`; see *Value*.
+  (default), `"means"`, `"pairs"`, `"report"`, `"data"`, `"raw"` or
+  `"meta"`; see *Value*.
 
 - type:
 
@@ -137,9 +138,9 @@ plot(x, type = c("anova", "box", "bar"), ncol = 3L, ...)
 
 ## Value
 
-An object of class `net_metric_comparison`.
-[`summary()`](https://rdrr.io/r/base/summary.html) returns one of its
-tables as a plain data frame:
+An object of class `net_metric_comparison`. It holds the tables below,
+as `x$tests`, `x$means` and so on; `summary(x, table = )` returns one as
+a plain data frame:
 
 - `"tests"`:
 
@@ -170,6 +171,23 @@ tables as a plain data frame:
   [`knitr::kable()`](https://rdrr.io/pkg/knitr/man/kable.html). With one
   factor it includes the mean (SD) of every level; with both the means
   are in `"means"`.
+
+- `"data"`:
+
+  The values tested: one row per person, and per period with `period`,
+  with `id`, the `group` and `period` compared and a column per metric.
+
+- `"raw"`:
+
+  One row per sequence, before any averaging: its covariates and then
+  every metric of
+  [`sequence_metrics()`](https://pak.dynasite.org/Nestimate/reference/sequence_metrics.md),
+  also those not compared.
+
+- `"meta"`:
+
+  The covariates of the sequences alone (actor, session, group,
+  metadata), in the rows of `"raw"`.
 
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) returns a
 ggplot.

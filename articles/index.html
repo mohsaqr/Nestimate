@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.22</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -18,13 +18,22 @@
       <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/transition-entropy.html">Transition Matrix Entropy</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Start here</h6></li>
     <li><a class="dropdown-item" href="../articles/transition-networks.html">Network Estimation and Analysis with Nestimate</a></li>
-    <li><a class="dropdown-item" href="../articles/bayesian-inference.html">Bayesian Inference for Transition Networks</a></li>
+    <li><a class="dropdown-item" href="../articles/cograph-tutorial-nestimate.html">Network Estimation and Visualization with Nestimate + cograph</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Sequences</h6></li>
     <li><a class="dropdown-item" href="../articles/sequence-plots.html">Sequence Plots</a></li>
-    <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
     <li><a class="dropdown-item" href="../articles/clustering.html">Sequence Clustering</a></li>
-    <li><a class="dropdown-item" href="../articles/markov-stability.html">Markov Stability Analysis</a></li>
+    <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
+    <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
+    <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
+    <li><a class="dropdown-item" href="../articles/permutation-nested-data.html">Nested sequences and the permutation test</a></li>
+    <li><a class="dropdown-item" href="../articles/tutorial_rtna.html">Regression Transition Network Analysis (RTNA) with the Nestimate R package</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
@@ -43,56 +52,75 @@
     </div>
 
     <div class="section ">
-      <h3>Articles</h3>
+      <h3>Start here</h3>
+      <div class="section-desc"></div>
+
+      <dl><dt><a href="transition-networks.html">Network Estimation and Analysis with Nestimate</a></dt>
+        <dd><p>Build a transition network, check which edges are reliable, and find groups of similar sequences.</p>
+        </dd><dt><a href="cograph-tutorial-nestimate.html">Network Estimation and Visualization with Nestimate + cograph</a></dt>
+        <dd><p>Estimating, resampling, comparing and clustering transition networks with Nestimate, and drawing them with cograph.</p>
+      </dd></dl></div>
+    <div class="section ">
+      <h3>Sequences and clusters</h3>
+      <div class="section-desc"></div>
+
+      <dl><dt><a href="sequence-plots.html">Sequence Plots</a></dt>
+        <dd><p>Draw sequences one by one or as shares over time, by group, by period and with several channels.</p>
+        </dd><dt><a href="clustering.html">Sequence Clustering</a></dt>
+        <dd><p>Group similar sequences by dissimilarity or with mixture Markov models, choose the number of clusters and check them.</p>
+        </dd><dt><a href="mcml-descriptives.html">Plotting MCML descriptives</a></dt>
+        <dd><p>What each cluster of states contains, how its states follow one another, and how the clusters unfold over time.</p>
+      </dd></dl></div>
+    <div class="section ">
+      <h3>Comparing groups and periods</h3>
+      <div class="section-desc"></div>
+
+      <dl><dt><a href="compare-networks.html">Comparing networks with compare_networks()</a></dt>
+        <dd><p>Which transitions and centralities differ between two or more networks, with permutation, Bayesian and bootstrap tests.</p>
+        </dd><dt><a href="compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></dt>
+        <dd><p>Do groups or periods differ in how sequences unfold? ANOVA tables and plots of the sequence metrics.</p>
+        </dd><dt><a href="sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></dt>
+        <dd><p>Compare the states, transitions, sequence indices and patterns of two groups.</p>
+        </dd><dt><a href="permutation-nested-data.html">Nested sequences and the permutation test</a></dt>
+        <dd><p>How to test differences when several sequences come from the same person or team.</p>
+        </dd><dt><a href="tutorial_rtna.html">Regression Transition Network Analysis (RTNA) with the Nestimate R package</a></dt>
+        <dd><p>Estimate how covariates change the transitions, and predict the network at their values.</p>
+      </dd></dl></div>
+    <div class="section ">
+      <h3>Reading and checking a network</h3>
+      <div class="section-desc"></div>
+
+      <dl><dt><a href="centrality.html">Centrality analysis with Nestimate</a></dt>
+        <dd><p>Which states are central, in what sense, and how groups differ; which transitions link the rest.</p>
+        </dd><dt><a href="tutorial_model_assessment.html">Model Assessment for Transition Networks</a></dt>
+        <dd><p>Bootstrap, split-half reliability, case-dropping stability and Markov order: is the network sound enough to report?</p>
+        </dd><dt><a href="bayesian-inference.html">Bayesian Inference for Transition Networks</a></dt>
+        <dd><p>Credible intervals for edges, and Bayesian comparison of transition and co-occurrence networks.</p>
+      </dd></dl></div>
+    <div class="section ">
+      <h3>Dynamics and higher-order structure</h3>
       <div class="section-desc"></div>
 
       <dl><dt><a href="transition-entropy.html">Transition Matrix Entropy</a></dt>
-        <dd>
-        </dd><dt><a href="transition-networks.html">Network Estimation and Analysis with Nestimate</a></dt>
-        <dd>
-        </dd><dt><a href="bayesian-inference.html">Bayesian Inference for Transition Networks</a></dt>
-        <dd>
-        </dd><dt><a href="sequence-plots.html">Sequence Plots</a></dt>
-        <dd>
-        </dd><dt><a href="sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></dt>
-        <dd>
-        </dd><dt><a href="clustering.html">Sequence Clustering</a></dt>
-        <dd>
+        <dd><p>How predictable the process is, which states are decision points, and how this changes over time.</p>
         </dd><dt><a href="markov-stability.html">Markov Stability Analysis</a></dt>
-        <dd>
-      </dd></dl></div>
-    <div class="section ">
-      <h3>Tutorials</h3>
-      <div class="section-desc"><p>Full tutorials</p></div>
-
-      <dl><dt><a href="cograph-tutorial-nestimate.html">Network Estimation and Visualization with Nestimate + cograph</a></dt>
-        <dd><p>Estimating, resampling, comparing and clustering transition networks with Nestimate, and drawing them with cograph.</p>
+        <dd><p>How long it takes to reach a state, and how stable each state is.</p>
         </dd><dt><a href="cograph-tutorial-simplicial.html">Higher-Order Network Analysis with Simplicial Complexes</a></dt>
-        <dd>
-        </dd><dt><a href="tutorial_model_assessment.html">Model Assessment for Transition Networks</a></dt>
-        <dd>
-        </dd><dt><a href="tutorial_rtna.html">Regression Transition Network Analysis (RTNA) with the Nestimate R package</a></dt>
-        <dd>
-        </dd><dt><a href="permutation-nested-data.html">Nested sequences and the permutation test</a></dt>
-        <dd>
-        </dd><dt><a href="compare-networks.html">Comparing networks with compare_networks()</a></dt>
-        <dd>
-        </dd><dt><a href="compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></dt>
-        <dd>
+        <dd><p>When one previous step is not enough: higher-order networks, unusual paths and simplicial complexes.</p>
       </dd></dl></div>
     <div class="section ">
       <h3>Experimental</h3>
       <div class="section-desc"><p>New methods whose interface may still change</p></div>
 
       <dl><dt><a href="stability-landscapes.html">Stability of engagement: states, landscapes and students</a></dt>
-        <dd>
+        <dd><p>States as valleys: how hard each one is to leave, and how that changes over time.</p>
       </dd></dl></div>
     <div class="section ">
-      <h3>Resources</h3>
-      <div class="section-desc"><p>Every article with its reference and PDF</p></div>
+      <h3>Cite the articles</h3>
+      <div class="section-desc"></div>
 
       <dl><dt><a href="cite-articles.html">Resources</a></dt>
-        <dd>
+        <dd><p>The reference, DOI and PDF of the articles.</p>
       </dd></dl></div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>

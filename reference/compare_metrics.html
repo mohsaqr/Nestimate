@@ -21,7 +21,7 @@ with many sequences does not count many times."><meta property="og:image" conten
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.22</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -32,13 +32,22 @@ with many sequences does not count many times."><meta property="og:image" conten
       <ul class="navbar-nav me-auto"><li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/transition-entropy.html">Transition Matrix Entropy</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Start here</h6></li>
     <li><a class="dropdown-item" href="../articles/transition-networks.html">Network Estimation and Analysis with Nestimate</a></li>
-    <li><a class="dropdown-item" href="../articles/bayesian-inference.html">Bayesian Inference for Transition Networks</a></li>
+    <li><a class="dropdown-item" href="../articles/cograph-tutorial-nestimate.html">Network Estimation and Visualization with Nestimate + cograph</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Sequences</h6></li>
     <li><a class="dropdown-item" href="../articles/sequence-plots.html">Sequence Plots</a></li>
-    <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
     <li><a class="dropdown-item" href="../articles/clustering.html">Sequence Clustering</a></li>
-    <li><a class="dropdown-item" href="../articles/markov-stability.html">Markov Stability Analysis</a></li>
+    <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
+    <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
+    <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
+    <li><a class="dropdown-item" href="../articles/permutation-nested-data.html">Nested sequences and the permutation test</a></li>
+    <li><a class="dropdown-item" href="../articles/tutorial_rtna.html">Regression Transition Network Analysis (RTNA) with the Nestimate R package</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
@@ -90,7 +99,7 @@ with many sequences does not count many times.</p>
 <span><span class="co"># S3 method for class 'net_metric_comparison'</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span></span>
 <span>  <span class="va">object</span>,</span>
-<span>  table <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"tests"</span>, <span class="st">"means"</span>, <span class="st">"pairs"</span>, <span class="st">"report"</span><span class="op">)</span>,</span>
+<span>  table <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"tests"</span>, <span class="st">"means"</span>, <span class="st">"pairs"</span>, <span class="st">"report"</span>, <span class="st">"data"</span>, <span class="st">"raw"</span>, <span class="st">"meta"</span><span class="op">)</span>,</span>
 <span>  digits <span class="op">=</span> <span class="fl">2L</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span>
@@ -165,8 +174,8 @@ and F values. Default <code>2</code>.</p></dd>
 
 
 <dt id="arg-table">table<a class="anchor" aria-label="anchor" href="#arg-table"></a></dt>
-<dd><p>For <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code>: <code>"tests"</code> (default), <code>"means"</code>, <code>"pairs"</code> or
-<code>"report"</code>; see <em>Value</em>.</p></dd>
+<dd><p>For <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code>: <code>"tests"</code> (default), <code>"means"</code>, <code>"pairs"</code>,
+<code>"report"</code>, <code>"data"</code>, <code>"raw"</code> or <code>"meta"</code>; see <em>Value</em>.</p></dd>
 
 
 <dt id="arg-type">type<a class="anchor" aria-label="anchor" href="#arg-type"></a></dt>
@@ -185,8 +194,9 @@ distribution over people as boxplots, with the mean as a white point.
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>An object of class <code>net_metric_comparison</code>. <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> returns one
-of its tables as a plain data frame:</p><dl><dt><code>"tests"</code></dt>
+    <p>An object of class <code>net_metric_comparison</code>. It holds the tables
+below, as <code>x$tests</code>, <code>x$means</code> and so on; <code>summary(x, table = )</code> returns
+one as a plain data frame:</p><dl><dt><code>"tests"</code></dt>
 <dd><p>One row per metric and effect: <code>metric</code>, <code>effect</code>
 (<code>"group"</code>, <code>"period"</code> or <code>"group:period"</code>), <code>statistic</code> (F), <code>df1</code>,
 <code>df2</code>, <code>epsilon</code>, <code>p_value</code>, <code>p_adj</code> and <code>eta_squared</code>. A metric that
@@ -210,6 +220,20 @@ the period or group they are compared in. Then <code>a</code>, <code>b</code>, <
 <dd><p>The printed table of tests, formatted as text, ready
 for <code><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">knitr::kable()</a></code>. With one factor it includes the mean (SD) of
 every level; with both the means are in <code>"means"</code>.</p></dd>
+
+<dt><code>"data"</code></dt>
+<dd><p>The values tested: one row per person, and per period
+with <code>period</code>, with <code>id</code>, the <code>group</code> and <code>period</code> compared and a
+column per metric.</p></dd>
+
+<dt><code>"raw"</code></dt>
+<dd><p>One row per sequence, before any averaging: its
+covariates and then every metric of <code><a href="sequence_metrics.html">sequence_metrics()</a></code>, also those
+not compared.</p></dd>
+
+<dt><code>"meta"</code></dt>
+<dd><p>The covariates of the sequences alone (actor, session,
+group, metadata), in the rows of <code>"raw"</code>.</p></dd>
 
 
 </dl><p><code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> returns a ggplot.</p>

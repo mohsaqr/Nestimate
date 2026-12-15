@@ -29,7 +29,6 @@ sequence_metrics(
   x,
   favorable = NULL,
   omega = 1,
-  meta = FALSE,
   cols = NULL,
   actor = NULL,
   action = NULL,
@@ -48,7 +47,7 @@ sequence_metrics(
 print(x, n = 10L, digits = 2L, ...)
 
 # S3 method for class 'net_sequence_metrics'
-summary(object, ...)
+summary(object, table = c("comparison", "raw", "meta"), ...)
 
 # S3 method for class 'net_sequence_metrics'
 plot(x, ncol = 3L, ...)
@@ -80,11 +79,6 @@ x[i, j, ...]
   weight; any single finite number is accepted. Ignored without
   `favorable`. Default `1`.
 
-- meta:
-
-  Whether to put each sequence's covariates (actor, session, group,
-  metadata) before the indices. Default `FALSE`.
-
 - cols:
 
   The state columns of a wide data frame, as in
@@ -111,9 +105,9 @@ x[i, j, ...]
   for a wide table one of its non-state columns. With `group`, the
   result compares the indices between the groups instead of listing them
   per sequence. A grouped network is compared by its own groups by
-  default; `meta = TRUE` lists its sequences instead. A name that is not
-  a covariate of the sequences, or fewer than two groups, raises an
-  error of class `nestimate_bad_input`. Default `NULL`.
+  default; `summary(x, table = "raw")` lists its sequences. A name that
+  is not a covariate of the sequences, or fewer than two groups, raises
+  an error of class `nestimate_bad_input`. Default `NULL`.
 
 - indices:
 
@@ -175,6 +169,13 @@ x[i, j, ...]
   For [`summary()`](https://rdrr.io/r/base/summary.html): a group
   comparison from `sequence_metrics(group = )`.
 
+- table:
+
+  For [`summary()`](https://rdrr.io/r/base/summary.html): `"comparison"`
+  (default), the indices compared between the groups; `"raw"`, the
+  indices of every sequence after its covariates; or `"meta"`, the
+  covariates alone.
+
 - ncol:
 
   For [`plot()`](https://rdrr.io/r/graphics/plot.default.html): the
@@ -190,8 +191,9 @@ x[i, j, ...]
 A data frame with one row per sequence, in the order of
 [`extract_sequences()`](https://pak.dynasite.org/Nestimate/reference/extract_sequences.md),
 and the columns described in *Details* (`integrative_potential` only
-with `favorable`). With `meta = TRUE`, the input's covariate columns, if
-it has any, come first.
+with `favorable`). The input's covariate columns (actor, session, group,
+metadata), if it has any, come first; one named like an index is left
+out, with a message.
 
 With `group`, a data frame of class
 `c("net_sequence_metrics", "data.frame")` with one row per numeric index
@@ -207,7 +209,11 @@ attributes (`groups`, `group`, `actor`, `iter`, `adjust`, `format`,
 `n_indices`). [`print()`](https://rdrr.io/r/base/print.html) shows the
 first `n` indices, rounded;
 [`summary()`](https://rdrr.io/r/base/summary.html) returns the whole
-table as a plain data frame, and a subset is a plain data frame.
+table as a plain data frame, and a subset is a plain data frame. The
+object also keeps the tables it was computed from, returned by
+`summary(x, table = "raw")` or `x$raw` (one row per sequence, its
+covariates and then its indices) and `summary(x, table = "meta")` or
+`x$meta` (the covariates alone).
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) returns a
 ggplot with one panel per index: each group's mean with its 95% interval
 from the t distribution, which treats the sequences as independent.

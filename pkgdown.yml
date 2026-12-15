@@ -3,6 +3,7 @@ pkgdown: 2.2.1
 pkgdown_sha: ~
 articles:
   bayesian-inference: bayesian-inference.html
+  articles/centrality: centrality.html
   articles/cite-articles: cite-articles.html
   clustering: clustering.html
   articles/cograph-tutorial-nestimate: cograph-tutorial-nestimate.html
@@ -10,6 +11,7 @@ articles:
   articles/compare-metrics: compare-metrics.html
   articles/compare-networks: compare-networks.html
   markov-stability: markov-stability.html
+  articles/mcml-descriptives: mcml-descriptives.html
   articles/permutation-nested-data: permutation-nested-data.html
   articles/sequence-comparison: sequence-comparison.html
   sequence-plots: sequence-plots.html
@@ -18,7 +20,7 @@ articles:
   transition-networks: transition-networks.html
   articles/tutorial_model_assessment: tutorial_model_assessment.html
   articles/tutorial_rtna: tutorial_rtna.html
-last_built: 2026-12-15T13:16Z
+last_built: 2026-12-15T18:37Z
 urls:
   reference: https://pak.dynasite.org/Nestimate/reference
   article: https://pak.dynasite.org/Nestimate/articles
