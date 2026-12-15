@@ -1,3 +1,10 @@
+# Nestimate 1.4.0
+
+- `compare_metrics()` and a `sequence_metrics()` group comparison keep every table they were computed from, and `summary(x, table = )` returns them. `"raw"` (`x$raw`) has one row per sequence, its covariates and then its indices; `"meta"` (`x$meta`) has the covariates alone. `compare_metrics()` also gives `"data"`, the values tested, one row per person and period, and `x$report`.
+- `sequence_metrics()` returns the covariates of each sequence (actor, group, metadata) before its indices. A covariate named like an index is left out, with a message. The `meta` argument is gone from the usage, because the tables above replace it; calls that give it by name work as before.
+- `mark_phases()` and the widths of the stacked bars of `plot_state_frequencies()` are now in the declared equivalence tests, and those of `sequence_metrics()` and `compare_metrics()` cover every index, the burn-in, the effect sizes, the intervals and the adjusted p-values.
+- New articles on the website: *Centrality analysis with Nestimate* and *Plotting MCML descriptives*. *Comparing sequence metrics with compare_metrics()* now defines every metric and explains the initial state and the burn-in.
+
 # Nestimate 1.3.22
 
 - `compare_networks()` says when the networks are on different scales and the difference measures are not reliable: raw counts or co-occurrence with unequal sums, or different kinds of weight (counts and probabilities, probabilities and correlations). The message has class `nestimate_different_scales`; the results are unchanged.
