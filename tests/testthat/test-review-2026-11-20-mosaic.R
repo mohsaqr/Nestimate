@@ -109,7 +109,9 @@ test_that("P2/B4: a relative network with 0/1 probabilities is tested on its cou
   # Adjusted residual (4 - 2) / sqrt(2 x 1/2 x 1/2) = 2 sqrt(2).
   p <- mosaic_plot(net, residuals = "asymptotic")
   expect_equal(abs(p$data$stdres), rep(2 * sqrt(2), 4), tolerance = 1e-12)
-  expect_s3_class(mosaic_plot(net, nested = TRUE), "ggplot")
+  # Every actor holds one transition and the two contrasts cancel, so no
+  # design effect varies between actors: the nested test cannot be formed.
+  expect_error(mosaic_plot(net, nested = TRUE), class = "nestimate_bad_input")
 })
 
 test_that("B4: mosaic_test() on 0/1 transitions with chisq alone runs on counts", {

@@ -44,7 +44,12 @@ test_that("actor = NULL and one actor column reproduce the frozen outputs", {
   ref <- readRDS(test_path("fixtures", "actor-onelevel-reference.rds"))
   # `meta` is cograph's rendering contract (the source network's colours),
   # not a result
-  strip_perm <- function(r) r[setdiff(names(r), c("x", "y", "meta"))]
+  # `effective_actors` was added to the clustering after the outputs were
+  # frozen; it is checked below, everything else must still match
+  strip_perm <- function(r) {
+    r$clustering$effective_actors <- NULL
+    r[setdiff(names(r), c("x", "y", "meta"))]
+  }
   strip_boot <- function(r) r[setdiff(names(r), c("original", "model", "meta"))]
   d <- group_regulation_long
   net <- build_network(d, method = "relative", actor = "Actor",
@@ -60,6 +65,10 @@ test_that("actor = NULL and one actor column reproduce the frozen outputs", {
   expect_equal(
     strip_perm(permutation(net_w, iter = 50, seed = 2, actor = "Group")[[1]]),
     ref$perm_within, tolerance = 1e-10)
+  # Kish's effective number lies between 1 and the number of actors
+  eff <- permutation(net, iter = 5, seed = 1, actor = "Group")[[1]]$
+    clustering$effective_actors
+  expect_true(eff > 1 && eff <= length(unique(d$Group)))
   expect_equal(local({
     set.seed(3)
     sequence_compare(net, sub = 2, iter = 50)

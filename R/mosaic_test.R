@@ -240,6 +240,8 @@ mosaic_test.data.frame <- function(x, var1, var2, actor,
 .mosaic_test_network <- function(x, source_class, method, actor, level,
                                  ...) {
   .mosaic_test_no_dots(...)
+  # the test reads the pooled transition counts, not reweighted ones
+  .refuse_shaped_network(x, "mosaic_test()", what = "actor_weight")
   panels <- .mosaic_panels(x, source_class)
   if (isTRUE(panels$pairs)) .mosaic_refuse_undirected("mosaic_test()")
   tab <- panels$tabs[[1L]]

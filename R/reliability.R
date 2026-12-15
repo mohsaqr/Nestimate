@@ -132,6 +132,7 @@ network_reliability <- function(..., iter = 1000L, split = 0.5,
     obj <- dots[[i]]
     nm <- names(dots)[i]
     obj <- .tna_input(obj, "network_reliability()", need_data = TRUE)
+    .refuse_shaped_network(obj, "network_reliability()")
     if (inherits(obj, "mcml")) obj <- as_tna(obj)
     if (inherits(obj, "cograph_network")) obj <- .as_netobject(obj)
     # before the type gate: a level = "both" fit is neither a netobject nor

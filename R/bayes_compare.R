@@ -277,6 +277,8 @@ bayes_compare <- function(x, y = NULL,
   # a tna model or group_tna is rebuilt as a Nestimate network (R/tna_input.R)
   x <- .tna_input(x, "bayes_compare()", need_data = TRUE, actor = actor)
   if (!is.null(y)) y <- .tna_input(y, "bayes_compare()", need_data = TRUE, actor = actor)
+  .refuse_shaped_network(x, "bayes_compare()")
+  if (!is.null(y)) .refuse_shaped_network(y, "bayes_compare()")
 
   if (inherits(x, "mcml") || inherits(y, "mcml")) {
     .stop_mcml_input("bayes_compare()", "compares two transition networks")
@@ -1386,7 +1388,29 @@ summary.net_bayes_group <- function(object, ...) {
   V <- tryCatch(solve(H), error = function(e) MASS_ginv(H))
   b <- c(0, opt$par[-1L])
   list(par = opt$par, V = .bc_make_pd(V), nlp = nlp, alpha = exp(opt$par[1L]),
-       mu = exp(b - .bc_logsumexp(b)), actors = nrow(N), converged = opt$convergence == 0L)
+       mu = exp(b - .bc_logsumexp(b)), actors = nrow(N),
+       converged = .bc_optim_converged(opt, nlp, H))
+}
+
+#' Whether an L-BFGS-B fit reached a minimum
+#'
+#' Code 0 is converged. L-BFGS-B also stops with a failed line search (code
+#' 52, or 51 with a warning) when it starts at, or reaches, a point it cannot
+#' improve within rounding: started at the exact mode, one platform stops
+#' with code 0 and another with code 52 at the same point. Such a stop counts
+#' as converged when the point is a minimum: every central-difference
+#' gradient component within `tol` of zero and `H` positive definite.
+#' @noRd
+.bc_optim_converged <- function(opt, nlp, H, tol = 1e-4) {
+  if (identical(opt$convergence, 0L)) return(TRUE)
+  if (!opt$convergence %in% c(51L, 52L)) return(FALSE)
+  h <- 1e-5
+  g <- vapply(seq_along(opt$par), \(i) {
+    e <- replace(numeric(length(opt$par)), i, h)
+    (nlp(opt$par + e) - nlp(opt$par - e)) / (2 * h)
+  }, numeric(1L))
+  ev <- eigen((H + t(H)) / 2, symmetric = TRUE, only.values = TRUE)$values
+  all(is.finite(g)) && max(abs(g)) <= tol && all(is.finite(ev)) && min(ev) > 0
 }
 
 #' Draws from a posterior by sampling-importance-resampling
@@ -1485,7 +1509,7 @@ MASS_ginv <- function(X, tol = sqrt(.Machine$double.eps)) {
   H <- stats::optimHess(opt$par, nlp)
   V <- tryCatch(solve(H), error = function(e) MASS_ginv(H))
   list(par = opt$par, V = .bc_make_pd(V), nlp = nlp, Lambda = exp(opt$par[1L]),
-       kappa = exp(opt$par[2L]), converged = opt$convergence == 0L)
+       kappa = exp(opt$par[2L]), converged = .bc_optim_converged(opt, nlp, H))
 }
 
 #' Pearson dispersion ratio of a Poisson fit (1 = Poisson holds)

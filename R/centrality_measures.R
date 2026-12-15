@@ -1217,6 +1217,9 @@ net_edge_betweenness.netobject <- function(x, invert = TRUE, ...) {
   out$build_args <- x$build_args
   out$source_weights <- mat
   out$frequency_matrix <- x$frequency_matrix
+  # a permutation rebuilds the source network as it was shaped
+  out$actor_weight <- x$actor_weight
+  out$shared_scale <- x$shared_scale
   out$edge_betweenness <- list(
     source_method = x$method,
     invert = isTRUE(invert)

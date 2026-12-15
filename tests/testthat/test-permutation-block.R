@@ -93,7 +93,8 @@ test_that("blocked result carries tidy clustering tables and prints them", {
   expect_identical(nrow(res$clustering), 1L)
   expect_identical(names(res$clustering), c(
     "n_sequences", "n_actors", "design", "icc", "icc_ci_lower",
-    "icc_ci_upper", "deff_edges", "deff_global", "min_p"))
+    "icc_ci_upper", "deff_edges", "deff_global", "min_p",
+    "effective_actors"))
   expect_identical(res$clustering$design, "between")
   expect_gt(res$clustering$icc, 0.1)
   expect_gt(res$clustering$deff_global, 1.5)

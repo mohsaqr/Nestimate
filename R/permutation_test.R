@@ -233,7 +233,10 @@
 #'   whose matrix stays symmetric. Cells zero in both networks keep their
 #'   raw p-value, 1. The centrality p-values are corrected separately, over
 #'   all states and measures. Any other value raises an error of class
-#'   `nestimate_bad_input` before anything runs.
+#'   `nestimate_bad_input` before anything runs. With `"none"`, about 5% of
+#'   the edges come out significant at `alpha = 0.05` when the groups do
+#'   not differ, so a report on many edges should use `"BH"`. With 3+
+#'   groups, each pair is corrected over its own edges, not across pairs.
 #' @param measures Centrality measures to test as well as the edges: any of
 #'   `"OutStrength"`, `"InStrength"`, `"ClosenessIn"`, `"ClosenessOut"`,
 #'   `"Closeness"`, `"Betweenness"`, `"BetweennessRSP"`, `"Diffusion"` and
@@ -265,6 +268,26 @@
 #'   `c("Group", "Student")`): labels are shuffled at the level where they
 #'   are assigned, within the units above it. Default `NULL`:
 #'   sequences are shuffled one by one. Raises `nestimate_actor_missing` when the column is absent or incomplete, and `nestimate_actor_misaligned` when it does not give one actor per sequence.
+#' @param equal_actors Whether the two groups are compared at the same
+#'   number of actors. `"none"` (default) uses every actor. `"mean"` and
+#'   `"max"` draw the larger group down to the smaller one's actor count:
+#'   200 subsets are drawn once (each actor gets a fixed random priority in
+#'   each, and a subset takes each group's highest-priority actors), the
+#'   difference is computed in every subset, and the tested difference is
+#'   their mean (`"mean"`) or the subset difference of largest size, its
+#'   sign kept (`"max"`). Every shuffle is summarised over the same 200
+#'   subsets, so the test stays exact; `"max"` answers whether some subset
+#'   of equal size differs more than chance allows, and its difference is a
+#'   bound, not an estimate. Whole actors are shuffled: `actor`, or the
+#'   column the network was built with when `actor` is `NULL`; under
+#'   `actor_weight` it must be the weighting actor, and every subset is
+#'   reweighted (under `"icc"` with `rho` estimated again from the subset).
+#'   `summary()` then reports the equal-size difference in `diff`, and the
+#'   full networks' weights beside it. The design-effect reference is not
+#'   drawn. Each test costs 200 times as many network builds. Only for
+#'   networks counted from sequences, with each actor in one group (class
+#'   `nestimate_bad_actor` otherwise); not with `paired = TRUE`, `measures`
+#'   or edge-betweenness networks (class `nestimate_unsupported_setting`).
 #'
 #' @return A `net_permutation` object. `print()` shows the settings, the
 #'   number of edges tested and significant, the global test and, with
@@ -403,7 +426,9 @@ permutation <- function(x, y = NULL,
                              measures = NULL,
                              nlambda = NULL,
                              seed = NULL,
-                             actor = NULL) {
+                             actor = NULL,
+                             equal_actors = c("none", "mean", "max")) {
+  equal_actors <- match.arg(equal_actors)
   # a tna model or group_tna is rebuilt as a Nestimate network (R/tna_input.R)
   x <- .tna_input(x, "permutation()", need_data = TRUE, actor = actor)
   if (!is.null(y)) y <- .tna_input(y, "permutation()", need_data = TRUE, actor = actor)
@@ -429,12 +454,13 @@ permutation <- function(x, y = NULL,
       transition = permutation(
         x$transition, y$transition, iter = iter, alpha = alpha,
         paired = paired, adjust = adjust, measures = measures, nlambda = nlambda,
-        seed = seed, actor = actor
+        seed = seed, actor = actor, equal_actors = equal_actors
       ),
       cooccurrence = permutation(
         x$cooccurrence, y$cooccurrence, iter = iter, alpha = alpha,
         paired = paired, adjust = adjust, measures = measures,
-        nlambda = nlambda, seed = seed, actor = actor
+        nlambda = nlambda, seed = seed, actor = actor,
+        equal_actors = equal_actors
       )
     )
     class(result) <- "wtna_perm_mixed"
@@ -460,7 +486,8 @@ permutation <- function(x, y = NULL,
       j <- pairs[2L, k]
       permutation(x[[i]], x[[j]], iter = iter, alpha = alpha,
                   paired = paired, adjust = adjust, measures = measures,
-                  nlambda = nlambda, seed = seed, actor = actor)
+                  nlambda = nlambda, seed = seed, actor = actor,
+                  equal_actors = equal_actors)
     })
     pair_labels <- vapply(seq_len(ncol(pairs)), function(k) {
       paste(grp_names[pairs[1L, k]], "vs", grp_names[pairs[2L, k]])
@@ -482,7 +509,8 @@ permutation <- function(x, y = NULL,
     results <- lapply(common, function(nm) {
       permutation(x[[nm]], y[[nm]], iter = iter, alpha = alpha,
                   paired = paired, adjust = adjust, measures = measures,
-                  nlambda = nlambda, seed = seed, actor = actor)
+                  nlambda = nlambda, seed = seed, actor = actor,
+                  equal_actors = equal_actors)
     })
     names(results) <- common
     class(results) <- c("net_permutation_group", "list")
@@ -496,6 +524,7 @@ permutation <- function(x, y = NULL,
   # ---- Edge-betweenness dispatch: permute source networks, compare EB ----
   if (inherits(x, "net_edge_betweenness") ||
       inherits(y, "net_edge_betweenness")) {
+    .refuse_equal_actors(equal_actors, "an edge-betweenness network")
     return(.permutation_edge_betweenness(
       x = x, y = y, iter = iter, alpha = alpha, paired = paired,
       adjust = adjust, measures = measures, nlambda = nlambda, seed = seed,
@@ -540,6 +569,7 @@ permutation <- function(x, y = NULL,
     stop(errorCondition("Nodes must be the same in both networks.",
       class = "nestimate_bad_input", call = NULL))
   }
+  .check_same_shaping(x, y)
 
   # Ensure same node order
   nodes <- x$nodes$label
@@ -548,10 +578,26 @@ permutation <- function(x, y = NULL,
   }
 
   method <- .resolve_method_alias(x$method)
-  directed <- x$directed
+  # a row-wise scaling can make one group's undirected network directed;
+  # networks built without the new settings keep x's flag, as before
+  directed <- if (.is_shaped(x) || .is_shaped(y)) {
+    isTRUE(x$directed) || isTRUE(y$directed)
+  } else {
+    x$directed
+  }
   n_nodes <- length(nodes)
 
   count_method <- .resampling_method(method, x$params)
+  if (!identical(equal_actors, "none")) {
+    if (!count_method %in% c("relative", "frequency", "co_occurrence")) {
+      .refuse_equal_actors(equal_actors, sprintf("method \"%s\"", method))
+    }
+    if (isTRUE(paired)) .refuse_equal_actors(equal_actors, "`paired = TRUE`")
+    if (!is.null(measures)) {
+      .refuse_equal_actors(equal_actors, "`measures` (centrality differences)")
+    }
+    actor <- .equal_actor_column(x, actor, "permutation()")
+  }
   if (paired && !count_method %in% c("relative", "frequency", "co_occurrence")) {
     if (nrow(x$data) != nrow(y$data)) {
       stop(errorCondition(
@@ -611,8 +657,13 @@ permutation <- function(x, y = NULL,
       x = x, y = y, nodes = nodes, method = count_method,
       iter = iter, paired = paired,
       measures = measures, directed = directed, obs_cent_diff = obs_cent_diff,
-      block = actor, alpha = alpha
+      block = actor, alpha = alpha, equal_actors = equal_actors
     )
+    # the tested difference is the one at equal actor counts
+    if (!is.null(perm_result$equal)) {
+      obs_diff <- matrix(perm_result$equal$diff, n_nodes, n_nodes,
+                         dimnames = list(nodes, nodes))
+    }
   } else {
     .stop_block_unsupported(actor, method)
     .stop_no_transition_refit(x, method, "permutation()")
@@ -680,6 +731,10 @@ permutation <- function(x, y = NULL,
                          dimnames = list(nodes, nodes)),
     null_sd_m   = perm_result$global$m_null_sd
   )
+  if (!is.null(perm_result$equal)) {
+    result$equal_actors <- perm_result$equal[c("contrast", "n_actors",
+                                               "subsets")]
+  }
   if (!is.null(perm_result$clustering)) {
     clus <- .build_permutation_clustering(perm_result, summary_df, nodes, iter)
     result$clustering <- clus$overall
@@ -988,6 +1043,7 @@ permutation <- function(x, y = NULL,
          "', y uses '", y_method, "'."),
       class = "nestimate_bad_input", call = NULL))
   }
+  .check_same_shaping(x_src, y_src)
 
   directed <- x$directed
   n_nodes <- length(nodes)
@@ -1122,7 +1178,8 @@ permutation <- function(x, y = NULL,
                                     obs_cent_diff = NULL,
                                     transform = NULL,
                                     obs_diff = NULL,
-                                    block = NULL, alpha = 0.05) {
+                                    block = NULL, alpha = 0.05,
+                                    equal_actors = "none") {
   n_nodes <- length(nodes)
   nbins <- n_nodes * n_nodes
   is_relative <- .counts_are_relative(method, x$params)
@@ -1162,6 +1219,28 @@ permutation <- function(x, y = NULL,
   pooled <- rbind(trans_x, trans_y)
   n_total <- n_x + n_y
 
+  # A network built with `actor_weight` reweights its actors on every
+  # shuffle (under "icc" with rho estimated again from the shuffled
+  # groups); one built with `scaling_scope = "all"` is scaled with the
+  # groups not being shuffled held at their observed weights
+  # (R/actor_weight.R).
+  aw <- x$actor_weight
+  ctx <- list(
+    pooled = pooled,
+    weight_ids = if (!is.null(aw)) {
+      c(.weight_actor_ids(x, aw$actor, n_x, "x"),
+        .weight_actor_ids(y, aw$actor, n_y, "y"))
+    },
+    actor_weight = aw,
+    groups = c(x$actor_weight$group, y$actor_weight$group),
+    kind = .count_kind(method, x$params, n_nodes),
+    n_nodes = n_nodes,
+    nets = list(x, y),
+    peers = .held_scale_peers(x, y),
+    include_zeros = zeros_scaled,
+    transform = transform
+  )
+
   # Blocked design: whole persons/teams move together (see ?permutation).
   # Several actor columns are nested levels (.nested_design()); one column
   # keeps the one-level scheme and its random draws.
@@ -1185,25 +1264,29 @@ permutation <- function(x, y = NULL,
       block = block, alpha = alpha
     )
   }
-  if (!is.null(design)) {
+  # Equal actor counts: every statistic is taken over the same subsets of
+  # actors drawn down to the smaller group (R/actor_weight.R). The design
+  # effect reference is not drawn: it would cost as much again.
+  equal <- if (!identical(equal_actors, "none")) {
+    .equal_actor_setup(ctx, block_ids, rep(c(TRUE, FALSE), c(n_x, n_y)),
+                       equal_actors)
+  }
+  with_reference <- !is.null(design) && is.null(equal)
+  if (with_reference) {
     # unblocked reference null, drawn alongside, gives the design effect
     ref_sum <- numeric(nbins)
     ref_sumsq <- numeric(nbins)
     ref_m_sum <- 0
     ref_m_sumsq <- 0
-    split_diff <- function(in_x) {
-      mat_x <- .postprocess_counts(colSums(pooled[in_x, , drop = FALSE]),
-                                   n_nodes, is_relative, x$scaling, x$threshold,
-                                   include_zeros = zeros_scaled)
-      mat_y <- .postprocess_counts(colSums(pooled[-in_x, , drop = FALSE]),
-                                   n_nodes, is_relative, y$scaling, y$threshold,
-                                   include_zeros = zeros_scaled)
-      as.vector(transform(mat_x)) - as.vector(transform(mat_y))
-    }
+    split_diff <- function(in_x) .shuffled_pair(ctx, in_x, -in_x)$diff
   }
 
   # Observed diff (recomputed from counts for consistency)
-  obs_flat <- as.vector(obs_diff %||% (x$weights - y$weights))
+  obs_flat <- if (is.null(equal)) {
+    as.vector(obs_diff %||% (x$weights - y$weights))
+  } else {
+    .equal_actor_stat(equal, equal$observed_side)
+  }
 
   # Running counters
   exceed_counts <- integer(nbins)
@@ -1225,32 +1308,24 @@ permutation <- function(x, y = NULL,
       swaps <- sample(c(TRUE, FALSE), n_x, replace = TRUE)
       idx_x <- ifelse(swaps, seq(n_x + 1L, n_total), seq_len(n_x))
       idx_y <- ifelse(swaps, seq_len(n_x), seq(n_x + 1L, n_total))
-      counts_x <- colSums(pooled[idx_x, , drop = FALSE])
-      counts_y <- colSums(pooled[idx_y, , drop = FALSE])
+      shuffled <- .shuffled_pair(ctx, idx_x, idx_y)
     } else if (!is.null(design)) {
       # Blocked: reassign whole blocks / shuffle within crossed blocks
       perm_is_x <- if (nested) .nested_permute(design) else
         .block_permute(design)
-      counts_x <- colSums(pooled[perm_is_x, , drop = FALSE])
-      counts_y <- colSums(pooled[!perm_is_x, , drop = FALSE])
+      shuffled <- if (is.null(equal)) {
+        .shuffled_pair(ctx, perm_is_x, !perm_is_x)
+      } else {
+        list(diff = .equal_actor_stat(equal, perm_is_x[equal$first_row]))
+      }
     } else {
       # Unpaired: shuffle group labels
       idx_x <- sample.int(n_total, n_x)
-      counts_x <- colSums(pooled[idx_x, , drop = FALSE])
-      counts_y <- colSums(pooled[-idx_x, , drop = FALSE])
+      shuffled <- .shuffled_pair(ctx, idx_x, -idx_x)
     }
-
-    # Post-process each group to get network matrix
-    mat_x <- .postprocess_counts(counts_x, n_nodes, is_relative,
-                                 x$scaling, x$threshold,
-                                   include_zeros = zeros_scaled)
-    mat_y <- .postprocess_counts(counts_y, n_nodes, is_relative,
-                                 y$scaling, y$threshold,
-                                   include_zeros = zeros_scaled)
-
-    mat_x <- transform(mat_x)
-    mat_y <- transform(mat_y)
-    perm_diff <- as.vector(mat_x) - as.vector(mat_y)
+    mat_x <- shuffled$mat_x
+    mat_y <- shuffled$mat_y
+    perm_diff <- shuffled$diff
 
     # Accumulate
     exceed_counts <- exceed_counts + (abs(perm_diff) >= abs(obs_flat))
@@ -1261,7 +1336,7 @@ permutation <- function(x, y = NULL,
     m_sum <- m_sum + sum(abs(perm_diff))
     m_sumsq <- m_sumsq + sum(abs(perm_diff))^2
 
-    if (!is.null(design)) {
+    if (with_reference) {
       ref_diff <- split_diff(sample.int(n_total, n_x))
       ref_sum <- ref_sum + ref_diff
       ref_sumsq <- ref_sumsq + ref_diff^2
@@ -1289,11 +1364,20 @@ permutation <- function(x, y = NULL,
                   m_null_sd = sqrt(max(m_sumsq / iter - (m_sum / iter)^2, 0))),
     n_blocks = design$n_blocks
   )
-  if (!is.null(design)) {
+  if (!is.null(equal)) {
+    out$equal <- list(diff = obs_flat, contrast = equal_actors,
+                      n_actors = equal$size,
+                      subsets = nrow(equal$priority))
+  }
+  if (with_reference) {
     ref_mean <- ref_sum / iter
+    # Kish's effective number of actors, by transitions: how many actors of
+    # equal size the clustered sample is worth
+    actor_totals <- rowSums(rowsum(pooled, block_ids, reorder = FALSE))
     out$clustering <- list(
       design = design,
       n_sequences = n_total,
+      effective_actors = sum(actor_totals)^2 / sum(actor_totals^2),
       icc = .block_icc(pooled, block_ids, rep(c("x", "y"), c(n_x, n_y))),
       ref_sd = sqrt(pmax(ref_sumsq / iter - ref_mean^2, 0)),
       ref_m_sd = sqrt(max(ref_m_sumsq / iter - (ref_m_sum / iter)^2, 0))
@@ -1672,6 +1756,7 @@ permutation <- function(x, y = NULL,
     deff_edges = stats::median(edges$deff[is.finite(edges$deff)]),
     deff_global = (perm_result$global$m_null_sd / clus$ref_m_sd)^2,
     min_p = max(exp(-design$log_arrangements), 1 / (iter + 1)),
+    effective_actors = clus$effective_actors,
     stringsAsFactors = FALSE
   )
   list(overall = overall, edges = edges, levels = design$levels)
@@ -1753,10 +1838,7 @@ permutation <- function(x, y = NULL,
   # Extract params
   params_x <- x$params
   cor_method <- .param_get(params_x, "cor_method", "pearson")
-  threshold_x <- x$threshold
-  threshold_y <- y$threshold
-  scaling_x <- x$scaling
-  scaling_y <- y$scaling
+  peers <- .held_scale_peers(x, y)
   obs_flat <- as.vector(obs_diff %||% (x$weights - y$weights))
   m_obs <- sum(abs(obs_flat))
   s_obs <- max(abs(obs_flat))
@@ -1805,17 +1887,12 @@ permutation <- function(x, y = NULL,
       next
     }
 
-    # Apply scaling and threshold
-    if (!is.null(scaling_x)) { # nocov start
-      mat_x <- .apply_scaling(mat_x, scaling_x,
-                              include_zeros = .scaling_includes_zeros(method))
-    } # nocov end
-    if (threshold_x > 0) mat_x[abs(mat_x) < threshold_x] <- 0
-    if (!is.null(scaling_y)) { # nocov start
-      mat_y <- .apply_scaling(mat_y, scaling_y,
-                              include_zeros = .scaling_includes_zeros(method))
-    } # nocov end
-    if (threshold_y > 0) mat_y[abs(mat_y) < threshold_y] <- 0
+    # Apply scaling (on the shared scale with `scaling_scope = "all"`) and
+    # threshold, as the networks were built
+    finished <- .finish_shuffled(list(mat_x, mat_y), list(x, y), peers,
+                                 include_zeros = .scaling_includes_zeros(method))
+    mat_x <- finished[[1L]]
+    mat_y <- finished[[2L]]
 
     mat_x <- transform(mat_x)
     mat_y <- transform(mat_y)
@@ -1945,6 +2022,14 @@ print.net_permutation <- function(x, ...) {
   }
   if (x$adjust != "none") cat(sprintf("  |  Adjust: %s", x$adjust))
   cat("\n")
+  if (!is.null(x$equal_actors)) {
+    eq <- x$equal_actors
+    largest <- identical(eq$contrast, "max")
+    cat(sprintf(paste0("  Equal actors: %d per group, the %s difference over ",
+                       "%d subsets (tested against the shuffles' %s)\n"),
+                eq$n_actors, if (largest) "largest" else "mean", eq$subsets,
+                if (largest) "largest" else "means"))
+  }
 
   n_sig <- sum(x$summary$sig)
   n_total <- nrow(x$summary)
@@ -1977,6 +2062,11 @@ print.net_permutation <- function(x, ...) {
     cat(sprintf(paste0("  Design effect (1 = nesting does not matter): ",
                        "edges %.2f  |  global %.2f\n"),
                 cl$deff_edges, cl$deff_global))
+    if (!is.null(cl$effective_actors)) {
+      cat(sprintf(paste0("  Effective actors (equal-sized actors the ",
+                         "transitions are worth): %.1f of %d\n"),
+                  cl$effective_actors, as.integer(cl$n_actors)))
+    }
     if (cl$min_p > x$alpha) {
       # min_p is the larger of two floors: name the one that binds.
       iter_binds <- isTRUE(all.equal(cl$min_p, 1 / (x$iter + 1)))
@@ -2101,4 +2191,16 @@ summary.wtna_perm_mixed <- function(object, ...) {
       class = "nestimate_bad_actor", call = NULL))
   }
   units
+}
+
+
+#' Refuse `equal_actors` where it cannot be reproduced
+#' @noRd
+.refuse_equal_actors <- function(equal_actors, what) {
+  if (identical(equal_actors, "none")) return(invisible(NULL))
+  stop(errorCondition(sprintf(paste0(
+    "`equal_actors` draws actors of networks counted from sequences ",
+    "(\"relative\", \"frequency\", \"co_occurrence\"); it is not ",
+    "available for %s."), what),
+    class = "nestimate_unsupported_setting", call = NULL))
 }

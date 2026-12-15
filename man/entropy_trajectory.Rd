@@ -87,7 +87,7 @@ the raw entropy. Default \code{FALSE}.}
 
 \item{span}{For \code{plot()}: the loess span of the trend line. Default
 \code{0.4}. A group gets a trend line when \code{span} times its number of
-windows is at least 4 (10 windows at the default); a group with fewer
+windows is at least 5 (13 windows at the default); a group with fewer
 windows is drawn as its windows joined by a line, with a
 \code{nestimate_sparse_trajectory} warning naming it. A group with enough
 windows whose loess fit still warns is drawn the same way, with a

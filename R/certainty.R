@@ -168,6 +168,7 @@ bayes_certainty <- function(x,
                       min_actors = 3L) {
   # a tna model or group_tna is rebuilt as a Nestimate network (R/tna_input.R)
   x <- .tna_input(x, "bayes_certainty()", need_data = TRUE, actor = actor)
+  .refuse_shaped_network(x, "bayes_certainty()")
   inference <- match.arg(inference)
 
   # ---- netobject_group dispatch ----

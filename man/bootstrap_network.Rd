@@ -22,7 +22,8 @@ bootstrap_network(
   seed = NULL,
   boundary = c("inclusive", "strict"),
   ci_method = c("percentile", "basic"),
-  actor = NULL
+  actor = NULL,
+  equal_actors = c("none", "mean")
 )
 
 \method{print}{net_bootstrap}(x, ...)
@@ -119,6 +120,17 @@ column names, or whose outermost column names fewer than two actors, raises an e
 \code{nestimate_bad_actor}; a column that is absent or has missing values,
 one of class \code{nestimate_actor_missing}; and ids that do not give one
 actor per sequence, one of class \code{nestimate_actor_misaligned}.}
+
+\item{equal_actors}{Whether every group of a grouped network is
+resampled at the same number of actors. \code{"none"} (default) resamples
+each group's own actors. \code{"mean"} draws, in every replicate, as many
+actors as the smallest group has (with replacement, whole actors), so
+every group's intervals describe a network of that many actors. The
+actors are \code{actor}, or the column the network was built with when
+\code{actor} is \code{NULL}; under \code{actor_weight} they must be the weighting
+actors. The design-effect reference is not drawn. Only for grouped
+networks counted from sequences (class \code{nestimate_bad_input} for one
+network, \code{nestimate_unsupported_setting} for other methods).}
 
 \item{...}{For the \code{print()} and \code{summary()} methods: ignored. For the
 \code{plot()} methods: passed to \code{cograph::splot()} (a \code{net_bootstrap}) or

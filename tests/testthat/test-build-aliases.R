@@ -12,8 +12,9 @@ la <- subset(learning_activities, student <= 20)
 
 test_that("build_network() names only what every network shares", {
   expect_identical(names(formals(build_network)),
-                   c("data", "method", "...", "group", "scaling", "threshold",
-                     "labels", "inherit"))
+                   c("data", "method", "...", "group", "scaling",
+                     "scaling_scope", "threshold", "labels", "inherit",
+                     "actor_weight"))
 })
 
 test_that("build_network() binds positional arguments after method as before", {

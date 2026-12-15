@@ -986,7 +986,7 @@ entropy_trajectory <- function(data, action = NULL, actor = NULL, time = NULL,
 #'   `NULL`.
 #' @param span For `plot()`: the loess span of the trend line. Default
 #'   `0.4`. A group gets a trend line when `span` times its number of
-#'   windows is at least 4 (10 windows at the default); a group with fewer
+#'   windows is at least 5 (13 windows at the default); a group with fewer
 #'   windows is drawn as its windows joined by a line, with a
 #'   `nestimate_sparse_trajectory` warning naming it. A group with enough
 #'   windows whose loess fit still warns is drawn the same way, with a
@@ -1073,9 +1073,11 @@ plot.net_entropy_trajectory <- function(x, normalized = FALSE, span = 0.4,
   keys <- sort(unique(tr$colour_key))
   group_colours <- stats::setNames(group_colours[seq_along(keys)], keys)
 
-  # The trend of each group is a loess curve on a grid of 80 times. loess fits
-  # without near-singularities once span x windows reaches 4 (a probe over
-  # 2-16 windows at spans 0.4 and 0.75 gave warnings below it); a group with
+  # The trend of each group is a loess curve on a grid of 80 times. Each local
+  # quadratic uses floor(span x windows) neighbours, and the farthest gets
+  # tricube weight 0: with 4 neighbours the fit interpolates (residual df 0,
+  # residual scale Inf or NaN depending on the platform's rounding), so a
+  # trend needs span x windows of at least 5; a group with
   # fewer windows, or whose fit still warns, keeps its windows as points and
   # a plain line, and is named, rather than losing its curve (and, with one
   # window, everything) silently.
@@ -1097,7 +1099,7 @@ plot.net_entropy_trajectory <- function(x, normalized = FALSE, span = 0.4,
   # drawn as its windows and named, a bootstrap draw is left out of the band
   # and counted.
   trend_of <- function(times, values, grid, partial = FALSE) {
-    if (length(values) * span < 4 - 1e-8) return("few")
+    if (length(values) * span < 5 - 1e-8) return("few")
     fitted <- tryCatch(
       stats::predict(stats::loess(values ~ times, span = span),
                      newdata = data.frame(times = grid)),
@@ -1139,7 +1141,7 @@ plot.net_entropy_trajectory <- function(x, normalized = FALSE, span = 0.4,
       "%s drawn as %s windows only. A smaller `window` in",
       "entropy_trajectory() or a larger `span` gives a curve."),
       listed, if (length(sparse) == 1L) "has" else "have", format(span),
-      as.integer(ceiling(4 / span - 1e-8)),
+      as.integer(ceiling(5 / span - 1e-8)),
       if (length(sparse) == 1L) "it is" else "they are",
       if (length(sparse) == 1L) "its" else "their"),
       class = "nestimate_sparse_trajectory", call = NULL))
@@ -1586,6 +1588,8 @@ entropy_bayes <- function(x, prior = 0.5, draws = 4000, ci = 0.95,
   # a group_tna is read as the netobject_group it converts to, as the
   # siblings read it; a single tna model keeps its own count reader
   if (inherits(x, "group_tna")) x <- .tna_input(x, "entropy_bayes()")
+  # the posterior rests on the pooled counts, not reweighted ones
+  .refuse_shaped_network(x, "entropy_bayes()", what = "actor_weight")
   if (inherits(x, "netobject_group")) {
     out <- lapply(x, function(net) {
       entropy_bayes(net, prior = prior, draws = draws, ci = ci,

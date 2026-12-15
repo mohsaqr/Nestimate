@@ -201,6 +201,16 @@
 #'   one of class `nestimate_actor_missing`; and ids that do not give one
 #'   actor per sequence, one of class `nestimate_actor_misaligned`.
 #'
+#' @param equal_actors Whether every group of a grouped network is
+#'   resampled at the same number of actors. `"none"` (default) resamples
+#'   each group's own actors. `"mean"` draws, in every replicate, as many
+#'   actors as the smallest group has (with replacement, whole actors), so
+#'   every group's intervals describe a network of that many actors. The
+#'   actors are `actor`, or the column the network was built with when
+#'   `actor` is `NULL`; under `actor_weight` they must be the weighting
+#'   actors. The design-effect reference is not drawn. Only for grouped
+#'   networks counted from sequences (class `nestimate_bad_input` for one
+#'   network, `nestimate_unsupported_setting` for other methods).
 #' @return A `net_bootstrap` object. `print()` lists the five strongest
 #'   significant edges (by absolute bootstrap mean, with their interval)
 #'   and reports the iterations, the number of significant edges, the
@@ -298,7 +308,9 @@ bootstrap_network <- function(x,
                               seed = NULL,
                               boundary = c("inclusive", "strict"),
                               ci_method = c("percentile", "basic"),
-                              actor = NULL) {
+                              actor = NULL,
+                              equal_actors = c("none", "mean")) {
+  equal_actors <- match.arg(equal_actors)
   # a tna model or group_tna is rebuilt as a Nestimate network (R/tna_input.R)
   x <- .tna_input(x, "bootstrap_network()", need_data = TRUE, actor = actor)
   boundary <- match.arg(boundary)
@@ -330,23 +342,79 @@ bootstrap_network <- function(x,
     x <- as_tna(x)
   }
 
+  if (!identical(equal_actors, "none") && !inherits(x, "netobject_group")) {
+    stop(errorCondition(paste0(
+      "`equal_actors` draws every group down to the smallest group's actor ",
+      "count; give a grouped network (`build_network(group = )`)."),
+      class = "nestimate_bad_input", call = NULL))
+  }
+
   # ---- netobject_group dispatch: bootstrap each element ----
   .stop_multilevel_resampling(list(x), "bootstrap_network()")
   if (inherits(x, "netobject_group")) {
     .stop_single_unit_group(x)
+    # groups on one scale (`scaling_scope = "all"`) are resampled together:
+    # replicate b of every group is scaled on the scale they share
+    joint <- identical(attr(x, "scaling_scope", exact = TRUE), "all") &&
+      !is.null(x[[1L]][["scaling"]])
+    # equal actor counts: every group draws as many actors as the smallest
+    size <- NULL
+    if (identical(equal_actors, "mean")) {
+      actor <- .equal_actor_column(x[[1L]], actor, "bootstrap_network()")
+      size <- .equal_actor_size(x, actor)
+    }
+    direct <- joint || !is.null(size)
+    if (direct) {
+      .check_bootstrap_args(iter, ci_level, inference, consistency_range)
+      iter <- as.integer(iter)
+      inference <- match.arg(inference, c("stability", "threshold"))
+      .check_permutation_block(actor, paired = FALSE)
+      # one stream for all groups: restarting it per group would give groups
+      # of equal size the same draws, which a shared scale then couples
+      if (!is.null(seed)) {
+        .assert(is.numeric(seed), length(seed) == 1)
+        .local_seed(seed)
+      }
+    }
+    one_group <- function(net) {
+      if (!direct) {
+        return(bootstrap_network(net, iter = iter, ci_level = ci_level,
+                                 inference = inference,
+                                 consistency_range = consistency_range,
+                                 edge_threshold = edge_threshold, seed = seed,
+                                 boundary = boundary, ci_method = ci_method,
+                                 actor = actor))
+      }
+      # each group from `seed`, as when bootstrapped one by one
+      if (!joint && !is.null(seed)) .local_seed(seed)
+      .bootstrap_draws(net, iter = iter, actor = actor, raw = joint,
+                       size = size)
+    }
     # the experimental note of a latency bootstrap is said once for the group
     said <- FALSE
-    results <- withCallingHandlers(lapply(x, function(net) {
-      bootstrap_network(net, iter = iter, ci_level = ci_level,
-                        inference = inference,
-                        consistency_range = consistency_range,
-                        edge_threshold = edge_threshold, seed = seed,
-                        boundary = boundary, ci_method = ci_method,
-                        actor = actor)
-    }), nestimate_experimental = function(m) {
+    results <- withCallingHandlers(lapply(x, one_group),
+                                   nestimate_experimental = function(m) {
       if (said) invokeRestart("muffleMessage")
       said <<- TRUE
     })
+    if (direct) {
+      draws <- if (joint) .finish_draws_jointly(results, unclass(x)) else
+        results
+      results <- Map(function(net, d) {
+        .bootstrap_assemble(net, d, iter = iter, ci_level = ci_level,
+                            inference = inference,
+                            consistency_range = consistency_range,
+                            edge_threshold = edge_threshold,
+                            boundary = boundary, ci_method = ci_method,
+                            actor = actor)
+      }, x, draws)
+      if (!is.null(size)) {
+        results <- lapply(results, function(r) {
+          r$equal_actors <- list(n_actors = size)
+          r
+        })
+      }
+    }
     class(results) <- c("net_bootstrap_group", "list")
     # every group's edges in one table, kept beside the groups (an attribute,
     # so the object still iterates as its groups); summary() returns it
@@ -390,20 +458,8 @@ bootstrap_network <- function(x,
       class = "nestimate_edgelist_resampling", call = NULL))
   }
 
-  data <- x$data
-  method <- x$method
-  params <- x$params
-  scaling <- x$scaling
-  threshold <- x$threshold
-  level <- x$level
-
   # ---- Input validation ----
-  .assert(
-    is.numeric(iter), length(iter) == 1, iter >= 2,
-    is.numeric(ci_level), length(ci_level) == 1, ci_level > 0, ci_level < 1,
-    is.character(inference), length(inference) == 1,
-    is.numeric(consistency_range), length(consistency_range) == 2
-  )
+  .check_bootstrap_args(iter, ci_level, inference, consistency_range)
   iter <- as.integer(iter)
   inference <- match.arg(inference, c("stability", "threshold"))
   .check_permutation_block(actor, paired = FALSE)
@@ -413,14 +469,50 @@ bootstrap_network <- function(x,
     .local_seed(seed)
   }
 
+  draws <- .bootstrap_draws(x, iter = iter, actor = actor,
+                            peers = .held_scale_peers(x))
+  .bootstrap_assemble(x, draws, iter = iter, ci_level = ci_level,
+                      inference = inference,
+                      consistency_range = consistency_range,
+                      edge_threshold = edge_threshold, boundary = boundary,
+                      ci_method = ci_method, actor = actor)
+}
+
+
+#' Draw the bootstrap replicates of one network
+#'
+#' The resampling half of bootstrap_network(): replicates of the network's
+#' weights, built as the network was (its estimator, actor weighting,
+#' scaling and threshold). With `raw = TRUE` the replicates are left
+#' unscaled and unthresholded, for a grouped network scaled on one scale
+#' (the caller finishes every group's replicate b together). A network on a
+#' shared scale bootstrapped alone is finished with `peers`, the other
+#' groups' observed unscaled weights.
+#' @return list(boot_matrices, reference, units, trans_2d, block_ids,
+#'   latency_boot); the replicate matrices are iter x n_states^2,
+#'   flattened column-major.
+#' @noRd
+.bootstrap_draws <- function(x, iter, actor, peers = list(), raw = FALSE,
+                             size = NULL) {
+  joint <- !is.null(x[["shared_scale"]]) && !is.null(x[["scaling"]])
+  shaped <- x
+  if (raw || joint) {
+    # `[<-` with list(): `$<-` NULL would drop the element
+    x["scaling"] <- list(NULL)
+    x$threshold <- 0
+  }
+  data <- x$data
+  params <- x$params
+  scaling <- x$scaling
+  threshold <- x$threshold
+  level <- x$level
+  reference <- units <- trans_2d <- block_ids <- NULL
   # ---- Resolve method and get estimator ----
-  method <- .resolve_method_alias(method)
+  method <- .resolve_method_alias(x$method)
   estimator <- get_estimator(method)
   directed <- estimator$directed
 
-  # ---- Original network is x itself ----
-  original <- x
-  states <- original$nodes$label
+  states <- x$nodes$label
   n_states <- length(states)
 
   .stop_single_unit(x)
@@ -494,19 +586,44 @@ bootstrap_network <- function(x,
                 actor[[1L]], nrow(units)),
         class = "nestimate_bad_actor", call = NULL))
     }
-    # the network's own scaling domain: a wtna network resampled as counts
-    # still scales its non-zero cells only, as build_network() did
-    boot_matrices <- .bootstrap_counts(
-      units, method = count_method, states = states, scaling = scaling,
-      threshold = threshold, iter = iter, is_relative = counts_relative,
-      include_zeros = .scaling_includes_zeros(method)
-    )
-    # sequence-level reference drawn in the same run, for the design effect
-    reference <- if (is.null(block_ids)) NULL else .bootstrap_counts(
-      trans_2d, method = count_method, states = states, scaling = scaling,
-      threshold = threshold, iter = iter, is_relative = counts_relative,
-      include_zeros = .scaling_includes_zeros(method)
-    )
+    aw <- x$actor_weight
+    if (is.null(aw)) {
+      # the network's own scaling domain: a wtna network resampled as counts
+      # still scales its non-zero cells only, as build_network() did
+      boot_matrices <- .bootstrap_counts(
+        units, method = count_method, states = states, scaling = scaling,
+        threshold = threshold, iter = iter, is_relative = counts_relative,
+        include_zeros = .scaling_includes_zeros(method), size = size
+      )
+      # sequence-level reference drawn in the same run, for the design
+      # effect (not at equal actor counts, where it has no equal size)
+      reference <- if (is.null(block_ids) || !is.null(size)) NULL else .bootstrap_counts(
+        trans_2d, method = count_method, states = states, scaling = scaling,
+        threshold = threshold, iter = iter, is_relative = counts_relative,
+        include_zeros = .scaling_includes_zeros(method)
+      )
+    } else {
+      # Whole weighting actors are resampled (or blocks that contain them),
+      # each draw a new actor, and every replicate is reweighted (under
+      # "icc" with rho estimated again from the replicate): drawing every
+      # unit once rebuilds the network.
+      weight_ids <- .weight_actor_ids(x, aw$actor, nrow(trans_2d), "x")
+      kind <- .count_kind(count_method, params, n_states)
+      boot_matrices <- .bootstrap_counts_weighted(
+        trans_2d, .weighting_units(weight_ids, block_ids, actor, aw$actor),
+        weight_ids, aw, kind, states = states, scaling = scaling,
+        threshold = threshold, iter = iter,
+        include_zeros = .scaling_includes_zeros(method), size = size
+      )
+      # the reference draws sequences, each joining its own actor, so the
+      # same estimator is compared with and without the clustering
+      reference <- if (is.null(block_ids) || !is.null(size)) NULL else .bootstrap_counts_weighted(
+        trans_2d, as.list(seq_len(nrow(trans_2d))), weight_ids, aw, kind,
+        states = states, scaling = scaling, threshold = threshold,
+        iter = iter, include_zeros = .scaling_includes_zeros(method),
+        new_actor_per_draw = FALSE
+      )
+    }
   } else {
     .stop_block_unsupported(actor, method)
     .stop_no_transition_refit(x, method, "bootstrap_network()")
@@ -517,6 +634,80 @@ bootstrap_network <- function(x,
       include_zeros = .scaling_includes_zeros(method)
     )
   }
+
+
+  draws <- list(boot_matrices = boot_matrices, reference = reference,
+                units = units, trans_2d = trans_2d, block_ids = block_ids,
+                latency_boot = latency_boot)
+  if (joint && !raw) draws <- .finish_draws_jointly(list(draws), list(shaped), peers)[[1L]]
+  draws
+}
+
+
+#' Scale every group's replicate b on one shared scale
+#'
+#' Each group keeps its own dimensions. A replicate that failed in any group
+#' (an association fit returns NA) has no shared scale, so it is NA in every
+#' group and left out of all their statistics.
+#' @param draws List of .bootstrap_draws(raw = TRUE) results, one per network.
+#' @param nets The networks (their scaling and thresholds).
+#' @param peers Unscaled weights held at their observed values.
+#' @return `draws`, with `boot_matrices` and `reference` finished.
+#' @noRd
+.finish_draws_jointly <- function(draws, nets, peers = list()) {
+  dims <- vapply(nets, function(net) nrow(net$weights), integer(1L))
+  include_zeros <- .scaling_includes_zeros(nets[[1L]]$method)
+  finish <- function(boots) {
+    iter <- nrow(boots[[1L]])
+    per_replicate <- lapply(seq_len(iter), function(b) {
+      mats <- Map(function(B, k) matrix(B[b, ], k, k), boots, dims)
+      if (any(vapply(mats, anyNA, logical(1L)))) {
+        return(lapply(mats, function(m) rep(NA_real_, length(m))))
+      }
+      lapply(.finish_shuffled(mats, nets, peers, include_zeros), as.vector)
+    })
+    lapply(seq_along(boots), function(g) {
+      matrix(unlist(lapply(per_replicate, `[[`, g), use.names = FALSE),
+             nrow = iter, byrow = TRUE)
+    })
+  }
+  boots <- finish(lapply(draws, `[[`, "boot_matrices"))
+  has_reference <- !vapply(draws, function(d) is.null(d$reference), logical(1L))
+  references <- if (all(has_reference)) finish(lapply(draws, `[[`, "reference"))
+  Map(function(d, g) {
+    d$boot_matrices <- boots[[g]]
+    if (!is.null(references)) d$reference <- references[[g]]
+    d
+  }, draws, seq_along(draws))
+}
+
+
+#' Statistics, summary and result object of a bootstrap
+#'
+#' The second half of bootstrap_network(): from the replicates of
+#' .bootstrap_draws() to the `net_bootstrap`.
+#' @noRd
+.bootstrap_assemble <- function(x, draws, iter, ci_level, inference,
+                                consistency_range, edge_threshold, boundary,
+                                ci_method, actor) {
+  method <- .resolve_method_alias(x$method)
+  # a row-wise scaling can make an undirected network directed; networks
+  # built without the new settings keep the estimator's flag, as before
+  directed <- get_estimator(method)$directed ||
+    (.is_shaped(x) && isTRUE(x$directed))
+  params <- x$params
+  scaling <- x$scaling
+  threshold <- x$threshold
+  level <- x$level
+  original <- x
+  states <- original$nodes$label
+  n_states <- length(states)
+  boot_matrices <- draws$boot_matrices
+  reference <- draws$reference
+  units <- draws$units
+  trans_2d <- draws$trans_2d
+  block_ids <- draws$block_ids
+  latency_boot <- draws$latency_boot
 
   # ---- Auto edge_threshold for threshold inference ----
   if (inference == "threshold" && is.null(edge_threshold)) {
@@ -619,7 +810,8 @@ bootstrap_network <- function(x,
     # drawn as the network itself is (cograph's rendering contract)
     result$meta <- .splot_contract(method)
   }
-  if (!is.null(actor)) {
+  # the design effect needs its reference, which equal actor counts skip
+  if (!is.null(actor) && !is.null(reference)) {
     clus <- .build_bootstrap_clustering(stats$sd, reference, trans_2d,
                                         block_ids, summary_df, states)
     result$clustering <- clus$overall
@@ -627,6 +819,20 @@ bootstrap_network <- function(x,
   }
   class(result) <- "net_bootstrap"
   .declare_source_fill(result, original)
+}
+
+
+#' Validate bootstrap_network()'s numeric arguments
+#' @noRd
+.check_bootstrap_args <- function(iter, ci_level, inference,
+                                  consistency_range) {
+  .assert(
+    is.numeric(iter), length(iter) == 1, iter >= 2,
+    is.numeric(ci_level), length(ci_level) == 1, ci_level > 0, ci_level < 1,
+    is.character(inference), length(inference) == 1,
+    is.numeric(consistency_range), length(consistency_range) == 2
+  )
+  invisible(NULL)
 }
 
 
@@ -863,14 +1069,17 @@ bootstrap_network <- function(x,
 #' @noRd
 .bootstrap_counts <- function(trans_2d, method, states, scaling, threshold,
                               iter, is_relative = method == "relative",
-                              include_zeros = .scaling_includes_zeros(method)) {
+                              include_zeros = .scaling_includes_zeros(method),
+                              size = NULL) {
   n_states <- length(states)
   nbins <- n_states * n_states
   n_seq <- nrow(trans_2d)
+  # `size` units per replicate (equal_actors); all of them by default
+  n_draw <- size %||% n_seq
 
   # vapply: each iteration resamples sequences + sums + post-processes
   boot_flat <- vapply(seq_len(iter), function(i) {
-    idx <- sample.int(n_seq, n_seq, replace = TRUE)
+    idx <- sample.int(n_seq, n_draw, replace = TRUE)
     boot_counts <- colSums(trans_2d[idx, , drop = FALSE])
     # Inline post-processing (no dimnames -- we flatten immediately)
     mat <- matrix(boot_counts, n_states, n_states, byrow = TRUE)
@@ -879,6 +1088,110 @@ bootstrap_network <- function(x,
 
   # With one state (nbins = 1) vapply returns a vector; keep it nbins x iter
   # so the result is always iter x nbins.
+  t(matrix(boot_flat, nrow = nbins))
+}
+
+
+#' The resampling units of an actor-weighted network
+#'
+#' The network weights whole actors, so a resample draws whole actors: by
+#' default the weighting actors themselves, with `actor` the blocks that
+#' contain them. A block that splits a weighting actor (sessions of one
+#' person resampled as separate units) would rebuild a different network
+#' from the same data, and is refused.
+#' @param weight_ids Weighting actor of each row.
+#' @param block_ids Resampling block of each row, or NULL.
+#' @param block,weight_cols Column names, for the message.
+#' @return A list of row-index vectors, one per unit.
+#' @noRd
+.weighting_units <- function(weight_ids, block_ids, block, weight_cols) {
+  by_first <- function(ids) {
+    unname(split(seq_along(ids), factor(ids, levels = unique(ids))))
+  }
+  units <- if (is.null(block_ids)) by_first(weight_ids)
+  if (length(units) == 1L) {
+    stop(errorCondition(sprintf(paste0(
+      "This network weights one actor (`%s`), so there is nothing to ",
+      "resample."), paste(weight_cols, collapse = ", ")),
+      class = c("nestimate_single_sequence", "nestimate_bad_input"),
+      call = NULL))
+  }
+  if (is.null(block_ids)) return(units)
+  blocks_per_actor <- vapply(split(block_ids, weight_ids),
+                             function(b) length(unique(b)), integer(1L))
+  if (any(blocks_per_actor > 1L)) {
+    stop(errorCondition(sprintf(paste0(
+      "With `actor_weight`, the bootstrap resamples whole actors (`%s`) or ",
+      "blocks that contain them; `actor = \"%s\"` splits %d of them. ",
+      "Leave `actor` out, or name a column that contains each actor."),
+      paste(weight_cols, collapse = ", "), block[[1L]],
+      sum(blocks_per_actor > 1L)),
+      class = "nestimate_bad_actor", call = NULL))
+  }
+  by_first(block_ids)
+}
+
+
+#' One replicate of an actor-weighted network, as flattened counts
+#'
+#' With `new_actor_per_draw`, every drawn unit is a new copy: its actors get
+#' keys of their own, so an actor drawn twice counts as two actors (the
+#' cluster bootstrap). Without it, drawn rows join their own actor (the
+#' sequence-level reference). Under "icc", rho is estimated again from the
+#' replicate's actors, the build's other groups held at their observed
+#' tables. Drawing every unit once rebuilds the network's weighted counts.
+#' @param units List of row-index vectors (.weighting_units()).
+#' @param drawn Indices into `units`.
+#' @return n_states^2 weighted counts, row-major.
+#' @noRd
+.weighted_replicate <- function(trans_2d, units, drawn, weight_ids,
+                                actor_weight, kind, n_states,
+                                new_actor_per_draw = TRUE) {
+  picked <- units[drawn]
+  rows <- unlist(picked, use.names = FALSE)
+  key <- if (new_actor_per_draw) {
+    paste(rep(seq_along(picked), lengths(picked)), weight_ids[rows],
+          sep = "\x1f")
+  } else {
+    weight_ids[rows]
+  }
+  table <- rowsum(trans_2d[rows, , drop = FALSE], key, reorder = FALSE)
+  icc <- .reestimate_rho(actor_weight,
+                         stats::setNames(list(table), actor_weight$group),
+                         kind, n_states)
+  .actor_weighted_flat(table, actor_weight$rule, icc, n_states,
+                       kind$by_row, kind$pair_cells)
+}
+
+
+#' Bootstrap a network whose actors are weighted (`actor_weight`)
+#'
+#' Draws `length(units)` units with replacement per replicate (the same
+#' random numbers .bootstrap_counts() uses for as many units) and reweights
+#' each replicate's actors (.weighted_replicate()) before forming the
+#' weights.
+#' @param units List of row-index vectors (.weighting_units()).
+#' @param weight_ids One weighting-actor id per row of `trans_2d`.
+#' @param actor_weight The network's `$actor_weight`.
+#' @param kind .count_kind() of the network.
+#' @noRd
+.bootstrap_counts_weighted <- function(trans_2d, units, weight_ids,
+                                       actor_weight, kind, states, scaling,
+                                       threshold, iter, include_zeros,
+                                       new_actor_per_draw = TRUE,
+                                       size = NULL) {
+  n_states <- length(states)
+  nbins <- n_states * n_states
+  n_units <- length(units)
+  n_draw <- size %||% n_units
+  boot_flat <- vapply(seq_len(iter), function(i) {
+    flat <- .weighted_replicate(trans_2d, units,
+                                sample.int(n_units, n_draw, replace = TRUE),
+                                weight_ids, actor_weight, kind, n_states,
+                                new_actor_per_draw)
+    .finish_replicate(matrix(flat, n_states, n_states, byrow = TRUE),
+                      kind$normalize, scaling, include_zeros, threshold)
+  }, numeric(nbins))
   t(matrix(boot_flat, nrow = nbins))
 }
 
@@ -1490,6 +1803,10 @@ print.net_bootstrap <- function(x, ...) {
   cat(sprintf("Bootstrap Network  [%s | %s]\n", label, dir_label))
   cat(sprintf("  Iterations : %d  |  Nodes : %d\n", x$iter, x$original$n_nodes))
   cat(sprintf("  Edges      : %d significant / %d total\n", n_sig, n_orig))
+  if (!is.null(x$equal_actors)) {
+    cat(sprintf("  Equal actors: %d per resample in every group\n",
+                x$equal_actors$n_actors))
+  }
   cat(sprintf("  CI         : %s  |  Inference: %s", ci_pct, x$inference))
   if (x$inference == "stability") {
     cat(sprintf("  |  CR [%.2f, %.2f]", x$consistency_range[1L], x$consistency_range[2L]))
@@ -1558,6 +1875,11 @@ print.net_bootstrap_group <- function(x, ...) {
     else paste0(s$from, "->", s$to)
   })
   has_shared_space <- length(Reduce(intersect, full_keys)) > 0L
+
+  if (!is.null(x[[1L]]$equal_actors)) {
+    cat(sprintf("Equal actors: every group resampled with %d actors\n\n",
+                x[[1L]]$equal_actors$n_actors))
+  }
 
   # Top shared edges table first
   if (length(shared) > 0L) {

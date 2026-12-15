@@ -22,9 +22,11 @@ build_network(
   ...,
   group = NULL,
   scaling = NULL,
+  scaling_scope = c("group", "all"),
   threshold = 0,
   labels = NULL,
-  inherit = FALSE
+  inherit = FALSE,
+  actor_weight = c("pooled", "icc", "sqrt", "equal")
 )
 
 \method{print}{netobject}(x, n = 10L, ...)
@@ -105,6 +107,20 @@ a pair's values are kept as edges. Zero weights stay zero under every
 option. Combine them as in \code{c("rank", "minmax")}. Default \code{NULL}
 (none).}
 
+\item{scaling_scope}{With \code{group}: whether \code{scaling} puts each group's
+network on its own scale (\code{"group"}, the default) or all of them on
+one scale (\code{"all"}), so a weight means the same in every group: \code{"max"}
+then divides by the largest absolute weight of any group, \code{"minmax"}
+uses the range over all groups and \code{"rank"} ranks the weights of all
+groups together. \code{"normalize"} works row by row, so it is the same
+under both. \code{\link[=permutation]{permutation()}} and \code{\link[=bootstrap_network]{bootstrap_network()}} scale every
+shuffled or resampled network on the same shared scale; a group that
+is not being redrawn (a third group in a pairwise test, the other
+groups when one group's network is bootstrapped alone) enters it at its
+observed weights. Two networks compared on a shared scale must come
+from the same build (class \code{nestimate_bad_input} otherwise). Not
+available for latency networks.}
+
 \item{threshold}{Weights whose absolute value is below this are set to
 zero. Default \code{0} (none).}
 
@@ -121,6 +137,34 @@ that network's \code{threshold}, \code{scaling} and estimator settings. \code{FA
 \code{TRUE} uses its settings for any not given here, when the clusters are
 built with its method. The relative networks of a \code{net_mmm} are the
 fitted chains, which take only its \code{threshold} and \code{scaling}.}
+
+\item{actor_weight}{How much each actor's transitions count, for the
+networks counted from sequences (\code{"relative"}, \code{"frequency"},
+\code{"co_occurrence"}) built with \code{actor}. \code{"pooled"} (the default) counts
+every transition once, so an actor with many transitions weighs more
+in proportion. The others rescale each actor's counts to a weight:
+\code{"icc"} the Kish effective size \code{n / (1 + (n - 1) * rho)}, with \code{n} the
+actor's transitions and \code{rho} the intraclass correlation of the actors'
+transitions, so an actor's weight grows with its data but never passes
+\code{1 / rho} (Kish, 1965); \code{"sqrt"} the square root of \code{n}; \code{"equal"} the
+same weight for every actor. The counts are then rescaled to their
+total, so a frequency network stays on the scale of counts. A relative
+network weights its actors row by row (\code{n} is the actor's transitions
+out of that state, \code{rho} that state's intraclass correlation), so an
+actor rarely in a state counts little in its row. \code{rho} is estimated by
+moments from the actors' counts (Brier, 1980) within groups, each
+group's actors compared with that group's own proportions, so a
+difference between groups is not read as clustering of actors. It is
+recorded in the network's \code{actor_weight} field with the rule and the
+actor column, and \code{\link[=permutation]{permutation()}} and \code{\link[=bootstrap_network]{bootstrap_network()}} estimate it
+again on every shuffle and resample. A co-occurrence network counts an
+actor's data in unordered pairs. Initial probabilities stay pooled. Not
+available with \code{weighted = TRUE} (which already divides each sequence's
+transitions by its length), for multilevel networks, or for the
+networks of a clustering or mixture model. \code{\link[=bootstrap_network]{bootstrap_network()}} then
+resamples whole actors (or blocks that contain them; at least two), and
+the other resampling verbs, \code{\link[=mosaic_test]{mosaic_test()}} and \code{\link[=entropy_bayes]{entropy_bayes()}}
+refuse such a network (class \code{nestimate_unsupported_setting}).}
 
 \item{x}{For the \code{print()} methods: a \code{netobject}, \code{netobject_group} or
 \code{netobject_ml}, or the result of \code{summary()} on one. For the \code{plot()}
@@ -175,6 +219,18 @@ values mostly occur once (ids, free text) are left out.}
 \item{method}{The resolved method name.}
 \item{params}{The params list used (for reproducibility).}
 \item{scaling}{The scaling applied (or NULL).}
+\item{actor_weight}{Only with \code{actor_weight} other than \code{"pooled"}: a
+list with the \code{rule}, the \code{actor} column(s) and the intraclass
+correlation \code{icc} (one per state for a relative network; \code{NULL}
+unless the rule is \code{"icc"}). Under \code{"icc"} also the network's \code{group}
+and every group's actors x cells \code{tables}, from which the resampling
+verbs estimate \code{rho} again.}
+\item{shared_scale}{Only with \code{scaling_scope = "all"} and a scaling
+that reads a range or an order (not \code{"normalize"} alone): a list with
+the network's \code{group} and the unscaled \code{weights} of every group of
+the build, from which \code{\link[=permutation]{permutation()}} and \code{\link[=bootstrap_network]{bootstrap_network()}}
+rebuild the shared scale. The \code{netobject_group} records the scope in
+its \code{scaling_scope} attribute.}
 \item{threshold}{The threshold applied.}
 \item{n_nodes}{Number of nodes.}
 \item{n_edges}{Number of non-zero edges.}
@@ -279,6 +335,11 @@ analysis: A novel framework for modeling, visualizing, and identifying the
 temporal patterns of learners and learning processes. In
 \emph{Proceedings of the 15th International Learning Analytics and
 Knowledge Conference (LAK25)}. ACM. \doi{10.1145/3706468.3706513}
+
+Kish, L. (1965). \emph{Survey Sampling}. Wiley.
+
+Brier, S. S. (1980). Analysis of contingency tables under cluster
+sampling. \emph{Biometrika}, 67(3), 591--596.
 }
 \seealso{
 \code{\link[=list_estimators]{list_estimators()}} and \code{\link[=register_estimator]{register_estimator()}} for the estimator

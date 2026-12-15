@@ -215,6 +215,7 @@ centrality_stability <- function(x,
   x <- .tna_input(x, "centrality_stability()", need_data = TRUE,
                   actor = actor)
   .stop_latency_resampling(list(x), "centrality_stability()")
+  .refuse_shaped_network(x, "centrality_stability()")
   .stop_multilevel_resampling(list(x), "centrality_stability()")
   .check_permutation_block(actor, paired = FALSE)
 

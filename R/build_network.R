@@ -64,6 +64,19 @@
 #'   a pair's values are kept as edges. Zero weights stay zero under every
 #'   option. Combine them as in `c("rank", "minmax")`. Default `NULL`
 #'   (none).
+#' @param scaling_scope With `group`: whether `scaling` puts each group's
+#'   network on its own scale (`"group"`, the default) or all of them on
+#'   one scale (`"all"`), so a weight means the same in every group: `"max"`
+#'   then divides by the largest absolute weight of any group, `"minmax"`
+#'   uses the range over all groups and `"rank"` ranks the weights of all
+#'   groups together. `"normalize"` works row by row, so it is the same
+#'   under both. [permutation()] and [bootstrap_network()] scale every
+#'   shuffled or resampled network on the same shared scale; a group that
+#'   is not being redrawn (a third group in a pairwise test, the other
+#'   groups when one group's network is bootstrapped alone) enters it at its
+#'   observed weights. Two networks compared on a shared scale must come
+#'   from the same build (class `nestimate_bad_input` otherwise). Not
+#'   available for latency networks.
 #' @param threshold Weights whose absolute value is below this are set to
 #'   zero. Default `0` (none).
 #' @param labels New display labels for the nodes, applied after estimation:
@@ -71,6 +84,33 @@
 #'   `c(name = "label")` or a named list. It rewrites the node labels and the
 #'   weight matrix's dimnames; nodes not listed keep their names. Default
 #'   `NULL`.
+#' @param actor_weight How much each actor's transitions count, for the
+#'   networks counted from sequences (`"relative"`, `"frequency"`,
+#'   `"co_occurrence"`) built with `actor`. `"pooled"` (the default) counts
+#'   every transition once, so an actor with many transitions weighs more
+#'   in proportion. The others rescale each actor's counts to a weight:
+#'   `"icc"` the Kish effective size `n / (1 + (n - 1) * rho)`, with `n` the
+#'   actor's transitions and `rho` the intraclass correlation of the actors'
+#'   transitions, so an actor's weight grows with its data but never passes
+#'   `1 / rho` (Kish, 1965); `"sqrt"` the square root of `n`; `"equal"` the
+#'   same weight for every actor. The counts are then rescaled to their
+#'   total, so a frequency network stays on the scale of counts. A relative
+#'   network weights its actors row by row (`n` is the actor's transitions
+#'   out of that state, `rho` that state's intraclass correlation), so an
+#'   actor rarely in a state counts little in its row. `rho` is estimated by
+#'   moments from the actors' counts (Brier, 1980) within groups, each
+#'   group's actors compared with that group's own proportions, so a
+#'   difference between groups is not read as clustering of actors. It is
+#'   recorded in the network's `actor_weight` field with the rule and the
+#'   actor column, and [permutation()] and [bootstrap_network()] estimate it
+#'   again on every shuffle and resample. A co-occurrence network counts an
+#'   actor's data in unordered pairs. Initial probabilities stay pooled. Not
+#'   available with `weighted = TRUE` (which already divides each sequence's
+#'   transitions by its length), for multilevel networks, or for the
+#'   networks of a clustering or mixture model. [bootstrap_network()] then
+#'   resamples whole actors (or blocks that contain them; at least two), and
+#'   the other resampling verbs, [mosaic_test()] and [entropy_bayes()]
+#'   refuse such a network (class `nestimate_unsupported_setting`).
 #' @param inherit Only when `data` is a fitted clustering (`net_clustering`
 #'   or `net_mmm`) of a network: whether the per-cluster networks also take
 #'   that network's `threshold`, `scaling` and estimator settings. `FALSE`
@@ -103,6 +143,18 @@
 #'   \item{method}{The resolved method name.}
 #'   \item{params}{The params list used (for reproducibility).}
 #'   \item{scaling}{The scaling applied (or NULL).}
+#'   \item{actor_weight}{Only with `actor_weight` other than `"pooled"`: a
+#'     list with the `rule`, the `actor` column(s) and the intraclass
+#'     correlation `icc` (one per state for a relative network; `NULL`
+#'     unless the rule is `"icc"`). Under `"icc"` also the network's `group`
+#'     and every group's actors x cells `tables`, from which the resampling
+#'     verbs estimate `rho` again.}
+#'   \item{shared_scale}{Only with `scaling_scope = "all"` and a scaling
+#'     that reads a range or an order (not `"normalize"` alone): a list with
+#'     the network's `group` and the unscaled `weights` of every group of
+#'     the build, from which [permutation()] and [bootstrap_network()]
+#'     rebuild the shared scale. The `netobject_group` records the scope in
+#'     its `scaling_scope` attribute.}
 #'   \item{threshold}{The threshold applied.}
 #'   \item{n_nodes}{Number of nodes.}
 #'   \item{n_edges}{Number of non-zero edges.}
@@ -154,6 +206,11 @@
 #' temporal patterns of learners and learning processes. In
 #' \emph{Proceedings of the 15th International Learning Analytics and
 #' Knowledge Conference (LAK25)}. ACM. \doi{10.1145/3706468.3706513}
+#'
+#' Kish, L. (1965). \emph{Survey Sampling}. Wiley.
+#'
+#' Brier, S. S. (1980). Analysis of contingency tables under cluster
+#' sampling. \emph{Biometrika}, 67(3), 591--596.
 #' @seealso [list_estimators()] and [register_estimator()] for the estimator
 #'   registry; [bootstrap_network()], [permutation()] and [net_centrality()]
 #'   for what to do with the network.
@@ -161,13 +218,53 @@
 #' @importFrom utils capture.output
 #' @export
 build_network <- function(data, method, ..., group = NULL, scaling = NULL,
-                          threshold = 0, labels = NULL, inherit = FALSE) {
+                          scaling_scope = c("group", "all"),
+                          threshold = 0, labels = NULL, inherit = FALSE,
+                          actor_weight = c("pooled", "icc", "sqrt", "equal")) {
   # The call is re-evaluated as it was made, every argument in its place: a
   # positional argument after `method` still binds to `actor`, and one left
   # out stays missing (the rebuild of a clustering reads which were set).
   call <- match.call(expand.dots = TRUE)
   call[[1L]] <- .build_network_impl
-  .finalize_palette(eval(call, parent.frame()))
+  scaling_scope <- match.arg(scaling_scope)
+  actor_weight <- match.arg(actor_weight)
+  call$scaling_scope <- NULL
+  call$actor_weight <- NULL
+  if (identical(scaling_scope, "group") && identical(actor_weight, "pooled")) {
+    return(.finalize_palette(eval(call, parent.frame())))
+  }
+  if (isTRUE(inherit)) {
+    stop(errorCondition(paste0(
+      "`scaling_scope` and `actor_weight` cannot be combined with ",
+      "`inherit = TRUE`; give the clustering's settings here instead."),
+      class = "nestimate_bad_input", call = NULL))
+  }
+  # A mixture's networks are its fitted chains, which no resample rebuilds
+  # from counts; a clustering's sequences no longer carry their actors.
+  if (inherits(data, "net_mmm") ||
+      (inherits(data, "net_clustering") && !identical(actor_weight, "pooled"))) {
+    stop(errorCondition(sprintf(paste0(
+      "%s is not available for the networks of a %s; build them first, ",
+      "then shape the network of each cluster's sequences."),
+      if (inherits(data, "net_mmm")) "`scaling_scope` or `actor_weight`" else
+        "`actor_weight`",
+      if (inherits(data, "net_mmm")) "mixture model" else "clustering"),
+      class = "nestimate_bad_input", call = NULL))
+  }
+  # The plain networks first (pooled, unscaled, unlabelled), then the
+  # weighting and the scaling, which may need every group at once, then the
+  # labels. A non-numeric threshold (mgm's "none" or "LW") belongs to the
+  # estimator and stays with it.
+  call$scaling <- NULL
+  call$labels <- NULL
+  outer_threshold <- if (is.numeric(threshold)) threshold else 0
+  if (is.numeric(threshold)) call$threshold <- NULL
+  raw <- eval(call, parent.frame())
+  .finalize_palette(.shape_networks(raw, scaling = scaling,
+                                    threshold = outer_threshold,
+                                    scaling_scope = scaling_scope,
+                                    actor_weight = actor_weight,
+                                    labels = labels))
 }
 
 # The estimation behind build_network(), with the arguments of every kind of
@@ -244,6 +341,7 @@ build_network <- function(data, method, ..., group = NULL, scaling = NULL,
     resolved <- .resolve_method_alias(method)
     dots <- c(shaping_args, list(...))
     settings <- if (isTRUE(inherit)) data$network_settings
+    .refuse_shaped_inherit(settings)
     if (resolved != "relative") {
       # Re-build per-component networks from hard assignments using requested method
       raw_data    <- data$data %||% data$models[[1L]]$data
@@ -1535,7 +1633,20 @@ print.netobject <- function(x, n = 10L, ...) {
                   min(unit_caps), max(unit_caps)))
     }
   }
-  if (!is.null(x$scaling))  cat(sprintf("\n  Scaling: %s\n",   paste(x$scaling, collapse = " -> ")))
+  if (!is.null(x$actor_weight)) {
+    aw <- x$actor_weight
+    icc <- if (is.null(aw$icc)) "" else if (length(aw$icc) == 1L) {
+      sprintf(" (ICC %.3f)", aw$icc)
+    } else {
+      sprintf(" (ICC %.3f to %.3f over states)", min(aw$icc), max(aw$icc))
+    }
+    cat(sprintf("\n  Actor weight: %s by %s%s\n", aw$rule,
+                paste(aw$actor, collapse = ", "), icc))
+  }
+  if (!is.null(x[["scaling"]])) {
+    shared <- if (!is.null(x[["shared_scale"]])) " (one scale for all groups)" else ""
+    cat(sprintf("\n  Scaling: %s%s\n", paste(x$scaling, collapse = " -> "), shared))
+  }
   if (x$threshold > 0)      cat(sprintf("  Threshold: %g\n",  x$threshold))
 
   invisible(x)
@@ -2223,18 +2334,25 @@ predictability.default <- function(object, ...) {
                                 order = NULL) {
   if (is.null(action)) return(invisible(NULL))
   lower <- tolower(names(data))
-  unused <- c(
-    if (is.null(time)) names(data)[lower == "time"],
-    if (is.null(session)) names(data)[lower %in% c("session", "session_id")]
-  )
+  unused_time <- if (is.null(time)) names(data)[lower == "time"]
+  unused_session <- if (is.null(session)) {
+    names(data)[lower %in% c("session", "session_id")]
+  }
+  unused_order <- if (is.null(order)) names(data)[lower == "order"]
   # a column declared under any other role is in use, whatever it is called
-  unused <- setdiff(unused, declared)
+  unused_time <- setdiff(unused_time, declared)
+  unused_session <- setdiff(unused_session, declared)
+  unused_order <- setdiff(unused_order, declared)
+  unused <- c(unused_time, unused_session, unused_order)
   if (length(unused) == 0L) return(invisible(NULL))
   ordered <- !is.null(time) || !is.null(order)
   effects <- c(if (!ordered) "events are read in row order",
+               if (ordered && length(unused_order) > 0L)
+                 "events with the same time keep their row order",
                if (is.null(session)) "no session column splits them",
                if (ordered && !is.null(session) && is.null(time)) "`order` sets the events' order")
-  roles <- c(if (is.null(time)) "`time`", if (is.null(session)) "`session`")
+  roles <- c(if (is.null(time)) "`time`", if (is.null(session)) "`session`",
+             if (length(unused_order) > 0L) "`order`")
   .column_role_message(sprintf(
     "%s not used: %s. Set %s to use them, or list them in `metadata_cols`.",
     paste(sprintf("`%s`", unused), collapse = ", "),

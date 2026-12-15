@@ -22,7 +22,8 @@ permutation(
   measures = NULL,
   nlambda = NULL,
   seed = NULL,
-  actor = NULL
+  actor = NULL,
+  equal_actors = c("none", "mean", "max")
 )
 
 \method{print}{net_permutation}(x, ...)
@@ -84,7 +85,10 @@ self-loop included), each pair counted once in an undirected network,
 whose matrix stays symmetric. Cells zero in both networks keep their
 raw p-value, 1. The centrality p-values are corrected separately, over
 all states and measures. Any other value raises an error of class
-\code{nestimate_bad_input} before anything runs.}
+\code{nestimate_bad_input} before anything runs. With \code{"none"}, about 5\% of
+the edges come out significant at \code{alpha = 0.05} when the groups do
+not differ, so a report on many edges should use \code{"BH"}. With 3+
+groups, each pair is corrected over its own edges, not across pairs.}
 
 \item{measures}{Centrality measures to test as well as the edges: any of
 \code{"OutStrength"}, \code{"InStrength"}, \code{"ClosenessIn"}, \code{"ClosenessOut"},
@@ -120,6 +124,27 @@ names, outermost first, are nested levels (such as
 \code{c("Group", "Student")}): labels are shuffled at the level where they
 are assigned, within the units above it. Default \code{NULL}:
 sequences are shuffled one by one. Raises \code{nestimate_actor_missing} when the column is absent or incomplete, and \code{nestimate_actor_misaligned} when it does not give one actor per sequence.}
+
+\item{equal_actors}{Whether the two groups are compared at the same
+number of actors. \code{"none"} (default) uses every actor. \code{"mean"} and
+\code{"max"} draw the larger group down to the smaller one's actor count:
+200 subsets are drawn once (each actor gets a fixed random priority in
+each, and a subset takes each group's highest-priority actors), the
+difference is computed in every subset, and the tested difference is
+their mean (\code{"mean"}) or the subset difference of largest size, its
+sign kept (\code{"max"}). Every shuffle is summarised over the same 200
+subsets, so the test stays exact; \code{"max"} answers whether some subset
+of equal size differs more than chance allows, and its difference is a
+bound, not an estimate. Whole actors are shuffled: \code{actor}, or the
+column the network was built with when \code{actor} is \code{NULL}; under
+\code{actor_weight} it must be the weighting actor, and every subset is
+reweighted (under \code{"icc"} with \code{rho} estimated again from the subset).
+\code{summary()} then reports the equal-size difference in \code{diff}, and the
+full networks' weights beside it. The design-effect reference is not
+drawn. Each test costs 200 times as many network builds. Only for
+networks counted from sequences, with each actor in one group (class
+\code{nestimate_bad_actor} otherwise); not with \code{paired = TRUE}, \code{measures}
+or edge-betweenness networks (class \code{nestimate_unsupported_setting}).}
 
 \item{...}{For the \code{print()} and \code{summary()} methods: not used. For the
 \code{plot()} methods: passed to \code{cograph::splot()}, once per comparison for

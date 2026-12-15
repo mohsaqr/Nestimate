@@ -474,7 +474,7 @@ test_that("trajectory groups take the colours the states leave", {
   tr6 <- entropy_trajectory(six, action = "act", actor = "who", time = "t",
                             group = "grp", window = 100, step = 50)
   expect_identical(unname(tr6$state_palette), .okabe_ito[1:3])
-  drawn6 <- plot(tr6, iter = 0)
+  drawn6 <- plot(tr6, span = 0.5, iter = 0)
   built6 <- ggplot2::ggplot_build(drawn6)
   colours6 <- unique(built6$data[[.te_layer(drawn6, "GeomLine")[1L]]]$colour)
   expect_equal(nrow(built6$layout$layout), 1L)
@@ -483,7 +483,7 @@ test_that("trajectory groups take the colours the states leave", {
   # one more group than those colours: one panel each, one colour
   tr7 <- entropy_trajectory(d, action = "act", actor = "who", time = "t",
                             group = "grp", window = 100, step = 50)
-  drawn7 <- plot(tr7, iter = 0)
+  drawn7 <- plot(tr7, span = 0.5, iter = 0)
   built7 <- ggplot2::ggplot_build(drawn7)
   expect_equal(nrow(built7$layout$layout), 7L)
   expect_equal(unique(built7$data[[.te_layer(drawn7, "GeomLine")[1L]]]$colour),
@@ -494,23 +494,23 @@ test_that("trajectory groups take the colours the states leave", {
                        group = "grp")
   net <- set_state_colors(net, c(A = "#0072B2", B = "#D55E00", C = "#CC79A7"))
   from_net <- entropy_trajectory(net, window = 100, step = 50)
-  drawn <- plot(from_net, iter = 0)
+  drawn <- plot(from_net, span = 0.5, iter = 0)
   colours <- unique(ggplot2::ggplot_build(drawn)$data[[
     .te_layer(drawn, "GeomLine")[1L]]]$colour)
   expect_length(intersect(colours, c("#0072B2", "#D55E00", "#CC79A7")), 0L)
 })
 
 test_that("no group of a trajectory plot disappears, and a sparse one is named", {
-  # Four groups of very different lengths: 2000, 1200, 800 and 260 events, so
-  # with window 250 and step 100 they get 18, 10, 6 and 1 windows.
-  sizes <- c(G1 = 2000, G2 = 1200, G3 = 800, G4 = 260)
+  # Four groups of very different lengths: 2000, 1500, 800 and 260 events, so
+  # with window 250 and step 100 they get 18, 13, 6 and 1 windows.
+  sizes <- c(G1 = 2000, G2 = 1500, G3 = 800, G4 = 260)
   d <- .make_stream(.P3, sum(sizes), seed = 9)
   d$grp <- rep(names(sizes), sizes)
   d$who <- d$grp
   tr <- entropy_trajectory(d, action = "act", actor = "who", time = "t",
                            group = "grp", window = 250, step = 100)
   windows <- table(tr$trajectory$group)
-  expect_equal(as.vector(windows[c("G1", "G2", "G3", "G4")]), c(18, 10, 6, 1))
+  expect_equal(as.vector(windows[c("G1", "G2", "G3", "G4")]), c(18, 13, 6, 1))
 
   # one actor per group, so the band is left out: this test is about which
   # groups get a trend
@@ -518,7 +518,7 @@ test_that("no group of a trajectory plot disappears, and a sparse one is named",
                  class = "nestimate_sparse_trajectory")
   warned <- tryCatch(plot(tr, iter = 0), warning = conditionMessage)
   expect_match(warned, "G3 (6 windows) and G4 (1 window)", fixed = TRUE)
-  expect_match(warned, "it needs 10", fixed = TRUE)
+  expect_match(warned, "it needs 13", fixed = TRUE)
 
   built <- ggplot2::ggplot_build(plotted)
   colour_of <- stats::setNames(setdiff(.okabe_ito, .okabe_ito[1:3])[1:4],
@@ -531,7 +531,7 @@ test_that("no group of a trajectory plot disappears, and a sparse one is named",
       drawn$fill else drawn$colour
     names(colour_of)[match(unique(colours), colour_of)]
   }
-  # trend lines only where span x windows >= 4; the other groups keep every
+  # trend lines only where span x windows >= 5; the other groups keep every
   # window as a point (G3 also joined by a line), so every group is drawn
   expect_setequal(layer_groups(lines[1L]), c("G1", "G2"))
   expect_setequal(layer_groups(points), c("G3", "G4"))
@@ -547,7 +547,7 @@ test_that("no group of a trajectory plot disappears, and a sparse one is named",
   expect_no_warning(ggplot2::ggplotGrob(plotted))
 
   # a larger span gives G3 its curve; G4's one window stays a point
-  expect_warning(wider <- plot(tr, span = 0.7, iter = 0),
+  expect_warning(wider <- plot(tr, span = 0.9, iter = 0),
                  class = "nestimate_sparse_trajectory")
   built <- ggplot2::ggplot_build(wider)
   expect_setequal(layer_groups(.te_layer(wider, "GeomLine")[1L]),
@@ -651,13 +651,14 @@ test_that("resamples left out of the band are counted and reported", {
   tr <- entropy_trajectory(.uneven_actors(), action = "act", actor = "who",
                            time = "t", group = "grp", window = 200,
                            step = 100)
-  # 10 windows: the data has a trend at span 0.4, most resamples do not
+  # 10 windows: the data has a trend at span 0.5 (5 neighbours), a resample
+  # with fewer windows does not
   expect_identical(nrow(tr$trajectory), 10L)
-  expect_warning(drawn <- plot(tr, iter = 50, seed = 1),
+  expect_warning(drawn <- plot(tr, span = 0.5, iter = 50, seed = 1),
                  class = "nestimate_dropped_resamples")
   expect_no_error(ggplot2::ggplot_build(drawn))
   # with no resamples there is nothing to report
-  expect_no_warning(plot(tr, iter = 0))
+  expect_no_warning(plot(tr, span = 0.5, iter = 0))
 })
 
 test_that("a trend loess cannot fit is named with its reason, not an error", {

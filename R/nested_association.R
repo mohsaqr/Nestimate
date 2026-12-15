@@ -218,7 +218,10 @@
     diag(1 / sqrt(ed$values[keep]), sum(keep))
   smat <- crossprod(tmat, numr %*% tmat)
   tr_delta <- sum(diag(smat))
-  if (!(is.finite(tr_delta) && tr_delta > 0)) {
+  # The design effects are ratios of variances, so a trace below 1e-8 (the
+  # per-cell cut-off below) is zero: when no contrast varies between actors
+  # rounding leaves a trace of about 1e-30, of either sign by platform.
+  if (!(is.finite(tr_delta) && tr_delta > 1e-8)) {
     stop(errorCondition(paste0(
       "Rao-Scott: the design effects are zero or undefined (no variation ",
       "between actors in the tested contrasts); the test cannot be formed."),

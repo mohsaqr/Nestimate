@@ -2266,6 +2266,7 @@ print.tidy_covariates <- function(x, ...) {
   dots <- list(...)
   stored <- .stored_type_params(x$build_args, dots, method, x$network_method)
   if (isTRUE(inherit)) {
+    .refuse_shaped_inherit(x$network_settings)
     stored <- .inherit_settings(stored, x$network_settings, method,
                                 x$network_method, given = names(dots))
   }
@@ -2323,7 +2324,24 @@ print.tidy_covariates <- function(x, ...) {
         isTRUE(threshold > 0)) list(threshold = threshold),
     if (!is.null(net$scaling)) list(scaling = net$scaling),
     if (length(params) > 0L) list(params = params))
-  if (length(settings) > 0L) settings
+  out <- if (length(settings) > 0L) settings
+  # a reweighted or shared-scale network has settings a rebuild cannot inherit
+  if (.is_shaped(net)) out <- structure(out %||% list(), shaped = TRUE)
+  out
+}
+
+# `inherit = TRUE` copies the source network's threshold, scaling and params;
+# its actor weighting and shared scale cannot be carried to the clusters.
+#' @noRd
+.refuse_shaped_inherit <- function(settings) {
+  if (isTRUE(attr(settings, "shaped", exact = TRUE))) {
+    stop(errorCondition(paste0(
+      "The source network was built with `actor_weight` or `scaling_scope = ",
+      "\"all\"`, which `inherit = TRUE` cannot carry to the clusters; ",
+      "give the settings for the cluster networks instead."),
+      class = "nestimate_bad_input", call = NULL))
+  }
+  invisible(NULL)
 }
 
 # The `params` stored with the build arguments (a one-hot network's `type`)

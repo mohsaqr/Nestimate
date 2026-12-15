@@ -364,6 +364,22 @@ test_that("the adaptive stage keeps the bundled teams' fits reliable", {
   expect_no_warning(bayes_compare(nets, actor = "Group", draws = 2000, seed = 1))
 })
 
+test_that("a failed line search at the mode counts as converged, away from it does not", {
+  # (x - 1)^2 + 2 (y + 3)^2: mode (1, -3), Hessian diag(2, 4)
+  nlp <- function(P) {
+    P <- as.matrix(P)
+    (P[1L, ] - 1)^2 + 2 * (P[2L, ] + 3)^2
+  }
+  H <- diag(c(2, 4))
+  expect_true(.bc_optim_converged(list(par = c(1, -3), convergence = 0L), nlp, H))
+  expect_true(.bc_optim_converged(list(par = c(1, -3), convergence = 52L), nlp, H))
+  expect_true(.bc_optim_converged(list(par = c(1, -3), convergence = 51L), nlp, H))
+  # gradient (0.2, 0) away from the mode, a non-definite Hessian, other codes
+  expect_false(.bc_optim_converged(list(par = c(1.1, -3), convergence = 52L), nlp, H))
+  expect_false(.bc_optim_converged(list(par = c(1, -3), convergence = 52L), nlp, diag(c(2, -1))))
+  expect_false(.bc_optim_converged(list(par = c(1, -3), convergence = 1L), nlp, H))
+})
+
 test_that("importance resampling with no finite posterior returns unreliable draws, not an error", {
   set.seed(1)
   d <- Nestimate:::.bc_sir_draws(c(0, 0), diag(2), function(P) rep(Inf, ncol(P)), n = 50)
