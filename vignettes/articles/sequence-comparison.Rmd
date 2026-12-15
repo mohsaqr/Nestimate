@@ -1,5 +1,6 @@
 ---
 title: "Comparing Sequences Between Groups: Early vs Late Human-AI Interactions"
+description: "Compare the states, transitions, sequence indices and patterns of two groups."
 author:
   - name: Mohammed Saqr
     url: https://saqr.me
@@ -374,13 +375,13 @@ model was fitted, so the p-values overstate the evidence.
 
 The same kind of model relates the half to several sequence indices at
 once. `outcome_model()` fits a logistic regression of the half on the
-indices returned by `sequence_metrics()` with `meta = TRUE`, which keeps
-the half and the session of each sequence, with a random intercept per
-session (`group = "session_id"`; Bates et al. 2015). Three indices are
+indices of each sequence, with a random intercept per session
+(`group = "session_id"`; Bates et al. 2015). `summary()` with
+`table = "raw"` returns them beside the half and the session. Three indices are
 entered: `unique_states`, `longitudinal_entropy` and `transition_rate`.
 
 ```{r indices-model}
-indices <- sequence_metrics(net, meta = TRUE)
+indices <- summary(sequence_metrics(net), table = "raw")
 index_model <- outcome_model(indices, outcome = "phase",
                              predictors = c("unique_states",
                                             "longitudinal_entropy",

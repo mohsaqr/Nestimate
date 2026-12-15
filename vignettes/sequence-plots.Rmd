@@ -1,5 +1,6 @@
 ---
 title: "Sequence Plots"
+description: "Draw sequences one by one or as shares over time, by group, by period and with several channels."
 author:
   - name: Mohammed Saqr
     url: https://saqr.me

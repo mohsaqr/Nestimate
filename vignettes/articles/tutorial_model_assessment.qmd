@@ -1,5 +1,6 @@
 ---
 title: "Model Assessment for Transition Networks"
+description: "Bootstrap, split-half reliability, case-dropping stability and Markov order: is the network sound enough to report?"
 subtitle: "Bootstrap, Bayesian certainty, pruning, split-half reliability, case-dropping stability, Markov order and the count view"
 author:
   - name: Mohammed Saqr

@@ -1,5 +1,6 @@
 ---
 title: "Sequence Clustering"
+description: "Group similar sequences by dissimilarity or with mixture Markov models, choose the number of clusters and check them."
 author:
   - name: Mohammed Saqr
     url: https://saqr.me

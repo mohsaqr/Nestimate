@@ -1,5 +1,6 @@
 ---
 title: "Markov Stability Analysis"
+description: "How long it takes to reach a state, and how stable each state is."
 author:
   - name: Mohammed Saqr
     url: https://saqr.me

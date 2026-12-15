@@ -1,5 +1,6 @@
 ---
 title: "Transition Matrix Entropy"
+description: "How predictable the process is, which states are decision points, and how this changes over time."
 author:
   - name: Mohammed Saqr
     url: https://saqr.me

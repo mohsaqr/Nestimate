@@ -252,34 +252,45 @@ authors:
     href: https://sonsoles.me
 
 articles:
-- title: Articles
-  navbar: ~
+- title: Start here
+  navbar: Start here
   contents:
-  - starts_with("transition")
-  - bayesian-inference
-  - starts_with("sequence")
-  - articles/sequence-comparison
-  - starts_with("clustering")
-  - starts_with("markov")
+  - transition-networks
+  - articles/cograph-tutorial-nestimate
 
-- title: Tutorials
-  desc: Full tutorials
+- title: Sequences and clusters
+  navbar: Sequences
   contents:
-  - starts_with("articles/cograph-tutorial-nestimate")
-  - starts_with("articles/cograph-tutorial-simplicial")
-  - starts_with("articles/tutorial_model_assessment")
-  - starts_with("articles/tutorial_rtna")
-  - starts_with("articles/permutation-nested-data")
-  - starts_with("articles/compare-networks")
-  - starts_with("articles/compare-metrics")
+  - sequence-plots
+  - clustering
+  - articles/mcml-descriptives
+
+- title: Comparing groups and periods
+  navbar: Comparing
+  contents:
+  - articles/compare-networks
+  - articles/compare-metrics
+  - articles/sequence-comparison
+  - articles/permutation-nested-data
+  - articles/tutorial_rtna
+
+- title: Reading and checking a network
+  contents:
+  - articles/centrality
+  - articles/tutorial_model_assessment
+  - bayesian-inference
+
+- title: Dynamics and higher-order structure
+  contents:
+  - transition-entropy
+  - markov-stability
+  - articles/cograph-tutorial-simplicial
 
 - title: Experimental
   desc: New methods whose interface may still change
   contents:
-  - starts_with("articles/stability-landscapes")
+  - articles/stability-landscapes
 
-
-- title: Resources
-  desc: Every article with its reference and PDF
+- title: Cite the articles
   contents:
   - articles/cite-articles

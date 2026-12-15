@@ -1,5 +1,6 @@
 ---
 title: "Network Estimation and Analysis with Nestimate"
+description: "Build a transition network, check which edges are reliable, and find groups of similar sequences."
 author:
   - name: Mohammed Saqr
     url: https://saqr.me

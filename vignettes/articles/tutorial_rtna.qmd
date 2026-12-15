@@ -1,5 +1,6 @@
 ---
 title: "Regression Transition Network Analysis (RTNA) with the Nestimate R package"
+description: "Estimate how covariates change the transitions, and predict the network at their values."
 subtitle: "Covariate effects on transitions, predicted networks, trajectories, model comparison and nested data"
 author:
   - name: Mohammed Saqr

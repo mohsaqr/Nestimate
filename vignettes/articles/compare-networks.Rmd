@@ -1,5 +1,6 @@
 ---
 title: "Comparing networks with compare_networks()"
+description: "Which transitions and centralities differ between two or more networks, with permutation, Bayesian and bootstrap tests."
 author:
   - name: Mohammed Saqr
     url: https://saqr.me

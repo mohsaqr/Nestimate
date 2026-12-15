@@ -1,5 +1,6 @@
 ---
 title: "Nested sequences and the permutation test"
+description: "How to test differences when several sequences come from the same person or team."
 author:
   - name: Mohammed Saqr
     url: https://saqr.me

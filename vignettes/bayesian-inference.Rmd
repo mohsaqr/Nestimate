@@ -1,5 +1,6 @@
 ---
 title: "Bayesian Inference for Transition Networks"
+description: "Credible intervals for edges, and Bayesian comparison of transition and co-occurrence networks."
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Bayesian Inference for Transition Networks}

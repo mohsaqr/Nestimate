@@ -1,5 +1,6 @@
 ---
 title: "Stability of engagement: states, landscapes and students"
+description: "States as valleys: how hard each one is to leave, and how that changes over time."
 author:
   - name: Mohammed Saqr
     url: https://saqr.me
