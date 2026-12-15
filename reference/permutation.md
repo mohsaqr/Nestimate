@@ -46,7 +46,8 @@ permutation(
   measures = NULL,
   nlambda = NULL,
   seed = NULL,
-  actor = NULL
+  actor = NULL,
+  equal_actors = c("none", "mean", "max")
 )
 
 # S3 method for class 'net_permutation'
@@ -144,7 +145,10 @@ plot(x, ...)
   Cells zero in both networks keep their raw p-value, 1. The centrality
   p-values are corrected separately, over all states and measures. Any
   other value raises an error of class `nestimate_bad_input` before
-  anything runs.
+  anything runs. With `"none"`, about 5% of the edges come out
+  significant at `alpha = 0.05` when the groups do not differ, so a
+  report on many edges should use `"BH"`. With 3+ groups, each pair is
+  corrected over its own edges, not across pairs.
 
 - measures:
 
@@ -191,6 +195,30 @@ plot(x, ...)
   Raises `nestimate_actor_missing` when the column is absent or
   incomplete, and `nestimate_actor_misaligned` when it does not give one
   actor per sequence.
+
+- equal_actors:
+
+  Whether the two groups are compared at the same number of actors.
+  `"none"` (default) uses every actor. `"mean"` and `"max"` draw the
+  larger group down to the smaller one's actor count: 200 subsets are
+  drawn once (each actor gets a fixed random priority in each, and a
+  subset takes each group's highest-priority actors), the difference is
+  computed in every subset, and the tested difference is their mean
+  (`"mean"`) or the subset difference of largest size, its sign kept
+  (`"max"`). Every shuffle is summarised over the same 200 subsets, so
+  the test stays exact; `"max"` answers whether some subset of equal
+  size differs more than chance allows, and its difference is a bound,
+  not an estimate. Whole actors are shuffled: `actor`, or the column the
+  network was built with when `actor` is `NULL`; under `actor_weight` it
+  must be the weighting actor, and every subset is reweighted (under
+  `"icc"` with `rho` estimated again from the subset).
+  [`summary()`](https://rdrr.io/r/base/summary.html) then reports the
+  equal-size difference in `diff`, and the full networks' weights beside
+  it. The design-effect reference is not drawn. Each test costs 200
+  times as many network builds. Only for networks counted from
+  sequences, with each actor in one group (class `nestimate_bad_actor`
+  otherwise); not with `paired = TRUE`, `measures` or edge-betweenness
+  networks (class `nestimate_unsupported_setting`).
 
 - ...:
 
@@ -630,5 +658,6 @@ permutation(net, iter = 20, actor = "Group", seed = 1)
 #>   Global test (networks differ overall?): M = 2.612 (p = 0.0476)  |  S = 0.210 (p = 0.0476)
 #>   Nesting in Group: ICC = -0.002 [95% CI -0.006, 0.002]  |  between design
 #>   Design effect (1 = nesting does not matter): edges 1.08  |  global 0.59
+#>   Effective actors (equal-sized actors the transitions are worth): 193.0 of 200
 # }
 ```

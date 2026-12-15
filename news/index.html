@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -52,6 +52,21 @@
       <small>Source: <a href="https://github.com/mohsaqr/Nestimate/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.4.1" id="nestimate-141">Nestimate 1.4.1<a class="anchor" aria-label="anchor" href="#nestimate-141"></a></h2>
+<ul><li>New <code>build_network(actor_weight = )</code> sets how much each actor’s transitions count, for networks counted from sequences. <code>"pooled"</code>, the default, counts every transition once. <code>"icc"</code> uses the Kish effective size, so an actor’s weight grows with its data but never passes one over the intraclass correlation; <code>"sqrt"</code> uses the square root of the count and <code>"equal"</code> gives every actor the same weight. <code><a href="../reference/permutation.html">permutation()</a></code> and <code><a href="../reference/bootstrap_network.html">bootstrap_network()</a></code> reweight every shuffle and resample. The verbs that cannot rebuild such a network refuse it.</li>
+<li>New <code>build_network(scaling_scope = "all")</code> puts the networks of a group on one scale, so a scaled weight means the same in every group. <code><a href="../reference/permutation.html">permutation()</a></code> and <code><a href="../reference/bootstrap_network.html">bootstrap_network()</a></code> keep that scale.</li>
+<li>New <code>equal_actors</code> in <code><a href="../reference/permutation.html">permutation()</a></code> (<code>"mean"</code>, <code>"max"</code>) and in <code><a href="../reference/bootstrap_network.html">bootstrap_network()</a></code> for grouped networks (<code>"mean"</code>) compares the groups at the same number of actors, by drawing the larger group down to the smaller one.</li>
+<li>
+<code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> of a <code>permutation(actor = )</code> result also gives the effective number of actors: how many equal-sized actors the transitions are worth.</li>
+<li>
+<code><a href="../reference/build_network.html">build_network()</a></code> also says when a column named <code>order</code> is not used, so that events with the same time keep their row order.</li>
+<li>
+<code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> of an <code><a href="../reference/entropy_trajectory.html">entropy_trajectory()</a></code> draws a group’s loess trend when <code>span</code> times its windows is at least 5 (was 4). With 4 neighbours the farthest gets tricube weight 0, so each local quadratic passed through 3 points with no residual degrees of freedom, and whether loess warned depended on the platform’s rounding. At the default <code>span = 0.4</code> a trend now needs 13 windows; groups with 10 to 12 are drawn as their windows with the <code>nestimate_sparse_trajectory</code> warning.</li>
+<li>
+<code>bayes_compare(actor = )</code> counts a hierarchical fit as converged when L-BFGS-B stops on a failed line search at a minimum (gradient within 1e-4 of zero, positive-definite Hessian). A fit started at its exact mode stopped with code 0 on one platform and code 52 on another, and the second warned <code>nestimate_no_converge</code>.</li>
+<li>The Rao-Scott test (<code><a href="../reference/mosaic_test.html">mosaic_test()</a></code>, <code>mosaic_plot(nested = TRUE)</code>, <code><a href="../reference/mosaic_analysis.html">mosaic_analysis()</a></code>) treats a trace of design effects below 1e-8 as zero and stops with <code>nestimate_bad_input</code>. When no contrast varies between actors the trace is about 1e-30, of either sign depending on the platform, and a positive one gave an F statistic in the tens of trillions.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.4.0" id="nestimate-140">Nestimate 1.4.0<a class="anchor" aria-label="anchor" href="#nestimate-140"></a></h2>
 <ul><li>

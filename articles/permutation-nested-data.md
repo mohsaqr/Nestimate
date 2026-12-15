@@ -94,6 +94,7 @@ permutation(achievers, iter = 1000, seed = 1, actor = "Group")
     ##   Global test (networks differ overall?): M = 2.612 (p = 0.000999)  |  S = 0.210 (p = 0.000999)
     ##   Nesting in Group: ICC = -0.002 [95% CI -0.006, 0.002]  |  between design
     ##   Design effect (1 = nesting does not matter): edges 1.03  |  global 1.20
+    ##   Effective actors (equal-sized actors the transitions are worth): 193.0 of 200
 
 `actor = "Group"` tells the test that the sequences are nested in teams.
 Each reassignment now moves all ten students of a team together, which

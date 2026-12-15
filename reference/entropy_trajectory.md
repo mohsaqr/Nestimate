@@ -140,7 +140,7 @@ plot(
 
   For [`plot()`](https://rdrr.io/r/graphics/plot.default.html): the
   loess span of the trend line. Default `0.4`. A group gets a trend line
-  when `span` times its number of windows is at least 4 (10 windows at
+  when `span` times its number of windows is at least 5 (13 windows at
   the default); a group with fewer windows is drawn as its windows
   joined by a line, with a `nestimate_sparse_trajectory` warning naming
   it. A group with enough windows whose loess fit still warns is drawn

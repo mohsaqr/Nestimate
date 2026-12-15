@@ -25,9 +25,11 @@ build_network(
   ...,
   group = NULL,
   scaling = NULL,
+  scaling_scope = c("group", "all"),
   threshold = 0,
   labels = NULL,
-  inherit = FALSE
+  inherit = FALSE,
+  actor_weight = c("pooled", "icc", "sqrt", "equal")
 )
 
 # S3 method for class 'netobject'
@@ -142,6 +144,24 @@ print(x, ...)
   under every option. Combine them as in `c("rank", "minmax")`. Default
   `NULL` (none).
 
+- scaling_scope:
+
+  With `group`: whether `scaling` puts each group's network on its own
+  scale (`"group"`, the default) or all of them on one scale (`"all"`),
+  so a weight means the same in every group: `"max"` then divides by the
+  largest absolute weight of any group, `"minmax"` uses the range over
+  all groups and `"rank"` ranks the weights of all groups together.
+  `"normalize"` works row by row, so it is the same under both.
+  [`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md)
+  and
+  [`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
+  scale every shuffled or resampled network on the same shared scale; a
+  group that is not being redrawn (a third group in a pairwise test, the
+  other groups when one group's network is bootstrapped alone) enters it
+  at its observed weights. Two networks compared on a shared scale must
+  come from the same build (class `nestimate_bad_input` otherwise). Not
+  available for latency networks.
+
 - threshold:
 
   Weights whose absolute value is below this are set to zero. Default
@@ -164,6 +184,44 @@ print(x, ...)
   `TRUE` uses its settings for any not given here, when the clusters are
   built with its method. The relative networks of a `net_mmm` are the
   fitted chains, which take only its `threshold` and `scaling`.
+
+- actor_weight:
+
+  How much each actor's transitions count, for the networks counted from
+  sequences (`"relative"`, `"frequency"`, `"co_occurrence"`) built with
+  `actor`. `"pooled"` (the default) counts every transition once, so an
+  actor with many transitions weighs more in proportion. The others
+  rescale each actor's counts to a weight: `"icc"` the Kish effective
+  size `n / (1 + (n - 1) * rho)`, with `n` the actor's transitions and
+  `rho` the intraclass correlation of the actors' transitions, so an
+  actor's weight grows with its data but never passes `1 / rho` (Kish,
+  1965); `"sqrt"` the square root of `n`; `"equal"` the same weight for
+  every actor. The counts are then rescaled to their total, so a
+  frequency network stays on the scale of counts. A relative network
+  weights its actors row by row (`n` is the actor's transitions out of
+  that state, `rho` that state's intraclass correlation), so an actor
+  rarely in a state counts little in its row. `rho` is estimated by
+  moments from the actors' counts (Brier, 1980) within groups, each
+  group's actors compared with that group's own proportions, so a
+  difference between groups is not read as clustering of actors. It is
+  recorded in the network's `actor_weight` field with the rule and the
+  actor column, and
+  [`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md)
+  and
+  [`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
+  estimate it again on every shuffle and resample. A co-occurrence
+  network counts an actor's data in unordered pairs. Initial
+  probabilities stay pooled. Not available with `weighted = TRUE` (which
+  already divides each sequence's transitions by its length), for
+  multilevel networks, or for the networks of a clustering or mixture
+  model.
+  [`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
+  then resamples whole actors (or blocks that contain them; at least
+  two), and the other resampling verbs,
+  [`mosaic_test()`](https://pak.dynasite.org/Nestimate/reference/mosaic_test.md)
+  and
+  [`entropy_bayes()`](https://pak.dynasite.org/Nestimate/reference/entropy_bayes.md)
+  refuse such a network (class `nestimate_unsupported_setting`).
 
 - x:
 
@@ -279,6 +337,26 @@ input invisibly. The `netobject`'s fields:
 
   The scaling applied (or NULL).
 
+- actor_weight:
+
+  Only with `actor_weight` other than `"pooled"`: a list with the
+  `rule`, the `actor` column(s) and the intraclass correlation `icc`
+  (one per state for a relative network; `NULL` unless the rule is
+  `"icc"`). Under `"icc"` also the network's `group` and every group's
+  actors x cells `tables`, from which the resampling verbs estimate
+  `rho` again.
+
+- shared_scale:
+
+  Only with `scaling_scope = "all"` and a scaling that reads a range or
+  an order (not `"normalize"` alone): a list with the network's `group`
+  and the unscaled `weights` of every group of the build, from which
+  [`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md)
+  and
+  [`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
+  rebuild the shared scale. The `netobject_group` records the scope in
+  its `scaling_scope` attribute.
+
 - threshold:
 
   The threshold applied.
@@ -392,6 +470,11 @@ modeling, visualizing, and identifying the temporal patterns of learners
 and learning processes. In *Proceedings of the 15th International
 Learning Analytics and Knowledge Conference (LAK25)*. ACM.
 [doi:10.1145/3706468.3706513](https://doi.org/10.1145/3706468.3706513)
+
+Kish, L. (1965). *Survey Sampling*. Wiley.
+
+Brier, S. S. (1980). Analysis of contingency tables under cluster
+sampling. *Biometrika*, 67(3), 591–596.
 
 ## See also
 

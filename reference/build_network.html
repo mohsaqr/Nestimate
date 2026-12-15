@@ -27,7 +27,7 @@ permutation()."><meta property="og:image" content="https://pak.dynasite.org/Nest
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -95,9 +95,11 @@ move under resampling with <code><a href="bootstrap_network.html">bootstrap_netw
 <span>  <span class="va">...</span>,</span>
 <span>  group <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  scaling <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  scaling_scope <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"group"</span>, <span class="st">"all"</span><span class="op">)</span>,</span>
 <span>  threshold <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>  labels <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  inherit <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  inherit <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  actor_weight <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"pooled"</span>, <span class="st">"icc"</span>, <span class="st">"sqrt"</span>, <span class="st">"equal"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'netobject'</span></span>
@@ -181,6 +183,22 @@ option. Combine them as in <code>c("rank", "minmax")</code>. Default <code>NULL<
 (none).</p></dd>
 
 
+<dt id="arg-scaling-scope">scaling_scope<a class="anchor" aria-label="anchor" href="#arg-scaling-scope"></a></dt>
+<dd><p>With <code>group</code>: whether <code>scaling</code> puts each group's
+network on its own scale (<code>"group"</code>, the default) or all of them on
+one scale (<code>"all"</code>), so a weight means the same in every group: <code>"max"</code>
+then divides by the largest absolute weight of any group, <code>"minmax"</code>
+uses the range over all groups and <code>"rank"</code> ranks the weights of all
+groups together. <code>"normalize"</code> works row by row, so it is the same
+under both. <code><a href="permutation.html">permutation()</a></code> and <code><a href="bootstrap_network.html">bootstrap_network()</a></code> scale every
+shuffled or resampled network on the same shared scale; a group that
+is not being redrawn (a third group in a pairwise test, the other
+groups when one group's network is bootstrapped alone) enters it at its
+observed weights. Two networks compared on a shared scale must come
+from the same build (class <code>nestimate_bad_input</code> otherwise). Not
+available for latency networks.</p></dd>
+
+
 <dt id="arg-threshold">threshold<a class="anchor" aria-label="anchor" href="#arg-threshold"></a></dt>
 <dd><p>Weights whose absolute value is below this are set to
 zero. Default <code>0</code> (none).</p></dd>
@@ -202,6 +220,36 @@ that network's <code>threshold</code>, <code>scaling</code> and estimator settin
 <code>TRUE</code> uses its settings for any not given here, when the clusters are
 built with its method. The relative networks of a <code>net_mmm</code> are the
 fitted chains, which take only its <code>threshold</code> and <code>scaling</code>.</p></dd>
+
+
+<dt id="arg-actor-weight">actor_weight<a class="anchor" aria-label="anchor" href="#arg-actor-weight"></a></dt>
+<dd><p>How much each actor's transitions count, for the
+networks counted from sequences (<code>"relative"</code>, <code>"frequency"</code>,
+<code>"co_occurrence"</code>) built with <code>actor</code>. <code>"pooled"</code> (the default) counts
+every transition once, so an actor with many transitions weighs more
+in proportion. The others rescale each actor's counts to a weight:
+<code>"icc"</code> the Kish effective size <code>n / (1 + (n - 1) * rho)</code>, with <code>n</code> the
+actor's transitions and <code>rho</code> the intraclass correlation of the actors'
+transitions, so an actor's weight grows with its data but never passes
+<code>1 / rho</code> (Kish, 1965); <code>"sqrt"</code> the square root of <code>n</code>; <code>"equal"</code> the
+same weight for every actor. The counts are then rescaled to their
+total, so a frequency network stays on the scale of counts. A relative
+network weights its actors row by row (<code>n</code> is the actor's transitions
+out of that state, <code>rho</code> that state's intraclass correlation), so an
+actor rarely in a state counts little in its row. <code>rho</code> is estimated by
+moments from the actors' counts (Brier, 1980) within groups, each
+group's actors compared with that group's own proportions, so a
+difference between groups is not read as clustering of actors. It is
+recorded in the network's <code>actor_weight</code> field with the rule and the
+actor column, and <code><a href="permutation.html">permutation()</a></code> and <code><a href="bootstrap_network.html">bootstrap_network()</a></code> estimate it
+again on every shuffle and resample. A co-occurrence network counts an
+actor's data in unordered pairs. Initial probabilities stay pooled. Not
+available with <code>weighted = TRUE</code> (which already divides each sequence's
+transitions by its length), for multilevel networks, or for the
+networks of a clustering or mixture model. <code><a href="bootstrap_network.html">bootstrap_network()</a></code> then
+resamples whole actors (or blocks that contain them; at least two), and
+the other resampling verbs, <code><a href="mosaic_test.html">mosaic_test()</a></code> and <code><a href="entropy_bayes.html">entropy_bayes()</a></code>
+refuse such a network (class <code>nestimate_unsupported_setting</code>).</p></dd>
 
 
 <dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
@@ -289,6 +337,22 @@ values mostly occur once (ids, free text) are left out.</p></dd>
 
 <dt>scaling</dt>
 <dd><p>The scaling applied (or NULL).</p></dd>
+
+<dt>actor_weight</dt>
+<dd><p>Only with <code>actor_weight</code> other than <code>"pooled"</code>: a
+list with the <code>rule</code>, the <code>actor</code> column(s) and the intraclass
+correlation <code>icc</code> (one per state for a relative network; <code>NULL</code>
+unless the rule is <code>"icc"</code>). Under <code>"icc"</code> also the network's <code>group</code>
+and every group's actors x cells <code>tables</code>, from which the resampling
+verbs estimate <code>rho</code> again.</p></dd>
+
+<dt>shared_scale</dt>
+<dd><p>Only with <code>scaling_scope = "all"</code> and a scaling
+that reads a range or an order (not <code>"normalize"</code> alone): a list with
+the network's <code>group</code> and the unscaled <code>weights</code> of every group of
+the build, from which <code><a href="permutation.html">permutation()</a></code> and <code><a href="bootstrap_network.html">bootstrap_network()</a></code>
+rebuild the shared scale. The <code>netobject_group</code> records the scope in
+its <code>scaling_scope</code> attribute.</p></dd>
 
 <dt>threshold</dt>
 <dd><p>The threshold applied.</p></dd>
@@ -386,6 +450,9 @@ analysis: A novel framework for modeling, visualizing, and identifying the
 temporal patterns of learners and learning processes. In
 <em>Proceedings of the 15th International Learning Analytics and
 Knowledge Conference (LAK25)</em>. ACM. <a href="https://doi.org/10.1145/3706468.3706513" class="external-link">doi:10.1145/3706468.3706513</a></p>
+<p>Kish, L. (1965). <em>Survey Sampling</em>. Wiley.</p>
+<p>Brier, S. S. (1980). Analysis of contingency tables under cluster
+sampling. <em>Biometrika</em>, 67(3), 591–596.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

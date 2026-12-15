@@ -61,7 +61,7 @@ use permutation()."><meta property="og:image" content="https://pak.dynasite.org/
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -150,7 +150,8 @@ use <code><a href="permutation.html">permutation()</a></code>.</p>
 <span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  boundary <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"inclusive"</span>, <span class="st">"strict"</span><span class="op">)</span>,</span>
 <span>  ci_method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"percentile"</span>, <span class="st">"basic"</span><span class="op">)</span>,</span>
-<span>  actor <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  actor <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  equal_actors <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"none"</span>, <span class="st">"mean"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'net_bootstrap'</span></span>
@@ -278,6 +279,19 @@ column names, or whose outermost column names fewer than two actors, raises an e
 <code>nestimate_bad_actor</code>; a column that is absent or has missing values,
 one of class <code>nestimate_actor_missing</code>; and ids that do not give one
 actor per sequence, one of class <code>nestimate_actor_misaligned</code>.</p></dd>
+
+
+<dt id="arg-equal-actors">equal_actors<a class="anchor" aria-label="anchor" href="#arg-equal-actors"></a></dt>
+<dd><p>Whether every group of a grouped network is
+resampled at the same number of actors. <code>"none"</code> (default) resamples
+each group's own actors. <code>"mean"</code> draws, in every replicate, as many
+actors as the smallest group has (with replacement, whole actors), so
+every group's intervals describe a network of that many actors. The
+actors are <code>actor</code>, or the column the network was built with when
+<code>actor</code> is <code>NULL</code>; under <code>actor_weight</code> they must be the weighting
+actors. The design-effect reference is not drawn. Only for grouped
+networks counted from sequences (class <code>nestimate_bad_input</code> for one
+network, <code>nestimate_unsupported_setting</code> for other methods).</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>

@@ -33,7 +33,7 @@ use transition_entropy() and entropy_bayes()."><meta property="og:image" content
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -212,7 +212,7 @@ the raw entropy. Default <code>FALSE</code>.</p></dd>
 <dt id="arg-span">span<a class="anchor" aria-label="anchor" href="#arg-span"></a></dt>
 <dd><p>For <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code>: the loess span of the trend line. Default
 <code>0.4</code>. A group gets a trend line when <code>span</code> times its number of
-windows is at least 4 (10 windows at the default); a group with fewer
+windows is at least 5 (13 windows at the default); a group with fewer
 windows is drawn as its windows joined by a line, with a
 <code>nestimate_sparse_trajectory</code> warning naming it. A group with enough
 windows whose loess fit still warns is drawn the same way, with a
