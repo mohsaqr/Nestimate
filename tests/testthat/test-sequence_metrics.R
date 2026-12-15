@@ -237,3 +237,132 @@ test_that("print() of the group comparison is rounded and has a group column", {
   expect_error(sequence_metrics(d, group = "cond", format = "tall"),
                "should be one of")
 })
+
+
+# ---- burn_in -----------------------------------------------------------------
+
+.burn_seq <- function(...) {
+  rows <- lapply(list(...), \(s) strsplit(s, "")[[1L]])
+  width <- max(lengths(rows))
+  m <- do.call(rbind, lapply(rows, \(r) c(r, rep(NA, width - length(r)))))
+  m[m == "."] <- NA
+  d <- as.data.frame(m, stringsAsFactors = FALSE)
+  names(d) <- paste0("T", seq_len(width))
+  d
+}
+
+test_that("burn_in defines the initial state and what compares with it", {
+  # by hand: opening ADD -> initial D; after it DDCCDAACACDC (q = 12):
+  # 4 D of 12; D held for 2 steps; burn-in share 2/3, last third (8..12)
+  # = C A C D C -> 1/5
+  d <- .burn_seq("ADDDDCCDAACACDC", "ACADDDDDDAAACCC")
+  out <- sequence_metrics(d, burn_in = 3)
+  plain <- sequence_metrics(d)
+  expect_identical(out$first_state, c("A", "A"))
+  expect_identical(out$initial_state, c("D", "A"))
+  expect_equal(out$initial_state_proportion, c(4 / 12, 3 / 12))
+  expect_equal(out$initial_state_persistence, c(2 / 12, 0))
+  expect_equal(out$initial_state_influence_decay,
+               c(2 / 3 - 1 / 5, 2 / 3 - 2 / 5))
+  # second sequence after the burn-in: DDDDDD AAA CCC; D (6) settles in
+  expect_identical(out$emergent_state[2L], "D")
+  expect_equal(out$emergent_state_persistence[2L], 6)
+  # every other index, and its column order, stays as without a burn-in
+  touched <- c("initial_state", grep("^(initial|emergent)_state", names(plain),
+                                     value = TRUE))
+  expect_identical(out[setdiff(names(out), touched)],
+                   plain[setdiff(names(plain), touched)])
+  expect_identical(setdiff(names(out), names(plain)), "initial_state")
+})
+
+test_that("burn_in ties go to the state that appears first", {
+  expect_identical(
+    sequence_metrics(.burn_seq("CABCAB", "BACCAB"), burn_in = 3)$initial_state,
+    c("C", "B"))
+})
+
+test_that("a return to an initial state left during the burn-in can emerge", {
+  # initial A, left at once; the only long spell afterwards is A's return
+  out <- sequence_metrics(.burn_seq("AABCBAAAB"), burn_in = 2)
+  expect_identical(out$emergent_state, "A")
+  expect_equal(out$emergent_state_persistence, 3)
+})
+
+test_that("a share of burn_in follows each sequence's length", {
+  # 0.3 * 15 = 4.5 -> 5 steps; 0.3 * 4 = 1.2 -> 1; length 1 -> 1
+  d <- .burn_seq("AABBBCCCCCCCCCC", "ABBB", "A")
+  share <- sequence_metrics(d, burn_in = 0.3)
+  expect_identical(share$initial_state, c("B", "A", "A"))
+  expect_equal(share$initial_state_proportion, c(0, 0, NA))
+  expect_identical(share[1L, ], sequence_metrics(d, burn_in = 5)[1L, ])
+})
+
+test_that("burn_in_for = 'all' computes the other indices after the burn-in", {
+  d <- .burn_seq("ADDDDCCDAACACDC", "AB", "ABBCC")
+  all <- sequence_metrics(d, burn_in = 3, burn_in_for = "all")
+  after <- sequence_metrics(.burn_seq("DDCCDAACACDC"))
+  same <- c("valid_n", "dominant_state", "dominant_proportion",
+            "transition_rate", "max_spell_duration",
+            "cyclic_feedback_strength", "last_state")
+  expect_equal(all[1L, c("valid_n", "dominant_proportion")],
+               data.frame(valid_n = 12L, dominant_proportion = 5 / 12))
+  expect_equal(all[1L, setdiff(same, "x")], after[1L, same])
+  # the first observed state is still the sequence's own
+  expect_identical(all$first_state, c("A", "A", "A"))
+  # nothing is left of the second sequence
+  expect_identical(all$valid_n, c(12L, 0L, 2L))
+  expect_true(is.na(all$transition_rate[2L]))
+  expect_identical(all$initial_state[2L], "A")
+})
+
+test_that("missing positions and empty sequences go through a burn-in", {
+  d <- .burn_seq(".AB.AA", "...AB.", "......")
+  out <- sequence_metrics(d, burn_in = 3)
+  expect_identical(out$initial_state, c("A", NA, NA))
+  # after the burn-in: . A A -> 2 of 2 observed; the burn-in . A B had left A
+  expect_equal(out$initial_state_proportion, c(1, NA, NA))
+  expect_equal(out$initial_state_persistence, c(0, NA, NA))
+  expect_identical(out$first_state, c("A", "A", NA))
+})
+
+test_that("burn_in is checked", {
+  d <- .burn_seq("ABAB")
+  lapply(list(0, -1, 1.5, NA_real_, "3", c(1, 2), Inf), \(b) {
+    expect_error(sequence_metrics(d, burn_in = b),
+                 class = "nestimate_bad_input")
+  })
+  expect_error(sequence_metrics(d, indices = "initial_state"),
+               class = "nestimate_bad_input")
+})
+
+test_that("plot() of a group comparison draws each group's mean and interval", {
+  d <- .burn_seq("AABB", "ABAB", "AAAA", "BBAB", "ABBB", "BBBB")
+  d$g <- rep(c("2", "burn-in", "10"), 2)
+  cmp <- sequence_metrics(d, group = "g", iter = 9, burn_in = 1,
+                          indices = c("valid_n", "dominant_proportion"))
+  expect_output(print(cmp), "burn-in: 1 step, used for the comparisons")
+  p <- plot(cmp)
+  expect_s3_class(p, "ggplot")
+  # the burn-in first, then the phases by number
+  expect_identical(levels(p$data$group), c("burn-in", "2", "10"))
+  # by hand: group 2 holds AABB (1/2) and BBAB (3/4)
+  v <- c(0.5, 0.75)
+  row <- p$data[p$data$group == "2" & p$data$index == "dominant proportion", ]
+  expect_equal(row$mean, mean(v))
+  expect_equal(row$upper - row$mean, qt(0.975, 1) * sd(v) / sqrt(2))
+  wide <- sequence_metrics(d, group = "g", iter = 9, format = "wide",
+                           indices = c("valid_n", "dominant_proportion"))
+  expect_equal(plot(wide)$data, p$data)
+  expect_error(plot(cmp, ncol = 0), class = "nestimate_bad_input")
+})
+
+test_that("a state left by the end of the burn-in can only return", {
+  # burn-in AAB: A is the initial state and has been left; AAA is a return
+  out <- sequence_metrics(.burn_seq("AABAAA"), burn_in = 3)
+  expect_identical(out$initial_state, "A")
+  expect_equal(out$initial_state_persistence, 0)
+  expect_identical(out$emergent_state, "A")
+  # burn-in BAA ends in it: the opening spell counts
+  expect_equal(sequence_metrics(.burn_seq("BAAAAB"), burn_in = 3)$
+                 initial_state_persistence, 2 / 3)
+})

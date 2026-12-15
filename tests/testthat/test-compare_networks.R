@@ -745,3 +745,45 @@ test_that("subsetting a comparison table keeps its digits", {
   # a single column is a vector, not a table
   expect_type(tab[["value"]], "double")
 })
+
+test_that("networks on different scales are announced, others are not", {
+  f <- .cn_fixture()
+  note <- "nestimate_different_scales"
+  few <- f$seqs[[1]][1:6, ]
+  counts <- build_network(f$seqs[[1]], method = "frequency")
+  fewer <- build_network(few, method = "frequency")
+  co <- build_network(f$seqs[[1]], method = "co_occurrence")
+  co_few <- build_network(few, method = "co_occurrence")
+
+  expect_message(compare_networks(counts, fewer), class = note)
+  expect_message(compare_networks(co, co_few), class = note)
+  expect_message(compare_networks(counts, f$early), class = note)
+  expect_message(compare_networks(co, f$early), class = note)
+  expect_message(compare_networks(counts, co), class = note)
+  W <- f$early$weights
+  expect_message(compare_networks(W, W / 50), class = note)
+  R <- stats::cov2cor(crossprod(W))
+  diag(R) <- 0
+  cors <- .wrap_netobject(R, method = "cor", directed = FALSE)
+  expect_message(compare_networks(cors, f$early), class = note)
+
+  expect_no_message(compare_networks(f$early, f$mid, f$late), class = note)
+  expect_no_message(compare_networks(counts, counts), class = note)
+  expect_no_message(compare_networks(cors, cors), class = note)
+  expect_no_message(compare_networks(W * 0, f$early), class = note)
+  expect_no_message(compare_networks(co, co_few, scaling = "frobenius"),
+                    class = note)
+
+  # the advice holds: row-scaled counts differ as relative networks do
+  expect_no_message(
+    scaled <- compare_networks(counts, fewer, scaling = "row"), class = note)
+  relative <- compare_networks(f$early, build_network(few, method = "relative"))
+  expect_equal(scaled$edges$diff, relative$edges$diff)
+})
+
+test_that("counts of a few events are counts, not probabilities", {
+  a <- build_network(data.frame(T1 = "a", T2 = "b"), method = "frequency")
+  b <- build_network(data.frame(T1 = "a", T2 = "b", T3 = "a"),
+                     method = "frequency")
+  expect_message(compare_networks(a, b), class = "nestimate_different_scales")
+})

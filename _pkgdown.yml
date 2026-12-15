@@ -201,6 +201,7 @@ reference:
       - extract_sequences
       - sequence_patterns
       - sequence_metrics
+      - compare_metrics
       - sequence_compare
       - extract_pathways
       - association_rules
@@ -270,6 +271,7 @@ articles:
   - starts_with("articles/tutorial_rtna")
   - starts_with("articles/permutation-nested-data")
   - starts_with("articles/compare-networks")
+  - starts_with("articles/compare-metrics")
 
 - title: Experimental
   desc: New methods whose interface may still change

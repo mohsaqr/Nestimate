@@ -10,20 +10,27 @@ mark_phases(
   time = NULL,
   n = 2L,
   labels = NULL,
-  name = "phase"
+  name = "phase",
+  burn_in = NULL,
+  period = NULL
 )
 }
 \arguments{
-\item{data}{An event log: a data frame with one row per event.}
+\item{data}{An event log: a data frame with one row per event. A wide
+table, with one row per sequence and numbered state columns, raises an
+error of class \code{nestimate_bad_input}; see \code{\link[=wide_to_long]{wide_to_long()}}.}
 
 \item{actor}{The column identifying whose events form one sequence (a
 session, a student). Default \code{NULL}, which treats the whole log as one
 sequence.}
 
 \item{time}{The column ordering the events within each actor: numeric, a
-\code{Date} or a \code{POSIXct}. Default \code{NULL}, which keeps the row order.}
+\code{Date} or a \code{POSIXct}. With \code{period}, a column of dates: a \code{Date}, a
+\code{POSIXct} or text such as \code{"2026-03-05"}. Default \code{NULL}, which keeps
+the row order.}
 
-\item{n}{The number of phases, a whole number of at least 2. Default \code{2}.}
+\item{n}{The number of phases, a whole number of at least 2, or 1 with
+\code{burn_in} (the burn-in against the rest). Default \code{2}.}
 
 \item{labels}{The labels of the phases, in order, \code{n} distinct non-empty
 strings. Default \code{NULL}, which uses \code{"1"}, \code{"2"}, ..., \code{"n"}.}
@@ -31,6 +38,14 @@ strings. Default \code{NULL}, which uses \code{"1"}, \code{"2"}, ..., \code{"n"}
 \item{name}{The name of the new column. Default \code{"phase"}. A column of
 that name already in \code{data} raises an error of class
 \code{nestimate_bad_input}.}
+
+\item{burn_in}{The opening events of each actor to label \code{"burn-in"}: a
+whole number of events (\code{3}) or a share of the actor's events (\code{0.3},
+rounded half up, at least one event). Default \code{NULL}, no burn-in.}
+
+\item{period}{\code{"day"}, \code{"week"} or \code{"month"}: label each event with the
+first day of its calendar period (weeks start on Monday), such as
+\code{"2026-03-02"}. It replaces \code{n} and \code{labels}. Default \code{NULL}.}
 }
 \value{
 \code{data} with one added character column, \code{name}, holding each
@@ -52,6 +67,11 @@ numbered \eqn{k = 1, \dots, L}. Event \eqn{k} belongs to phase
 by at most one event, and with an odd number of events and \code{n = 2} the
 middle event belongs to the second phase. An actor with fewer than \code{n}
 events has no events in some phases.
+
+With \code{burn_in}, the opening events of each actor are set apart in a phase
+labelled \code{"burn-in"} and the phases divide the events after it. With
+\code{period}, the phases are the calendar days, weeks or months of \code{time}
+instead of equal parts.
 }
 \examples{
 halves <- mark_phases(human_long, actor = "session_id",
@@ -62,6 +82,15 @@ net <- build_network(halves, method = "relative", actor = "session_id",
                      action = "cluster", time = "order_in_session",
                      group = "phase")
 net
+
+# the first 30\% of each session set apart, the rest in two phases
+with_start <- mark_phases(human_long, actor = "session_id",
+                          time = "order_in_session", burn_in = 0.3)
+table(with_start$phase)
+
+# calendar weeks
+weekly <- mark_phases(human_long, time = "session_date", period = "week")
+table(weekly$phase)
 
 }
 \seealso{

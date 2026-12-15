@@ -360,6 +360,7 @@
       "effects_table()",
       "summary.net_outcome_model()",
       "sequence_metrics()",
+      "compare_metrics()",
       "cluster_diagnostics.net_mmm_clustering()",
       "composites()",
       "composites.mcml_pc()",
@@ -497,6 +498,10 @@
       "print.net_sequence_patterns()": "prints the first rows of the group comparison sequence_patterns() computed, rounded; computes nothing of its own",
       "summary.net_sequence_patterns()": "returns the group comparison sequence_patterns() computed as a plain data frame; computes nothing of its own",
       "[.net_sequence_metrics()": "subsets a sequence-metrics group comparison and returns a plain data frame; computes nothing of its own",
+      "plot.net_metric_comparison()": "draws the values and means compare_metrics() computed, its p-values in the panel titles; computes nothing else of its own",
+      "print.net_metric_comparison()": "prints the means and tests compare_metrics() computed, rounded; computes nothing of its own",
+      "summary.net_metric_comparison()": "returns one of the tables compare_metrics() computed; computes nothing of its own",
+      "plot.net_sequence_metrics()": "draws the group means sequence_metrics() computed with their t intervals; computes nothing else of its own",
       "print.net_sequence_metrics()": "prints the first rows of the group comparison sequence_metrics() computed, rounded; computes nothing of its own",
       "summary.net_sequence_metrics()": "returns the group comparison sequence_metrics() computed as a plain data frame; computes nothing of its own",
       "summary.magnitude_difference()": "returns the edge table magnitude_difference() computed, sorted by its value; computes nothing of its own"

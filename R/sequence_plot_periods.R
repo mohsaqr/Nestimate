@@ -237,31 +237,40 @@
   labels
 }
 
+# A Date, a date-time or text such as "2026-03-05" as dates; NULL otherwise.
+#' @noRd
+.as_dates <- function(x) {
+  if (inherits(x, "Date")) return(x)
+  if (inherits(x, "POSIXt")) return(as.Date(x))
+  if (!is.character(x) && !is.factor(x)) return(NULL)
+  text <- as.character(x)
+  ok <- grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", text)
+  if (all(ok | is.na(text))) as.Date(text, format = "%Y-%m-%d") else NULL
+}
+
+# The first day of each date's week (Monday) or month; a day is its own.
+#' @noRd
+.block_start <- function(dates, unit) {
+  switch(unit,
+    day = dates,
+    week = dates - (as.integer(format(dates, "%u")) - 1L),
+    month = as.Date(format(dates, "%Y-%m-01")))
+}
+
 # Dates grouped into weeks (starting Monday) or months, as a factor whose
 # levels run over every week or month from the first to the last, so an
 # empty one stays on the axis; `"day"` leaves the column as it is.
 #' @noRd
 .period_bin <- function(period, unit, periods) {
   if (identical(unit, "day")) return(period)
-  dates <- if (inherits(period, "Date")) period
-           else if (inherits(period, "POSIXt")) as.Date(period)
-           else if (is.character(period) || is.factor(period)) {
-             text <- as.character(period)
-             ok <- grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", text)
-             if (all(ok | is.na(text))) as.Date(text, format = "%Y-%m-%d")
-             else NULL
-           } else NULL
+  dates <- .as_dates(period)
   if (is.null(dates) || all(is.na(dates))) {
     .period_bad_input(sprintf(paste0(
       "`period_unit = \"%s\"` needs `periods` to be a date column (a Date, ",
       "a POSIXct or text such as \"2026-03-05\"); '%s' is not."),
       unit, periods))
   }
-  start <- if (unit == "week") {
-    dates - (as.integer(format(dates, "%u")) - 1L)
-  } else {
-    as.Date(format(dates, "%Y-%m-01"))
-  }
+  start <- .block_start(dates, unit)
   from <- min(start, na.rm = TRUE)
   to <- max(start, na.rm = TRUE)
   blocks <- seq(from, to, by = unit)

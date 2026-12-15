@@ -65,7 +65,8 @@ Frobenius norm and \code{"row"} makes each row's absolute weights sum to 1.
 -1, otherwise an error of class \code{nestimate_compare_scaling_domain} is
 raised. The tests are defined on the networks as estimated, so any other
 value than \code{"none"} with \code{test} raises an error of class
-\code{nestimate_compare_scaling_inference}.}
+\code{nestimate_compare_scaling_inference}. See \emph{Networks on different
+scales}.}
 
 \item{measures}{The centrality measures compared in the node table.
 Default \code{c("InStrength", "OutStrength", "Betweenness")}. Any of
@@ -282,6 +283,20 @@ from their sequences when these reproduce the weights. The \code{sig} and
 \code{evidence} columns take the permutation result when it was run (edge and
 node tables), and otherwise the Bayesian one (edge table only).
 }
+\section{Networks on different scales}{
+
+The weights are compared as estimated unless \code{scaling} is set. A message of
+class \code{nestimate_different_scales} says that the difference measures are
+not reliable when the networks hold different kinds of weight (counts
+against probabilities, probabilities against correlations); when they hold
+raw counts or co-occurrence whose sums differ, because such weights grow
+with the amount of data; or when the largest weights of matrices of
+unknown origin differ more than tenfold. Compare networks built with the
+same normalised method, such as \code{"relative"}, or use \code{scaling = "row"} for
+transition counts (the differences are then those of relative networks) and
+\code{"frobenius"} for co-occurrence, which keeps the matrix symmetric.
+}
+
 \section{Errors}{
 
 Every error that \code{compare_networks()} and its verbs raise has the class \code{nestimate_compare_error}, so one handler catches them all. The one met most often is \code{nestimate_compare_node_mismatch}, raised when the networks do not share the same nodes in the same order.

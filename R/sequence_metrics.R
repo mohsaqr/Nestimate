@@ -134,8 +134,16 @@
 #' @param format The layout of a group comparison: `"long"` (default), one
 #'   row per index and group, or `"wide"`, one row per index with a column
 #'   per group. Ignored without `group`.
+#' @param burn_in The opening steps that define the initial state: a whole
+#'   number of steps (`3`) or a share of each sequence's length (`0.3`,
+#'   rounded half up, at least one step). See *Burn-in*. Default `NULL`, no
+#'   burn-in.
+#' @param burn_in_for What the burn-in applies to: `"comparison"` (default),
+#'   the indices that compare with the initial state, or `"all"`, which also
+#'   computes every other index on the steps after the burn-in. Ignored
+#'   without `burn_in`.
 #' @param ... Further arguments passed to [prepare()] for a long event log,
-#'   such as `time_threshold` or `order`.
+#'   such as `time_threshold` or `order`. The methods ignore it.
 #'
 #' @return A data frame with one row per sequence, in the order of
 #'   [extract_sequences()], and the columns described in *Details*
@@ -155,7 +163,31 @@
 #'   attributes (`groups`, `group`, `actor`, `iter`, `adjust`, `format`,
 #'   `n_indices`). `print()` shows the first `n` indices, rounded;
 #'   `summary()` returns the whole table as a plain data frame, and a subset
-#'   is a plain data frame.
+#'   is a plain data frame. `plot()` returns a ggplot with one panel per
+#'   index: each group's mean with its 95% interval from the t distribution,
+#'   which treats the sequences as independent.
+#'
+#' @section Burn-in:
+#' Without a burn-in the first observed state stands for the start of the
+#' sequence. With `burn_in`, the start is the most frequent state of the
+#' opening steps (of tied states, the one that appears first), reported in an
+#' added column `initial_state`; `first_state` stays the first observed state.
+#' The indices that compare with the initial state then read the steps after
+#' the burn-in:
+#' \describe{
+#'   \item{initial_state_proportion}{The share of the observed steps after the
+#'     burn-in spent in the initial state.}
+#'   \item{initial_state_persistence}{The steps after the burn-in before the
+#'     initial state is first left, as a share of the steps after the burn-in;
+#'     0 when it has been left by the end of the burn-in.}
+#'   \item{initial_state_influence_decay}{The share of the burn-in spent in
+#'     the initial state minus the share of the last third of the steps after
+#'     the burn-in. The initial state is the most frequent one of the burn-in,
+#'     so the first share is high by construction.}
+#'   \item{emergent_state and its two indices}{Looked for after the burn-in,
+#'     against the initial state.}
+#' }
+#' They are `NA` for a sequence with no observed step after the burn-in.
 #'
 #' @section Comparing groups:
 #' For each numeric index, the groups are compared with the one-way F
@@ -196,6 +228,9 @@
 #'
 #' head(sequence_metrics(trajectories, favorable = "Active"))
 #'
+#' # the initial state is the most frequent one of the first three steps
+#' head(sequence_metrics(trajectories, burn_in = 3))
+#'
 #' # compare the indices of the first and second halves of each session
 #' halves <- mark_phases(human_long, actor = "session_id",
 #'                       time = "order_in_session",
@@ -203,7 +238,9 @@
 #' net <- build_network(halves, actor = "session_id", action = "cluster",
 #'                      group = "phase", method = "relative")
 #' set.seed(1)
-#' sequence_metrics(net, iter = 19)
+#' by_phase <- sequence_metrics(net, iter = 19)
+#' by_phase
+#' plot(by_phase)
 #'
 #' @seealso \code{\link{sequence_patterns}}, \code{\link{extract_sequences}}
 #' @export
@@ -211,8 +248,11 @@ sequence_metrics <- function(x, favorable = NULL, omega = 1, meta = FALSE,
                              cols = NULL, actor = NULL, action = NULL,
                              time = NULL, group = NULL, indices = NULL,
                              iter = 1000L, adjust = "BH",
-                             format = c("long", "wide"), ...) {
+                             format = c("long", "wide"), burn_in = NULL,
+                             burn_in_for = c("comparison", "all"), ...) {
   format <- match.arg(format)
+  burn_in_for <- match.arg(burn_in_for)
+  .check_burn_in(burn_in)
   .assert(
     "`favorable` must be NULL or character" = is.null(favorable) ||
       is.character(favorable),
@@ -247,6 +287,19 @@ sequence_metrics <- function(x, favorable = NULL, omega = 1, meta = FALSE,
 
   observed <- !is.na(codes)
   last_obs <- max.col(observed, ties.method = "last")
+  if (!is.null(burn_in)) {
+    steps <- .burn_in_steps(burn_in, last_obs)
+    after <- .sm_after(codes, steps)
+    start <- lapply(seq_len(nrow(codes)), \(i) {
+      .sm_start(codes[i, seq_len(min(steps[i], ncol(codes)))], after[i, ], a)
+    })
+    first_observed <- alphabet[apply(codes, 1L, \(r) r[!is.na(r)][1L])]
+    if (burn_in_for == "all") {
+      codes <- after
+      observed <- !is.na(codes)
+      last_obs <- max.col(observed, ties.method = "last")
+    }
+  }
   rows <- lapply(seq_len(nrow(codes)), \(i) {
     .sm_row(codes[i, ], last_obs[i], a, fav, omega)
   })
@@ -286,6 +339,10 @@ sequence_metrics <- function(x, favorable = NULL, omega = 1, meta = FALSE,
   out$valid_proportion[empty] <- NA_real_
   out$cyclic_feedback_strength[empty] <- NA_real_
   if (length(fav) == 0L) out$integrative_potential <- NULL
+  if (!is.null(burn_in)) {
+    out$first_state <- first_observed
+    out <- .sm_use_start(out, start, alphabet)
+  }
   if (!is.null(indices)) {
     unknown <- setdiff(indices, names(out))
     if (length(unknown) > 0L) {
@@ -305,13 +362,121 @@ sequence_metrics <- function(x, favorable = NULL, omega = 1, meta = FALSE,
     # a network built with an actor nests its sequences in that actor
     nest <- if (!is.null(actor) && !is_log) actor
             else if (".session_label" %in% names(seqs$units)) ".session_label"
-    return(.sm_compare(out, seqs$units, group = group, actor = nest,
-                       iter = as.integer(iter), adjust = adjust,
-                       format = format))
+    compared <- .sm_compare(out, seqs$units, group = group, actor = nest,
+                            iter = as.integer(iter), adjust = adjust,
+                            format = format)
+    if (!is.null(burn_in)) {
+      attr(compared, "burn_in") <- burn_in
+      attr(compared, "burn_in_for") <- burn_in_for
+    }
+    return(compared)
   }
   if (meta && ncol(seqs$units) > 0L) out <- cbind(seqs$units, out)
   rownames(out) <- NULL
   out
+}
+
+
+# ---- Burn-in ---------------------------------------------------------------
+
+# `burn_in` as given: a whole number of steps, or a share between 0 and 1.
+# Shared by sequence_metrics() and mark_phases().
+#' @noRd
+.check_burn_in <- function(burn_in) {
+  .assert(
+    "`burn_in` must be NULL, a whole number of steps (3) or a share between 0 and 1 (0.3)" =
+      is.null(burn_in) ||
+      (is.numeric(burn_in) && length(burn_in) == 1L && is.finite(burn_in) &&
+         burn_in > 0 && (burn_in < 1 || burn_in == round(burn_in))))
+}
+
+# Burn-in steps of sequences of these lengths: the number given, or the share
+# of each length rounded half up, at least one step.
+#' @noRd
+.burn_in_steps <- function(burn_in, lengths) {
+  if (burn_in >= 1) return(rep(as.integer(burn_in), length(lengths)))
+  # the small term keeps 0.3 * 15 = 4.5 from falling below the half
+  as.integer(pmax(1, floor(burn_in * lengths + 0.5 + 1e-9)))
+}
+
+# Every sequence without its first `steps` positions, moved to the left.
+#' @noRd
+.sm_after <- function(codes, steps) {
+  out <- matrix(NA_integer_, nrow(codes), ncol(codes))
+  from <- col(codes) + steps
+  kept <- from <= ncol(codes)
+  out[kept] <- codes[cbind(row(codes)[kept], from[kept])]
+  out
+}
+
+# The metrics that compare a sequence with its initial state, when a burn-in
+# defines that state: `window` holds the burn-in's states, `rest` those after.
+# The initial state is the most frequent one of the burn-in; of tied states,
+# the one that appears first.
+#' @noRd
+.sm_start <- function(window, rest, a) {
+  freq <- tabulate(window, nbins = a)
+  initial <- if (any(freq > 0L)) {
+    window[!is.na(window) & window %in% which(freq == max(freq))][1L]
+  } else NA_integer_
+  none <- list(initial = initial, persistence = NA_real_,
+               proportion = NA_real_, decay = NA_real_,
+               emergent = NA_integer_, spell = NA_real_,
+               emergent_proportion = NA_real_)
+  if (is.na(initial) || all(is.na(rest))) return(none)
+  q <- max(which(!is.na(rest)))
+  r <- rest[seq_len(q)]
+  counts <- tabulate(r, nbins = a)
+  prop <- counts / sum(counts)
+
+  # left by the end of the burn-in: what follows can only be a return
+  gone <- window[max(which(!is.na(window)))] != initial
+  opening <- r[seq(which(!is.na(r))[1L], q)]
+  left <- which(is.na(opening) | opening != initial)[1L]
+  stayed <- if (gone) 0L else if (is.na(left)) length(opening) else left - 1L
+  last_third <- r[seq(ceiling(2 * q / 3), q)]
+
+  runs <- rle(r)
+  values <- runs$values[!is.na(runs$values)]
+  spells <- runs$lengths[!is.na(runs$values)]
+  dominant <- which.max(counts)
+  dominant_spell <- max(spells[values == dominant])
+  # .sm_emergent() takes the first spell as the opening one; a sequence that
+  # has left its initial state by the end of the burn-in opens with none
+  if (gone || values[1L] != initial) {
+    values <- c(initial, values)
+    spells <- c(0L, spells)
+  }
+  emergent <- .sm_emergent(values, spells, dominant, dominant_spell, initial,
+                           prop)
+  list(
+    initial = initial,
+    persistence = stayed / q,
+    proportion = prop[initial],
+    decay = sum(window == initial, na.rm = TRUE) / length(window) -
+      sum(last_third == initial, na.rm = TRUE) / length(last_third),
+    emergent = emergent$state,
+    spell = emergent$spell,
+    emergent_proportion = emergent$proportion
+  )
+}
+
+# Put the burn-in's initial state and the metrics compared with it into the
+# index table; `initial_state` goes beside `first_state`.
+#' @noRd
+.sm_use_start <- function(out, start, alphabet) {
+  num <- \(field) vapply(start, \(s) as.numeric(s[[field]]), numeric(1))
+  state <- \(field) alphabet[vapply(start, \(s) as.integer(s[[field]]),
+                                    integer(1))]
+  out$initial_state_persistence <- num("persistence")
+  out$initial_state_proportion <- num("proportion")
+  out$initial_state_influence_decay <- num("decay")
+  out$emergent_state <- state("emergent")
+  out$emergent_state_persistence <- num("spell")
+  out$emergent_state_proportion <- num("emergent_proportion")
+  at <- match("first_state", names(out))
+  cbind(out[seq_len(at)], initial_state = state("initial"),
+        out[seq(at + 1L, ncol(out))], stringsAsFactors = FALSE)
 }
 
 
@@ -461,6 +626,16 @@ print.net_sequence_metrics <- function(x, n = 10L, digits = 2L, ...) {
               if (is.null(actor)) "" else
                 sprintf(", within %s", sub("^\\.session_label$",
                                            "session", actor))))
+  burn_in <- attr(x, "burn_in", exact = TRUE)
+  if (!is.null(burn_in)) {
+    cat(sprintf("  burn-in: %s, used for %s\n",
+                if (burn_in < 1) sprintf("%s%% of each sequence",
+                                         format(100 * burn_in)) else
+                  sprintf("%d step%s", as.integer(burn_in),
+                          if (burn_in == 1) "" else "s"),
+                if (attr(x, "burn_in_for", exact = TRUE) == "all") "all indices"
+                else "the comparisons with the initial state"))
+  }
   table <- summary(x)
   shown <- utils::head(unique(table$index), n)
   top <- table[table$index %in% shown, , drop = FALSE]
@@ -487,6 +662,50 @@ print.net_sequence_metrics <- function(x, n = 10L, digits = 2L, ...) {
 #' @export
 summary.net_sequence_metrics <- function(object, ...) {
   .plain_df(object)
+}
+
+
+#' @rdname sequence_metrics
+#' @param ncol For `plot()`: the number of columns of panels. Default `3`.
+#' @export
+plot.net_sequence_metrics <- function(x, ncol = 3L, ...) {
+  .assert("`ncol` must be a single whole number of at least 1" =
+            is.numeric(ncol) && length(ncol) == 1L && is.finite(ncol) &&
+            ncol >= 1 && ncol == round(ncol))
+  groups <- attr(x, "groups", exact = TRUE)
+  table <- summary(x)
+  if (identical(attr(x, "format", exact = TRUE), "wide")) {
+    table <- .sm_long(table, groups)
+  }
+  half <- ifelse(table$n > 1L, stats::qt(0.975, pmax(table$n - 1, 1)) *
+                   table$sd / sqrt(table$n), NA_real_)
+  # the burn-in of mark_phases() comes before its phases, which go by number
+  order_of <- c(intersect("burn-in", groups),
+                .sort_labels(setdiff(groups, "burn-in")))
+  titles <- gsub("_", " ", unique(table$index), fixed = TRUE)
+  d <- data.frame(
+    index = factor(gsub("_", " ", table$index, fixed = TRUE), levels = titles),
+    group = factor(table$group, levels = order_of),
+    mean = table$mean, lower = table$mean - half, upper = table$mean + half)
+  tilt <- sum(nchar(order_of)) > 24L
+  ggplot2::ggplot(d[!is.na(d$mean), ],
+                  ggplot2::aes(x = .data$group, y = .data$mean)) +
+    ggplot2::geom_linerange(
+      ggplot2::aes(ymin = .data$lower, ymax = .data$upper),
+      linewidth = 0.9, colour = "#4A6FE3", na.rm = TRUE) +
+    ggplot2::geom_point(size = 2.6, colour = "#4A6FE3") +
+    ggplot2::facet_wrap(~ index, ncol = ncol, scales = "free_y",
+                        labeller = ggplot2::label_wrap_gen(24)) +
+    ggplot2::scale_x_discrete(drop = FALSE) +
+    ggplot2::labs(x = NULL, y = "Mean and 95% interval") +
+    ggplot2::theme_minimal(base_size = 12) +
+    ggplot2::theme(
+      panel.grid.major.x = ggplot2::element_blank(),
+      panel.grid.minor = ggplot2::element_blank(),
+      strip.text = ggplot2::element_text(face = "bold"),
+      panel.spacing = ggplot2::unit(1.2, "lines"),
+      axis.text.x = if (tilt) ggplot2::element_text(angle = 45, hjust = 1)
+                    else ggplot2::element_text())
 }
 
 

@@ -4,6 +4,7 @@
 \alias{sequence_metrics}
 \alias{print.net_sequence_metrics}
 \alias{summary.net_sequence_metrics}
+\alias{plot.net_sequence_metrics}
 \alias{[.net_sequence_metrics}
 \title{Compute descriptive indices for each sequence}
 \usage{
@@ -21,12 +22,16 @@ sequence_metrics(
   iter = 1000L,
   adjust = "BH",
   format = c("long", "wide"),
+  burn_in = NULL,
+  burn_in_for = c("comparison", "all"),
   ...
 )
 
 \method{print}{net_sequence_metrics}(x, n = 10L, digits = 2L, ...)
 
 \method{summary}{net_sequence_metrics}(object, ...)
+
+\method{plot}{net_sequence_metrics}(x, ncol = 3L, ...)
 
 \method{[}{net_sequence_metrics}(x, i, j, ...)
 }
@@ -84,8 +89,18 @@ the group comparison. Default \code{"BH"}.}
 row per index and group, or \code{"wide"}, one row per index with a column
 per group. Ignored without \code{group}.}
 
+\item{burn_in}{The opening steps that define the initial state: a whole
+number of steps (\code{3}) or a share of each sequence's length (\code{0.3},
+rounded half up, at least one step). See \emph{Burn-in}. Default \code{NULL}, no
+burn-in.}
+
+\item{burn_in_for}{What the burn-in applies to: \code{"comparison"} (default),
+the indices that compare with the initial state, or \code{"all"}, which also
+computes every other index on the steps after the burn-in. Ignored
+without \code{burn_in}.}
+
 \item{...}{Further arguments passed to \code{\link[=prepare]{prepare()}} for a long event log,
-such as \code{time_threshold} or \code{order}.}
+such as \code{time_threshold} or \code{order}. The methods ignore it.}
 
 \item{n}{For \code{print()} of a group comparison: the number of indices
 shown. Default \code{10}.}
@@ -95,6 +110,8 @@ sizes. Default \code{2}; p-values show 3 significant digits.}
 
 \item{object}{For \code{summary()}: a group comparison from
 \code{sequence_metrics(group = )}.}
+
+\item{ncol}{For \code{plot()}: the number of columns of panels. Default \code{3}.}
 
 \item{i, j}{For \code{[}: rows and columns, as for a data frame. A subset of a
 group comparison is a plain data frame.}
@@ -117,7 +134,9 @@ With \code{format = "wide"}, one row per index with \verb{n_<group>},
 attributes (\code{groups}, \code{group}, \code{actor}, \code{iter}, \code{adjust}, \code{format},
 \code{n_indices}). \code{print()} shows the first \code{n} indices, rounded;
 \code{summary()} returns the whole table as a plain data frame, and a subset
-is a plain data frame.
+is a plain data frame. \code{plot()} returns a ggplot with one panel per
+index: each group's mean with its 95\% interval from the t distribution,
+which treats the sequences as independent.
 }
 \description{
 \code{sequence_metrics()} computes descriptive indices for every sequence and
@@ -211,6 +230,30 @@ Leading and internal missing values follow the rule above, where codyna
 reads position 1 as the first state and counts missing positions as
 unfavourable and as possible transitions.
 }
+\section{Burn-in}{
+
+Without a burn-in the first observed state stands for the start of the
+sequence. With \code{burn_in}, the start is the most frequent state of the
+opening steps (of tied states, the one that appears first), reported in an
+added column \code{initial_state}; \code{first_state} stays the first observed state.
+The indices that compare with the initial state then read the steps after
+the burn-in:
+\describe{
+\item{initial_state_proportion}{The share of the observed steps after the
+burn-in spent in the initial state.}
+\item{initial_state_persistence}{The steps after the burn-in before the
+initial state is first left, as a share of the steps after the burn-in;
+0 when it has been left by the end of the burn-in.}
+\item{initial_state_influence_decay}{The share of the burn-in spent in
+the initial state minus the share of the last third of the steps after
+the burn-in. The initial state is the most frequent one of the burn-in,
+so the first share is high by construction.}
+\item{emergent_state and its two indices}{Looked for after the burn-in,
+against the initial state.}
+}
+They are \code{NA} for a sequence with no observed step after the burn-in.
+}
+
 \section{Comparing groups}{
 
 For each numeric index, the groups are compared with the one-way F
@@ -233,6 +276,9 @@ head(sequence_metrics(trajectories))
 
 head(sequence_metrics(trajectories, favorable = "Active"))
 
+# the initial state is the most frequent one of the first three steps
+head(sequence_metrics(trajectories, burn_in = 3))
+
 # compare the indices of the first and second halves of each session
 halves <- mark_phases(human_long, actor = "session_id",
                       time = "order_in_session",
@@ -240,7 +286,9 @@ halves <- mark_phases(human_long, actor = "session_id",
 net <- build_network(halves, actor = "session_id", action = "cluster",
                      group = "phase", method = "relative")
 set.seed(1)
-sequence_metrics(net, iter = 19)
+by_phase <- sequence_metrics(net, iter = 19)
+by_phase
+plot(by_phase)
 
 }
 \references{

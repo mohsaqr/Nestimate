@@ -48,7 +48,8 @@
 #'   -1, otherwise an error of class `nestimate_compare_scaling_domain` is
 #'   raised. The tests are defined on the networks as estimated, so any other
 #'   value than `"none"` with `test` raises an error of class
-#'   `nestimate_compare_scaling_inference`.
+#'   `nestimate_compare_scaling_inference`. See *Networks on different
+#'   scales*.
 #' @param measures The centrality measures compared in the node table.
 #'   Default `c("InStrength", "OutStrength", "Betweenness")`. Any of
 #'   `"OutStrength"`, `"InStrength"`, `"ClosenessIn"`, `"ClosenessOut"`,
@@ -175,6 +176,18 @@
 #'   `alpha`, `adjust`, `paired`, `rope` and `actor`, with `directed` (one
 #'   logical per network), `n_networks` and `n_pairs`.
 #'
+#' @section Networks on different scales:
+#' The weights are compared as estimated unless `scaling` is set. A message of
+#' class `nestimate_different_scales` says that the difference measures are
+#' not reliable when the networks hold different kinds of weight (counts
+#' against probabilities, probabilities against correlations); when they hold
+#' raw counts or co-occurrence whose sums differ, because such weights grow
+#' with the amount of data; or when the largest weights of matrices of
+#' unknown origin differ more than tenfold. Compare networks built with the
+#' same normalised method, such as `"relative"`, or use `scaling = "row"` for
+#' transition counts (the differences are then those of relative networks) and
+#' `"frobenius"` for co-occurrence, which keeps the matrix symmetric.
+#'
 #' @section Errors:
 #' Every error that `compare_networks()` and its verbs raise has the class `nestimate_compare_error`, so one handler catches them all. The one met most often is `nestimate_compare_node_mismatch`, raised when the networks do not share the same nodes in the same order.
 #'
@@ -278,6 +291,8 @@ compare_networks <- function(...,
   }
   .cn_check_scaling_domain(raw_mats, scaling)
   mats <- lapply(raw_mats, .apply_compare_scaling, scaling = scaling)
+  # every other scaling puts the networks on one scale
+  if (scaling %in% c("none", "log", "log1p")) .cn_note_scales(nets)
   # a scaled network keeps its edges; their weights are the scaled matrix's
   nets <- Map(function(net, W) {
     net$weights <- W
@@ -401,6 +416,66 @@ compare_networks <- function(...,
   warning(warningCondition(msg, class = c(paste0("nestimate_compare_", class),
                                           "nestimate_compare_warning"),
                            call = NULL))
+}
+
+
+# ---- Scales ----------------------------------------------------------------
+
+# What a network's weights measure, read from the weights first: raw sums
+# (counts, co-occurrence, decayed counts) exceed 1, transition probabilities
+# sum to 1 by row. "other" is a bounded weight of unknown meaning.
+.cn_scale_kind <- function(net) {
+  W <- net$weights
+  method <- if (is.character(net$method)) net$method[1L] else ""
+  if (method %in% c("ising", "mgm")) return("regression coefficients")
+  unscaled <- is.null(net$scaling) || identical(net$scaling, "none")
+  # counts of a few events can all be 0 or 1
+  if (method %in% c("frequency", "co_occurrence", "reverse") && unscaled) {
+    return("raw")
+  }
+  if (any(abs(W) > 1 + .cn_tol)) return("raw")
+  if (!unscaled) {
+    return(paste(c("scaled", net$scaling), collapse = " "))
+  }
+  sums <- rowSums(W)
+  if (all(W >= 0) && any(W > 0) &&
+      all(abs(sums - 1) < 1e-6 | sums == 0)) return("probabilities")
+  if (method %in% c("cor", "pcor", "glasso")) return("correlations")
+  if (identical(method, "latency")) return("reply speeds")
+  "other"
+}
+
+# Say that the networks are on different scales: different kinds of weight,
+# raw sums with unequal totals (they grow with the amount of data), or weights
+# of unknown meaning whose largest values differ tenfold. A network without
+# edges has no scale. Class nestimate_different_scales.
+.cn_note_scales <- function(nets) {
+  nets <- Filter(function(net) any(net$weights != 0), nets)
+  if (length(nets) < 2L) return(invisible(FALSE))
+  kinds <- vapply(nets, .cn_scale_kind, character(1))
+  largest <- vapply(nets, function(net) max(abs(net$weights)), numeric(1))
+  total <- vapply(nets, function(net) sum(abs(net$weights)), numeric(1))
+  unequal <- function(v) diff(range(v)) > .cn_tol * max(v)
+  known <- unique(kinds[kinds != "other"])
+  raw <- kinds == "raw"
+  different <- length(known) > 1L || (any(raw) && !all(raw)) ||
+    (all(raw) && unequal(total)) ||
+    (any(kinds == "other") && max(largest) > 10 * min(largest))
+  if (!different) return(invisible(FALSE))
+  shown <- utils::head(seq_along(nets), 6L)
+  totals <- paste(names(nets)[shown], vapply(total[shown], function(v)
+    format(signif(v, 3), big.mark = ",", scientific = FALSE), character(1)),
+    sep = " = ", collapse = ", ")
+  # base R has no messageCondition(); add the class to a simpleMessage
+  cond <- simpleMessage(paste0(
+    "The networks are on different scales, so the difference measures are ",
+    "not reliable (sum of weights: ", totals,
+    if (length(nets) > 6L) ", ...", "). Compare networks built with the same ",
+    "normalised method, such as \"relative\", or rescale them with `scaling`: ",
+    "\"row\" for transition counts, \"frobenius\" for co-occurrence.\n"))
+  class(cond) <- c("nestimate_different_scales", class(cond))
+  message(cond)
+  invisible(TRUE)
 }
 
 

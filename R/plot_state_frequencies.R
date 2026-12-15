@@ -2375,6 +2375,58 @@ knit_print.nestimate_facet_list <- function(x, ...) {
 
 
 
+# One thin bar per group, the states stacked by their share of the group and
+# in the same order in every bar, so the groups read against each other. The
+# panel keeps its proportions, so a large device does not inflate the bars.
+.plot_state_stacked <- function(freq_df, sort_states, colors, label,
+                                label_size, legend = "bottom",
+                                legend_dir = "auto", legend_frame = "none") {
+  state_levels <- .order_states(freq_df$state, freq_df$count, sort_states)
+  pal <- .state_palette(colors, length(state_levels), state_levels)
+  names(pal) <- state_levels
+  groups <- unique(as.character(freq_df$group))
+  freq_df$state <- factor(freq_df$state, levels = state_levels)
+  # the first group on top
+  freq_df$group <- factor(freq_df$group, levels = rev(groups))
+  freq_df$lab <- .format_value_label(freq_df$state, freq_df$count,
+                                     freq_df$proportion, label)
+  freq_df$ink <- .contrast_label_color(unname(pal[as.character(freq_df$state)]))
+  # a segment narrower than its text stays unlabelled
+  freq_df$lab[freq_df$proportion <
+                nchar(freq_df$lab) * 0.011 * label_size / 3.5] <- ""
+  stacked <- ggplot2::position_stack(vjust = 0.5, reverse = TRUE)
+
+  p <- ggplot2::ggplot(freq_df, ggplot2::aes(
+    x = .data$proportion, y = .data$group, fill = .data$state,
+    # the labels' ink would otherwise split the groups and reorder the stack
+    group = .data$state)) +
+    ggplot2::geom_col(position = ggplot2::position_stack(reverse = TRUE),
+                      width = 0.62, colour = "white", linewidth = 0.4) +
+    ggplot2::scale_fill_manual(values = pal, drop = FALSE,
+                               breaks = state_levels) +
+    ggplot2::scale_x_continuous(expand = c(0, 0)) +
+    ggplot2::labs(x = NULL, y = NULL, fill = "State") +
+    .legend_layer(legend, length(state_levels), legend_dir) +
+    ggplot2::theme_minimal(base_size = 12) +
+    .legend_theme(legend, legend_dir, legend_frame) +
+    ggplot2::theme(
+      panel.grid = ggplot2::element_blank(),
+      axis.text.x = ggplot2::element_blank(),
+      axis.text.y = if (identical(groups, "all")) ggplot2::element_blank()
+                    else ggplot2::element_text(),
+      legend.key.size = ggplot2::unit(0.9, "lines"),
+      aspect.ratio = min(0.065 * length(groups), 0.7))
+  if (label != "none") {
+    p <- p +
+      ggplot2::geom_text(ggplot2::aes(label = .data$lab, colour = .data$ink),
+                         position = stacked, size = label_size,
+                         show.legend = FALSE) +
+      ggplot2::scale_colour_identity()
+  }
+  p
+}
+
+
 # Horizontal bars: state on Y, count/proportion on X, faceted by group.
 # Bar length encodes whichever metric you pass via `metric` ("freq" or
 # "prop"). The `label` arg controls the inline numeric annotation.
@@ -2427,19 +2479,27 @@ knit_print.nestimate_facet_list <- function(x, ...) {
 # Generic + methods (exported)
 # ------------------------------------------------------------------------------
 
-#' Plot state frequencies as treemaps or bars
+#' Plot state frequencies as bars or treemaps
 #'
 #' @description
 #' `plot_state_frequencies()` counts how often each state occurs in the
-#' sequences behind a network and draws the shares, per group, as treemaps
-#' or bars; it returns the chart together with the table of counts. It
+#' sequences behind a network and draws the shares, per group, as bars or
+#' treemaps; it returns the chart together with the table of counts. It
 #' takes a `netobject`, a `netobject_group` (one group per network), an
 #' `mcml` (one group per cluster) or an `htna` network (one group per
 #' actor). A single `netobject` is one group, `"all"`, unless it carries
 #' node groups, which then form the groups. Missing and empty cells are not
 #' counted.
 #'
-#' With `style = "marimekko"` (default), each group is a treemap whose
+#' With `style = "stacked"` (default for a `netobject` and a
+#' `netobject_group`), each group is one thin bar, with its states stacked by
+#' their share in the same order and colours in every bar. The bars keep
+#' their proportions, so a larger figure does not make them thicker; a
+#' figure height of about 0.6 inch per group plus one inch for the legend
+#' leaves no empty space.
+#'
+#' With `style = "marimekko"` (default for an `htna` network and an `mcml`),
+#' each group is a treemap whose
 #' tiles have areas proportional to the states' shares within that group.
 #' The groups of a `netobject` or `netobject_group` are panels of one plot,
 #' with the states in the same order and colours in every panel. The actors
@@ -2465,13 +2525,15 @@ knit_print.nestimate_facet_list <- function(x, ...) {
 #'   `print()` and `plot()` methods of the result: the `state_freq` object; for
 #'   the `print()` methods of a per-panel figure: an object of class
 #'   `nestimate_facet_plot` or `nestimate_facet_list`.
-#' @param style The chart. `"marimekko"` (default) draws treemaps, or the
+#' @param style The chart. `"stacked"` (default for a `netobject` and a
+#'   `netobject_group`) draws one thin stacked bar per group; `"marimekko"`
+#'   (default for an `htna` network and an `mcml`) draws treemaps, or the
 #'   cluster marimekko for an `mcml` (see Description); `"bars"` draws
 #'   horizontal bars, the most frequent state on top when `sort_states =
 #'   "frequency"`, with one panel per group.
 #' @param metric For `style = "bars"`: what the bar length shows,
 #'   `"prop"` (default), the share within the group, or `"freq"`, the
-#'   count. Treemap and marimekko areas always show the share within the
+#'   count. Stacked bars, treemaps and marimekkos always show the share within the
 #'   group.
 #' @param label The text printed on each tile or bar, on one line:
 #'   `"prop"` (default) the share, as in `"66.0%"`; `"freq"` the count, as
@@ -2577,7 +2639,7 @@ plot_state_frequencies <- function(x, ...) {
 #' @export
 #' @rdname plot_state_frequencies
 plot_state_frequencies.netobject <- function(x,
-                                              style = "marimekko",
+                                              style = "stacked",
                                               metric = "prop",
                                               label = "prop",
                                               legend = "auto",
@@ -2665,7 +2727,7 @@ plot_state_frequencies.mcml <- function(x,
 #' @export
 #' @rdname plot_state_frequencies
 plot_state_frequencies.netobject_group <- function(x,
-                                                    style = "marimekko",
+                                                    style = "stacked",
                                                     metric = "prop",
                                                     label = "prop",
                                                     legend = "auto",
@@ -2716,7 +2778,8 @@ plot_state_frequencies.default <- function(x, ...) {
 # pipeline, wraps both into a state_freq object.
 .plot_state_frequencies_impl <- function(x, source_class, hierarchical,
                                           style       = c("marimekko",
-                                                          "bars"),
+                                                          "bars",
+                                                          "stacked"),
                                           metric      = c("prop", "freq"),
                                           label       = c("prop", "freq",
                                                           "both", "state",
@@ -2755,6 +2818,8 @@ plot_state_frequencies.default <- function(x, ...) {
   if (identical(legend, "auto")) {
     legend <- if (style == "bars") {
       "none"
+    } else if (style == "stacked") {
+      "bottom"
     } else if (source_class %in% c("htna", "mcml")) {
       "per_facet"
     } else {
@@ -3121,6 +3186,14 @@ knit_print.state_freq <- function(x, options = list(), ...) {
       p <- p + ggplot2::labs(fill = "Group")
     }
     p
+  }
+
+  if (style == "stacked") {
+    # the bars share their states, so one legend serves all of them
+    if (identical(legend, "per_facet")) legend <- "bottom"
+    return(relabel_fill(.plot_state_stacked(
+      freq_df, sort_states, colors, label, label_size, legend, legend_dir,
+      legend_frame)))
   }
 
   # Per-facet legend mode applies to the marimekko/treemap path only.

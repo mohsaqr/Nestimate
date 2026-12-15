@@ -12,7 +12,7 @@
 \alias{state_freq}
 \alias{print.state_freq}
 \alias{plot.state_freq}
-\title{Plot state frequencies as treemaps or bars}
+\title{Plot state frequencies as bars or treemaps}
 \usage{
 plot_state_frequencies(x, ...)
 
@@ -22,7 +22,7 @@ plot_state_frequencies(x, ...)
 
 \method{plot_state_frequencies}{netobject}(
   x,
-  style = "marimekko",
+  style = "stacked",
   metric = "prop",
   label = "prop",
   legend = "auto",
@@ -82,7 +82,7 @@ plot_state_frequencies(x, ...)
 
 \method{plot_state_frequencies}{netobject_group}(
   x,
-  style = "marimekko",
+  style = "stacked",
   metric = "prop",
   label = "prop",
   legend = "auto",
@@ -122,13 +122,15 @@ methods ignore an argument they do not take with a warning of class
 it. For the \code{print()} and \code{plot()} methods of the result:
 ignored.}
 
-\item{style}{The chart. \code{"marimekko"} (default) draws treemaps, or the
+\item{style}{The chart. \code{"stacked"} (default for a \code{netobject} and a
+\code{netobject_group}) draws one thin stacked bar per group; \code{"marimekko"}
+(default for an \code{htna} network and an \code{mcml}) draws treemaps, or the
 cluster marimekko for an \code{mcml} (see Description); \code{"bars"} draws
 horizontal bars, the most frequent state on top when \code{sort_states = "frequency"}, with one panel per group.}
 
 \item{metric}{For \code{style = "bars"}: what the bar length shows,
 \code{"prop"} (default), the share within the group, or \code{"freq"}, the
-count. Treemap and marimekko areas always show the share within the
+count. Stacked bars, treemaps and marimekkos always show the share within the
 group.}
 
 \item{label}{The text printed on each tile or bar, on one line:
@@ -230,15 +232,23 @@ draw a tna model with \code{tna::plot_frequencies()}.
 }
 \description{
 \code{plot_state_frequencies()} counts how often each state occurs in the
-sequences behind a network and draws the shares, per group, as treemaps
-or bars; it returns the chart together with the table of counts. It
+sequences behind a network and draws the shares, per group, as bars or
+treemaps; it returns the chart together with the table of counts. It
 takes a \code{netobject}, a \code{netobject_group} (one group per network), an
 \code{mcml} (one group per cluster) or an \code{htna} network (one group per
 actor). A single \code{netobject} is one group, \code{"all"}, unless it carries
 node groups, which then form the groups. Missing and empty cells are not
 counted.
 
-With \code{style = "marimekko"} (default), each group is a treemap whose
+With \code{style = "stacked"} (default for a \code{netobject} and a
+\code{netobject_group}), each group is one thin bar, with its states stacked by
+their share in the same order and colours in every bar. The bars keep
+their proportions, so a larger figure does not make them thicker; a
+figure height of about 0.6 inch per group plus one inch for the legend
+leaves no empty space.
+
+With \code{style = "marimekko"} (default for an \code{htna} network and an \code{mcml}),
+each group is a treemap whose
 tiles have areas proportional to the states' shares within that group.
 The groups of a \code{netobject} or \code{netobject_group} are panels of one plot,
 with the states in the same order and colours in every panel. The actors

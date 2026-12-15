@@ -56,7 +56,7 @@ test_that("plot_state_frequencies works on netobject (wide trajectories)", {
                       method = "relative", format = "wide")
   expect_s3_class(nw, "netobject")
 
-  p_marimekko <- plot_state_frequencies(nw)
+  p_marimekko <- plot_state_frequencies(nw, style = "marimekko")
   expect_s3_class(p_marimekko, "state_freq")
   expect_s3_class(p_marimekko$plot, "ggplot")
 
@@ -79,7 +79,7 @@ test_that("plot_state_frequencies works on netobject_group", {
   expect_s3_class(nw_g, "netobject_group")
   expect_equal(length(nw_g), 3L)  # 3 courses
 
-  p_marimekko <- plot_state_frequencies(nw_g)
+  p_marimekko <- plot_state_frequencies(nw_g, style = "marimekko")
   expect_s3_class(p_marimekko, "state_freq")
   expect_s3_class(p_marimekko$plot, "ggplot")
 
@@ -298,4 +298,39 @@ test_that("knit_print.state_freq does not explode a gtable/facet_list into text"
   fl <- plot_state_frequencies(fit, include_macro = TRUE, legend = "per_facet")
   expect_true(inherits(fl$plot, "nestimate_facet_list"))
   expect_no_error(Nestimate:::knit_print.state_freq(fl))
+})
+
+test_that("a grouped network is one thin stacked bar per group by default", {
+  wide <- data.frame(T1 = c("a", "b", "a", "b"), T2 = c("a", "a", "b", "b"),
+                     T3 = c("a", "b", "b", "b"), T4 = c("b", "b", "b", "b"),
+                     g = c("y", "y", "x", "x"))
+  net <- build_network(wide, method = "relative", group = "g")
+  res <- plot_state_frequencies(net)
+  expect_identical(res$style, "stacked")
+  bars <- ggplot2::ggplot_build(res$plot)$data[[1L]]
+  # by hand: y has aaab + babb = 4 of 8 "a"; x has abbb + bbbb = 1 of 8
+  shares <- res$table$proportion[res$table$state == "a"]
+  expect_equal(shares[match(c("y", "x"), res$table$group[res$table$state == "a"])],
+               c(4 / 8, 1 / 8))
+  # every bar runs from 0 to 1, and the panel keeps its proportions
+  expect_equal(as.numeric(tapply(bars$xmax - bars$xmin, bars$y, sum)), c(1, 1))
+  expect_equal(res$plot$theme$aspect.ratio, 0.13)
+  # the states are in one order: the same state opens every bar
+  expect_length(unique(bars$fill[bars$xmin == 0]), 1L)
+})
+
+test_that("every label of the stacked bars sits on its own segment", {
+  # nine states, whose labels need both inks
+  net <- build_network(group_regulation_long, method = "relative",
+                       actor = "Actor", action = "Action", time = "Time",
+                       group = "Course")
+  res <- plot_state_frequencies(net)
+  built <- ggplot2::ggplot_build(res$plot)$data
+  bars <- built[[1L]][order(built[[1L]]$y, built[[1L]]$xmin), ]
+  text <- built[[2L]][order(built[[2L]]$y, built[[2L]]$x), ]
+  expect_gt(length(unique(text$colour)), 1L)
+  expect_equal(text$x, (bars$xmin + bars$xmax) / 2)
+  shown <- text$label != ""
+  expect_identical(text$label[shown],
+                   sprintf("%.1f%%", 100 * (bars$xmax - bars$xmin))[shown])
 })
