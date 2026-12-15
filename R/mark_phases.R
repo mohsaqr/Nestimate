@@ -20,8 +20,9 @@
 #' instead of equal parts.
 #'
 #' @param data An event log: a data frame with one row per event. A wide
-#'   table, with one row per sequence and numbered state columns, raises an
-#'   error of class `nestimate_bad_input`; see [wide_to_long()].
+#'   table, with one row per sequence and numbered columns of state names,
+#'   raises an error of class `nestimate_bad_input` unless `time` is given;
+#'   see [wide_to_long()].
 #' @param actor The column identifying whose events form one sequence (a
 #'   session, a student). Default `NULL`, which treats the whole log as one
 #'   sequence.

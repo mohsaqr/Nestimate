@@ -433,6 +433,10 @@ compare_networks <- function(...,
   if (method %in% c("frequency", "co_occurrence", "reverse") && unscaled) {
     return("raw")
   }
+  # known before the rows are looked at: correlations can sum to 1 too
+  if (method %in% c("cor", "pcor", "glasso") && unscaled) {
+    return("correlations")
+  }
   if (any(abs(W) > 1 + .cn_tol)) return("raw")
   if (!unscaled) {
     return(paste(c("scaled", net$scaling), collapse = " "))
@@ -440,7 +444,6 @@ compare_networks <- function(...,
   sums <- rowSums(W)
   if (all(W >= 0) && any(W > 0) &&
       all(abs(sums - 1) < 1e-6 | sums == 0)) return("probabilities")
-  if (method %in% c("cor", "pcor", "glasso")) return("correlations")
   if (identical(method, "latency")) return("reply speeds")
   "other"
 }

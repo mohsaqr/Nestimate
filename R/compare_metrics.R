@@ -51,15 +51,17 @@
 #' their F and p describe the clusters and are not evidence that they exist.
 #'
 #' The period and interaction tests pool the variation of all groups, as every
-#' mixed analysis of variance does. When the groups differ in size and the
-#' smaller one varies more, they reject too often (too rarely when the larger
-#' one varies more); with groups of similar size, or similar spread, they hold
-#' their level.
+#' mixed analysis of variance does, and so assume that the groups vary to a
+#' similar degree. Where they do not, the interaction is affected most: it is
+#' found too often when a smaller group varies more, too rarely when a larger
+#' one does, and somewhat too often when one of several groups of equal size
+#' varies far more than the others.
 #'
 #' The tests compare means. A metric of very short sequences takes few
 #' distinct values; look at its boxplot before reading its F. Most metrics also
-#' depend on the length of the sequence (entropy grows with it), so periods or
-#' groups with sequences of different length differ for that reason alone;
+#' depend on the length of the sequence (a longer one has room for more
+#' states), so periods or groups with sequences of different length can differ
+#' for that reason alone;
 #' `print()` shows the mean steps per period, and `valid_n` can be compared
 #' as a metric.
 #'
@@ -81,7 +83,10 @@
 #'   without `period` also `valid_n`, the length.
 #' @param actor The column identifying the person. Default `NULL`: the actor
 #'   the network was built with, or every sequence its own person when there
-#'   is none. `period` needs one.
+#'   is none. `period` needs one. Name a team here to count each team once:
+#'   the sequences of its members are averaged. An event log is cut into
+#'   sequences by `actor`, so there the member goes in `session`, otherwise
+#'   the events of a team are read as one sequence.
 #' @param action,time,cols As in [sequence_metrics()]. Default `NULL`.
 #' @param adjust The method of [stats::p.adjust()] for `p_adj`. Default
 #'   `"BH"`.
@@ -106,8 +111,9 @@
 #'       the period or group they are compared in. Then `a`, `b`, `difference`
 #'       (`b - a`), `ci_lower`, `ci_upper`, `statistic` (t), `df`, `p_value`,
 #'       `p_adj` and `hedges_g`.}
-#'     \item{`"report"`}{The printed table, formatted as text, ready for
-#'       `knitr::kable()`.}
+#'     \item{`"report"`}{The printed table of tests, formatted as text, ready
+#'       for `knitr::kable()`. With one factor it includes the mean (SD) of
+#'       every level; with both the means are in `"means"`.}
 #'   }
 #'   `plot()` returns a ggplot.
 #'
@@ -178,11 +184,12 @@ compare_metrics <- function(x, group = NULL, period = NULL, indices = NULL,
     args$session <- unique(c(period, args$session))
   }
   computed <- do.call(sequence_metrics, args)
-  # the covariates come first, the metrics after them: a covariate named like
-  # a metric must not be read for it
-  table <- computed[!duplicated(names(computed))]
-  scores <- computed[!duplicated(names(computed), fromLast = TRUE)]
-  scores <- scores[names(scores) %in% .mc_index_names()]
+  # the covariates come first, then the metrics, of which `valid_n` is the
+  # first: neither may be read for the other, whatever its name
+  from <- max(which(names(computed) == "valid_n"))
+  table <- computed[seq_len(from - 1L)]
+  table <- table[!duplicated(names(table))]
+  scores <- computed[seq(from, ncol(computed))]
 
   factors <- if (inherits(x, "netobject_group")) attr(x, "group_col")
   if (length(factors) > 1L) table <- .mc_split_groups(table, factors)
@@ -249,7 +256,8 @@ compare_metrics <- function(x, group = NULL, period = NULL, indices = NULL,
                    "p_value", "p_adj", "eta_squared")]
   steps <- if (!is.null(period)) {
     at <- factor(as.character(table[[period]]), levels(cells$period))
-    tapply(scores$valid_n, at, mean)
+    counted <- if (is.null(group)) TRUE else !is.na(table[[group]])
+    tapply(scores$valid_n[counted], at[counted], mean)
   }
   structure(
     list(tests = tests, means = bind("means"), pairs = bind("pairs"),
@@ -273,18 +281,6 @@ compare_metrics <- function(x, group = NULL, period = NULL, indices = NULL,
       "of people. Use `period = \"%s\"` to compare them with themselves."),
       group, group))
   }
-}
-
-.mc_index_names <- function() {
-  c("first_state", "last_state", "initial_state", "dominant_state",
-    "emergent_state", "valid_n", "valid_proportion", "unique_states", "mean_spell_duration",
-    "max_spell_duration", "longitudinal_entropy", "simpson_diversity",
-    "self_loop_tendency", "transition_rate", "transition_complexity",
-    "initial_state_persistence", "initial_state_proportion",
-    "initial_state_influence_decay", "cyclic_feedback_strength",
-    "dominant_proportion", "dominant_max_spell",
-    "emergent_state_persistence", "emergent_state_proportion",
-    "integrative_potential", "complexity_index")
 }
 
 # Networks grouped by two columns are named "High-2": the two columns again.
@@ -365,6 +361,13 @@ compare_metrics <- function(x, group = NULL, period = NULL, indices = NULL,
   }
   check(group, out$group)
   check(period, out$period)
+  # a level seen only on rows left out is not part of the design
+  out$group <- droplevels(out$group)
+  out$period <- droplevels(out$period)
+  if (all(is.na(out[names(scores)]))) {
+    .mc_stop(sprintf("no sequence has a value of %s.",
+                     paste(names(scores), collapse = ", ")))
+  }
   if (!is.null(period) && !anyDuplicated(out$id)) {
     .mc_stop(sprintf("nobody is in more than one level of `%s`; compare it as `group`.",
                      period))
@@ -415,12 +418,13 @@ compare_metrics <- function(x, group = NULL, period = NULL, indices = NULL,
 #' @noRd
 .mc_between <- function(y, g) {
   g <- droplevels(g)
+  y <- .mc_unit(y)
   n <- tabulate(g)
   k <- nlevels(g)
   if (k < 2L || any(n < 2L) || .mc_flat(y)) return(list())
   values <- split(y, g)
   means <- vapply(values, mean, numeric(1))
-  flat <- vapply(values, .mc_flat, logical(1))
+  flat <- vapply(values, .mc_flat, logical(1), scale = 1)
   if (sum(flat) > 1L) return(list())
   weight <- n / vapply(values, stats::var, numeric(1))
   centre <- if (any(flat)) means[flat] else sum(weight * means) / sum(weight)
@@ -432,14 +436,22 @@ compare_metrics <- function(x, group = NULL, period = NULL, indices = NULL,
        eta = sum(n * (means - mean(y))^2) / sum((y - mean(y))^2))
 }
 
-# Rows of the people present in every period.
+# Rows of the people with a value in every period of the design, also one in
+# which nobody has a value of this metric.
 .mc_complete <- function(id, period) {
-  tabulate(match(id, id), length(id))[match(id, id)] ==
-    nlevels(droplevels(period))
+  tabulate(match(id, id), length(id))[match(id, id)] == nlevels(period)
 }
 
-.mc_flat <- function(y) {
-  length(y) < 2L || diff(range(y)) <= 1e-10 * max(1, abs(y))
+# No variation beyond rounding, on the scale of the values themselves.
+.mc_flat <- function(y, scale = max(abs(y))) {
+  length(y) < 2L || diff(range(y)) <= 1e-10 * scale
+}
+
+# F and epsilon do not depend on the unit; in this one the limits below can
+# be fixed numbers.
+.mc_unit <- function(y) {
+  largest <- if (length(y)) max(abs(y)) else 0
+  if (largest > 0) y / largest else y
 }
 
 # Repeated measures: people are removed by centring every column on the
@@ -448,6 +460,7 @@ compare_metrics <- function(x, group = NULL, period = NULL, indices = NULL,
 #' @noRd
 .mc_within <- function(y, id, period, group = NULL) {
   none <- list(period = list(), interaction = list())
+  y <- .mc_unit(y)
   period <- droplevels(period)
   id <- match(id, unique(id))
   n_id <- max(id)
@@ -456,7 +469,7 @@ compare_metrics <- function(x, group = NULL, period = NULL, indices = NULL,
   centre <- \(M) M - (rowsum(M, id, reorder = TRUE) / times)[id, , drop = FALSE]
   P <- stats::model.matrix(~ period)[, -1L, drop = FALSE]
   y_c <- drop(centre(matrix(y)))
-  if (.mc_flat(y_c)) return(none)
+  if (.mc_flat(y_c, scale = 1)) return(none)
   first <- qr(centre(P))
   full <- first
   if (!is.null(group)) group <- droplevels(group)
@@ -507,14 +520,15 @@ compare_metrics <- function(x, group = NULL, period = NULL, indices = NULL,
 # ---- Means and pairs -----------------------------------------------------------
 
 .mc_means <- function(d, metric, by_group, by_period) {
-  cell <- interaction(d$period, d$group, drop = TRUE, lex.order = FALSE)
+  # by number: pasted level names could join two cells
+  cell <- (as.integer(d$group) - 1L) * nlevels(d$period) + as.integer(d$period)
   spread_of <- d$y
   inflate <- 1
   used <- rep(TRUE, nrow(d))
   if (by_period) {
     # within-person interval (Cousineau 2005, corrected by Morey 2008), which
     # is defined for the people present in every period
-    k <- nlevels(droplevels(d$period))
+    k <- nlevels(d$period)
     used <- .mc_complete(d$id, d$period)
     spread_of <- d$y - stats::ave(d$y, d$id)
     inflate <- sqrt(k / (k - 1))
@@ -545,7 +559,9 @@ compare_metrics <- function(x, group = NULL, period = NULL, indices = NULL,
   if (!length(a) || !length(b)) return(na)
   na$difference <- mean(b) - mean(a)
   if (length(a) < 2L || length(b) < 2L) return(na)
-  if (if (paired) .mc_flat(b - a) else .mc_flat(a) && .mc_flat(b)) return(na)
+  size <- max(abs(c(a, b)))
+  if (if (paired) .mc_flat(b - a, size) else
+    .mc_flat(a, size) && .mc_flat(b, size)) return(na)
   fit <- stats::t.test(b, a, paired = paired)
   data.frame(difference = na$difference, ci_lower = fit$conf.int[1L],
              ci_upper = fit$conf.int[2L], statistic = unname(fit$statistic),
@@ -580,7 +596,11 @@ compare_metrics <- function(x, group = NULL, period = NULL, indices = NULL,
     rbind(each("period", "group", FALSE), each("group", "period", TRUE))
   } else if (by_group) compare(d, "group", FALSE, "all") else
     compare(d, "period", TRUE, "all")
-  if (is.null(out)) return(NULL)
+  if (is.null(out)) {
+    out <- cbind(data.frame(metric = character(0), comparison = character(0),
+                            within = character(0), a = character(0),
+                            b = character(0)), .mc_t(0, 0, FALSE)[0L, ])
+  }
   out$p_adj <- stats::p.adjust(out$p_value, "holm")
   out[c("metric", if (by_group && by_period) c("comparison", "within"), "a",
         "b", "difference",
@@ -613,7 +633,7 @@ compare_metrics <- function(x, group = NULL, period = NULL, indices = NULL,
     col <- if (is.null(x$group)) "period" else "group"
     cells <- intersect(levels(x$data[[col]]), means[[col]])
     # a group called "F" must not be overwritten by the statistic
-    heads <- if (any(cells %in% c("Metric", "F", "df", "p", "p adj.",
+    heads <- if (any(cells %in% c("", "Metric", "F", "df", "p", "p adj.",
                                   "eta sq."))) {
       paste(x[[col]], "=", cells)
     } else cells
@@ -645,7 +665,7 @@ compare_metrics <- function(x, group = NULL, period = NULL, indices = NULL,
                     rows$group, stringsAsFactors = FALSE)
   names(out)[2L] <- x$group
   cells <- intersect(levels(x$data$period), means$period)
-  heads <- if (any(cells %in% names(out))) paste(x$period, "=", cells) else
+  heads <- if (any(cells %in% c("", names(out)))) paste(x$period, "=", cells) else
     cells
   out[heads] <- lapply(cells, \(cl) {
     row <- match(paste(rows$metric, rows$group, cl, sep = "\r"),
@@ -723,6 +743,8 @@ summary.net_metric_comparison <- function(object,
 plot.net_metric_comparison <- function(x, type = c("anova", "box", "bar"),
                                        ncol = 3L, ...) {
   type <- match.arg(type)
+  # a metric without any value has nothing to draw
+  x$metrics <- intersect(x$metrics, x$means$metric)
   both <- !is.null(x$group) && !is.null(x$period)
   along <- if (is.null(x$period)) "group" else "period"
   fill <- if (both) "group" else along
@@ -786,8 +808,8 @@ plot.net_metric_comparison <- function(x, type = c("anova", "box", "bar"),
     # room above the drawing for the tests
     drawn <- if (type == "box") {
       data.frame(panel = values$panel, y = values$value)
-    } else data.frame(panel = rep(means$panel, 2L),
-                      y = c(means$ci_lower, means$ci_upper))
+    } else data.frame(panel = rep(means$panel, 3L),
+                      y = c(means$mean, means$ci_lower, means$ci_upper))
     if (type != "anova" || both) {
       drawn <- drawn[!is.na(drawn$y), ]
       head <- do.call(rbind, lapply(split(drawn, drawn$panel), \(d) {

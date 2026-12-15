@@ -787,3 +787,12 @@ test_that("counts of a few events are counts, not probabilities", {
                      method = "frequency")
   expect_message(compare_networks(a, b), class = "nestimate_different_scales")
 })
+
+test_that("correlations that sum to one are still correlations", {
+  a <- build_network(data.frame(a = 1:10, b = 1:10), method = "cor",
+                     predictability = FALSE)
+  p <- build_network(data.frame(T1 = c("a", "b"), T2 = c("b", "a")),
+                     method = "relative")
+  expect_identical(.cn_scale_kind(a), "correlations")
+  expect_message(compare_networks(a, p), class = "nestimate_different_scales")
+})

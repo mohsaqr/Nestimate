@@ -32,7 +32,8 @@
   if (n == 1L) return(1L)
 
   # rev(): interaction() treats the last column as the primary sort key.
-  keys <- rev(codes)
+  # Unnamed: a column called "method" would be read as order()'s argument.
+  keys <- rev(unname(codes))
   ord <- do.call(order, keys)
   m <- do.call(cbind, keys)[ord, , drop = FALSE]
 

@@ -17,8 +17,9 @@ mark_phases(
 }
 \arguments{
 \item{data}{An event log: a data frame with one row per event. A wide
-table, with one row per sequence and numbered state columns, raises an
-error of class \code{nestimate_bad_input}; see \code{\link[=wide_to_long]{wide_to_long()}}.}
+table, with one row per sequence and numbered columns of state names,
+raises an error of class \code{nestimate_bad_input} unless \code{time} is given;
+see \code{\link[=wide_to_long]{wide_to_long()}}.}
 
 \item{actor}{The column identifying whose events form one sequence (a
 session, a student). Default \code{NULL}, which treats the whole log as one

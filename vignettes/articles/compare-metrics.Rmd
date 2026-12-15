@@ -159,8 +159,9 @@ both
 plot(both)
 ```
 
-The group effect is tested on the 125 students present in all three phases,
-because a mean over some phases would mix the group with the phases it covers.
+The group effect is tested on the students with a value in all three phases
+(123 for the transition rate, 125 for the other two), because a mean over some
+phases would mix the group with the phases it covers.
 The plot connects the means of each group over the phases. The 95% intervals
 are computed within persons (Morey, 2008). Parallel lines mean that the groups
 change alike.
@@ -172,8 +173,8 @@ it for 2.02 and 1.77 courses in the first two phases and for 2.80 in the last:
 they settle late and reach the level of the Active starters. The
 interactions of the other two metrics are not significant.
 
-The period and interaction tests assume that the groups vary to a similar
-degree. They reject too often when a small group varies more than a large one.
+The interaction test assumes that the groups vary to a similar degree. It
+rejects too often when a small group varies more than a large one.
 For the mean spell duration the smallest group, Disengaged, does not vary the
 most in any phase.
 
@@ -188,10 +189,11 @@ subset(summary(both, table = "pairs"),
 ```
 
 Average starters hold a state for 0.82 courses longer in the last phase than in
-the first, and 1.06 longer than in the second. Active starters do not change.
+the first, and 1.06 longer than in the second. Active
+starters show no significant change.
 Disengaged starters change in the same direction as Average starters (0.67 and
-0.63 courses), but with 27 students and a correction over the 18 pairs of the
-metric the change is not significant (adjusted p = 0.124 and 0.059).
+0.63 courses), but with 24 students in both phases and a correction over the 18 pairs of
+the metric the change is not significant (adjusted p = 0.124 and 0.059).
 
 ## Length matters
 
@@ -199,7 +201,8 @@ Most metrics depend on the length of a sequence: a longer sequence has more
 room for different states, so its entropy and complexity tend to be higher, and
 no spell can outlast its phase. The printed header gives the mean steps per
 period for this reason. The phases here have nearly the same length (3.9, 3.9
-and 3.8 courses), so length does not explain the last phase.
+and 3.8 courses), and 118 of the 129 students have four courses in each, so
+length is an unlikely explanation of the last phase.
 
 It also explains why the mean spell duration is 4.7 courses for Active starters
 over all later courses and below 3 within a phase: a phase has four courses.
@@ -210,7 +213,8 @@ Compare values between phases, not between a phase and the whole.
 An ANOVA assumes that its cases are independent. Each student here is one case,
 however many sequences they have. When people belong to teams or classes that
 share the group, name the team in `actor`: the members are averaged and a team
-counts once.
+counts once. With an event log, name the member in `session` as well, so that
+each member keeps their own sequence.
 
 ## Other plots and tables
 

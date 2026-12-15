@@ -178,11 +178,13 @@
 #'   \item{initial_state_proportion}{The share of the observed steps after the
 #'     burn-in spent in the initial state.}
 #'   \item{initial_state_persistence}{The steps after the burn-in before the
-#'     initial state is first left, as a share of the steps after the burn-in;
-#'     0 when it has been left by the end of the burn-in.}
+#'     initial state is first left, as a share of the steps after the burn-in,
+#'     counted from the first observed one; 0 when it has been left by the end
+#'     of the burn-in. Missing positions between the burn-in and that step do
+#'     not count as leaving.}
 #'   \item{initial_state_influence_decay}{The share of the burn-in spent in
 #'     the initial state minus the share of the last third of the steps after
-#'     the burn-in. The initial state is the most frequent one of the burn-in,
+#'     the burn-in (from the step at two thirds of them, included). The initial state is the most frequent one of the burn-in,
 #'     so the first share is high by construction.}
 #'   \item{emergent_state and its two indices}{Looked for after the burn-in,
 #'     against the initial state.}

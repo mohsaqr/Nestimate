@@ -54,7 +54,10 @@ without \code{period} also \code{valid_n}, the length.}
 
 \item{actor}{The column identifying the person. Default \code{NULL}: the actor
 the network was built with, or every sequence its own person when there
-is none. \code{period} needs one.}
+is none. \code{period} needs one. Name a team here to count each team once:
+the sequences of its members are averaged. An event log is cut into
+sequences by \code{actor}, so there the member goes in \code{session}, otherwise
+the events of a team are read as one sequence.}
 
 \item{action, time, cols}{As in \code{\link[=sequence_metrics]{sequence_metrics()}}. Default \code{NULL}.}
 
@@ -101,8 +104,9 @@ comes from the people present in every period.}
 the period or group they are compared in. Then \code{a}, \code{b}, \code{difference}
 (\code{b - a}), \code{ci_lower}, \code{ci_upper}, \code{statistic} (t), \code{df}, \code{p_value},
 \code{p_adj} and \code{hedges_g}.}
-\item{\code{"report"}}{The printed table, formatted as text, ready for
-\code{knitr::kable()}.}
+\item{\code{"report"}}{The printed table of tests, formatted as text, ready
+for \code{knitr::kable()}. With one factor it includes the mean (SD) of
+every level; with both the means are in \code{"means"}.}
 }
 \code{plot()} returns a ggplot.
 }
@@ -149,15 +153,17 @@ Clusters found from the sequences themselves differ by construction, so
 their F and p describe the clusters and are not evidence that they exist.
 
 The period and interaction tests pool the variation of all groups, as every
-mixed analysis of variance does. When the groups differ in size and the
-smaller one varies more, they reject too often (too rarely when the larger
-one varies more); with groups of similar size, or similar spread, they hold
-their level.
+mixed analysis of variance does, and so assume that the groups vary to a
+similar degree. Where they do not, the interaction is affected most: it is
+found too often when a smaller group varies more, too rarely when a larger
+one does, and somewhat too often when one of several groups of equal size
+varies far more than the others.
 
 The tests compare means. A metric of very short sequences takes few
 distinct values; look at its boxplot before reading its F. Most metrics also
-depend on the length of the sequence (entropy grows with it), so periods or
-groups with sequences of different length differ for that reason alone;
+depend on the length of the sequence (a longer one has room for more
+states), so periods or groups with sequences of different length can differ
+for that reason alone;
 \code{print()} shows the mean steps per period, and \code{valid_n} can be compared
 as a metric.
 }

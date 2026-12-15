@@ -301,3 +301,103 @@ test_that("brackets and n follow the groups when one has no values", {
     built$layout$panel_params[[1L]]$x$get_labels()),
     c("A\nn = 0", "B\nn = 8", "C\nn = 8"))
 })
+
+# Two positions per person, so the transition rate is 0 or 1.
+.cm_wide <- function(...) {
+  d <- data.frame(id = 1:8, arm = rep(c("a", "b"), each = 4), T1 = "a",
+                  T2 = c("a", "a", "a", "b", "a", "b", "b", "b"))
+  transform(d, ...)
+}
+.cm2 <- function(d, indices = "transition_rate", group = "arm", ...) {
+  compare_metrics(d, actor = "id", group = group, indices = indices,
+                  cols = c("T1", "T2"), ...)
+}
+
+test_that("a period without any value leaves nobody complete", {
+  d <- rbind(.cm_wide(p = 1), .cm_wide(p = 2, T2 = rev(T2)),
+             .cm_wide(p = 3, T2 = NA))
+  res <- .cm2(d, period = "p")
+  tests <- summary(res)
+  expect_true(is.na(tests$p_value[tests$effect == "group"]))
+  expect_false(is.na(tests$statistic[tests$effect == "group:period"]))
+  means <- summary(res, table = "means")
+  expect_equal(means$mean, c(0.25, 0.75, 0.75, 0.25))
+  expect_true(all(is.na(means$ci_lower)))
+})
+
+test_that("only computed metrics are tested, only covariates group", {
+  d <- .cm_wide(integrative_potential = 1:8, initial_state = 1:8)
+  expect_error(.cm2(d, "integrative_potential"), "unknown metric",
+               class = "nestimate_bad_input")
+  expect_error(.cm2(d, "initial_state"), class = "nestimate_bad_input")
+  expect_false(any(c("integrative_potential", "initial_state") %in%
+                     .cm2(d, "all")$metrics))
+  expect_error(.cm2(.cm_wide(), group = "valid_n"), "not found",
+               class = "nestimate_bad_input")
+})
+
+test_that("the tests do not depend on the unit of the metric", {
+  set.seed(1)
+  y <- stats::rnorm(30)
+  id <- rep(1:10, 3)
+  period <- factor(rep(1:3, each = 10))
+  arm <- factor(rep(rep(c("x", "y"), each = 5), 3))
+  expect_equal(.mc_within(y * 1e-12, id, period, arm),
+               .mc_within(y, id, period, arm))
+  expect_equal(.mc_between(y * 1e-12, arm), .mc_between(y, arm))
+  expect_equal(.mc_t(y[1:10] * 1e-12, y[11:20] * 1e-12, TRUE)$p_value,
+               stats::t.test(y[1:10], y[11:20], paired = TRUE)$p.value)
+})
+
+test_that("cells whose names join to the same text stay apart", {
+  d <- .cm_wide(arm = ifelse(arm == "a", "b.c", "c"))
+  d <- rbind(transform(d, p = "a"), transform(d, p = "a.b", T2 = NA))
+  means <- summary(.cm2(d, "valid_n", period = "p"), table = "means")
+  expect_identical(means$n, rep(4L, 4L))
+  expect_equal(means$mean, c(2, 1, 2, 1))
+})
+
+test_that("a period seen only on rows left out is not in the design", {
+  d <- rbind(.cm_wide(p = 1), .cm_wide(p = 2, T2 = c(NA, T2[-1L])),
+             data.frame(id = 9, arm = NA, T1 = "a", T2 = "b", p = 3))
+  res <- .cm2(d, "valid_n", period = "p")
+  expect_identical(names(res$steps), c("1", "2"))
+  expect_output(print(res), "2 periods; 8 cases in all of them")
+})
+
+test_that("comparisons without pairs or values still print and draw", {
+  res <- .cm2(.cm_wide(T2 = ifelse(arm == "a", NA, T2)))
+  pairs <- summary(res, table = "pairs")
+  expect_identical(nrow(pairs), 0L)
+  expect_true(all(c("a", "b", "difference", "p_adj") %in% names(pairs)))
+  expect_s3_class(plot(res), "ggplot")
+  expect_error(.cm2(.cm_wide(T2 = NA)), "no sequence has a value",
+               class = "nestimate_bad_input")
+  # nobody in both periods with a value: means without intervals, one panel
+  d <- data.frame(id = c(1, 2, 1, 2, 3, 4), p = c(1, 1, 2, 2, 3, 3),
+                  arm = c("a", "b"), T1 = "a",
+                  T2 = c("b", NA, NA, "b", "b", "b"))
+  res <- .cm2(d, "valid_n", period = "p")
+  expect_silent(built <- ggplot2::ggplot_build(plot(res, type = "bar")))
+  expect_identical(nrow(built$layout$layout), 1L)
+})
+
+test_that("an empty group name and columns named like arguments work", {
+  report <- summary(.cm2(.cm_wide(arm = ifelse(arm == "a", "", arm))),
+                    table = "report")
+  expect_true("arm = b" %in% names(report))
+  d <- data.frame(id = rep(1:2, each = 4), decreasing = rep(c("a", "b"), 4),
+                  arm = rep(1:2, each = 4), T1 = "a", T2 = "a")
+  res <- compare_metrics(d, group = "arm", actor = c("id", "decreasing"),
+                         cols = c("T1", "T2"), indices = "valid_n")
+  expect_identical(nrow(res$data), 4L)
+})
+
+test_that("members of a team keep their own sequence through `session`", {
+  d <- data.frame(team = rep(1:4, each = 4), member = rep(1:8, each = 2),
+                  act = rep(c("a", "b"), 8), arm = rep(1:2, each = 8))
+  res <- compare_metrics(d, actor = "team", action = "act",
+                         session = "member", group = "arm",
+                         indices = "valid_n")
+  expect_equal(res$data$valid_n, rep(2, 4))
+})
