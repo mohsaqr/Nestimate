@@ -1,3 +1,14 @@
+# Nestimate 1.4.1
+
+- New `build_network(actor_weight = )` sets how much each actor's transitions count, for networks counted from sequences. `"pooled"`, the default, counts every transition once. `"icc"` uses the Kish effective size, so an actor's weight grows with its data but never passes one over the intraclass correlation; `"sqrt"` uses the square root of the count and `"equal"` gives every actor the same weight. `permutation()` and `bootstrap_network()` reweight every shuffle and resample. The verbs that cannot rebuild such a network refuse it.
+- New `build_network(scaling_scope = "all")` puts the networks of a group on one scale, so a scaled weight means the same in every group. `permutation()` and `bootstrap_network()` keep that scale.
+- New `equal_actors` in `permutation()` (`"mean"`, `"max"`) and in `bootstrap_network()` for grouped networks (`"mean"`) compares the groups at the same number of actors, by drawing the larger group down to the smaller one.
+- `print()` of a `permutation(actor = )` result also gives the effective number of actors: how many equal-sized actors the transitions are worth.
+- `build_network()` also says when a column named `order` is not used, so that events with the same time keep their row order.
+- `plot()` of an `entropy_trajectory()` draws a group's loess trend when `span` times its windows is at least 5 (was 4). With 4 neighbours the farthest gets tricube weight 0, so each local quadratic passed through 3 points with no residual degrees of freedom, and whether loess warned depended on the platform's rounding. At the default `span = 0.4` a trend now needs 13 windows; groups with 10 to 12 are drawn as their windows with the `nestimate_sparse_trajectory` warning.
+- `bayes_compare(actor = )` counts a hierarchical fit as converged when L-BFGS-B stops on a failed line search at a minimum (gradient within 1e-4 of zero, positive-definite Hessian). A fit started at its exact mode stopped with code 0 on one platform and code 52 on another, and the second warned `nestimate_no_converge`.
+- The Rao-Scott test (`mosaic_test()`, `mosaic_plot(nested = TRUE)`, `mosaic_analysis()`) treats a trace of design effects below 1e-8 as zero and stops with `nestimate_bad_input`. When no contrast varies between actors the trace is about 1e-30, of either sign depending on the platform, and a positive one gave an F statistic in the tens of trillions.
+
 # Nestimate 1.4.0
 
 - `compare_metrics()` and a `sequence_metrics()` group comparison keep every table they were computed from, and `summary(x, table = )` returns them. `"raw"` (`x$raw`) has one row per sequence, its covariates and then its indices; `"meta"` (`x$meta`) has the covariates alone. `compare_metrics()` also gives `"data"`, the values tested, one row per person and period, and `x$report`.
