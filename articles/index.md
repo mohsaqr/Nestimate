@@ -42,6 +42,9 @@ Full tutorials
 - [Comparing networks with
   compare_networks()](https://pak.dynasite.org/Nestimate/articles/compare-networks.md):
 
+- [Comparing sequence metrics with
+  compare_metrics()](https://pak.dynasite.org/Nestimate/articles/compare-metrics.md):
+
 ### Experimental
 
 New methods whose interface may still change

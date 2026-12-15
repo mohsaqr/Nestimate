@@ -14,6 +14,11 @@ event, and with an odd number of events and `n = 2` the middle event
 belongs to the second phase. An actor with fewer than `n` events has no
 events in some phases.
 
+With `burn_in`, the opening events of each actor are set apart in a
+phase labelled `"burn-in"` and the phases divide the events after it.
+With `period`, the phases are the calendar days, weeks or months of
+`time` instead of equal parts.
+
 ## Usage
 
 ``` r
@@ -23,7 +28,9 @@ mark_phases(
   time = NULL,
   n = 2L,
   labels = NULL,
-  name = "phase"
+  name = "phase",
+  burn_in = NULL,
+  period = NULL
 )
 ```
 
@@ -31,7 +38,10 @@ mark_phases(
 
 - data:
 
-  An event log: a data frame with one row per event.
+  An event log: a data frame with one row per event. A wide table, with
+  one row per sequence and numbered columns of state names, raises an
+  error of class `nestimate_bad_input` unless `time` is given; see
+  [`wide_to_long()`](https://pak.dynasite.org/Nestimate/reference/wide_to_long.md).
 
 - actor:
 
@@ -41,11 +51,14 @@ mark_phases(
 - time:
 
   The column ordering the events within each actor: numeric, a `Date` or
-  a `POSIXct`. Default `NULL`, which keeps the row order.
+  a `POSIXct`. With `period`, a column of dates: a `Date`, a `POSIXct`
+  or text such as `"2026-03-05"`. Default `NULL`, which keeps the row
+  order.
 
 - n:
 
-  The number of phases, a whole number of at least 2. Default `2`.
+  The number of phases, a whole number of at least 2, or 1 with
+  `burn_in` (the burn-in against the rest). Default `2`.
 
 - labels:
 
@@ -56,6 +69,18 @@ mark_phases(
 
   The name of the new column. Default `"phase"`. A column of that name
   already in `data` raises an error of class `nestimate_bad_input`.
+
+- burn_in:
+
+  The opening events of each actor to label `"burn-in"`: a whole number
+  of events (`3`) or a share of the actor's events (`0.3`, rounded half
+  up, at least one event). Default `NULL`, no burn-in.
+
+- period:
+
+  `"day"`, `"week"` or `"month"`: label each event with the first day of
+  its calendar period (weeks start on Monday), such as `"2026-03-02"`.
+  It replaces `n` and `labels`. Default `NULL`.
 
 ## Value
 
@@ -106,4 +131,19 @@ net
 #>   Group  Nodes  Edges  Weights
 #>   early  3      9      [0.105, 0.637]
 #>   late   3      9      [0.131, 0.575]
+
+# the first 30% of each session set apart, the rest in two phases
+with_start <- mark_phases(human_long, actor = "session_id",
+                          time = "order_in_session", burn_in = 0.3)
+table(with_start$phase)
+#> 
+#>       1       2 burn-in 
+#>    3658    3872    3266 
+
+# calendar weeks
+weekly <- mark_phases(human_long, time = "session_date", period = "week")
+table(weekly$phase)
+#> 
+#> 2026-02-02 2026-02-09 2026-02-16 2026-02-23 2026-03-02 
+#>       1427       2335       2611       2326       2097 
 ```

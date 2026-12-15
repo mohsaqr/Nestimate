@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.21</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.22</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -43,6 +43,20 @@
       <small>Source: <a href="https://github.com/mohsaqr/Nestimate/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.3.22" id="nestimate-1322">Nestimate 1.3.22<a class="anchor" aria-label="anchor" href="#nestimate-1322"></a></h2>
+<ul><li>
+<code><a href="../reference/compare_networks.html">compare_networks()</a></code> says when the networks are on different scales and the difference measures are not reliable: raw counts or co-occurrence with unequal sums, or different kinds of weight (counts and probabilities, probabilities and correlations). The message has class <code>nestimate_different_scales</code>; the results are unchanged.</li>
+<li>New <code>sequence_metrics(burn_in = )</code>: the initial state is the most frequent one of the opening steps, given as a number (<code>3</code>) or a share of each sequence (<code>0.3</code>), and is reported in a new <code>initial_state</code> column beside <code>first_state</code>. The <code>initial_state_*</code> and <code>emergent_state*</code> indices compare the steps after the burn-in with it; <code>burn_in_for = "all"</code> computes the other indices after the burn-in too. Nothing changes without <code>burn_in</code>.</li>
+<li>New <code>mark_phases(burn_in = )</code>, which labels each actor’s opening events <code>"burn-in"</code> and divides the rest into phases, and <code>mark_phases(period = "day")</code>, <code>"week"</code> or <code>"month"</code>, which labels events with their calendar period.</li>
+<li>
+<code><a href="../reference/mark_phases.html">mark_phases()</a></code> refuses a wide table. It labelled the rows, so the first half of the people became phase 1 and the rest phase 2.</li>
+<li>New <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> for a <code><a href="../reference/sequence_metrics.html">sequence_metrics()</a></code> group comparison: one panel per index with each group’s mean and 95% interval.</li>
+<li>
+<code><a href="../reference/plot_state_frequencies.html">plot_state_frequencies()</a></code> draws a network or a group of networks as one thin stacked bar per group (<code>style = "stacked"</code>, the new default), so the groups can be compared and the figure stays compact. The treemaps filled the whole figure; <code>style = "marimekko"</code> still draws them, and stays the default for <code>htna</code> networks and <code>mcml</code> objects.</li>
+<li>New <code><a href="../reference/compare_metrics.html">compare_metrics()</a></code> compares the sequence metrics between groups of people (Welch ANOVA), across periods of the same people (repeated-measures ANOVA with the Greenhouse-Geisser correction), or both with their interaction. One value per person and period enters. It prints a table of means, tests and effect sizes, gives pairwise comparisons with <code>summary(x, table = "pairs")</code>, and <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> draws the distributions with their means, the F test and brackets over the pairs that differ, or the interaction plot with both factors; <code>type = "box"</code> and <code>type = "bar"</code> draw boxplots and bars. The article “Comparing sequence metrics with compare_metrics()” shows all three comparisons.</li>
+<li>An actor, session or group column named like an argument of <code><a href="https://rdrr.io/r/base/order.html" class="external-link">order()</a></code>, such as <code>method</code> or <code>decreasing</code>, no longer stops the call or splits one person into several.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.3.21" id="nestimate-1321">Nestimate 1.3.21<a class="anchor" aria-label="anchor" href="#nestimate-1321"></a></h2>
 <ul><li>New <code>nested_method = "permutation"</code> in <code><a href="../reference/mosaic_analysis.html">mosaic_analysis()</a></code> and <code><a href="../reference/mosaic_plot.html">mosaic_plot()</a></code>, and <code>method = "permutation"</code> in <code><a href="../reference/mosaic_test.html">mosaic_test()</a></code>: Pearson’s chi-square referred to 10,000 shuffles of whole actors between the levels of the variable that is constant within actors (a group, a condition, a grade band). <code>mosaic_plot(seed = )</code> fixes the shuffles.</li>

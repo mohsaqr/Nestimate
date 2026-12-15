@@ -99,6 +99,7 @@ plot(
   `nestimate_compare_scaling_domain` is raised. The tests are defined on
   the networks as estimated, so any other value than `"none"` with
   `test` raises an error of class `nestimate_compare_scaling_inference`.
+  See *Networks on different scales*.
 
 - measures:
 
@@ -369,6 +370,20 @@ output with data, or `tna` models, which are rebuilt from their
 sequences when these reproduce the weights. The `sig` and `evidence`
 columns take the permutation result when it was run (edge and node
 tables), and otherwise the Bayesian one (edge table only).
+
+## Networks on different scales
+
+The weights are compared as estimated unless `scaling` is set. A message
+of class `nestimate_different_scales` says that the difference measures
+are not reliable when the networks hold different kinds of weight
+(counts against probabilities, probabilities against correlations); when
+they hold raw counts or co-occurrence whose sums differ, because such
+weights grow with the amount of data; or when the largest weights of
+matrices of unknown origin differ more than tenfold. Compare networks
+built with the same normalised method, such as `"relative"`, or use
+`scaling = "row"` for transition counts (the differences are then those
+of relative networks) and `"frobenius"` for co-occurrence, which keeps
+the matrix symmetric.
 
 ## Errors
 

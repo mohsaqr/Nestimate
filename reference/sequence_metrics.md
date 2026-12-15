@@ -39,6 +39,8 @@ sequence_metrics(
   iter = 1000L,
   adjust = "BH",
   format = c("long", "wide"),
+  burn_in = NULL,
+  burn_in_for = c("comparison", "all"),
   ...
 )
 
@@ -47,6 +49,9 @@ print(x, n = 10L, digits = 2L, ...)
 
 # S3 method for class 'net_sequence_metrics'
 summary(object, ...)
+
+# S3 method for class 'net_sequence_metrics'
+plot(x, ncol = 3L, ...)
 
 # S3 method for class 'net_sequence_metrics'
 x[i, j, ...]
@@ -134,11 +139,25 @@ x[i, j, ...]
   index and group, or `"wide"`, one row per index with a column per
   group. Ignored without `group`.
 
+- burn_in:
+
+  The opening steps that define the initial state: a whole number of
+  steps (`3`) or a share of each sequence's length (`0.3`, rounded half
+  up, at least one step). See *Burn-in*. Default `NULL`, no burn-in.
+
+- burn_in_for:
+
+  What the burn-in applies to: `"comparison"` (default), the indices
+  that compare with the initial state, or `"all"`, which also computes
+  every other index on the steps after the burn-in. Ignored without
+  `burn_in`.
+
 - ...:
 
   Further arguments passed to
   [`prepare()`](https://pak.dynasite.org/Nestimate/reference/prepare.md)
-  for a long event log, such as `time_threshold` or `order`.
+  for a long event log, such as `time_threshold` or `order`. The methods
+  ignore it.
 
 - n:
 
@@ -155,6 +174,11 @@ x[i, j, ...]
 
   For [`summary()`](https://rdrr.io/r/base/summary.html): a group
   comparison from `sequence_metrics(group = )`.
+
+- ncol:
+
+  For [`plot()`](https://rdrr.io/r/graphics/plot.default.html): the
+  number of columns of panels. Default `3`.
 
 - i, j:
 
@@ -184,6 +208,9 @@ attributes (`groups`, `group`, `actor`, `iter`, `adjust`, `format`,
 first `n` indices, rounded;
 [`summary()`](https://rdrr.io/r/base/summary.html) returns the whole
 table as a plain data frame, and a subset is a plain data frame.
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) returns a
+ggplot with one panel per index: each group's mean with its 95% interval
+from the t distribution, which treats the sequences as independent.
 
 ## Details
 
@@ -291,6 +318,41 @@ by the log of the number of states a second time) and is 0, not `NA`,
 for a single spell. Leading and internal missing values follow the rule
 above, where codyna reads position 1 as the first state and counts
 missing positions as unfavourable and as possible transitions.
+
+## Burn-in
+
+Without a burn-in the first observed state stands for the start of the
+sequence. With `burn_in`, the start is the most frequent state of the
+opening steps (of tied states, the one that appears first), reported in
+an added column `initial_state`; `first_state` stays the first observed
+state. The indices that compare with the initial state then read the
+steps after the burn-in:
+
+- initial_state_proportion:
+
+  The share of the observed steps after the burn-in spent in the initial
+  state.
+
+- initial_state_persistence:
+
+  The steps after the burn-in before the initial state is first left, as
+  a share of the steps after the burn-in, counted from the first
+  observed one; 0 when it has been left by the end of the burn-in.
+  Missing positions between the burn-in and that step do not count as
+  leaving.
+
+- initial_state_influence_decay:
+
+  The share of the burn-in spent in the initial state minus the share of
+  the last third of the steps after the burn-in (from the step at two
+  thirds of them, included). The initial state is the most frequent one
+  of the burn-in, so the first share is high by construction.
+
+- emergent_state and its two indices:
+
+  Looked for after the burn-in, against the initial state.
+
+They are `NA` for a sequence with no observed step after the burn-in.
 
 ## Comparing groups
 
@@ -436,6 +498,58 @@ head(sequence_metrics(trajectories, favorable = "Active"))
 #> 5        0.5981935
 #> 6        0.5642465
 
+# the initial state is the most frequent one of the first three steps
+head(sequence_metrics(trajectories, burn_in = 3))
+#>   valid_n valid_proportion unique_states mean_spell_duration max_spell_duration
+#> 1      12                1             3            1.714286                  4
+#> 2      15                1             2            5.000000                  9
+#> 3      15                1             2            3.750000                  8
+#> 4      15                1             2            1.875000                  5
+#> 5      15                1             3            1.875000                  3
+#> 6      15                1             2            1.666667                  3
+#>   longitudinal_entropy simpson_diversity self_loop_tendency transition_rate
+#> 1            0.8734790         0.5694444          0.4545455       0.5454545
+#> 2            0.2229449         0.1244444          0.8571429       0.1428571
+#> 3            0.3574277         0.2311111          0.7857143       0.2142857
+#> 4            0.5793802         0.4444444          0.5000000       0.5000000
+#> 5            0.7312088         0.4800000          0.5000000       0.5000000
+#> 6            0.5793802         0.4444444          0.4285714       0.5714286
+#>   transition_complexity initial_state_persistence initial_state_proportion
+#> 1             0.6666667                 0.1111111                0.1111111
+#> 2             0.3333333                 0.5000000                0.9166667
+#> 3             0.3333333                 0.5000000                0.9166667
+#> 4             0.3333333                 0.1666667                0.5833333
+#> 5             0.6666667                 0.0000000                0.5833333
+#> 6             0.3333333                 0.0000000                0.6666667
+#>   initial_state_influence_decay cyclic_feedback_strength first_state
+#> 1                     0.6666667                1.0000000      Active
+#> 2                     0.0000000                1.0000000     Average
+#> 3                    -0.3333333                1.0000000     Average
+#> 4                     0.6000000                0.6666667      Active
+#> 5                     0.4000000                0.8000000      Active
+#> 6                    -0.1333333                1.0000000     Average
+#>   initial_state last_state dominant_state dominant_proportion
+#> 1    Disengaged     Active         Active           0.5833333
+#> 2       Average    Average        Average           0.9333333
+#> 3        Active     Active         Active           0.8666667
+#> 4        Active    Average         Active           0.6666667
+#> 5        Active    Average         Active           0.6666667
+#> 6       Average    Average        Average           0.6666667
+#>   dominant_max_spell emergent_state emergent_state_persistence
+#> 1                  4         Active                          4
+#> 2                  9        Average                          5
+#> 3                  8         Active                          5
+#> 4                  5         Active                          3
+#> 5                  3         Active                          3
+#> 6                  3        Average                          3
+#>   emergent_state_proportion complexity_index
+#> 1                 0.6666667        0.7138228
+#> 2                 0.9166667        0.3063208
+#> 3                 0.9166667        0.4102016
+#> 4                 0.5833333        0.5872441
+#> 5                 0.5833333        0.5981935
+#> 6                 0.6666667        0.5642465
+
 # compare the indices of the first and second halves of each session
 halves <- mark_phases(human_long, actor = "session_id",
                       time = "order_in_session",
@@ -445,7 +559,8 @@ net <- build_network(halves, actor = "session_id", action = "cluster",
 #> Metadata aggregated per session: ties resolved by first occurrence in 'session_date' (2 sessions), 'code' (125 sessions)
 #> Metadata aggregated per session: ties resolved by first occurrence in 'session_date' (2 sessions), 'code' (114 sessions)
 set.seed(1)
-sequence_metrics(net, iter = 19)
+by_phase <- sequence_metrics(net, iter = 19)
+by_phase
 #> Sequence metrics by phase  [19 indices | 2 groups: early, late]
 #>   permutation of the one-way F: 19 iter (BH), within session
 #> 
@@ -492,4 +607,6 @@ sequence_metrics(net, iter = 19)
 #>   8.65 0.05 0.0562
 #>   8.65 0.05 0.0562
 #>   ... and 9 more indices (18 rows); summary() returns them all
+plot(by_phase)
+
 ```

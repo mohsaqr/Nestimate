@@ -1,20 +1,28 @@
-# Plot state frequencies as treemaps or bars
+# Plot state frequencies as bars or treemaps
 
 `plot_state_frequencies()` counts how often each state occurs in the
-sequences behind a network and draws the shares, per group, as treemaps
-or bars; it returns the chart together with the table of counts. It
+sequences behind a network and draws the shares, per group, as bars or
+treemaps; it returns the chart together with the table of counts. It
 takes a `netobject`, a `netobject_group` (one group per network), an
 `mcml` (one group per cluster) or an `htna` network (one group per
 actor). A single `netobject` is one group, `"all"`, unless it carries
 node groups, which then form the groups. Missing and empty cells are not
 counted.
 
-With `style = "marimekko"` (default), each group is a treemap whose
-tiles have areas proportional to the states' shares within that group.
-The groups of a `netobject` or `netobject_group` are panels of one plot,
-with the states in the same order and colours in every panel. The actors
-of an `htna` network and the clusters of an `mcml` usually have states
-of their own, so each is drawn as a separate treemap with its own legend
+With `style = "stacked"` (default for a `netobject` and a
+`netobject_group`), each group is one thin bar, with its states stacked
+by their share in the same order and colours in every bar. The bars keep
+their proportions, so a larger figure does not make them thicker; a
+figure height of about 0.6 inch per group plus one inch for the legend
+leaves no empty space.
+
+With `style = "marimekko"` (default for an `htna` network and an
+`mcml`), each group is a treemap whose tiles have areas proportional to
+the states' shares within that group. The groups of a `netobject` or
+`netobject_group` are panels of one plot, with the states in the same
+order and colours in every panel. The actors of an `htna` network and
+the clusters of an `mcml` usually have states of their own, so each is
+drawn as a separate treemap with its own legend
 (`legend = "per_facet"`). An `mcml` drawn with any other legend is a
 single marimekko instead: one column per cluster, as wide as the
 cluster's share of all events, with its states stacked by their share
@@ -43,7 +51,7 @@ print(x, ...)
 # S3 method for class 'netobject'
 plot_state_frequencies(
   x,
-  style = "marimekko",
+  style = "stacked",
   metric = "prop",
   label = "prop",
   legend = "auto",
@@ -106,7 +114,7 @@ plot_state_frequencies(
 # S3 method for class 'netobject_group'
 plot_state_frequencies(
   x,
-  style = "marimekko",
+  style = "stacked",
   metric = "prop",
   label = "prop",
   legend = "auto",
@@ -163,16 +171,18 @@ plot(x, ...)
 
 - style:
 
-  The chart. `"marimekko"` (default) draws treemaps, or the cluster
-  marimekko for an `mcml` (see Description); `"bars"` draws horizontal
-  bars, the most frequent state on top when `sort_states = "frequency"`,
-  with one panel per group.
+  The chart. `"stacked"` (default for a `netobject` and a
+  `netobject_group`) draws one thin stacked bar per group; `"marimekko"`
+  (default for an `htna` network and an `mcml`) draws treemaps, or the
+  cluster marimekko for an `mcml` (see Description); `"bars"` draws
+  horizontal bars, the most frequent state on top when
+  `sort_states = "frequency"`, with one panel per group.
 
 - metric:
 
   For `style = "bars"`: what the bar length shows, `"prop"` (default),
-  the share within the group, or `"freq"`, the count. Treemap and
-  marimekko areas always show the share within the group.
+  the share within the group, or `"freq"`, the count. Stacked bars,
+  treemaps and marimekkos always show the share within the group.
 
 - label:
 
@@ -326,7 +336,7 @@ if (requireNamespace("ggplot2", quietly = TRUE)) {
   plot(res)             # ggplot chart
   head(state_distribution(res))
 }
-#> State frequencies (style = marimekko, source = netobject_group)
+#> State frequencies (style = stacked, source = netobject_group)
 #>   Total events: 27,533  |  Groups: 3  |  States: 9
 #> 
 #> Per-group totals

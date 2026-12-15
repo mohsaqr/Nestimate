@@ -39,7 +39,7 @@ edges are read at once. plot() draws one view of the comparison per call."><meta
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.21</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.22</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -168,7 +168,8 @@ Frobenius norm and <code>"row"</code> makes each row's absolute weights sum to 1
 -1, otherwise an error of class <code>nestimate_compare_scaling_domain</code> is
 raised. The tests are defined on the networks as estimated, so any other
 value than <code>"none"</code> with <code>test</code> raises an error of class
-<code>nestimate_compare_scaling_inference</code>.</p></dd>
+<code>nestimate_compare_scaling_inference</code>. See <em>Networks on different
+scales</em>.</p></dd>
 
 
 <dt id="arg-measures">measures<a class="anchor" aria-label="anchor" href="#arg-measures"></a></dt>
@@ -397,6 +398,21 @@ weights, so plain matrices support it; the other two tests need
 from their sequences when these reproduce the weights. The <code>sig</code> and
 <code>evidence</code> columns take the permutation result when it was run (edge and
 node tables), and otherwise the Bayesian one (edge table only).</p>
+    </div>
+    <div class="section level2">
+    <h2 id="networks-on-different-scales">Networks on different scales<a class="anchor" aria-label="anchor" href="#networks-on-different-scales"></a></h2>
+
+
+<p>The weights are compared as estimated unless <code>scaling</code> is set. A message of
+class <code>nestimate_different_scales</code> says that the difference measures are
+not reliable when the networks hold different kinds of weight (counts
+against probabilities, probabilities against correlations); when they hold
+raw counts or co-occurrence whose sums differ, because such weights grow
+with the amount of data; or when the largest weights of matrices of
+unknown origin differ more than tenfold. Compare networks built with the
+same normalised method, such as <code>"relative"</code>, or use <code>scaling = "row"</code> for
+transition counts (the differences are then those of relative networks) and
+<code>"frobenius"</code> for co-occurrence, which keeps the matrix symmetric.</p>
     </div>
     <div class="section level2">
     <h2 id="errors">Errors<a class="anchor" aria-label="anchor" href="#errors"></a></h2>

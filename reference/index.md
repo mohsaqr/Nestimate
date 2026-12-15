@@ -558,7 +558,7 @@ Sequence visualization, pattern comparison, and association mining
   [`print(`*`<nestimate_facet_list>`*`)`](https://pak.dynasite.org/Nestimate/reference/plot_state_frequencies.md)
   [`print(`*`<state_freq>`*`)`](https://pak.dynasite.org/Nestimate/reference/plot_state_frequencies.md)
   [`plot(`*`<state_freq>`*`)`](https://pak.dynasite.org/Nestimate/reference/plot_state_frequencies.md)
-  : Plot state frequencies as treemaps or bars
+  : Plot state frequencies as bars or treemaps
 - [`state_distribution()`](https://pak.dynasite.org/Nestimate/reference/state_distribution.md)
   : Tabulate the state distribution of each group
 - [`mosaic_plot()`](https://pak.dynasite.org/Nestimate/reference/mosaic_plot.md)
@@ -580,8 +580,14 @@ Sequence visualization, pattern comparison, and association mining
 - [`sequence_metrics()`](https://pak.dynasite.org/Nestimate/reference/sequence_metrics.md)
   [`print(`*`<net_sequence_metrics>`*`)`](https://pak.dynasite.org/Nestimate/reference/sequence_metrics.md)
   [`summary(`*`<net_sequence_metrics>`*`)`](https://pak.dynasite.org/Nestimate/reference/sequence_metrics.md)
+  [`plot(`*`<net_sequence_metrics>`*`)`](https://pak.dynasite.org/Nestimate/reference/sequence_metrics.md)
   [`` `[`( ``*`<net_sequence_metrics>`*`)`](https://pak.dynasite.org/Nestimate/reference/sequence_metrics.md)
   : Compute descriptive indices for each sequence
+- [`compare_metrics()`](https://pak.dynasite.org/Nestimate/reference/compare_metrics.md)
+  [`print(`*`<net_metric_comparison>`*`)`](https://pak.dynasite.org/Nestimate/reference/compare_metrics.md)
+  [`summary(`*`<net_metric_comparison>`*`)`](https://pak.dynasite.org/Nestimate/reference/compare_metrics.md)
+  [`plot(`*`<net_metric_comparison>`*`)`](https://pak.dynasite.org/Nestimate/reference/compare_metrics.md)
+  : Compare sequence metrics between groups, across periods, or both
 - [`sequence_compare()`](https://pak.dynasite.org/Nestimate/reference/sequence_compare.md)
   [`print(`*`<net_sequence_comparison>`*`)`](https://pak.dynasite.org/Nestimate/reference/sequence_compare.md)
   [`summary(`*`<net_sequence_comparison>`*`)`](https://pak.dynasite.org/Nestimate/reference/sequence_compare.md)

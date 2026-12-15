@@ -1,5 +1,55 @@
 # Changelog
 
+## Nestimate 1.3.22
+
+- [`compare_networks()`](https://pak.dynasite.org/Nestimate/reference/compare_networks.md)
+  says when the networks are on different scales and the difference
+  measures are not reliable: raw counts or co-occurrence with unequal
+  sums, or different kinds of weight (counts and probabilities,
+  probabilities and correlations). The message has class
+  `nestimate_different_scales`; the results are unchanged.
+- New `sequence_metrics(burn_in = )`: the initial state is the most
+  frequent one of the opening steps, given as a number (`3`) or a share
+  of each sequence (`0.3`), and is reported in a new `initial_state`
+  column beside `first_state`. The `initial_state_*` and
+  `emergent_state*` indices compare the steps after the burn-in with it;
+  `burn_in_for = "all"` computes the other indices after the burn-in
+  too. Nothing changes without `burn_in`.
+- New `mark_phases(burn_in = )`, which labels each actor’s opening
+  events `"burn-in"` and divides the rest into phases, and
+  `mark_phases(period = "day")`, `"week"` or `"month"`, which labels
+  events with their calendar period.
+- [`mark_phases()`](https://pak.dynasite.org/Nestimate/reference/mark_phases.md)
+  refuses a wide table. It labelled the rows, so the first half of the
+  people became phase 1 and the rest phase 2.
+- New [`plot()`](https://rdrr.io/r/graphics/plot.default.html) for a
+  [`sequence_metrics()`](https://pak.dynasite.org/Nestimate/reference/sequence_metrics.md)
+  group comparison: one panel per index with each group’s mean and 95%
+  interval.
+- [`plot_state_frequencies()`](https://pak.dynasite.org/Nestimate/reference/plot_state_frequencies.md)
+  draws a network or a group of networks as one thin stacked bar per
+  group (`style = "stacked"`, the new default), so the groups can be
+  compared and the figure stays compact. The treemaps filled the whole
+  figure; `style = "marimekko"` still draws them, and stays the default
+  for `htna` networks and `mcml` objects.
+- New
+  [`compare_metrics()`](https://pak.dynasite.org/Nestimate/reference/compare_metrics.md)
+  compares the sequence metrics between groups of people (Welch ANOVA),
+  across periods of the same people (repeated-measures ANOVA with the
+  Greenhouse-Geisser correction), or both with their interaction. One
+  value per person and period enters. It prints a table of means, tests
+  and effect sizes, gives pairwise comparisons with
+  `summary(x, table = "pairs")`, and
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the
+  distributions with their means, the F test and brackets over the pairs
+  that differ, or the interaction plot with both factors; `type = "box"`
+  and `type = "bar"` draw boxplots and bars. The article “Comparing
+  sequence metrics with compare_metrics()” shows all three comparisons.
+- An actor, session or group column named like an argument of
+  [`order()`](https://rdrr.io/r/base/order.html), such as `method` or
+  `decreasing`, no longer stops the call or splits one person into
+  several.
+
 ## Nestimate 1.3.21
 
 - New `nested_method = "permutation"` in
