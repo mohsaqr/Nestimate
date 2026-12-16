@@ -575,3 +575,34 @@ test_that("a wide grouped centrality keeps each network's states on the way back
   expect_true(anyNA(summary(long)$Odd))
   expect_equal(Nestimate:::.centrality_long(wide), summary(long))
 })
+
+test_that("Diffusion is always on the 0-1 scale", {
+  net <- build_network(data.frame(V1 = c("A", "B", "A", "C"), V2 = c("B", "C", "B", "A"),
+                                  V3 = c("C", "A", "C", "B")), method = "frequency")
+  expect_equal(range(net_centrality(net, measures = "Diffusion")$Diffusion), c(0, 1))
+  expect_error(net_centrality(net, normalize_diffusion = FALSE), class = "nestimate_bad_input")
+  expect_error(net_centrality(net, normalize_diffusion = TRUE), class = "nestimate_bad_input")
+  expect_error(net_centrality(net, normalize_d = FALSE), class = "nestimate_bad_input")
+  # other extra arguments are ignored without being evaluated
+  expect_no_error(net_centrality(net, unused = stop("evaluated")))
+  expect_false("normalize_diffusion" %in% names(formals(net_centrality)))
+  expect_false("normalize_diffusion" %in% names(formals(centrality_stability)))
+})
+
+test_that("Diffusion sums the weighted walks of length 1 to n before it is scaled", {
+  w <- matrix(c(0, 0.25, 0.5, 0), 2, dimnames = list(c("A", "B"), c("A", "B")))
+  # W = [0 .5; .25 0], W^2 = diag(.125, .125)
+  expect_equal(.diffusion_centrality(w), c(A = 0.625, B = 0.375))
+})
+
+test_that("the warning for constant measures offers raw values only where they exist", {
+  net <- build_network(data.frame(V1 = c("A", "B", "A", "C"), V2 = c("B", "C", "B", "A"),
+                                  V3 = c("C", "A", "C", "B")), method = "relative")
+  alone <- tryCatch(net_centrality(net, "Diffusion", loops = TRUE),
+                    nestimate_constant_measure = conditionMessage)
+  expect_false(grepl("raw values", alone))
+  both <- tryCatch(net_centrality(net, c("OutStrength", "Diffusion"), loops = TRUE, normalize = TRUE),
+                   nestimate_constant_measure = conditionMessage)
+  expect_match(both, "raw values of OutStrength.", fixed = TRUE)
+  expect_true(all(is.nan(suppressWarnings(net_centrality(net, "Diffusion", loops = TRUE))$Diffusion)))
+})

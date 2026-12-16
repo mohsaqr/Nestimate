@@ -21,7 +21,6 @@ centrality_stability(
   loops = FALSE,
   normalize = FALSE,
   invert = TRUE,
-  normalize_diffusion = TRUE,
   seed = NULL,
   actor = NULL
 )
@@ -86,15 +85,13 @@ names in \code{measures}. Default \code{NULL}.}
 changed.}
 
 \item{normalize}{Whether to range-normalise every measure to 0--1, as
-\code{tna::centralities(normalize = TRUE)} does. Default \code{FALSE}.}
+\code{tna::centralities(normalize = TRUE)} does. Default \code{FALSE}, which
+scales \code{"Diffusion"} only.}
 
 \item{invert}{Whether a heavier edge is a shorter step in the
 shortest-path measures (distance = 1 / weight), as in \code{tna}. Default
 \code{TRUE}; with \code{FALSE} the weight is the distance. It affects betweenness
 and closeness only, not \code{"BetweennessRSP"}.}
-
-\item{normalize_diffusion}{Whether to range-normalise \code{Diffusion} even
-when \code{normalize = FALSE}. Default \code{TRUE}.}
 
 \item{seed}{An integer that makes the random subsets reproducible.
 Default \code{NULL}. The session's own random stream is left as it was; a

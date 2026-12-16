@@ -24,19 +24,18 @@ test_that("eight measures equal tna::centralities() on three random sequence set
   }))
 })
 
-test_that("raw Diffusion equals tna 1.3.1's Diffusion; the default is scaled to 0-1", {
+test_that("Diffusion equals tna::centralities(), which scales it to 0-1 as well", {
   skip_without_reference("tna")
-  net <- build_network(inputs[[1L]], method = "relative")
-  # tna 1.3.1 numbers the states instead of naming them when it is asked for one measure: ask for two.
-  expected <- rs_centralities(tna::centralities(tna::tna(inputs[[1L]]), measures = c("InStrength", "Diffusion")),
-                              "Diffusion")
-  expect_reference(net_centrality(net, measures = "Diffusion", normalize_diffusion = FALSE), expected,
-                   reference = "tna", covers = "net_centrality()", quantity = "Diffusion, normalize_diffusion = FALSE",
-                   tolerance = 1e-10, key = "state", note = "tna 1.3.1 returns Diffusion raw")
-  expect_known_difference(net_centrality(net, measures = "Diffusion"), expected, reference = "tna",
-                          covers = "net_centrality()", quantity = "Diffusion, default", tolerance = 1e-10, key = "state",
-                          reason = "net_centrality() range-normalises Diffusion to 0-1 by default (normalize_diffusion = TRUE); tna 1.3.1 returns it raw. tna >= 1.5 scales it as Nestimate does (FINDINGS.md).",
-                          agrees_with = "normalize_diffusion = FALSE")
+  # tna returned Diffusion raw before 1.5.
+  skip_if_not_installed("tna", "1.5.0")
+  invisible(lapply(seq_along(inputs), \(i) {
+    # Two measures: tna 1.3.1 numbered the states instead of naming them when asked for one.
+    expected <- rs_centralities(tna::centralities(tna::tna(inputs[[i]]), measures = c("InStrength", "Diffusion")),
+                                "Diffusion")
+    expect_reference(net_centrality(build_network(inputs[[i]], method = "relative"), measures = "Diffusion"), expected,
+                     reference = "tna", covers = "net_centrality()", quantity = sprintf("Diffusion, random set %d", i),
+                     tolerance = 1e-10, key = "state")
+  }))
 })
 
 test_that("range-normalised centralities equal tna::centralities(normalize = TRUE)", {

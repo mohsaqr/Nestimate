@@ -906,9 +906,7 @@ permutation <- function(x, y = NULL,
   dimnames(mat) <- list(nodes, nodes)
   res <- .compute_centralities(
     mat, nodes, directed, measures,
-    loops = FALSE, normalize = FALSE, invert = TRUE,
-    # Diffusion is always compared on the 0-1 scale (as in tna >= 1.4.1)
-    normalize_diffusion = TRUE
+    loops = FALSE, normalize = FALSE, invert = TRUE
   )
   vapply(measures, function(m) {
     v <- res[[.centrality_canonical_measure(m)]]

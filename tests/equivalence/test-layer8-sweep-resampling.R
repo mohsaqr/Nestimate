@@ -319,7 +319,7 @@ test_that("every default of casedrop_reliability() and centrality_stability() eq
   written <- centrality_stability(net, measures = c("InStrength", "OutStrength", "Betweenness"), iter = 10L,
                                   drop_prop = seq(0.1, 0.9, by = 0.1), threshold = 0.7, certainty = 0.95,
                                   method = "pearson", centrality_fn = NULL, loops = FALSE, normalize = FALSE,
-                                  invert = TRUE, normalize_diffusion = TRUE, seed = 1L, actor = NULL)
+                                  invert = TRUE, seed = 1L, actor = NULL)
   expect_reference(summary(written), summary(omitted), reference = "independent: the documented defaults written out",
                    covers = "centrality_stability()", quantity = "centrality-stability defaults", tolerance = 0,
                    key = c("measure", "drop_prop"))

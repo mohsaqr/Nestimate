@@ -18,7 +18,6 @@ net_centrality(
   loops = FALSE,
   normalize = FALSE,
   invert = TRUE,
-  normalize_diffusion = TRUE,
   centrality_fn = NULL,
   format = c("long", "wide"),
   ...
@@ -84,14 +83,12 @@ name its measures here to have them returned.}
 (default) they are left out of every measure, and a message says so.}
 
 \item{normalize}{Whether to range-normalise every measure to 0--1, as
-\code{tna::centralities(normalize = TRUE)} does. Default \code{FALSE}.}
+\code{tna::centralities(normalize = TRUE)} does. Default \code{FALSE}, which
+scales \code{"Diffusion"} only.}
 
 \item{invert}{Whether a heavier edge is a shorter step in the
 shortest-path measures (distance = 1 / weight), as in \code{tna}. With
 \code{FALSE}, the weight itself is the distance. Default \code{TRUE}.}
-
-\item{normalize_diffusion}{Whether to range-normalise \code{Diffusion} even
-when \code{normalize = FALSE}. Default \code{TRUE}.}
 
 \item{centrality_fn}{A function of your own that takes the weight matrix
 and returns a named list of centrality vectors, one per measure; list
@@ -181,14 +178,14 @@ node is most central.
 \details{
 Strength is read from the weight matrix directly, and closeness and
 betweenness from all-pairs shortest paths (Floyd-Warshall), without
-igraph; the values agree with \code{tna::centralities()}. Diffusion is
-range-normalised by default, which \code{tna} does not do.
+igraph; the values agree with \code{tna::centralities()}. Diffusion is always
+range-normalised to 0--1, as in \code{tna}.
 
 Range normalisation of a measure that is the same for every node is
 undefined and gives \code{NaN}, with a warning of class
 \code{nestimate_constant_measure}. Diffusion on a \code{"relative"} network with
-\code{loops = TRUE} is such a case: each row sums to 1, so every node has the
-same diffusion; use \code{normalize_diffusion = FALSE} there.
+\code{loops = TRUE} is such a case when every state is left at least once: each
+row then sums to 1, so every node has the same diffusion.
 }
 \examples{
 seqs <- data.frame(

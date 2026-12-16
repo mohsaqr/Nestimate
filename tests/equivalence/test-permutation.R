@@ -58,7 +58,9 @@ test_that("observed edge differences equal tna on three pairs of random sequence
 test_that("observed centrality differences of permutation(measures =) equal tna::permutation_test(measures =)", {
   skip_without_reference("tna")
   measures <- c("OutStrength", "InStrength", "ClosenessIn", "ClosenessOut", "Closeness", "Betweenness",
-                "BetweennessRSP", "Diffusion", "Clustering")
+                "BetweennessRSP", "Clustering")
+  # tna returned Diffusion raw before 1.5.
+  if (utils::packageVersion("tna") >= "1.5.0") measures <- c(measures, "Diffusion")
   x <- rs_random_sequences(60L, 5L, 6L, 401L)
   y <- rs_random_sequences(60L, 5L, 6L, 402L)
   reference <- tna::permutation_test(tna::tna(x), tna::tna(y), iter = 30L, measures = measures)
@@ -69,13 +71,8 @@ test_that("observed centrality differences of permutation(measures =) equal tna:
   reference_stats <- data.frame(state = as.character(reference$centralities$stats$state),
                                 centrality = as.character(reference$centralities$stats$centrality),
                                 diff_true = reference$centralities$stats$diff_true)
-  expect_reference(subset(stats, centrality != "Diffusion"), subset(reference_stats, centrality != "Diffusion"),
-                   reference = "tna", covers = "permutation()", quantity = "centrality differences, eight measures",
-                   tolerance = 1e-9, key = c("state", "centrality"))
-  expect_known_difference(subset(stats, centrality == "Diffusion"), subset(reference_stats, centrality == "Diffusion"),
-                          reference = "tna", covers = "permutation()", quantity = "centrality differences, Diffusion",
-                          tolerance = 1e-9, key = c("state", "centrality"),
-                          reason = "Nestimate scales Diffusion centrality to 0-1 before differencing; tna 1.3.1 returns it raw (tna >= 1.5 scales it as Nestimate does).")
+  expect_reference(stats, reference_stats, reference = "tna", covers = "permutation()",
+                   quantity = "centrality differences", tolerance = 1e-9, key = c("state", "centrality"))
 })
 
 test_that("adjusted p-values equal stats::p.adjust() of the unadjusted ones, seven methods", {

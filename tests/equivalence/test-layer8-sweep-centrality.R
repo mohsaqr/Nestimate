@@ -1,7 +1,7 @@
 # Layer 8, the argument sweep of net_centrality(), extract_edges(), extract_transition_matrix() and
 # extract_initial_probs(). net_centrality() is fitted at every measure, every combination of loops, normalize and
 # invert, on relative, frequency and co-occurrence networks, against tna::centralities() at the same options; raw
-# Diffusion (normalize_diffusion = FALSE) against its definition, sum over k = 1..n of the row sums of W^k; the
+# Diffusion against its definition, sum over k = 1..n of the row sums of W^k, range-normalised to 0-1; the
 # undirected strengths and shortest-path measures against igraph. The extractors are swept over threshold,
 # include_self, sort_by and type against the weight matrix read in base R. test-net_centrality.R checks relative
 # networks at the tna defaults; this file adds the other options and network kinds.
@@ -55,7 +55,7 @@ test_that("every measure at every loops / normalize / invert setting equals tna:
   }, cases$method, cases$loops, cases$normalize, cases$invert))
 })
 
-test_that("raw Diffusion equals the summed walks of length 1 to n, with and without loops", {
+test_that("Diffusion equals the summed walks of length 1 to n scaled to 0-1, with and without loops", {
   cases <- expand.grid(method = names(ct_models), loops = c(FALSE, TRUE), stringsAsFactors = FALSE)
   invisible(Map(\(method, loops) {
     net <- build_network(ct_wide, method = method)
@@ -63,12 +63,6 @@ test_that("raw Diffusion equals the summed walks of length 1 to n, with and with
     if (!loops) diag(w) <- 0
     powers <- Reduce(\(acc, k) acc %*% w, seq_len(nrow(w)), diag(nrow(w)), accumulate = TRUE)[-1L]
     expected <- data.frame(state = rownames(w), Diffusion = rowSums(Reduce(`+`, powers)))
-    found <- withCallingHandlers(
-      net_centrality(net, measures = "Diffusion", loops = loops, normalize_diffusion = FALSE),
-      message = \(m) invokeRestart("muffleMessage"))
-    expect_reference(found, expected, reference = "independent: rowSums(sum_k W^k), k = 1..n, Banerjee et al. 2013",
-                     covers = "net_centrality()", quantity = sprintf("raw Diffusion, %s, loops %s", method, loops),
-                     tolerance = 1e-9, measure = "relative", key = "state")
     if (identical(method, "relative") && loops) {
       # ?net_centrality: every row of a relative network with loops sums to 1, so Diffusion is constant and its
       # range normalisation is undefined (NaN with a warning).
@@ -78,7 +72,7 @@ test_that("raw Diffusion equals the summed walks of length 1 to n, with and with
                                     message = \(m) invokeRestart("muffleMessage"))
       raw <- expected$Diffusion
       expect_reference(scaled, data.frame(state = expected$state, Diffusion = (raw - min(raw)) / (max(raw) - min(raw))),
-                       reference = "independent: the raw Diffusion range-normalised to 0-1",
+                       reference = "independent: rowSums(sum_k W^k), k = 1..n (Banerjee et al. 2013), range-normalised to 0-1",
                        covers = "net_centrality()", quantity = sprintf("Diffusion normalised, %s, loops %s", method, loops),
                        tolerance = 1e-10, key = "state")
     }
@@ -108,7 +102,7 @@ test_that("measure names, aliases and the defaults of net_centrality() equal the
   net <- build_network(ct_wide, method = "relative")
   quiet <- \(...) withCallingHandlers(net_centrality(net, ...), message = \(m) invokeRestart("muffleMessage"))
   expect_reference(quiet(), quiet(measures = c("InStrength", "Betweenness", "Diffusion"), loops = FALSE,
-                                  normalize = FALSE, invert = TRUE, normalize_diffusion = TRUE, centrality_fn = NULL),
+                                  normalize = FALSE, invert = TRUE, centrality_fn = NULL),
                    reference = "independent: ?net_centrality, the default measures and options written out",
                    covers = "net_centrality()", quantity = "defaults", tolerance = 0, key = "state")
   expect_reference(quiet(measures = "all"), quiet(measures = ct_all),

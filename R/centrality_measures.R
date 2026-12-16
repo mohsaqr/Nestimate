@@ -305,8 +305,7 @@
 
 #' @noRd
 .as_net_centrality_frame <- function(result, states, measures,
-                                     normalized, invert,
-                                     normalize_diffusion) {
+                                     normalized, invert) {
   out <- data.frame(state = factor(states, levels = states),
                     check.names = FALSE)
   # Loop kept on purpose: columns are added to the frame one by one, by name.
@@ -315,7 +314,6 @@
   attr(out, "measures") <- measures
   attr(out, "normalized") <- normalized
   attr(out, "invert") <- invert
-  attr(out, "normalize_diffusion") <- normalize_diffusion
   class(out) <- c("net_centrality", class(out))
   out
 }
@@ -351,14 +349,14 @@ centrality <- function(x, ...) {
 #' @details
 #' Strength is read from the weight matrix directly, and closeness and
 #' betweenness from all-pairs shortest paths (Floyd-Warshall), without
-#' igraph; the values agree with `tna::centralities()`. Diffusion is
-#' range-normalised by default, which `tna` does not do.
+#' igraph; the values agree with `tna::centralities()`. Diffusion is always
+#' range-normalised to 0--1, as in `tna`.
 #'
 #' Range normalisation of a measure that is the same for every node is
 #' undefined and gives `NaN`, with a warning of class
 #' `nestimate_constant_measure`. Diffusion on a `"relative"` network with
-#' `loops = TRUE` is such a case: each row sums to 1, so every node has the
-#' same diffusion; use `normalize_diffusion = FALSE` there.
+#' `loops = TRUE` is such a case when every state is left at least once: each
+#' row then sums to 1, so every node has the same diffusion.
 #'
 #' @param x The network: a `netobject`, `netobject_group`, `mcml` or
 #'   `cograph_network`. A `tna` model or a `group_tna` (package tna) is first
@@ -379,12 +377,11 @@ centrality <- function(x, ...) {
 #' @param loops Whether self-loops (staying in a state) count. With `FALSE`
 #'   (default) they are left out of every measure, and a message says so.
 #' @param normalize Whether to range-normalise every measure to 0--1, as
-#'   `tna::centralities(normalize = TRUE)` does. Default `FALSE`.
+#'   `tna::centralities(normalize = TRUE)` does. Default `FALSE`, which
+#'   scales `"Diffusion"` only.
 #' @param invert Whether a heavier edge is a shorter step in the
 #'   shortest-path measures (distance = 1 / weight), as in `tna`. With
 #'   `FALSE`, the weight itself is the distance. Default `TRUE`.
-#' @param normalize_diffusion Whether to range-normalise `Diffusion` even
-#'   when `normalize = FALSE`. Default `TRUE`.
 #' @param centrality_fn A function of your own that takes the weight matrix
 #'   and returns a named list of centrality vectors, one per measure; list
 #'   their names in `measures`. Default `NULL`.
@@ -435,10 +432,18 @@ centrality <- function(x, ...) {
 #' @export
 net_centrality <- function(x, measures = NULL, loops = FALSE,
                             normalize = FALSE, invert = TRUE,
-                            normalize_diffusion = TRUE,
                             centrality_fn = NULL,
                             format = c("long", "wide"), ...) {
   format <- match.arg(format)
+  # `...` would swallow the retired argument unsaid. Only the names are read
+  # (nothing in `...` is evaluated), with the abbreviations R used to match.
+  extra <- as.character(names(match.call(expand.dots = FALSE)$...))
+  if (any(nzchar(extra) & startsWith("normalize_diffusion", extra))) {
+    stop(errorCondition(paste0(
+      "Diffusion is always scaled to 0-1; `normalize_diffusion` was ",
+      "removed in Nestimate 1.4.2."),
+      class = "nestimate_bad_input", call = NULL))
+  }
   # a tna model or group_tna is rebuilt as a Nestimate network (R/tna_input.R)
   x <- .tna_input(x, "net_centrality()")
   if (isFALSE(loops)) {
@@ -447,7 +452,6 @@ net_centrality <- function(x, measures = NULL, loops = FALSE,
   }
   centrality(x, measures = measures, loops = loops,
              normalize = normalize, invert = invert,
-             normalize_diffusion = normalize_diffusion,
              centrality_fn = centrality_fn, format = format, ...)
 }
 
@@ -455,7 +459,6 @@ net_centrality <- function(x, measures = NULL, loops = FALSE,
 #' @noRd
 centrality.netobject <- function(x, measures = NULL, loops = FALSE,
                                   normalize = FALSE, invert = TRUE,
-                                  normalize_diffusion = TRUE,
                                   centrality_fn = NULL, ...) {
   mat      <- x$weights
   states   <- x$nodes$label
@@ -466,38 +469,35 @@ centrality.netobject <- function(x, measures = NULL, loops = FALSE,
   res <- .compute_centralities(mat, states, directed, measures,
                                 loops = loops, normalize = normalize,
                                 invert = invert,
-                                normalize_diffusion = normalize_diffusion,
                                 centrality_fn = centrality_fn)
   # a measure equal for every node has no range to normalise: tna's NaN is
   # kept, and said
   normalised <- if (isTRUE(normalize)) names(res) else
-    if (isTRUE(normalize_diffusion)) intersect(names(res), "Diffusion")
+    intersect(names(res), "Diffusion")
   undefined <- Filter(function(m) all(is.nan(res[[m]])), normalised)
   if (length(undefined)) {
     warning(warningCondition(sprintf(paste0(
       "%s is the same for every node, so it cannot be range-normalised and ",
-      "is NaN. %s"), paste(undefined, collapse = ", "),
-      if (identical(undefined, "Diffusion") && !isTRUE(normalize)) {
-        "Use `normalize_diffusion = FALSE` for the raw values."
-      } else "Use `normalize = FALSE` for the raw values."),
+      "is NaN.%s"), paste(undefined, collapse = ", "),
+      if (length(raw <- setdiff(undefined, "Diffusion"))) {
+        sprintf(" Use `normalize = FALSE` for the raw values of %s.",
+                paste(raw, collapse = ", "))
+      } else ""),
       class = "nestimate_constant_measure", call = NULL))
   }
   .as_net_centrality_frame(res, states, measures,
-                           normalized = normalize, invert = invert,
-                           normalize_diffusion = normalize_diffusion)
+                           normalized = normalize, invert = invert)
 }
 
 
 #' @noRd
 centrality.netobject_group <- function(x, measures = NULL, loops = FALSE,
                                         normalize = FALSE, invert = TRUE,
-                                        normalize_diffusion = TRUE,
                                         centrality_fn = NULL,
                                         format = "long", ...) {
   per_net <- lapply(x, function(net) {
     centrality.netobject(net, measures = measures, loops = loops,
                          normalize = normalize, invert = invert,
-                         normalize_diffusion = normalize_diffusion,
                          centrality_fn = centrality_fn)
   })
   groups <- names(x)
@@ -514,7 +514,7 @@ centrality.netobject_group <- function(x, measures = NULL, loops = FALSE,
   } else stacked
   .result_df(table, "net_centrality_group", measures = measures,
              groups = groups, format = format, normalized = normalize,
-             invert = invert, normalize_diffusion = normalize_diffusion,
+             invert = invert,
              members = stacked[c("group", "state")])
 }
 
@@ -562,11 +562,9 @@ centrality.netobject_group <- function(x, measures = NULL, loops = FALSE,
 #' @noRd
 centrality.cograph_network <- function(x, measures = NULL, loops = FALSE,
                                         normalize = FALSE, invert = TRUE,
-                                        normalize_diffusion = TRUE,
                                         centrality_fn = NULL, ...) {
   centrality.netobject(.as_netobject(x), measures = measures, loops = loops,
                         normalize = normalize, invert = invert,
-                        normalize_diffusion = normalize_diffusion,
                         centrality_fn = centrality_fn)
 }
 
@@ -587,11 +585,9 @@ centrality.default <- function(x, ...) {
 #' @noRd
 centrality.mcml <- function(x, measures = NULL, loops = FALSE,
                              normalize = FALSE, invert = TRUE,
-                             normalize_diffusion = TRUE,
                              centrality_fn = NULL, ...) {
   centrality.netobject_group(as_tna(x), measures = measures, loops = loops,
                               normalize = normalize, invert = invert,
-                              normalize_diffusion = normalize_diffusion,
                               centrality_fn = centrality_fn, ...)
 }
 

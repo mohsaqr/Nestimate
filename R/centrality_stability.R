@@ -101,13 +101,12 @@
 #'   (default) they are left out of every measure; the stored matrix is not
 #'   changed.
 #' @param normalize Whether to range-normalise every measure to 0--1, as
-#'   `tna::centralities(normalize = TRUE)` does. Default `FALSE`.
+#'   `tna::centralities(normalize = TRUE)` does. Default `FALSE`, which
+#'   scales `"Diffusion"` only.
 #' @param invert Whether a heavier edge is a shorter step in the
 #'   shortest-path measures (distance = 1 / weight), as in `tna`. Default
 #'   `TRUE`; with `FALSE` the weight is the distance. It affects betweenness
 #'   and closeness only, not `"BetweennessRSP"`.
-#' @param normalize_diffusion Whether to range-normalise `Diffusion` even
-#'   when `normalize = FALSE`. Default `TRUE`.
 #' @param seed An integer that makes the random subsets reproducible.
 #'   Default `NULL`. The session's own random stream is left as it was; a
 #'   group's networks
@@ -208,7 +207,6 @@ centrality_stability <- function(x,
                                  loops = FALSE,
                                  normalize = FALSE,
                                  invert = TRUE,
-                                 normalize_diffusion = TRUE,
                                  seed = NULL,
                                  actor = NULL) {
   # a tna model or group_tna is rebuilt as a Nestimate network (R/tna_input.R)
@@ -231,7 +229,6 @@ centrality_stability <- function(x,
                            certainty = certainty, method = method,
                            centrality_fn = centrality_fn, loops = loops,
                            normalize = normalize, invert = invert,
-                           normalize_diffusion = normalize_diffusion,
                            seed = seed, actor = actor)
     })
     class(out) <- c("net_stability_group", "list")
@@ -301,7 +298,7 @@ centrality_stability <- function(x,
   orig_cents <- .compute_centralities(
     x$weights, states, x$directed, measures,
     loops = loops, normalize = normalize, invert = invert,
-    normalize_diffusion = normalize_diffusion, centrality_fn = centrality_fn
+    centrality_fn = centrality_fn
   )
 
   # Drop measures with zero variance (e.g. OutStrength for relative networks)
@@ -450,7 +447,7 @@ centrality_stability <- function(x,
       sub_cents <- .compute_centralities(
         mat, states, x$directed, measures,
         loops = loops, normalize = normalize, invert = invert,
-        normalize_diffusion = normalize_diffusion, centrality_fn = centrality_fn
+        centrality_fn = centrality_fn
       )
 
       vapply(measures, function(m) {
@@ -513,17 +510,15 @@ centrality_stability <- function(x,
 #' @param directed Logical.
 #' @param measures Character vector of requested measures.
 #' @param loops Logical. If FALSE, zero out diagonal before computing.
-#' @param normalize Logical. Range-normalize all requested built-in measures.
+#' @param normalize Logical. Range-normalize all requested built-in measures;
+#'   Diffusion is range-normalized either way.
 #' @param invert Logical. Invert weights for path-based measures.
-#' @param normalize_diffusion Logical. Range-normalize Diffusion even when
-#'   \code{normalize = FALSE}.
 #' @param centrality_fn Optional function taking a weight matrix and
 #'   returning a named list of centrality vectors.
 #' @noRd
 .compute_centralities <- function(mat, states, directed, measures,
                                   loops = FALSE, normalize = FALSE,
                                   invert = TRUE,
-                                  normalize_diffusion = TRUE,
                                   centrality_fn = NULL) {
   n <- length(states)
   dimnames(mat) <- list(states, states)
@@ -589,8 +584,7 @@ centrality_stability <- function(x,
   }
 
   to_scale <- names(result)[vapply(names(result), function(m) {
-    isTRUE(normalize) ||
-      (identical(m, "Diffusion") && isTRUE(normalize_diffusion))
+    isTRUE(normalize) || identical(m, "Diffusion")
   }, logical(1))]
   result[to_scale] <- lapply(result[to_scale], .range01_tna)
 

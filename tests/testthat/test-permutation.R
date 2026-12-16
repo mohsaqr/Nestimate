@@ -645,8 +645,8 @@ test_that("permutation(measures=) returns a tna-shaped centralities block", {
   # wide tables carry a state column plus one column per measure
   expect_identical(names(p$centralities$diffs_true), c("state", meas))
   # diff_true is deterministic = centrality(x) - centrality(y)
-  cx <- net_centrality(n1, measures = meas, normalize_diffusion = FALSE)
-  cy <- net_centrality(n2, measures = meas, normalize_diffusion = FALSE)
+  cx <- net_centrality(n1, measures = meas)
+  cy <- net_centrality(n2, measures = meas)
   expect_equal(p$centralities$diffs_true$Betweenness,
                as.data.frame(cx)$Betweenness - as.data.frame(cy)$Betweenness,
                tolerance = 1e-10)
