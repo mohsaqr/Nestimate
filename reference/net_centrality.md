@@ -24,7 +24,6 @@ net_centrality(
   loops = FALSE,
   normalize = FALSE,
   invert = TRUE,
-  normalize_diffusion = TRUE,
   centrality_fn = NULL,
   format = c("long", "wide"),
   ...
@@ -111,18 +110,14 @@ plot(
 - normalize:
 
   Whether to range-normalise every measure to 0–1, as
-  `tna::centralities(normalize = TRUE)` does. Default `FALSE`.
+  `tna::centralities(normalize = TRUE)` does. Default `FALSE`, which
+  scales `"Diffusion"` only.
 
 - invert:
 
   Whether a heavier edge is a shorter step in the shortest-path measures
   (distance = 1 / weight), as in `tna`. With `FALSE`, the weight itself
   is the distance. Default `TRUE`.
-
-- normalize_diffusion:
-
-  Whether to range-normalise `Diffusion` even when `normalize = FALSE`.
-  Default `TRUE`.
 
 - centrality_fn:
 
@@ -241,13 +236,13 @@ Strength is read from the weight matrix directly, and closeness and
 betweenness from all-pairs shortest paths (Floyd-Warshall), without
 igraph; the values agree with
 [`tna::centralities()`](https://sonsoles.me/tna/reference/centralities.html).
-Diffusion is range-normalised by default, which `tna` does not do.
+Diffusion is always range-normalised to 0–1, as in `tna`.
 
 Range normalisation of a measure that is the same for every node is
 undefined and gives `NaN`, with a warning of class
 `nestimate_constant_measure`. Diffusion on a `"relative"` network with
-`loops = TRUE` is such a case: each row sums to 1, so every node has the
-same diffusion; use `normalize_diffusion = FALSE` there.
+`loops = TRUE` is such a case when every state is left at least once:
+each row then sums to 1, so every node has the same diffusion.
 
 ## References
 
@@ -280,7 +275,7 @@ seqs <- data.frame(
 net <- build_network(seqs, method = "relative")
 net_centrality(net)
 #> centralities computed excluding loops (diagonal). Pass `loops = TRUE` to include self-transitions.
-#> Warning: Diffusion is the same for every node, so it cannot be range-normalised and is NaN. Use `normalize_diffusion = FALSE` for the raw values.
+#> Warning: Diffusion is the same for every node, so it cannot be range-normalised and is NaN.
 #>  state InStrength Betweenness Diffusion
 #>  A     1          1           NaN      
 #>  B     1          1           NaN      

@@ -38,7 +38,6 @@ centrality_stability(
   loops = FALSE,
   normalize = FALSE,
   invert = TRUE,
-  normalize_diffusion = TRUE,
   seed = NULL,
   actor = NULL
 )
@@ -135,7 +134,8 @@ plot(x, ...)
 - normalize:
 
   Whether to range-normalise every measure to 0–1, as
-  `tna::centralities(normalize = TRUE)` does. Default `FALSE`.
+  `tna::centralities(normalize = TRUE)` does. Default `FALSE`, which
+  scales `"Diffusion"` only.
 
 - invert:
 
@@ -143,11 +143,6 @@ plot(x, ...)
   (distance = 1 / weight), as in `tna`. Default `TRUE`; with `FALSE` the
   weight is the distance. It affects betweenness and closeness only, not
   `"BetweennessRSP"`.
-
-- normalize_diffusion:
-
-  Whether to range-normalise `Diffusion` even when `normalize = FALSE`.
-  Default `TRUE`.
 
 - seed:
 

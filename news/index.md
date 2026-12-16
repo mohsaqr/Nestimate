@@ -1,5 +1,16 @@
 # Changelog
 
+## Nestimate 1.4.2
+
+- Diffusion centrality is always scaled to 0-1, as in tna. The
+  `normalize_diffusion` argument of
+  [`net_centrality()`](https://pak.dynasite.org/Nestimate/reference/net_centrality.md)
+  and
+  [`centrality_stability()`](https://pak.dynasite.org/Nestimate/reference/centrality_stability.md)
+  is removed, and giving it stops with an error; the arguments after it
+  move one place forward, which matters only for calls that give them by
+  position. Default values are unchanged.
+
 ## Nestimate 1.4.1
 
 - New `build_network(actor_weight = )` sets how much each actor’s

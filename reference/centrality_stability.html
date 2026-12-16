@@ -43,7 +43,7 @@ differences with boot_glasso()."><meta property="og:image" content="https://pak.
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -125,7 +125,6 @@ differences with <code><a href="boot_glasso.html">boot_glasso()</a></code>.</p>
 <span>  loops <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  normalize <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  invert <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  normalize_diffusion <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  actor <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span>
@@ -218,7 +217,8 @@ changed.</p></dd>
 
 <dt id="arg-normalize">normalize<a class="anchor" aria-label="anchor" href="#arg-normalize"></a></dt>
 <dd><p>Whether to range-normalise every measure to 0–1, as
-<code>tna::centralities(normalize = TRUE)</code> does. Default <code>FALSE</code>.</p></dd>
+<code>tna::centralities(normalize = TRUE)</code> does. Default <code>FALSE</code>, which
+scales <code>"Diffusion"</code> only.</p></dd>
 
 
 <dt id="arg-invert">invert<a class="anchor" aria-label="anchor" href="#arg-invert"></a></dt>
@@ -226,11 +226,6 @@ changed.</p></dd>
 shortest-path measures (distance = 1 / weight), as in <code>tna</code>. Default
 <code>TRUE</code>; with <code>FALSE</code> the weight is the distance. It affects betweenness
 and closeness only, not <code>"BetweennessRSP"</code>.</p></dd>
-
-
-<dt id="arg-normalize-diffusion">normalize_diffusion<a class="anchor" aria-label="anchor" href="#arg-normalize-diffusion"></a></dt>
-<dd><p>Whether to range-normalise <code>Diffusion</code> even
-when <code>normalize = FALSE</code>. Default <code>TRUE</code>.</p></dd>
 
 
 <dt id="arg-seed">seed<a class="anchor" aria-label="anchor" href="#arg-seed"></a></dt>

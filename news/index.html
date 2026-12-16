@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -52,6 +52,10 @@
       <small>Source: <a href="https://github.com/mohsaqr/Nestimate/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.4.2" id="nestimate-142">Nestimate 1.4.2<a class="anchor" aria-label="anchor" href="#nestimate-142"></a></h2>
+<ul><li>Diffusion centrality is always scaled to 0-1, as in tna. The <code>normalize_diffusion</code> argument of <code><a href="../reference/net_centrality.html">net_centrality()</a></code> and <code><a href="../reference/centrality_stability.html">centrality_stability()</a></code> is removed, and giving it stops with an error; the arguments after it move one place forward, which matters only for calls that give them by position. Default values are unchanged.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.4.1" id="nestimate-141">Nestimate 1.4.1<a class="anchor" aria-label="anchor" href="#nestimate-141"></a></h2>
 <ul><li>New <code>build_network(actor_weight = )</code> sets how much each actor’s transitions count, for networks counted from sequences. <code>"pooled"</code>, the default, counts every transition once. <code>"icc"</code> uses the Kish effective size, so an actor’s weight grows with its data but never passes one over the intraclass correlation; <code>"sqrt"</code> uses the square root of the count and <code>"equal"</code> gives every actor the same weight. <code><a href="../reference/permutation.html">permutation()</a></code> and <code><a href="../reference/bootstrap_network.html">bootstrap_network()</a></code> reweight every shuffle and resample. The verbs that cannot rebuild such a network refuse it.</li>
