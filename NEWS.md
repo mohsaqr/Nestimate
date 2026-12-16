@@ -1,3 +1,7 @@
+# Nestimate 1.4.2
+
+- Diffusion centrality is always scaled to 0-1, as in tna. The `normalize_diffusion` argument of `net_centrality()` and `centrality_stability()` is removed, and giving it stops with an error; the arguments after it move one place forward, which matters only for calls that give them by position. Default values are unchanged.
+
 # Nestimate 1.4.1
 
 - New `build_network(actor_weight = )` sets how much each actor's transitions count, for networks counted from sequences. `"pooled"`, the default, counts every transition once. `"icc"` uses the Kish effective size, so an actor's weight grows with its data but never passes one over the intraclass correlation; `"sqrt"` uses the square root of the count and `"equal"` gives every actor the same weight. `permutation()` and `bootstrap_network()` reweight every shuffle and resample. The verbs that cannot rebuild such a network refuse it.
