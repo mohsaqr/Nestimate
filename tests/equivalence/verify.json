@@ -105,6 +105,12 @@
     "aod": {
       "authority": "open-source"
     },
+    "coin": {
+      "authority": "open-source"
+    },
+    "scales": {
+      "authority": "open-source"
+    },
     "vcd": {
       "authority": "open-source"
     },
