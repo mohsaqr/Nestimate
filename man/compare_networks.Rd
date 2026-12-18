@@ -108,9 +108,9 @@ sequences. It cannot be combined with \code{actor} (an error of class
 \code{nestimate_bad_actor}). Default \code{FALSE}.}
 
 \item{rope}{The half-width of a region of practical equivalence on the
-difference scale, for the Bayesian test. It adds \code{bayes_p_rope} and a
-\code{bayes_decision} of \code{"different"}, \code{"equivalent"} or \code{"undecided"} to
-the edge table. Default \code{NULL} (none).}
+difference scale, for the Bayesian test. It adds \code{bayes_p_rope} and
+\code{bayes_decision} to the edge table (see \emph{Details}). Default \code{NULL}
+(none).}
 
 \item{seed}{An integer that makes the tests reproducible. It is passed
 unchanged to the test of every pair, so \code{test = "permutation"} gives
@@ -198,14 +198,19 @@ object's fields:
 \code{network_b};
 \item \code{edges}: one row per pair and cell: \code{pair}, \code{network_a}, \code{network_b},
 \code{from}, \code{to}, \code{weight_a}, \code{weight_b}, \code{diff}, \code{abs_diff}, \code{rel_diff},
-\code{ratio}, \code{log_ratio}, \code{rank_a}, \code{rank_b}, \code{rank_diff},
-\code{percentile_diff}, \code{status} (\code{both}, \code{only_a}, \code{only_b} or \code{neither}),
+\code{ratio}, \code{log_ratio}, \code{rank_a}, \code{rank_b} (the cell's rank among the
+pair's cells in its own network, 1 for the smallest weight, ties
+averaged), \code{rank_diff} (\code{rank_a - rank_b}), \code{percentile_diff} (the
+cell's empirical percentile among the cells of \code{a} minus that in \code{b}),
+\code{status} (\code{both}, \code{only_a}, \code{only_b} or \code{neither}, a weight counting as
+absent when its absolute value is at most \code{sqrt(.Machine$double.eps)}),
 \code{higher} (the name of the higher network, or \code{equal}), and the
 inference columns;
 \item \code{nodes}: one row per pair, node and measure: \code{pair}, \code{network_a},
 \code{network_b}, \code{node}, \code{measure}, \code{value_a}, \code{value_b}, \code{diff},
-\code{abs_diff}, \code{rank_a}, \code{rank_b}, \code{higher}, and the inference columns;
-\code{NULL} without \code{measures};
+\code{abs_diff}, \code{rank_a}, \code{rank_b} (the node's rank on the measure among
+the nodes of its network, 1 for the smallest value, ties averaged),
+\code{higher}, and the inference columns; \code{NULL} without \code{measures};
 \item \code{global}: one row per pair and metric (22 descriptive metrics in five
 categories, and the inference rows): \code{pair}, \code{network_a}, \code{network_b},
 \code{category}, \code{metric}, \code{key}, \code{value}, and the inference columns;
@@ -269,9 +274,17 @@ also gains the rows \code{"ICC"}, \code{"Design effect (edges)"} and
 \code{"Design effect (M)"}. \code{"bayes"} runs \code{\link[=bayes_compare]{bayes_compare()}} per pair (prior
 \code{0.5}, \code{iter} draws) and adds to the edge table \code{bayes_diff} (posterior
 mean difference), \code{bayes_ci_lower}, \code{bayes_ci_upper}, \code{bayes_pd}
-(probability of direction), \code{bayes_p} (\code{2 * (1 - pd)}) and \code{bayes_sig};
-with \code{rope}, also \code{bayes_p_rope} (a normal approximation from the
-posterior mean and SD) and \code{bayes_decision}. \code{"bootstrap"} runs the
+(probability of direction), \code{bayes_p} (\code{2 * (1 - pd)}) and \code{bayes_sig},
+the credibility flag of \code{\link[=bayes_compare]{bayes_compare()}} at its default thresholds (for
+relative networks: the interval excludes 0, the absolute posterior mean
+difference exceeds 0.01 and the bound nearest 0 exceeds 0.001 in absolute
+value; for frequency networks its rate-ratio rules). With \code{rope}, also
+\code{bayes_p_rope}, the posterior probability that the difference lies inside
+between \code{-rope} and \code{rope}, from a normal distribution with the posterior mean and
+SD of the difference, and \code{bayes_decision}, read from the credible
+interval: \code{"different"} when it lies wholly outside the region,
+\code{"equivalent"} when it lies wholly inside, \code{"undecided"} otherwise.
+\code{"bootstrap"} runs the
 vertex bootstrap of \code{\link[=vertex_compare]{vertex_compare()}} per pair and adds structural rows
 (density, mean weight, centralization and, for directed networks,
 reciprocity) to the global table,

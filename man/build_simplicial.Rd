@@ -115,9 +115,15 @@ larger groups of nodes. Three constructions are available through \code{type}:
 \item \strong{Clique complex} (\code{"clique"}): every clique of the network
 whose edges reach \code{threshold} becomes a simplex, the standard bridge
 from a graph to algebraic topology.
-\item \strong{Pathway complex} (\code{"pathway"}): the states on each
-higher-order pathway of a \code{net_hon}, \code{net_hypa} or \code{net_mogen} (or of
-one built from a \code{tna} model or \code{netobject}) become a simplex.
+\item \strong{Pathway complex} (\code{"pathway"}): each pathway of a
+\code{net_hon}, \code{net_hypa} or \code{net_mogen} (or of one built from a \code{tna}
+model or \code{netobject}) contributes the set of its distinct states as a
+simplex, so \code{A -> B -> A} gives the edge between A and B, and a pathway with
+fewer than two distinct states (\code{A -> A}) gives none. The pathways
+are the edges from higher-order nodes of a \code{net_hon}, the observed
+anomalous paths of a \code{net_hypa}, and every transition of a
+\code{net_mogen} at its selected order, which are plain transitions when
+that order is 1.
 \item \strong{Vietoris-Rips complex} (\code{"vr"}, alias \code{"rips"}): the input
 is a non-negative distance matrix, every group of nodes whose pairwise
 distances are all at most \code{max_scale} becomes a simplex, and each

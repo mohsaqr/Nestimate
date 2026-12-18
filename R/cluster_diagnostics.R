@@ -75,8 +75,14 @@
 #'     depend on the family. Distance: \code{cluster}, \code{size},
 #'     \code{pct}, \code{mean_within_dist}, \code{sil_mean}. Mixture:
 #'     \code{cluster}, \code{size}, \code{pct}, \code{mix_pct},
-#'     \code{avepp}, \code{class_err_pct}. \code{pct}, \code{mix_pct}
-#'     and \code{class_err_pct} are in percent.}
+#'     \code{avepp}, \code{class_err_pct}. \code{pct} is the cluster's size
+#'     as a percentage of all sequences; \code{mean_within_dist} the mean
+#'     dissimilarity between pairs of its members (0 for a one-member
+#'     cluster, which has no pairs); \code{sil_mean} the mean silhouette
+#'     width of its members; \code{mix_pct} its mixing proportion in
+#'     percent; \code{avepp} the mean posterior probability of the cluster
+#'     over the sequences assigned to it; \code{class_err_pct} the mean of
+#'     one minus the largest posterior over those sequences, in percent.}
 #'   \item{overall}{List of the family's summary measures:
 #'     \code{silhouette} for distance; \code{avepp_overall},
 #'     \code{entropy} and \code{classification_error} (a proportion) for a
@@ -87,7 +93,15 @@
 #'     \code{dissimilarity}, \code{weighted}, \code{lambda},
 #'     \code{medoids}, \code{covariates}. Mixture: \code{states},
 #'     \code{n_states}, \code{iterations}, \code{converged},
-#'     \code{covariates}.}
+#'     \code{covariates}. In both, \code{covariates} lists the design
+#'     columns of the covariate logit, not the covariate names: a factor
+#'     covariate \code{grp} with levels \code{w}, \code{x}, \code{y},
+#'     \code{z} gives \code{"grpx"}, \code{"grpy"}, \code{"grpz"}. It is
+#'     \code{NULL} without covariates and after a chi-square analysis
+#'     (\code{estimator = "chisq"}), which fits no logit. The covariate
+#'     names are in the \code{variable} column of
+#'     \code{source$covariates$profiles$categorical} and
+#'     \code{source$covariates$profiles$numeric}.}
 #'   \item{source}{The clustering object itself, which \code{plot()} draws
 #'     without recomputing anything.}
 #' }

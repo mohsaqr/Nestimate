@@ -745,9 +745,157 @@ test_that("mixed = TRUE fits random intercepts and is read by transition_effects
   expect_error(mixed(covariates = "x"), class = "nestimate_bad_input")
   expect_error(mixed(actor = "student"), class = "nestimate_bad_input")
   expect_error(transition_effects(fit, term = "nope"), class = "nestimate_bad_input")
-  # the other readers of a fit say that they do not read a mixed fit
-  expect_error(predicted_network(fit), class = "nestimate_bad_input")
-  expect_error(transition_curve(fit, term = "x"), class = "nestimate_bad_input")
+  # a mixed fit has no multinomial log-likelihood
+  expect_error(logLik(fit), class = "nestimate_bad_input")
+  expect_identical(nobs(fit), nrow(fit$transitions))
+})
+
+test_that("the readers of a transition regression read a mixed fit", {
+  testthat::skip_if_not_installed("glmmTMB", "1.1.9")
+  testthat::skip_on_cran()
+  net <- .tr_net()
+  fit <- transition_regression(net, covariates = c("grp", "x"), actor = "student", mixed = TRUE)
+  # the predicted network is the point estimate of transition_effects(), typical actor
+  set.seed(4)
+  effects <- as.data.frame(transition_effects(fit, term = "grp", iter = 20, sort = FALSE, min_probability = 0))
+  at_b <- unclass(predicted_network(fit, term = "grp", value = "b")$weights)
+  expect_equal(effects$prob_comparison, at_b[cbind(effects$from, effects$to)], tolerance = 1e-12)
+  expect_equal(unname(rowSums(predicted_network(fit)$weights)), rep(1, 3), tolerance = 1e-12)
+  both <- predicted_network(fit, term = "grp")
+  expect_true(inherits(both, "netobject_group"))
+  expect_identical(names(both), c("grp = a", "grp = b"))
+  # coef() holds every fixed effect once, and the probabilities follow from it by hand
+  one <- transition_regression(net, covariates = "grp", actor = "student", mixed = TRUE)
+  cf <- coef(one)
+  expect_identical(names(cf), c("from", "to", "baseline", "term", "estimate"))
+  expect_identical(nrow(cf), sum(vapply(one$fits, function(f) length(f$beta), integer(1))))
+  a <- cf[cf$from == "A", ]
+  eta <- c(0, sum(a$estimate[a$to == "C"]))
+  by_hand <- exp(eta) / sum(exp(eta))
+  expect_equal(unname(unclass(predicted_network(one, term = "grp", value = "b")$weights)["A", c("B", "C")]),
+               by_hand, tolerance = 1e-12)
+  # curves: one estimate per transition and value, intervals from the draws around it
+  set.seed(1)
+  curve <- transition_curve(fit, term = "x", at = c(0, 0.5, 1), iter = 40)
+  expect_s3_class(curve, "net_transition_curve")
+  expect_true(all(curve$lower <= curve$probability + 1e-12 & curve$probability <= curve$upper + 1e-12))
+  at_zero <- unclass(predicted_network(fit, term = "x", value = 0)$weights)
+  zero <- curve[curve$value == 0, ]
+  expect_equal(zero$probability, at_zero[cbind(zero$from, zero$to)], tolerance = 1e-12)
+  expect_error(transition_curve(fit, term = "grp"), class = "nestimate_bad_input")
+  # averaging over random effects of size zero gives the typical-actor probabilities
+  f <- fit$fits[["B"]]
+  f$sd[] <- 0
+  d <- fit$transitions[fit$transitions$from == "B", ]
+  states <- levels(d$from)
+  typical <- Nestimate:::.tm_probabilities(f, matrix(f$beta, 1L, dimnames = list(NULL, names(f$beta))),
+                                           d[1, ], states)
+  new_actor <- Nestimate:::.tm_predict_new(f, d[1, ], states, matrix(stats::rnorm(30), 10))
+  expect_equal(as.vector(new_actor), as.vector(typical), tolerance = 1e-12)
+  # averaging over a positive spread pulls the probabilities towards each other
+  f$sd[] <- c(2, NA)
+  spread <- Nestimate:::.tm_predict_new(f, d[1, ], states, matrix(stats::rnorm(3000), 1000))
+  expect_lt(max(spread[spread > 0]) - min(spread[spread > 0]), max(typical[typical > 0]) - min(typical[typical > 0]))
+  # held-out actors: a mixed fit is compared with a fit without random effects
+  plain <- transition_regression(net, covariates = c("grp", "x"), actor = "student")
+  set.seed(2)
+  cv <- transition_cv(plain, fit, folds = 4, iter = 100)
+  expect_identical(cv$parameters[2], sum(vapply(fit$fits, function(f) length(f$beta) + sum(!is.na(f$sd)), integer(1))))
+  expect_true(all(is.finite(cv$log_loss)))
+  expect_identical(cv$floored, c(0L, 0L))
+  # simulation: new random intercepts per copy, the sequences keep their actors and covariates
+  drawn <- simulate(fit, nsim = 2, seed = 3)
+  expect_identical(simulate(fit, nsim = 2, seed = 3), drawn)
+  expect_identical(names(drawn), c("sim", "sequence", "position", "student", "from", "to", "grp", "x"))
+  expect_identical(sum(drawn$sim == 1L), nrow(fit$transitions))
+  expect_false(identical(drawn$to[drawn$sim == 1L], drawn$to[drawn$sim == 2L]))
+  many <- simulate(fit, nsim = 30, seed = 5)
+  simulated <- prop.table(table(many$from, many$to), 1)
+  expect_lt(max(abs(simulated[rownames(at_zero), colnames(at_zero)] -
+                      unclass(predicted_network(fit)$weights))), 0.06)
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  if (requireNamespace("cograph", quietly = TRUE)) expect_invisible(plot(fit, term = "grp"))
+})
+
+test_that("the mixed readers hold up on split covariates, unusual names and unseen values", {
+  testthat::skip_if_not_installed("glmmTMB", "1.1.9")
+  testthat::skip_on_cran()
+  tr <- transition_data(.tr_net())
+  base <- transition_regression(tr, covariates = c("grp", "x"), actor = "student", mixed = TRUE)
+  # coefficients do not depend on the session's contrasts, nor on a name that starts like
+  # the internal next-state columns
+  old <- options(contrasts = c("contr.sum", "contr.poly"))
+  summed <- transition_regression(tr, covariates = c("grp", "x"), actor = "student", mixed = TRUE)
+  options(old)
+  expect_equal(coef(summed), coef(base))
+  expect_false(anyNA(coef(base)$estimate))
+  renamed <- tr
+  renamed$.next <- renamed$x
+  renamed$`grp label` <- renamed$grp
+  odd <- transition_regression(renamed, covariates = c("grp label", ".next"), actor = "student", mixed = TRUE)
+  expect_equal(coef(odd)$estimate, coef(base)$estimate, tolerance = 1e-6)
+  expect_identical(unique(coef(odd)$term), c("(Intercept)", "`grp label`b", ".next"))
+  expect_identical(names(simulate(odd, seed = 1))[7:8], c("grp label", ".next"))
+  # factor sequence ids, and two equal models differ by exactly zero
+  as_factor <- tr
+  as_factor$sequence <- factor(as_factor$sequence)
+  by_factor <- transition_regression(as_factor, covariates = "grp", actor = "student", mixed = TRUE)
+  set.seed(3)
+  same <- transition_cv(by_factor, by_factor, folds = 2, iter = 50)
+  expect_identical(same$difference, c(0, 0))
+  expect_false(same$excludes_zero[2])
+  # a group no training actor belongs to is predicted nothing, not the other group's model
+  fold <- ifelse(tr$grp == "a", 1L, 2L)
+  set.seed(3)
+  held <- Nestimate:::.tm_cv_log_probability(base, fold, 2L, matrix(stats::rnorm(3000), 1000))
+  expect_true(all(held == 0))
+  # a slope the training actors cannot separate from another is set to zero, with a warning
+  aliased <- tr
+  aliased$x2 <- ifelse(as.integer(aliased$student) <= 10L, aliased$x, aliased$x^2 + 0.3)
+  both <- transition_regression(aliased, covariates = c("x", "x2"), actor = "student", mixed = TRUE)
+  # glmmTMB reports the columns it drops, and the refit with a dropped column is not converged
+  expect_warning(expect_warning(suppressMessages(
+    left <- Nestimate:::.tm_cv_log_probability(both, ifelse(as.integer(aliased$student) <= 10L, 2L, 1L), 2L,
+                                               matrix(stats::rnorm(3000), 1000))),
+    class = "nestimate_no_converge"), class = "nestimate_rank_deficient")
+  expect_true(all(left > 0))
+  # a table without positions cannot be simulated in order
+  unordered <- tr
+  unordered$position <- NULL
+  no_position <- transition_regression(unordered, covariates = "grp", actor = "student", mixed = TRUE)
+  expect_error(simulate(no_position), class = "nestimate_bad_input")
+})
+
+test_that("a mixed fit with within_between is cross-validated and simulated per origin state", {
+  testthat::skip_if_not_installed("glmmTMB", "1.1.9")
+  testthat::skip_on_cran()
+  d <- .tr_toy()
+  d$z <- d$x + 0.5 * (d$grp == "b") + stats::runif(nrow(d), 0, 0.1)
+  fit <- transition_regression(.tr_net(d), covariates = "z", actor = "student",
+                               within_between = "z", mixed = TRUE)
+  set.seed(5)
+  expect_true(all(is.finite(transition_cv(fit, fit, folds = 2, iter = 50)$log_loss)))
+  # simulated from origin A, a row uses the actor's mean of z over its departures from A,
+  # whichever state the observed sequence was in
+  trans <- fit$transitions
+  trans <- trans[order(trans$sequence, trans$position), ]
+  f <- fit$fits[["A"]]
+  f$sd[] <- 0
+  ids <- match(as.character(trans$student), unique(as.character(trans$student)))
+  cumulative <- Nestimate:::.tm_cumulative(f, trans, "A", levels(trans$from), ids, ids, fit,
+                                            Nestimate:::.tm_split_means(fit))
+  from_a <- trans[trans$from == "A", ]
+  mean_a <- tapply(from_a$z, as.character(from_a$student), mean)
+  row <- which(trans$from != "A")[1]
+  by_hand <- trans[row, ]
+  by_hand$z_between <- unname(mean_a[as.character(by_hand$student)])
+  by_hand$z_within <- by_hand$z - by_hand$z_between
+  expected <- Nestimate:::.tm_probabilities(f, matrix(f$beta, 1L, dimnames = list(NULL, names(f$beta))),
+                                            by_hand, levels(trans$from))
+  expect_equal(diff(c(0, cumulative[row, ])), as.vector(expected), tolerance = 1e-10)
+  drawn <- simulate(fit, nsim = 2, seed = 1)
+  expect_gt(nrow(drawn), 0L)
 })
 
 test_that("a mixed fit handles levels an origin state never sees, one unit per actor and one state", {

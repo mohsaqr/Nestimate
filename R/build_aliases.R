@@ -293,6 +293,13 @@ build_cna <- function(data, start = FALSE, end = FALSE,
 #' once, so a pair inside a sequence is counted up to `n_gram - 1` times, as
 #' `tna::build_model(type = "n-gram")` counts it.
 #'
+#' Windows run over every position of the row, missing cells included, so
+#' a pair near the end of a sequence that is followed by missing cells is
+#' counted more often than the same pair at the end of a full row: with
+#' `n_gram = 3`, the row `A, B, C` gives `B -> C` a count of 1, and the row
+#' `A, B, C, NA, NA` a count of 2 (the windows `A B C` and `B C NA`), as in
+#' tna.
+#'
 #' The weights are raw counts; add `scaling = "normalize"` for row
 #' probabilities. With `n_gram = 2` the network equals [build_ftna()].
 #'
@@ -499,8 +506,13 @@ build_latency <- function(data, action, time, actor = NULL, session = NULL,
 #' `build_network(method = "wtna")`, or for short `build_wtna()`, estimates
 #' a window transition network analysis (WTNA) model from one-hot codes. The
 #' rows are cut into windows of `window_size` rows, and the edge from code A
-#' to code B counts the times B is active in the window after one where A is
-#' active.
+#' to code B counts pairs of rows, one in a window and one in the next
+#' window, with A active in the first row and B in the second: the product
+#' of A's active rows in the window and B's active rows in the next one,
+#' summed over consecutive windows. With `window_size = 2`, the rows
+#' `A, A, B, B` form two windows and give an A-to-B weight of 2 x 2 = 4,
+#' not 1. A final, shorter window counts as the successor of the last full
+#' one; [wtna()] gives the details.
 #'
 #' Windows do not cross actors (`actor`) or sessions (`session`).
 #' `build_network(method = "wtna_cooccurrence")` counts the codes active in
@@ -509,7 +521,14 @@ build_latency <- function(data, action, time, actor = NULL, session = NULL,
 #' @param data One-hot data: one row per time point and one column of 0 and
 #'   1 per code.
 #' @param codes The code columns (one per state, 1 when the state is
-#'   active). Default `NULL`: every column outside the other roles.
+#'   active). Default `NULL`: every column outside `actor`, `session`,
+#'   `metadata_cols` and `group`, which must then all hold only 0, 1 or
+#'   missing. When one of them holds other values, the frame is not read as
+#'   one-hot: every column is read as a sequence position and its values as
+#'   states (`data.frame(A = c(1, 0, 1, 1), B = c(0, 1, 1, 0), s = c("a",
+#'   "b", "c", "d"))` gives the nodes `"0"`, `"1"`, `"a"`, ...). Name the
+#'   codes, or declare the other columns, whenever the frame holds more than
+#'   the codes.
 #' @param window_size How many consecutive rows form one window. Default
 #'   `3`.
 #' @param mode `"non-overlapping"` (default) or `"overlapping"` windows:
@@ -566,16 +585,18 @@ build_wtna <- function(data, codes = NULL, window_size = 3L,
 #' @param data The variables: a data frame with one row per observation and
 #'   one column per variable, or a square symmetric correlation or
 #'   covariance matrix, which needs the sample size in `params` (as in
-#'   `params = list(n = 250)`). Non-numeric columns are set aside; a frame of
-#'   two or more character or factor columns and fewer than two numeric ones
-#'   is read as sequences and turned into per-row state counts first. A
-#'   column named `rid` is set aside; columns with non-syntactic names,
+#'   `params = list(n = 250)`). Non-numeric columns and a column named
+#'   `rid` are left out of the variables and dropped (the network keeps no
+#'   metadata); a frame of two or more character or factor columns and
+#'   fewer than two numeric ones is read as sequences and turned into
+#'   per-row state counts first. Columns with non-syntactic names,
 #'   all-missing and constant columns, and rows with a missing value are
 #'   dropped, each with a message; fewer than 2 variables or 3 complete rows
-#'   raise an error.
+#'   raise an error. A numeric id column that is not named in `actor` or
+#'   `metadata_cols` is read as a variable.
 #' @param actor The id column naming whose observation each row is (a
 #'   person). With `level`, the decomposition groups by it; without, it is
-#'   set aside, not modelled. Default `NULL`.
+#'   left out of the variables and dropped, not modelled. Default `NULL`.
 #' @param level Multilevel decomposition, with `actor`: `"between"`
 #'   estimates the network of person means, `"within"` the network of
 #'   deviations from them, and `"both"` returns the two as a
@@ -586,8 +607,9 @@ build_wtna <- function(data, codes = NULL, window_size = 3L,
 #'   R-squared of the node on its neighbours). It is stored on the network,
 #'   and `cograph::splot()` draws it as a ring around each node. Default
 #'   `TRUE`.
-#' @param metadata_cols Columns to keep as the network's metadata
-#'   (covariates), never read as variables. Default `NULL`.
+#' @param metadata_cols Columns left out of the variables. Association
+#'   networks keep no metadata, so these columns are dropped: the network's
+#'   `metadata` is `NULL`. Default `NULL`.
 #' @param params Settings for the estimator, as a named list, such as `n`,
 #'   the sample size when `data` is a correlation or covariance matrix. The
 #'   network stores them, so [bootstrap_network()] re-estimates with the
@@ -731,13 +753,14 @@ build_glasso <- function(data, actor = NULL, level = NULL, ..., gamma = 0.5,
 #'
 #' @param data The binary variables: a data frame with one row per
 #'   observation and one column per variable, holding only 0 and 1.
-#'   Non-numeric columns and a column named `rid` are set aside; columns
+#'   Non-numeric columns and a column named `rid` are left out of the
+#'   variables and dropped (the network keeps no metadata); columns
 #'   with non-syntactic names, all-missing and constant columns, and rows
 #'   with a missing value are dropped, each with a message; fewer than 2
 #'   variables or 3 complete rows, or any value other than 0 and 1, raise an
 #'   error.
 #' @param actor An id column naming whose observation each row is; it is
-#'   set aside, not modelled. Default `NULL`.
+#'   left out of the variables and dropped, not modelled. Default `NULL`.
 #' @param gamma The EBIC hyperparameter. Default `0.25`.
 #' @param nlambda The number of penalties tried. Default `100`.
 #' @param rule `"AND"` (default) keeps an edge when both regressions select
@@ -795,9 +818,12 @@ build_ising <- function(data, actor = NULL, ..., gamma = 0.25, nlambda = 100L,
 #' @param lambdaGam The EBIC hyperparameter. Default `0.25`.
 #' @param ruleReg `"AND"` (default) keeps an edge when both regressions
 #'   select it, `"OR"` when either does.
-#' @param threshold Weights whose absolute value is below this are set to
-#'   zero (default `0`); or `"LW"` or `"none"`, mgm's rule for thresholding
-#'   the coefficients (mgm's default is `"LW"`).
+#' @param threshold Either a number or mgm's rule for thresholding the
+#'   regression coefficients, `"LW"` or `"none"`. A number (default `0`)
+#'   sets weights whose absolute value is below it to zero after the fit,
+#'   and leaves mgm's `"LW"` rule in force, so the default fit equals
+#'   `threshold = "LW"`. `"none"` turns that rule off; a string threshold
+#'   applies no numeric cut.
 #' @param params Settings for the estimator, as a named list. The network
 #'   stores them. Default `list()`.
 #' @inheritParams build_cor

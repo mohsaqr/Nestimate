@@ -7,7 +7,9 @@
 #' transitions they did not see, which respects the clustering of transitions
 #' within actors: `AIC()` and `BIC()` assume independent transitions.
 #'
-#' The actors (the resampling unit of the fit) are split into `folds` groups.
+#' The actors (the resampling unit of the fit) are assigned at random to
+#' `folds` groups of nearly equal size, one assignment shared by every model;
+#' call `set.seed()` first to reproduce it.
 #' For each group every model is refitted on the other groups, with the
 #' estimator of each origin state as chosen on the full data, and predicts the
 #' destination of every transition of the left-out actors. The log loss of a
@@ -20,7 +22,19 @@
 #' refitting), so it reflects how consistently one model predicts better across
 #' actors. The interval treats the fold assignment as fixed.
 #'
-#' @param ... Two or more `net_transition_regression` fits of the same
+#' A mixed fit (`transition_regression(mixed = TRUE)`) is refitted on each
+#' training fold. A held-out actor is new to it, so its random intercepts are
+#' unknown: each destination's probability is averaged over 1,000 draws of
+#' them from their fitted normal distribution, not set at zero. The draws are
+#' shared by the mixed models compared, so two equal models differ by exactly
+#' zero. Its `parameters` count the fixed effects and the standard deviations.
+#' An origin state the refit has no model for (no covariate varies among its
+#' departures) predicts the training proportions. A categorical value that the
+#' training departures from an origin state never had predicts nothing (zero),
+#' and a coefficient a training fold cannot estimate (aliased covariates) is
+#' set to zero, with a warning of class `nestimate_rank_deficient`.
+#'
+#' @param ... Two or more `net_transition_regression` or `net_transition_mixed` fits of the same
 #'   transitions with the same `actor`, named or not. The first is the
 #'   reference of the differences.
 #' @param folds Integer between 2 and the number of actors. Default `10`.
@@ -64,7 +78,11 @@ transition_cv <- function(..., folds = 10L, iter = 2000L, level = 0.95, epsilon 
   ids <- unique(actor)
   # one assignment of actors to folds, shared by every model
   fold_of <- stats::setNames(sample(rep_len(seq_len(folds), length(ids))), ids)
-  held_out <- lapply(fits, .tr_cv_log_probability, fold = unname(fold_of[actor]), folds = folds)
+  # one set of draws of the random effects serves every mixed model, so that two equal
+  # models predict alike and their difference is not integration noise
+  mixed <- vapply(fits, inherits, logical(1), what = "net_transition_mixed")
+  z <- if (any(mixed)) matrix(stats::rnorm(1000L * nlevels(first$transitions$from)), 1000L) else NULL
+  held_out <- lapply(fits, .tr_cv_log_probability, fold = unname(fold_of[actor]), folds = folds, z = z)
   loss <- vapply(held_out, function(p) -log(pmax(p, epsilon)), numeric(length(actor)))
   per_actor <- rowsum(loss, actor, reorder = TRUE)
   sizes <- as.vector(rowsum(rep(1, length(actor)), actor, reorder = TRUE))
@@ -75,7 +93,8 @@ transition_cv <- function(..., folds = 10L, iter = 2000L, level = 0.95, epsilon 
   upper <- apply(draws, 2L, stats::quantile, probs = 1 - a, names = FALSE)
   reference <- seq_along(fits) == 1L
   data.frame(model = labels,
-             parameters = vapply(fits, function(f) sum(summary(f)$parameters), integer(1)),
+             parameters = vapply(fits, function(f) if (inherits(f, "net_transition_mixed")) sum(.tm_parameters(f)) else
+               sum(summary(f)$parameters), integer(1)),
              transitions = length(actor), actors = length(ids),
              log_loss = colSums(per_actor) / sum(sizes),
              floored = as.integer(colSums(vapply(held_out, function(p) p < epsilon, logical(length(actor))))),
@@ -94,7 +113,7 @@ transition_cv <- function(..., folds = 10L, iter = 2000L, level = 0.95, epsilon 
 .tr_cv_check <- function(fits, folds, iter, level, epsilon) {
   bad <- function(msg) stop(errorCondition(msg, class = "nestimate_bad_input", call = NULL))
   if (length(fits) < 2L) bad("Give at least two transition regressions to compare.")
-  if (!all(vapply(fits, inherits, logical(1), what = "net_transition_regression"))) {
+  if (!all(vapply(fits, inherits, logical(1), what = c("net_transition_regression", "net_transition_mixed")))) {
     bad("Every model must be a transition regression (transition_regression()).")
   }
   first <- fits[[1L]]
@@ -116,7 +135,8 @@ transition_cv <- function(..., folds = 10L, iter = 2000L, level = 0.95, epsilon 
 
 # The predicted probability of each transition's destination from a refit that left its
 # actor's fold out. An origin state absent from a training set predicts nothing (zero).
-.tr_cv_log_probability <- function(fit, fold, folds) {
+.tr_cv_log_probability <- function(fit, fold, folds, z = NULL) {
+  if (inherits(fit, "net_transition_mixed")) return(.tm_cv_log_probability(fit, fold, folds, z))
   trans <- fit$transitions
   states <- levels(trans$from)
   to <- match(as.character(trans$to), states)

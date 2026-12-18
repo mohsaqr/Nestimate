@@ -312,7 +312,9 @@
 #'   trajectories with fewer than two states are dropped; with none left,
 #'   `build_mogen()` stops. A one-hot network, an association network
 #'   (`cor`, `pcor`, `glasso`, `ising`, `mgm`), a `netobject_group` and a
-#'   0/1 matrix raise an error of class `nestimate_bad_input`.
+#'   0/1 matrix raise an error of class `nestimate_bad_input`. An empty
+#'   string is not read as missing: data holding one raise an error of class
+#'   `nestimate_bad_input`, so convert empty strings to `NA` first.
 #' @param max_order The highest order fitted, a whole number of at least 1;
 #'   a value such as `2.7` is an error, not truncated. Default `5`. A value
 #'   at or above the length of the longest trajectory is lowered to that
@@ -325,12 +327,19 @@
 #'   strictly between 0 and 1. Default `0.01`. It only affects the selection
 #'   with `criterion = "lrt"`; the p-values are computed under every
 #'   criterion.
-#' @param dof How the parameters of each layer are counted. `"paths"`
-#'   (default) counts every transition of the paths of length k that the
-#'   observed first-order topology allows, as Scholtes (2017, Eq. 7) and
-#'   pathpy do. `"observed"` counts only the transitions seen in the data
-#'   (the rule before Nestimate 0.9.28); that count can fall as the order
-#'   rises, and it under-penalises high orders on sparse data.
+#' @param dof How the parameters of each layer are counted. A layer's
+#'   degrees of freedom are its free transition probabilities: for each
+#'   context, the number of next states it may move to minus one, since a
+#'   context's probabilities sum to 1. `"paths"` (default) takes the next
+#'   states the observed first-order transitions allow after every context
+#'   of k states those transitions allow, as Scholtes (2017, Eq. 7) and
+#'   pathpy do.
+#'   `"observed"` takes only the next states seen in the data after each
+#'   observed context (the rule before Nestimate 0.9.28); that count can
+#'   fall as the order rises, and it under-penalises high orders on sparse
+#'   data. Order 0 has one fewer degree of freedom than there are states
+#'   under both rules. With three states that all follow one another, order
+#'   1 has 3 x (3 - 1) = 6.
 #' @return A `net_mogen` object (class `c("net_mogen", "cograph_network")`).
 #'   `print()` shows the selected order and the AIC and BIC of every order,
 #'   with each minimum starred. `summary()` prints the states and the
@@ -374,7 +383,10 @@
 #'       keys (states joined by a non-printing separator), not arrow
 #'       notation.}
 #'     \item{nodes}{Data frame (`id`, `label`, `name`) of the nodes of the
-#'       selected order (the states at order 0).}
+#'       selected order (the states at order 0). At order 1 and above,
+#'       `label` and `name` are the k states joined by the internal
+#'       separator `"\x01"`, as in the dimnames of `weights`;
+#'       [mogen_transitions()] gives the paths in arrow notation.}
 #'     \item{edges}{The `cograph_network` edge data frame, with integer
 #'       `from` and `to` node indices and a numeric `weight`;
 #'       [mogen_transitions()] gives the readable table.}
@@ -431,6 +443,15 @@ build_mogen <- function(data, max_order = 5L, criterion = c("aic", "bic", "lrt")
   if (length(trajectories) == 0L) {
     stop(errorCondition(
       "No valid trajectories (each must have at least 2 states)",
+      class = "nestimate_bad_input", call = NULL))
+  }
+  # An empty string is a state label the k-gram keys cannot carry (a trailing
+  # empty field is lost in strsplit()); it is not read as missing either.
+  if (any(vapply(trajectories, function(tr) any(tr == ""), logical(1L)))) {
+    stop(errorCondition(
+      paste0("The data hold empty strings as states. Convert them to NA ",
+             "(a missing value ends a run of observed states) or give them ",
+             "a label."),
       class = "nestimate_bad_input", call = NULL))
   }
 
@@ -699,17 +720,20 @@ mogen_transitions <- function(x, order = NULL, min_count = 1L) {
 #'   frame needs position columns named as a numbered run (`T1`, `T2`, ...);
 #'   any other frame, a one-hot or association network and a 0/1 matrix
 #'   raise an error of class `nestimate_bad_input`. A missing value ends a
-#'   run of observed states, and no path spans it.
+#'   run of observed states, and no path spans it. An empty string is read
+#'   as a state, not as missing; convert empty strings to `NA` first.
 #' @param k The number of states in each path, a whole number of at least
 #'   2; a non-integer value is an error, not truncated. Default `2`, which
 #'   counts single transitions; `3` counts two-step paths, and so on.
 #' @param top The number of most frequent paths to keep. Default `NULL`,
 #'   every path.
 #' @return A data frame with one row per distinct path, sorted by `count`
-#'   (descending), with columns `path` (the k states in arrow notation, such
-#'   as `"A -> B"`), `count` and `proportion` (the path's share of all paths
-#'   counted, rounded to 4 decimal places). When no trajectory holds `k`
-#'   consecutive observed states, the data frame has no rows.
+#'   (descending, ties in alphabetical order of `path`), with columns `path`
+#'   (the k states in arrow notation, such as `"A -> B"`), `count` and
+#'   `proportion` (the path's count divided by the number of paths of `k`
+#'   states counted over all trajectories, rounded to 4 decimal places).
+#'   When no trajectory holds `k` consecutive observed states, the data
+#'   frame has the same three columns and no rows.
 #'
 #' @examples
 #' trajs <- list(c("A","B","C","D"), c("A","B","D","C"))
@@ -757,6 +781,10 @@ path_counts <- function(data, k = 2L, top = NULL) {
     }, character(1L))
   }))
 
+  if (length(all_grams) == 0L) {
+    return(data.frame(path = character(0L), count = integer(0L),
+                      proportion = numeric(0L), stringsAsFactors = FALSE))
+  }
   tbl <- sort(table(all_grams), decreasing = TRUE)
   result <- data.frame(
     path = names(tbl),
@@ -779,7 +807,8 @@ path_counts <- function(data, k = 2L, top = NULL) {
 #' @description
 #' `state_frequencies()` counts how often each state occurs across all
 #' trajectories, and returns one row per state, most frequent first.
-#' Missing values are not counted.
+#' Missing values (`NA`) are not counted; an empty string is counted as a
+#' state, so convert empty strings to `NA` first.
 #'
 #' @param data The trajectories: a list of state vectors, a data frame or
 #'   character matrix with one row per trajectory and one column per time
@@ -788,8 +817,10 @@ path_counts <- function(data, k = 2L, top = NULL) {
 #'   any other frame, a one-hot or association network and a 0/1 matrix
 #'   raise an error of class `nestimate_bad_input`.
 #' @return A data frame with one row per distinct state, sorted by `count`
-#'   (descending), with columns `state`, `count` and `proportion` (the
-#'   state's share of all observed states, rounded to 4 decimal places).
+#'   (descending, ties in alphabetical order of `state`), with columns
+#'   `state`, `count` and `proportion` (the state's count divided by the
+#'   number of non-missing state observations over all trajectories,
+#'   rounded to 4 decimal places).
 #'
 #' @examples
 #' trajs <- list(c("A","B","C"), c("A","B","A"))

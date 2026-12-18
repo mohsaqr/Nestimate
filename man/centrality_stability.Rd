@@ -58,10 +58,15 @@ Other names need \code{centrality_fn}; without it they raise an error.}
 at least 2. Default \code{1000}.}
 
 \item{drop_prop}{The proportions of cases to drop, each strictly between
-0 and 1. Default \code{seq(0.1, 0.9, by = 0.1)}. A proportion that would
-leave fewer than 2 cases is skipped and counts as not reaching
-\code{threshold}. The CS-coefficient is the largest proportion that meets
-\code{certainty}, in whatever order they are given.}
+0 and 1. Default \code{seq(0.1, 0.9, by = 0.1)}. Each draw keeps
+\code{n - floor(n * p)} of the \code{n} cases. A proportion that would leave fewer
+than 2 cases is skipped and counts as not reaching \code{threshold}. Without
+\code{actor}, a proportion that drops no case (\code{n * p < 1}) is run on the
+full data, where every correlation is 1, so it always passes: with 6
+sequences, \code{drop_prop = 0.1} drops none and gives a CS-coefficient of at
+least 0.1. Choose proportions with \code{n * p >= 1}. The CS-coefficient is
+the largest proportion that meets \code{certainty}, in whatever order they
+are given.}
 
 \item{threshold}{The correlation with the full network's centralities
 that a draw must reach, between 0 and 1. Default \code{0.7}.}
@@ -116,10 +121,11 @@ used.}
 \value{
 A \code{net_stability} object. \code{print()} shows the CS-coefficient of
 each measure; \code{summary()} returns one row per measure and drop
-proportion, with the mean and SD of the correlations (over the draws
-where it is defined) and \code{prop_above}, the share of all draws that
-reach \code{threshold}; \code{plot()} draws the mean correlation against the
-proportion dropped, one line per measure with a band of one SD and a
+proportion, with the columns \code{measure}, \code{drop_prop}, \code{mean_cor} and
+\code{sd_cor} (the mean and SD of the correlations over the draws where it is
+defined) and \code{prop_above} (the share of all draws that reach
+\code{threshold}); \code{plot()} draws \code{mean_cor} against the proportion dropped,
+one line per measure with a band of one SD (cut at 1 above) and a
 dashed line at \code{threshold}, and returns the ggplot invisibly. For a
 \code{netobject_group} or \code{mcml}, the result is a \code{net_stability_group}, a
 named list of \code{net_stability} objects, one per network, whose \code{print()}

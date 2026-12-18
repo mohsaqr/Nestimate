@@ -13,8 +13,10 @@ coefs(x, ...)
 \method{coefs}{default}(x, ...)
 }
 \arguments{
-\item{x}{A fitted model; only a \code{net_mlvar} from \code{\link[=build_mlvar]{build_mlvar()}} has a
-method, and any other object raises an error.}
+\item{x}{A \code{net_mlvar} from \code{\link[=build_mlvar]{build_mlvar()}}. A \code{net_gimme} from
+\code{\link[=build_gimme]{build_gimme()}} has a method too, which returns idiographic's table of
+per-person coefficients (see \code{\link[=build_gimme]{build_gimme()}}). Any other object raises
+an error of class \code{nestimate_bad_input}.}
 
 \item{...}{Not used.}
 }

@@ -247,8 +247,12 @@ instead (the first value per cell).}
 
 \item{colors}{For a data frame with \code{fill = "y"}: fill colours, either an
 unnamed vector in level order (at least one per level) or a named
-lookup such as \code{c(plan = "#0072B2")} that overrides only the levels
-named. Default \code{NULL}, the Okabe-Ito palette, recycled.}
+lookup such as \code{c(plan = "#0072B2")} that sets the colours of the
+levels it names. The levels it does not name are dealt the Okabe-Ito
+colours afresh, in level order, skipping any colour given to a named
+level, so they can differ from their default colours; name every level
+whose colour must stay fixed. Default \code{NULL}, the Okabe-Ito palette,
+recycled past its nine colours.}
 
 \item{show_labels, label_size}{For a data frame: whether to print each
 segment's percentage inside it (default \code{TRUE}; segments under 4\% stay
@@ -327,9 +331,9 @@ pairs: a windowed or one-hot co-occurrence network, \code{"wtna_cooccurrence"}
 and \code{\link[=cooccurrence]{cooccurrence()}}.
 
 A \code{netobject_group}
-must hold sequence networks: the group method counts whatever its
-networks' data hold, so a group of association networks is drawn
-without an error, each distinct numeric value counted as a state. An
+must hold sequence networks: a group of association networks (\code{cor},
+\code{pcor}, \code{glasso}, \code{ising}, \code{mgm}) raises an error of class
+\code{nestimate_bad_input}. An
 \code{mcml} is counted the same way as a network, layer by layer; a cluster
 with a single state has no table to draw: when it holds self-transitions
 it is left out of the per-cluster figure with a warning, and when it holds

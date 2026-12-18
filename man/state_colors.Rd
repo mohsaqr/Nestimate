@@ -24,7 +24,8 @@ state_colors(x, ...)
 \arguments{
 \item{x}{A \code{netobject}, \code{netobject_group}, \code{mcml} or \code{htna}. A \code{tna} model
 or a \code{group_tna} (package tna) is first rebuilt as a network from its own
-sequences (see \code{\link[=as_netobject]{as_netobject()}}). Any other object raises an error.}
+sequences (see \code{\link[=as_netobject]{as_netobject()}}), and a bare \code{cograph_network} is
+converted the same way. Any other object raises an error.}
 
 \item{...}{Not used.}
 }
@@ -32,8 +33,9 @@ sequences (see \code{\link[=as_netobject]{as_netobject()}}). Any other object ra
 A data frame with one row per colour key the object carries
 (for a \code{netobject_group}, the states of all its networks): \code{state} (the
 key), \code{color} (the colour it draws with) and \code{source} (\code{"set"} when the
-palette named it, \code{"default"} when it fell back to Okabe-Ito). For an
-\code{mcml}, the cluster names follow the states.
+object's own palette names it, \code{"default"} otherwise: an Okabe-Ito
+colour, or the colour carried from the network the object was derived
+from). For an \code{mcml}, the cluster names follow the states.
 }
 \description{
 \code{state_colors()} returns the palette an object draws with: the colours set

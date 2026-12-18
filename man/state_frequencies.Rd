@@ -16,13 +16,16 @@ raise an error of class \code{nestimate_bad_input}.}
 }
 \value{
 A data frame with one row per distinct state, sorted by \code{count}
-(descending), with columns \code{state}, \code{count} and \code{proportion} (the
-state's share of all observed states, rounded to 4 decimal places).
+(descending, ties in alphabetical order of \code{state}), with columns
+\code{state}, \code{count} and \code{proportion} (the state's count divided by the
+number of non-missing state observations over all trajectories,
+rounded to 4 decimal places).
 }
 \description{
 \code{state_frequencies()} counts how often each state occurs across all
 trajectories, and returns one row per state, most frequent first.
-Missing values are not counted.
+Missing values (\code{NA}) are not counted; an empty string is counted as a
+state, so convert empty strings to \code{NA} first.
 }
 \examples{
 trajs <- list(c("A","B","C"), c("A","B","A"))

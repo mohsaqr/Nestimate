@@ -23,17 +23,19 @@ build_pcor(
 \item{data}{The variables: a data frame with one row per observation and
 one column per variable, or a square symmetric correlation or
 covariance matrix, which needs the sample size in \code{params} (as in
-\code{params = list(n = 250)}). Non-numeric columns are set aside; a frame of
-two or more character or factor columns and fewer than two numeric ones
-is read as sequences and turned into per-row state counts first. A
-column named \code{rid} is set aside; columns with non-syntactic names,
+\code{params = list(n = 250)}). Non-numeric columns and a column named
+\code{rid} are left out of the variables and dropped (the network keeps no
+metadata); a frame of two or more character or factor columns and
+fewer than two numeric ones is read as sequences and turned into
+per-row state counts first. Columns with non-syntactic names,
 all-missing and constant columns, and rows with a missing value are
 dropped, each with a message; fewer than 2 variables or 3 complete rows
-raise an error.}
+raise an error. A numeric id column that is not named in \code{actor} or
+\code{metadata_cols} is read as a variable.}
 
 \item{actor}{The id column naming whose observation each row is (a
 person). With \code{level}, the decomposition groups by it; without, it is
-set aside, not modelled. Default \code{NULL}.}
+left out of the variables and dropped, not modelled. Default \code{NULL}.}
 
 \item{level}{Multilevel decomposition, with \code{actor}: \code{"between"}
 estimates the network of person means, \code{"within"} the network of
@@ -51,8 +53,9 @@ R-squared of the node on its neighbours). It is stored on the network,
 and \code{cograph::splot()} draws it as a ring around each node. Default
 \code{TRUE}.}
 
-\item{metadata_cols}{Columns to keep as the network's metadata
-(covariates), never read as variables. Default \code{NULL}.}
+\item{metadata_cols}{Columns left out of the variables. Association
+networks keep no metadata, so these columns are dropped: the network's
+\code{metadata} is \code{NULL}. Default \code{NULL}.}
 
 \item{group}{A column to split the data by: one network per value,
 returned as a \code{netobject_group}. Default \code{NULL}.}
@@ -62,21 +65,29 @@ order given: \code{"minmax"} rescales the weights to run from 0 to 1, over
 every cell for the transition methods (tna's rule, so with no zero cell
 the smallest weight becomes 0) and over the non-zero weights, into
 (0, 1], for the other methods, \code{"max"} divides by the largest absolute
-weight, \code{"rank"} replaces the non-zero weights by their ranks, and
+weight, \code{"rank"} replaces the non-zero weights by their ranks (1 for
+the smallest; tied weights share the average of their ranks), and
 \code{"normalize"} makes each row's absolute weights sum to 1; an undirected
 network whose matrix it makes asymmetric becomes directed, so both of
 a pair's values are kept as edges. Zero weights stay zero under every
-option. Combine them as in \code{c("rank", "minmax")}. Default \code{NULL}
-(none).}
+option. \code{"minmax"} and \code{"rank"} read the signed weight, so on a network
+with negative edges (\code{cor}, \code{pcor}, \code{glasso}, \code{ising}, \code{mgm}) every
+weight comes out positive and the most negative edge gets the lowest
+value: a partial correlation of -0.10 among positive ones becomes a
+small positive weight. \code{"max"} and \code{"normalize"} keep the signs.
+Combine them as in \code{c("rank", "minmax")}. Default \code{NULL} (none).}
 
 \item{threshold}{Weights whose absolute value is below this are set to
-zero. Default \code{0} (none).}
+zero. The comparison is made after \code{scaling}, on the scaled weights:
+with \code{scaling = "max"} and \code{threshold = 0.5}, every edge under half the
+largest weight is removed. Default \code{0} (none).}
 
 \item{labels}{New display labels for the nodes, applied after estimation:
 a two-column data frame (\code{name}, \code{label}), a named character vector
-\code{c(name = "label")} or a named list. It rewrites the node labels and the
-weight matrix's dimnames; nodes not listed keep their names. Default
-\code{NULL}.}
+\code{c(name = "label")} or a named list. It rewrites \code{nodes$label}, the
+weight matrix's dimnames, the states in \code{data} and the names of
+\code{initial}; \code{nodes$name} keeps the original names, and nodes not listed
+keep their names everywhere. Default \code{NULL}.}
 
 \item{params}{Settings for the estimator, as a named list, such as \code{n},
 the sample size when \code{data} is a correlation or covariance matrix. The

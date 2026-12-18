@@ -94,26 +94,47 @@
 #' @param min_pair The fewest units containing the pair, in each group, for
 #'   it to be flagged (rarer pairs are reported with `rare = TRUE`).
 #'   Default `20`.
-#' @param draws Posterior (or, with `actor`, bootstrap) draws. Default
-#'   `4000`.
+#' @param draws Posterior (or, with `actor`, bootstrap) draws, at least
+#'   100. Default `4000`.
 #' @param ci The mass of the credible interval. Default `0.95`.
 #' @param seed An integer that makes the draws reproducible. Default `NULL`.
 #'
 #' @return A `net_bayes_cooc` object, a list with
 #' \describe{
-#'   \item{results}{One row per pair: units with both in each group
-#'     (`both_x`, `both_y`), the share of units with both (`share_x`,
-#'     `share_y`), the size-adjusted lifts (`lift_x`, `lift_y`), the lift
-#'     ratio with its interval (`ratio`, `ratio_lower`, `ratio_upper`), the
-#'     probability of direction, `consistent` (the ratio points the same way
-#'     within every size with enough data), `rare` and `sig`.}
-#'   \item{prevalence}{One row per state: its share of units in each group,
-#'     their ratio and interval.}
-#'   \item{ratio, ratio_lower, ratio_upper, sig, diff}{Symmetric state x
-#'     state matrices of the same, with `diff` the log lift ratio.}
-#'   \item{groups, n_units, n_dropped, sizes, settings}{The two group labels,
-#'     units per group, units left out for being too small, the sizes used,
-#'     and the settings.}
+#'   \item{results}{One row per pair of states `a`, `b`: `both_x` and
+#'     `both_y` (units with both), `share_x` and `share_y` (the share of units
+#'     with both), `lift_x` and `lift_y` (the size-adjusted lifts, posterior
+#'     medians; with `actor`, medians over the bootstrap draws), `ratio`,
+#'     `ratio_lower` and `ratio_upper` (the median lift ratio `x / y` and its
+#'     interval), `p_difference` (the probability of direction: the share of
+#'     draws on the more probable side of a ratio of 1), `n_sizes` (the size
+#'     groups with enough data, below), `consistent`, `rare` (fewer than
+#'     `min_pair` units with both in either group) and `sig`. A size group
+#'     has enough data when each group holds at least 2 units of that size
+#'     and at least 5 of them contain the pair; `consistent` is `TRUE` when
+#'     at least 2 size groups have enough data and the crude lift ratio of
+#'     every one of them lies on the same side of 1 as `ratio`, and `FALSE`
+#'     otherwise. With `actor`, also `pooled_lower`, `pooled_upper` and
+#'     `width_ratio` (see *Details*).}
+#'   \item{prevalence}{One row per state: `share_x` and `share_y` (its
+#'     observed share of units in each group), `ratio`, `ratio_lower` and
+#'     `ratio_upper` (the posterior median share ratio `x / y` and its
+#'     interval; with `actor`, over the bootstrap draws) and `sig` (the
+#'     interval excludes 1 and the ratio is beyond `ratio_threshold`).}
+#'   \item{ratio, ratio_lower, ratio_upper, sig, diff, p_values}{Symmetric
+#'     state x state matrices of the same, with `diff` the log lift ratio and
+#'     `p_values` the two-sided p-equivalent `2 * (1 - p_difference)`, which
+#'     is not a p-value.}
+#'   \item{groups, n_units, n_dropped, sizes, size_range, settings}{The two
+#'     group labels, units per group, units left out for being too small, the
+#'     labels of the size groups used (`"3"` or `"13-20"`), the smallest and
+#'     largest unit size kept, and the settings.}
+#'   \item{actor, n_actors}{The `actor` column and the actors per group
+#'     (`NULL` without `actor`).}
+#'   \item{units, args}{The parsed units (a units x states presence matrix
+#'     `P`, the group indicator `g`, the size group `size` and the actor
+#'     `cluster`) and the call's arguments, which [bayes_sensitivity()]
+#'     reruns.}
 #' }
 #' `print()` summarises it, `summary()` returns `results`, `plot()` draws the
 #' difference network, and

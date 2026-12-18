@@ -48,7 +48,11 @@ hyperedge lies in the larger. The diagonal is zero.}
 \item{\strong{Global (scalars)}}{}
 \item{\code{density}}{For a hypergraph whose hyperedges all have size \code{k}:
 \code{m / choose(n, k)}. For mixed sizes:
-\verb{sum(|e|) / (n * m)}, the mean fraction of nodes per hyperedge.}
+\verb{sum(|e|) / (n * m)}, the mean fraction of nodes per hyperedge. The
+two definitions are on different scales: two triangles on 6 nodes
+give 2 / 20 = 0.1, and adding one pair gives 8 / 18 = 0.44. Compare
+densities only between hypergraphs that are both uniform of the same
+size or both mixed.}
 \item{\code{avg_edge_size}}{The mean of \code{edge_sizes}.}
 \item{\code{size_distribution}}{The count of hyperedges of each size,
 passed through from \code{hg}.}

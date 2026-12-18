@@ -103,8 +103,11 @@
 #'
 #' @param x The sequences: a wide data frame or matrix (one row per sequence,
 #'   one column per time step), or a `netobject` built from sequences, whose
-#'   stored data are read. A data frame needs position columns named as a
-#'   numbered run (`T1`, `T2`, ...); any other frame, a one-hot network and an
+#'   stored data are read. A data frame must hold only position columns
+#'   named as a numbered run (`T1`, `T2`, ...), with no other column beside
+#'   them; for a frame with an id or covariate column, build the network
+#'   with [build_network()] first and pass it. Any other frame, a one-hot
+#'   network and an
 #'   association network raise an error of class `nestimate_bad_input`, and a
 #'   network without its data stops `path_dependence()`. Paths that touch a
 #'   missing cell are left out. A `tna` model (package tna) or a bare
@@ -117,7 +120,8 @@
 #'   compares a three-state history, and so on. The data need at least
 #'   `order + 1` time steps.
 #' @param min_count The number of times a context must be observed to be
-#'   reported, a whole number of at least 1. Default `5`. Contexts seen less
+#'   reported, a number of at least 1; a non-integer value is truncated.
+#'   Default `5`. Contexts seen less
 #'   often give noisy KL estimates; when no context reaches `min_count`,
 #'   `path_dependence()` stops with an error of class
 #'   `nestimate_bad_input`.
@@ -127,25 +131,34 @@
 #'
 #' @return A `net_path_dependence` object. `print()` shows the chain-level
 #'   summaries and the `top` contexts by KL; `summary()` returns a
-#'   `summary.net_path_dependence` holding the full sorted table, which
-#'   prints every context and the chain-level summaries; `plot()` returns a
-#'   ggplot lollipop chart of each context's KL, highest first, with point
-#'   size proportional to the context's count and the contexts whose modal
+#'   `summary.net_path_dependence`, a list with `contexts` (the full table,
+#'   sorted by KL), `chain`, `order`, `base`, `min_count` and `n_states`
+#'   (the number of states), whose `print()` method prints every context
+#'   and the chain-level summaries; `plot()` returns a ggplot lollipop chart
+#'   of each context's KL, highest first, with point size increasing with
+#'   the context's count and the contexts whose modal
 #'   next state flips coloured and labelled with the change. The `print()`
 #'   methods return their input invisibly. The object's fields:
 #' \describe{
 #'   \item{contexts}{Data frame with one row per context, sorted by KL
-#'     (descending), with columns `context` (such as `"A -> B"`), `n` (its
-#'     count), `H_order1` (entropy of \eqn{P_1(\cdot \mid s_k)}{P_1(. | s_k)}),
+#'     (descending), with columns `context` (such as `"A -> B"`), `n` (the
+#'     number of times the context is followed by an observed next state,
+#'     the denominator of \eqn{P_k}; an occurrence at the end of a sequence
+#'     or before a missing cell is not counted), `H_order1` (entropy of \eqn{P_1(\cdot \mid s_k)}{P_1(. | s_k)}),
 #'     `H_orderk` (entropy of \eqn{P_k(\cdot \mid c)}{P_k(. | c)}), `H_drop`
 #'     (`H_order1 - H_orderk`), `KL`
 #'     (\eqn{D_{KL}(P_k \| P_1)}{KL(P_k || P_1)}), `top_o1` (the most
 #'     likely next state under order 1), `top_ok` (the most likely next
-#'     state under order k) and `flips` (whether the two differ).}
-#'   \item{chain}{List of chain-level summaries: `KL_weighted` (the
-#'     count-weighted mean KL over contexts), `H_drop_weighted` (the
-#'     count-weighted mean entropy drop), `n_contexts` and `n_flips` (the
-#'     number of contexts whose most likely next state changes).}
+#'     state under order k) and `flips` (whether the two differ). On a tie
+#'     for the most likely next state, `top_o1` and `top_ok` take the first
+#'     of the tied states in alphabetical order, so a tie alone can make
+#'     `flips` `TRUE`; check the probabilities before reading a flip.}
+#'   \item{chain}{List of chain-level summaries: `KL_weighted` (the mean KL
+#'     over the reported contexts, those seen at least `min_count` times,
+#'     each weighted by its `n`; a context with infinite KL is left out),
+#'     `H_drop_weighted` (the mean `H_drop` over the same contexts with the
+#'     same weights), `n_contexts` and `n_flips` (the number of contexts
+#'     whose most likely next state changes).}
 #'   \item{order}{The context length used.}
 #'   \item{base}{The logarithm base used.}
 #'   \item{min_count}{The minimum context count used.}
@@ -169,8 +182,9 @@
 #'     distribution holds.
 #' }
 #'
-#' A negative `H_drop` means the order-k context spreads its probability
-#' over more outcomes than the last state alone does, which can be
+#' A negative `H_drop` means the next state is less predictable (higher
+#' entropy) after the order-k context than after the last state alone,
+#' which can be
 #' small-sample noise or uncertainty the context adds; inspect `n`.
 #'
 #' @examples

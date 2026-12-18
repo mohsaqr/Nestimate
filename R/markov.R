@@ -188,13 +188,16 @@ utils::globalVariables(c("fill", "label", "txt_col"))
 #'   a named list holding one `net_mpt` per group. `print()` shows the
 #'   passage-time matrix and the stationary distribution. `summary()`
 #'   returns a data frame with one row per state: `state`, `return_time` (mean recurrence time),
-#'   `stationary` (\eqn{\pi_i}), `mean_out` (the mean number of steps from
-#'   the state to the others) and
-#'   `mean_in` (the mean number of steps from the others to the state),
-#'   rounded to 2 decimals (`stationary` to 4); with `table = "pairs"`, one
-#'   row per ordered pair of states, the diagonal included (`from`, `to`,
-#'   `passage_time`). `plot()` returns a `ggplot`
-#'   heatmap of the matrix, rows the starting state and columns the target;
+#'   `stationary` (\eqn{\pi_i}), `mean_out` (the unweighted mean of the
+#'   passage times from the state to the other states of the result) and
+#'   `mean_in` (the unweighted mean of the passage times from the other
+#'   states of the result to the state), rounded to 2 decimals
+#'   (`stationary` to 4); with `states`, the means run over the kept states
+#'   only, and a mean is `Inf` when any of its times is `Inf`. With
+#'   `table = "pairs"`, one row per ordered pair of states, the diagonal
+#'   included (`from`, `to`, `passage_time`), not rounded. `plot()` returns
+#'   a `ggplot` heatmap of the matrix, rows the starting state and columns
+#'   the target, an infinite time drawn as a grey tile labelled `Inf`;
 #'   for a `net_mpt_group`, one panel per group on a shared colour scale.
 #'   The `print()` methods return their input invisibly. A `net_mpt` holds:
 #' \describe{
@@ -221,8 +224,9 @@ utils::globalVariables(c("fill", "label", "txt_col"))
 #' exists for every irreducible chain (an ergodic chain in Kemeny and
 #' Snell's terms), periodic ones included.
 #'
-#' A chain that is not irreducible (for example one with an absorbing state,
-#' or with several closed classes) has no fundamental matrix. Its times are
+#' For a chain that is not irreducible (for example one with an absorbing
+#' state, or with several closed classes), \eqn{\pi} is zero on some
+#' states or not unique, so the formula above does not apply. Its times are
 #' the expected hitting times: the time from \eqn{i} to \eqn{j} is `Inf`
 #' when the chain started in \eqn{i} may never reach \eqn{j}, and
 #' otherwise the minimal non-negative solution of
@@ -526,9 +530,12 @@ plot.net_mpt_group <- function(x,
 #'   `print()`, which ignores it).
 #' @return A `net_markov_stability` object; for a `netobject_group`, a
 #'   `net_markov_stability_group`, a named list holding one such object per
-#'   group. `print()` names the attractor (the state with the lowest mean
-#'   passage time from the other states) and the stickiest state (the
-#'   longest sojourn time) in its header, shows the per-state table and
+#'   group. `print()` names the attractor (the state with the lowest
+#'   `avg_time_from_others`) and the stickiest state (the longest
+#'   `sojourn_time`) in its header; on a tie, including a tie of `Inf`
+#'   values, the first such state in the matrix is named, so the two names
+#'   are meaningful only for an irreducible chain. It shows the per-state
+#'   table and
 #'   returns its input invisibly. `summary()` returns the per-state table as a data frame and
 #'   prints nothing. `plot()` returns a `ggplot` with one panel of bars per metric and
 #'   the states ordered by stationary probability; with `combined = FALSE`,
@@ -556,13 +563,18 @@ plot.net_mpt_group <- function(x,
 #' distribution. A state with `persistence = 1` never leaves and has
 #' `sojourn_time = Inf`.
 #'
-#' \strong{avg_time_to_others} is the mean passage time from the state to
-#' each other state: a high value means the chain takes long to get
-#' anywhere else from it.
+#' \strong{avg_time_to_others} is the unweighted mean of the passage times
+#' from the state to each other state: a high value means the chain takes
+#' long to get anywhere else from it.
 #'
-#' \strong{avg_time_from_others} is the mean passage time from each other
-#' state to this one: a low value means the state is reached quickly from
-#' elsewhere.
+#' \strong{avg_time_from_others} is the unweighted mean of the passage
+#' times from each other state to this one: a low value means the state is
+#' reached quickly from elsewhere.
+#'
+#' Both are `Inf` when any one of their passage times is `Inf`, as in a
+#' chain with an absorbing state: from the absorbing state every other
+#' state is unreachable. In `plot()` an infinite value is drawn as a bar
+#' reaching the edge of its panel, and an `NA` value is not drawn.
 #'
 #' @examples
 #' net <- build_network(as.data.frame(trajectories), method = "relative")

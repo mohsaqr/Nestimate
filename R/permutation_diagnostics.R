@@ -241,14 +241,15 @@ permutation_diagnostics <- function(x, y = NULL, actor, iter = 1000L,
 .format_icc <- function(icc, lower, upper, n_sequences = NA_integer_,
                         n_actors = NA_integer_) {
   # The reason follows .anova_icc_cols(): fewer than two actors, no actor
-  # with a second sequence, or no variation in the transition shares.
+  # with a second sequence, or, within each network, no second sequence or
+  # no variation in the transition shares.
   if (is.na(icc)) {
     why <- if (isTRUE(n_actors < 2L)) {
       "fewer than two actors"
     } else if (isTRUE(n_sequences <= n_actors)) {
       "one sequence per actor: the ICC needs actors with two or more sequences"
     } else {
-      "no variation in the transition shares"
+      "it needs actors with two or more sequences in one network, and transition shares that vary"
     }
     return(sprintf("ICC not estimable (%s)", why))
   }

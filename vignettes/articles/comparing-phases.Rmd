@@ -1,0 +1,740 @@
+---
+title: "Comparing two phases of a process"
+description: "How does a process change from its early to its late phase? Networks, states, sequences and patterns, with the same units in both phases."
+author:
+  - name: Mohammed Saqr
+    url: https://saqr.me
+    affiliation: University of Eastern Finland
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, comment = "",
+                      fig.width = 8, fig.height = 5)
+options(width = 100)
+```
+
+Does a process run differently at its end than at its beginning? An event log
+answers this when the events of each unit are divided into phases and the
+phases are compared. Nestimate (Saqr, López-Pernas, & Misiejuk, 2026) compares
+them at several levels, and each level answers a question of its own.
+
+| Level | Question | Functions |
+|-------|----------|-----------|
+| Description | How large are the differences, and where? | `plot_state_frequencies()`, `compare_networks()`, `compare_model()` |
+| Network | Which transitions differ beyond chance? | `permutation()`, `bayes_compare()`, `compare_networks(test = )` |
+| Sequences and states | Do the sequences, the state mix or the patterns differ? | `compare_metrics()`, `mosaic_test()`, `sequence_compare()` |
+| Course | When does the change take place? | `landscape_trend()`, `entropy_trajectory()` |
+
+## Data and phases
+
+Which events belong to the early phase, and which to the late one? `human_long`
+holds the coded human turns of 429 human-AI pair-programming sessions in 34
+projects (Saqr, 2026). Each row is one coded action. The nine codes (`code`)
+are grouped into three clusters (`cluster`), which are the states used here,
+and `order_in_session` orders the actions of a session.
+
+```{r data}
+library(Nestimate)
+codes <- build_network(human_long, method = "relative", actor = "session_id",
+                       action = "code", time = "order_in_session",
+                       group = "cluster")
+state_distribution(codes)
+```
+
+`state_distribution()` lists the codes of each cluster with their counts and
+their shares of the cluster. `Specify` is the most frequent code and makes up
+48% of the directive actions.
+
+`mark_phases()` divides the events of each session into consecutive phases of
+nearly equal length and writes the phase of every event in a new column.
+
+```{r phases}
+h <- mark_phases(human_long, actor = "session_id", time = "order_in_session",
+                 n = 2, labels = c("early", "late"))
+head(h)
+```
+
+The split is made within each session by the number of events, not by clock
+time: the early phase of a session of 10 actions is its first 5, and that of a
+session of 100 its first 50. With an odd number of events the middle one goes
+to the late phase, so the late phase has more events (5,509 against 5,287).
+
+Phases can also be calendar days, weeks or months, with
+`mark_phases(period = )`.
+
+## The two networks
+
+How does one action lead to the next in each phase? `build_network()` with
+`group = "phase"` estimates one transition network per phase.
+
+```{r networks}
+net <- build_network(h, method = "relative", actor = "session_id",
+                     action = "cluster", time = "order_in_session",
+                     group = "phase")
+net
+```
+
+```{r networks-plot, fig.width = 10, fig.height = 5.5, out.width = "100%"}
+plot(net)
+```
+
+Each weight is the probability that the action at the start of the arrow is
+followed by the one at its end, so the arrows leaving a state sum to one. All
+nine transitions occur in both phases. A directive action is most often
+followed by another directive (0.64 early, 0.58 late), and a metacognitive
+action is followed by another metacognitive action with probability 0.18 early
+and 0.32 late. The transition from the last early action of a session to its
+first late action crosses the border and is in neither network.
+
+The ring around each node shows the probability that a sequence starts in that
+state. Nearly every early phase starts with a directive action, because the
+early phase contains the opening of the session; the late phases start in all
+three states.
+
+### The same sessions in both phases
+
+Almost every session contributes one sequence to each phase, so the two
+networks are not independent samples. Two halves of one session share the
+person and the project. A test should therefore compare each session
+with itself, which is what the argument `actor = "session_id"` requests in the
+functions below. The comparison describes how the phases differ; it does not
+say what causes the difference.
+
+## Describing the difference
+
+How large are the differences between the two phases, and where do they lie?
+The functions of this section describe; none of them tests.
+
+### How often does each state occur?
+
+```{r frequencies, fig.width = 7, fig.height = 2.2}
+plot_state_frequencies(net)
+```
+
+`plot_state_frequencies()` counts the actions of each phase and draws their
+shares. Directive actions fall from 59.6% of the early phase to 52.2% of the
+late one. Evaluative actions rise from 26.6% to 29.5% and metacognitive actions
+from 13.8% to 18.4%. Directing the assistant remains the main activity in both
+phases, with a smaller share late.
+
+### Which transitions differ?
+
+`compare_networks()` compares the networks edge by edge, node by node and on
+global metrics.
+
+```{r compare}
+comparison <- compare_networks(net)
+summary(comparison)
+```
+
+```{r compare-edges}
+edge_differences(comparison)
+```
+
+Every difference is `weight_a - weight_b`, early minus late, so a negative
+value means that the transition is more likely late. The networks have the same
+overall shape: the weights correlate at 0.93, and the mean absolute difference
+is 0.06. The largest difference, 0.13, is that of the metacognitive
+self-transition, whose early probability is 0.57 times the late one.
+
+```{r compare-edges-plot, fig.height = 4}
+plot(comparison, type = "edges")
+```
+
+The edge view orders the transitions by the size of the difference. A circle
+marks the early weight and a square the late one; a solid blue line means
+higher early and a dashed red line higher late. Directive and evaluative
+actions repeat less often late, and metacognitive actions repeat more often, so
+the three states are closer to each other in persistence than they were early.
+
+### Which states change their position?
+
+```{r compare-nodes}
+node_differences(comparison, measure = c("InStrength", "OutStrength"))
+```
+
+Centralities leave out self-transitions. In a transition network the
+out-strength of a state is then the probability of moving to another state. It
+falls for metacognitive actions from 0.82 to 0.68 and rises by 0.06 for each of
+the other two. In-strength changes less, by at most 0.05.
+
+### How similar are the networks overall?
+
+`compare_model()` takes two networks, or a pair of networks from a group, and
+returns 22 descriptive measures of their agreement. It compares two estimated
+networks, not two fitted statistical models, and tests nothing.
+
+```{r compare-model}
+compare_model(net, network = FALSE)
+```
+
+The correlations lie between 0.89 and 0.95, and the cosine similarity is 0.98.
+The Jaccard similarity, which is the weight the networks share divided by the
+weight either of them has, is 0.84. Sign agreement is 1 for any two transition
+networks without empty cells, because all weights are positive. The RV
+coefficient (Robert & Escoufier, 1976) is the lowest similarity, 0.54. It
+centres the columns of both matrices first, so the level of the weights, which
+the phases share and which raises the other similarities, does not count. The
+two phases are variants of one process, not two processes.
+
+`global_differences(comparison)` returns the same 22 measures as a table. Use
+`compare_model()` for one pair and its overall agreement, and
+`compare_networks()` when the edges, the nodes, more than two networks or a
+test are needed.
+
+### The difference as a network
+
+Where in the network does each phase have the stronger transitions? The
+difference view draws the early weights minus the late weights as one network.
+
+```{r difference-plot, fig.width = 7, fig.height = 5.5}
+plot(comparison, type = "difference")
+```
+
+Blue arrows are stronger early and red arrows stronger late. Every arrow into
+the metacognitive state is red, its own loop included: from any state, the next
+action is more likely to be metacognitive in the late phase. For two networks
+built separately, `subtract_networks()` returns the same differences as a
+network.
+
+### A finer alphabet
+
+Which codes lie behind the differences between the clusters? With three states
+the whole comparison fits in nine rows. The nine codes give 81 transitions, and
+the heatmap view shows them at once.
+
+```{r codes}
+net_code <- build_network(h, method = "relative", actor = "session_id",
+                          action = "code", time = "order_in_session",
+                          group = "phase")
+```
+
+```{r codes-heatmap, fig.width = 9.5, fig.height = 8.5}
+plot(compare_networks(net_code), type = "heatmap")
+```
+
+The directive cluster does not change as one block. `Specify` to `Command`
+(+0.18), `Request` to `Specify` (+0.15) and `Command` to `Specify` (+0.13) are
+more likely early, and `Command` to `Command` (−0.13) is more likely late.
+Early in a session, specifications, requests and commands alternate; late in a
+session, a command is followed by another command more often. The remaining
+views (`"networks"`, `"nodes"`, `"global"`, `"scatter"`) are
+shown in [Comparing networks with compare_networks()](compare-networks.html).
+
+## Testing the networks
+
+Which of these differences are larger than chance would produce, and how
+certain is their size?
+
+### Which transitions differ beyond chance?
+
+`permutation()` shuffles the phase labels, re-estimates both networks after
+every shuffle and compares the observed differences with the shuffled ones
+(Saqr et al., 2025). With `actor = "session_id"`, a session with sequences in
+both phases has its labels shuffled among its own sequences only (Anderson &
+ter Braak, 2003; Good, 2005).
+
+```{r permutation}
+tested <- permutation(net, iter = 10000, actor = "session_id", seed = 1)
+tested
+summary(tested)
+```
+
+The global test asks whether the networks differ at all. M is the sum of the
+absolute differences over all cells and S the largest one. Neither 0.515 nor
+0.134 was reached by any of the 10,000 shuffles (p = 0.0001, the smallest value
+they can give). The networks of the two phases differ.
+
+The edge tests locate the difference. Eight of the nine transitions differ at
+the 5% level. `effect_size` is the difference divided by the standard deviation
+of the shuffled differences: the self-transitions of the directive and the
+metacognitive state stand out most, 4.8 and 5.1 standard deviations from zero.
+Evaluative to directive does not differ (p = 0.069).
+
+The intraclass correlation is not estimated here. It measures how alike the
+sequences of one session are within a phase, and a session has only one
+sequence per phase. The last line of the output accounts for the length of the
+sessions: the transitions of the 429 unequal sessions are worth those of 207.5
+sessions of equal length.
+
+### What does `actor` change?
+
+Does it matter that the same sessions are in both phases?
+`permutation_diagnostics()` runs the test with and without `actor` and sets the
+results side by side.
+
+```{r diagnostics}
+permutation_diagnostics(net, actor = "session_id", iter = 10000,
+                        level = "edges", seed = 1)
+```
+
+The observed differences are the same; the reference distribution is not. The
+design effect `deff`, the variance of the shuffled differences with `actor`
+divided by the variance without it, is below 1 for every transition. Shuffling
+within sessions removes the stable differences between sessions from the error,
+as a paired t test does, and no p-value is larger than without `actor`. Two
+transitions change their conclusion: directive to metacognitive (0.061 without
+`actor`, 0.043 with it) and metacognitive to directive (0.064 against 0.039).
+Use `actor`. The argument `paired = TRUE` is not an alternative here, because
+it needs the same number of sequences in both networks and raises an error: the
+sessions with a single action have no early phase.
+
+When the groups hold different people, the correction usually works in the
+other direction and makes the test stricter. [Nested sequences and the
+permutation test](permutation-nested-data.html) covers that design.
+
+### The test inside the comparison tables
+
+Which differences remain after correcting for the number of tests, and do the
+centralities differ as well? `compare_networks()` with `test = "permutation"`
+runs the same test and adds its results to the edge, node and global tables.
+`adjust` corrects the p-values for the number of tests, here with the method of
+Benjamini and Hochberg (1995).
+
+```{r compare-test}
+evidence <- compare_networks(net, test = "permutation", iter = 10000,
+                             actor = "session_id", adjust = "BH", seed = 1)
+```
+
+```{r compare-test-plot, fig.height = 4.5}
+plot(evidence, type = "inference")
+```
+
+The inference view draws each difference as a bar from zero with its adjusted
+p-value on the right; a filled marker is significant. The same eight
+transitions remain, three of them narrowly, with adjusted p-values of 0.049:
+metacognitive to directive, evaluative to metacognitive and directive to
+metacognitive. These three are to be reported with reserve.
+
+```{r compare-test-nodes}
+node_differences(evidence, measure = c("InStrength", "OutStrength"))
+```
+
+The node tests come from the same shuffles. The out-strength of all three
+states differs. Of the in-strengths, only that of the metacognitive state does:
+it receives more from the other two states late (0.31 against 0.26).
+
+### How large are the differences, and how certain?
+
+A p-value does not say how large a difference is. `bayes_compare()` estimates
+it, with a credible interval, from a Dirichlet model of the transitions out of
+each state with the Jeffreys (1946) prior (Gelman et al., 2013; Johnston &
+Jendoubi, 2026). With `actor`, each session has its own network around the
+network of its phase, and the phases are compared on the average session.
+
+```{r bayes}
+posterior <- bayes_compare(net, actor = "session_id", seed = 1)
+summary(posterior)
+```
+
+```{r bayes-plot, fig.height = 6}
+plot(posterior)
+```
+
+`diff` is the posterior mean of the difference, and `p_difference` the
+probability that it has the sign of its mean. An edge is credibly different
+when its 95% interval excludes zero and passes two small thresholds on the size
+of the difference; the plot draws these edges only. Six transitions qualify.
+The metacognitive self-transition is 0.12 higher late, with an interval from
+0.07 to 0.17, and the directive self-transition 0.07 higher early, from 0.04 to
+0.10.
+
+### Where the two tests disagree
+
+Which conclusions depend on the choice of test? The permutation test finds
+eight transitions and the Bayesian comparison six. Two transitions that are
+significant in the first have an interval that includes zero in the second:
+evaluative to metacognitive (p = 0.035; interval −0.052 to 0.002) and
+metacognitive to directive (p = 0.039; interval −0.012 to 0.102). Both methods
+leave evaluative to directive undecided.
+
+The methods differ in two respects. The permutation test compares the pooled
+networks, in which a long session contributes more transitions than a short
+one, and it shuffles within sessions. The Bayesian comparison describes the
+average session. It also fits each phase separately and does not use the
+pairing of the two halves, which widens its intervals. The six transitions on
+which both agree are supported at the level of sessions; one of them, directive
+to metacognitive, passes the adjusted permutation test only narrowly. The two
+others are small or imprecise differences, and the conclusions should not
+depend on them.
+
+### Sessions within projects
+
+Does it matter that sessions are nested in projects? The 429 sessions come from
+34 projects, and sessions of one project can resemble each other.
+`permutation()` accepts nested levels, outermost first.
+
+```{r nested}
+permutation(net, iter = 10000, actor = c("project", "session_id"), seed = 1)
+```
+
+The result is the same, eight transitions and the same global test, because the
+phase varies within the sessions. The labels are exchanged at the level where
+they were assigned, the session, whether or not the project is named. The
+second level matters when the groups are assigned between sessions, for example
+to whole sessions within a project.
+
+The project raises another question: does the change hold for the average
+project, or only for the projects with many sessions? Naming the project as the
+actor of `bayes_compare()` answers it.
+
+```{r bayes-project}
+by_project <- bayes_compare(net, actor = "project", seed = 1)
+summary(by_project)
+```
+
+With 34 units, only two differences are credible: metacognitive actions repeat
+more often late (by 0.13, interval 0.05 to 0.20), and evaluative actions repeat
+less often (by 0.06, interval 0.01 to 0.12). The directive self-transition is
+lower by 0.04 instead of 0.07, and its interval includes zero. Here too the
+model does not use the fact that the same projects are in both phases, so the
+intervals are cautious, but they mark the limit of the evidence. The
+permutation test supports a statement about these sessions. A statement about
+new projects is supported for the two self-transitions alone.
+
+## Testing sequences and states
+
+Do the phases also differ in how each sequence unfolds, in the mix of states
+and in the patterns they contain?
+
+### Do the sequences unfold differently?
+
+Two phases can have similar networks and still differ in how varied or how
+settled each sequence is. `compare_metrics()` computes such metrics for every
+sequence and tests them. It detects that the same sessions are in both phases
+and uses a repeated-measures analysis of variance.
+
+```{r metrics}
+metrics <- compare_metrics(net)
+metrics
+```
+
+```{r metrics-plot, fig.width = 9, fig.height = 6.5}
+plot(metrics)
+```
+
+All five metrics differ. The share of steps that change the state rises from
+0.41 to 0.55, the mean spell shortens from 2.21 to 1.85 actions, and the
+dominant state covers 60% of the late phase against 69% of the early one.
+Entropy and the complexity index rise accordingly. The partial eta squared is
+between 0.077 and 0.157. Late phases are more varied and less settled. The
+phases have nearly the same length, 12.4 and 12.8 actions on average, so length
+does not explain the difference.
+
+```{r metrics-pairs}
+summary(metrics, table = "pairs")
+```
+
+The `"pairs"` table gives the size of each change, late minus early, with its
+interval, for the sessions present in both phases. The standardised differences
+are of medium size: 0.59 for the transition rate, −0.56 for the share of the
+dominant state and −0.40 for the mean spell duration. [Comparing sequence
+metrics with compare_metrics()](compare-metrics.html) defines the metrics and
+covers designs with groups as well as phases.
+
+This result complements the networks. The directive state is the most frequent
+one and repeats less often late, so the sequences change state more often, even
+though metacognitive actions repeat more.
+
+### Does the state mix differ?
+
+The bars above described the mix of states. `mosaic_test()` tests it, with
+methods that allow for actions nested in sessions.
+
+```{r mosaic-test}
+mosaic_test(net, actor = "session_id",
+            method = c("chisq", "rao_scott", "cmh", "gee"))
+```
+
+Pearson's test treats the 10,796 actions as independent. The other three do
+not: Rao and Scott (1984) correct the statistic for the design effect, here
+1.21; the Cochran-Mantel-Haenszel test compares the phases within each session
+(Landis, Heyman, & Koch, 1978); and the Wald test uses a covariance estimated
+from the sessions (Liang & Zeger, 1986). All four reject the hypothesis that
+the mix is the same. The Cochran-Mantel-Haenszel test fits this design best,
+because every session is compared with itself. It uses the 421 sessions that
+can contribute to such a comparison.
+
+```{r mosaic-plot, fig.width = 7, fig.height = 4.5}
+mosaic_plot(net, nested = TRUE, actor = "session_id", values = TRUE)
+```
+
+The width of a column is the share of the actions in that phase and the height
+of a tile the share of the state. The fill is the residual, adjusted for the
+clustering: blue tiles hold more actions than expected if phase and state were
+independent, red tiles fewer. The directive state (6.9 early) and the
+metacognitive state (6.0 late) account for most of the association, and the
+evaluative state for less (2.9).
+
+### Which patterns are more frequent in one phase?
+
+A network holds single steps. `sequence_compare()` compares longer runs of
+consecutive actions. The nine codes are used here, since three states give few
+distinct patterns.
+
+```{r patterns}
+set.seed(1)
+patterns <- sequence_compare(net_code, sub = 2:3, min_freq = 25, iter = 1000,
+                             actor = "session_id")
+print(patterns, n = 5)
+```
+
+```{r patterns-plot, fig.width = 9, fig.height = 5.5}
+plot(patterns)
+```
+
+`sub` sets the lengths of the patterns and `min_freq` the count they must reach
+in each phase. The labels are shuffled within sessions, and the p-values are
+adjusted over the 68 patterns tested. The residuals are those of Haberman
+(1973), positive where a pattern is more frequent than independence of pattern
+and phase predicts. `Specify->Command` occurs 518 times early and 210 times
+late, and `Specify->Command->Specify` 224 and 51 times. Eight of the ten
+patterns drawn are more frequent early, and all eight contain a directive code.
+`Inquire->Command` and `Request->Command` are more frequent late.
+
+The early phase follows a routine of specifying, commanding and requesting that
+is less frequent late. This is the detail behind the weaker directive
+self-transition of the cluster network. For other lengths, support counts and
+gapped patterns see [Comparing sequences between
+groups](sequence-comparison.html).
+
+## When does the change take place?
+
+Two halves show that a process changed, not whether it changed gradually or at
+one point. The functions below follow the whole session, so they take a network
+of undivided sessions, without `group`.
+
+### The states by quarter of the session
+
+In which part of the session does each state become harder or easier to leave?
+`landscape_trend()` traces how hard each state is to leave. The depth of a
+state is the logarithm of its expected stay, $-\log(1 - P_{ii})$, where
+$P_{ii}$ is its self-transition (Kramers, 1940). With `periods`, it estimates
+the depth in each period recorded in the data, here the quarters of a session,
+and resamples whole sessions for the intervals.
+
+```{r quarters}
+quarters <- mark_phases(human_long, actor = "session_id",
+                        time = "order_in_session", n = 4, name = "quarter")
+whole <- build_network(quarters, method = "relative", actor = "session_id",
+                       action = "cluster", time = "order_in_session")
+by_quarter <- landscape_trend(whole, periods = "quarter", iter = 1000,
+                              seed = 1)
+summary(by_quarter)
+```
+
+```{r quarters-plot, fig.height = 4.5}
+plot(by_quarter)
+```
+
+`dwell` is the expected stay in actions. The states change at different times.
+A run of directive actions lasts 3.5 actions in the first quarter and 2.2 in
+the second, and lengthens slightly after that, to 2.4 in the fourth. The fall
+in directive persistence is therefore a property of the opening, not a gradual
+decline. The stay in the metacognitive state rises from 1.2 in the first two
+quarters to 1.4 in the third and 1.5 in the fourth: it grows in the second
+half. The stay in the evaluative state shortens from 1.8 to 1.5, mostly in the
+last quarter.
+
+The early-late contrast combines these changes. Its directive part compares an
+opening with the rest of the session, and its metacognitive part a development
+that continues to the end.
+
+### The states by position
+
+How many actions does the opening last? Quarters adapt to the length of each
+session. A sliding window counts positions from the start instead. The default
+window, 20% of the longest session, is too wide to show a short opening, so the
+window is set to 5 positions.
+
+```{r positions}
+by_position <- landscape_trend(whole, window = 5L, iter = 1000, seed = 1)
+```
+
+```{r positions-plot, fig.height = 4.5}
+plot(by_position)
+```
+
+The depth of the directive state falls from the first window, positions 1 to 5,
+to the third, positions 3 to 7, and later stays between about 0.7 and 0.9. The
+opening run of directive actions is therefore a matter of the first few
+actions. The metacognitive state deepens from about position 12 to position 20.
+The bands then widen, because only the longer sessions reach these positions;
+the later windows describe long sessions, not late phases. The plot leaves out
+the windows with under 10% of the transitions of the fullest one, and its
+caption counts them. [Stability of engagement](stability-landscapes.html)
+describes the method.
+
+### A special case: leaving out the opening
+
+Do the two phases still differ when the opening is not counted? The early phase
+contains the opening, so the two are mixed in the comparison above. The argument
+`burn_in` sets the first actions of each session apart, here the first five,
+and divides the remaining ones into early and late. A session of 15 actions
+then has 5 actions in the burn-in, 5 in the early phase and 5 in the late one.
+
+```{r burn-in}
+settled <- mark_phases(human_long, actor = "session_id",
+                       time = "order_in_session", burn_in = 5,
+                       labels = c("early", "late"))
+net_settled <- build_network(settled, method = "relative",
+                             actor = "session_id", action = "cluster",
+                             time = "order_in_session", group = "phase")
+```
+
+```{r burn-in-plot, fig.height = 4}
+plot(compare_networks(net_settled), type = "edges", pair = c("early", "late"))
+```
+
+The directive self-transition no longer differs: it is 0.56 early and 0.57
+late, against 0.64 and 0.58 with the opening included. The metacognitive
+self-transition still rises, from 0.21 to 0.33. The first difference comes from
+the opening and the second does not. Most comparisons need no burn-in; it is
+for processes whose start is known, or shown as here, to differ from the rest.
+Sessions of five actions or fewer consist of the burn-in alone and are not part
+of this comparison.
+
+### The predictability of the whole process
+
+When does the next action become less predictable? `entropy_trajectory()`
+follows one number for all states: the entropy of the next action given the
+current one, in bits (Krejtz et al., 2025; Cover & Thomas, 2006). It pools the
+transitions of all sessions in the order of their position and moves a window
+of 500 transitions over them. A low value means that the next action is
+predictable.
+
+```{r entropy}
+entropy <- entropy_trajectory(whole, window = 500, step = 100)
+summary(entropy)
+```
+
+```{r entropy-plot, fig.height = 4.5}
+plot(entropy, iter = 1000, seed = 1)
+```
+
+The first window has an entropy of 0.46 bits and the last 1.43; the maximum for
+three states is $\log_2 3 = 1.58$. The band is a bootstrap over sessions
+(Davison & Hinkley, 1997). The rise takes place within the first six or seven
+positions, and the trend is nearly level afterwards. Sessions open in a
+predictable way, become less predictable within a few actions, and stay so. The
+entropy does not show the late growth of metacognitive persistence, since it
+sums over states that change in opposite directions. The landscape shows which
+states change, and the entropy whether the process as a whole does.
+
+## What the comparisons show together
+
+The sessions open with a run of directive actions in which specifications,
+commands and requests alternate. This opening accounts for the stronger
+directive self-transition of the early phase, and it is the only part of the
+session in which the next action is predictable. The second change is later and
+slower: metacognitive actions become more frequent and more persistent. Their
+self-transition rises from 0.18 to 0.32, the largest difference between the
+networks, and it holds at the level of sessions and of projects.
+
+## When to use which
+
+| Question | Function |
+|----------|----------|
+| How are the events divided into phases? | `mark_phases()` |
+| How often does each state occur in each phase? | `plot_state_frequencies()` |
+| Does the state mix differ? | `mosaic_test()`, `mosaic_plot()` |
+| Which transitions and centralities differ, and by how much? | `compare_networks()` |
+| How similar are two networks overall? | `compare_model()` |
+| What does the difference look like as a network? | `plot(type = "difference")` of a `compare_networks()` result |
+| Which transitions differ beyond chance? | `permutation()`, or `compare_networks(test = "permutation")` for one set of tables |
+| How large is each difference, and how certain? | `bayes_compare()` |
+| Do sequences become more varied or more settled? | `compare_metrics()` |
+| Which longer patterns are more frequent in one phase? | `sequence_compare()` |
+| When does each state change? | `landscape_trend()` |
+| Do the phases differ when the opening is left out? | `mark_phases(burn_in = )` |
+| When does the process become more or less predictable? | `entropy_trajectory()` |
+
+One description and one test are enough when the question concerns the
+transitions: `compare_networks()` for the sizes and `permutation()` with
+`actor` for the evidence. Add `bayes_compare()` when the size of a difference
+matters or when the conclusion is meant for the average session, team or
+project, and report the edges on which the two disagree. Add
+`compare_metrics()` when the claim is about sequences, such as that they become
+more varied, because a network does not show it. Run `mosaic_test()` with the
+network test when the state mix may differ: a state can become more frequent
+without a change in how it is left. Run `landscape_trend()` whenever two phases
+differ, because the split into halves cannot tell a gradual change from a
+distinct opening.
+
+## References
+
+Anderson, M. J., & ter Braak, C. J. F. (2003). Permutation tests for
+multi-factorial analysis of variance. *Journal of Statistical Computation
+and Simulation*, 73(2), 85–113. <https://doi.org/10.1080/00949650215733>
+
+Benjamini, Y., & Hochberg, Y. (1995). Controlling the false discovery rate: A
+practical and powerful approach to multiple testing. *Journal of the Royal
+Statistical Society: Series B (Methodological)*, 57(1), 289–300.
+<https://doi.org/10.1111/j.2517-6161.1995.tb02031.x>
+
+Cover, T. M., & Thomas, J. A. (2006). *Elements of information theory*
+(2nd ed.). Wiley. <https://doi.org/10.1002/047174882X>
+
+Davison, A. C., & Hinkley, D. V. (1997). *Bootstrap methods and their
+application*. Cambridge University Press.
+<https://doi.org/10.1017/CBO9780511802843>
+
+Gelman, A., Carlin, J. B., Stern, H. S., Dunson, D. B., Vehtari, A., &
+Rubin, D. B. (2013). *Bayesian data analysis* (3rd ed.). CRC Press.
+
+Good, P. (2005). *Permutation, parametric and bootstrap tests of
+hypotheses*. Springer. <https://doi.org/10.1007/b138696>
+
+Haberman, S. J. (1973). The analysis of residuals in cross-classified
+tables. *Biometrics*, 29(1), 205–220. <https://doi.org/10.2307/2529686>
+
+Jeffreys, H. (1946). An invariant form for the prior probability in
+estimation problems. *Proceedings of the Royal Society of London. Series
+A*, 186(1007), 453–461. <https://doi.org/10.1098/rspa.1946.0056>
+
+Johnston, L., & Jendoubi, T. (2026). How delivery mode reshapes resource
+engagement: A Bayesian differential network analysis. *TNA Workshop
+2026*.
+
+Kramers, H. A. (1940). Brownian motion in a field of force and the
+diffusion model of chemical reactions. *Physica*, 7(4), 284–304.
+<https://doi.org/10.1016/S0031-8914(40)90098-2>
+
+Krejtz, K., Hughes, C. J., Stasiak, I., Duchowski, A., & Krejtz, I. (2025).
+Real-time mobile transition matrix entropy based on eye and head movements.
+In *Proceedings of the 2025 Symposium on Eye Tracking Research and
+Applications (ETRA '25)* (pp. 1–8). ACM.
+<https://doi.org/10.1145/3715669.3723128>
+
+Landis, J. R., Heyman, E. R., & Koch, G. G. (1978). Average partial
+association in three-way contingency tables: A review and discussion of
+alternative tests. *International Statistical Review*, 46(3), 237–254.
+<https://doi.org/10.2307/1402373>
+
+Liang, K.-Y., & Zeger, S. L. (1986). Longitudinal data analysis using
+generalized linear models. *Biometrika*, 73(1), 13–22.
+<https://doi.org/10.1093/biomet/73.1.13>
+
+Rao, J. N. K., & Scott, A. J. (1984). On chi-squared tests for multiway
+contingency tables with cell proportions estimated from survey data. *The
+Annals of Statistics*, 12(1), 46–60.
+<https://doi.org/10.1214/aos/1176346391>
+
+Robert, P., & Escoufier, Y. (1976). A unifying tool for linear
+multivariate statistical methods: The RV-coefficient. *Journal of the
+Royal Statistical Society: Series C (Applied Statistics)*, 25(3), 257–265.
+<https://doi.org/10.2307/2347233>
+
+Saqr, M. (2026). *Coded turns of human-AI vibe coding sessions* [Data set].
+Zenodo. <https://doi.org/10.5281/zenodo.24528524>
+
+Saqr, M., López-Pernas, S., & Misiejuk, K. (2026). Nestimate: An R package
+for dynamic, probabilistic, and high order network analysis. *Applied
+Psychological Measurement*. <https://doi.org/10.1177/01466216261472019>
+
+Saqr, M., López-Pernas, S., Törmänen, T., Kaliisa, R., Misiejuk, K., &
+Tikka, S. (2025). Transition network analysis: A novel framework for
+modeling, visualizing, and identifying the temporal patterns of learners and
+learning processes. In *Proceedings of the 15th International Learning
+Analytics and Knowledge Conference (LAK25)* (pp. 351–361). ACM.
+<https://doi.org/10.1145/3706468.3706513>

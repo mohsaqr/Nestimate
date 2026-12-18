@@ -466,7 +466,7 @@ test_that("trajectory respects actor boundaries and group split", {
 test_that("trajectory groups take the colours the states leave", {
   # three states (A, B, C) take the first three Okabe-Ito colours, so the
   # groups are dealt the six that remain
-  spare <- setdiff(.okabe_ito, .okabe_ito[1:3])
+  spare <- .okabe_ito[c(5:9, 4)]
   d <- .make_stream(.P3, 4200, seed = 5)
   d$who <- rep(sprintf("a%02d", 1:7), each = 600)
   d$grp <- rep(sprintf("G%02d", 1:7), each = 600)
@@ -521,7 +521,7 @@ test_that("no group of a trajectory plot disappears, and a sparse one is named",
   expect_match(warned, "it needs 13", fixed = TRUE)
 
   built <- ggplot2::ggplot_build(plotted)
-  colour_of <- stats::setNames(setdiff(.okabe_ito, .okabe_ito[1:3])[1:4],
+  colour_of <- stats::setNames(.okabe_ito[c(5:9, 4)][1:4],
                                names(sizes))
   lines <- .te_layer(plotted, "GeomLine")
   points <- .te_layer(plotted, "GeomPoint")
@@ -612,7 +612,7 @@ test_that("the band widens with fewer actors and is reproducible", {
   drawn <- plot(tr, seed = 3)
   band <- ggplot2::ggplot_build(drawn)$data[[.te_layer(drawn, "GeomRibbon")]]
   width <- tapply(band$ymax - band$ymin, band$fill, mean)
-  colour_of <- stats::setNames(setdiff(.okabe_ito, .okabe_ito[1:3])[1:2],
+  colour_of <- stats::setNames(.okabe_ito[c(5:9, 4)][1:2],
                                c("few", "many"))
   expect_gt(width[[colour_of[["few"]]]], width[[colour_of[["many"]]]])
 

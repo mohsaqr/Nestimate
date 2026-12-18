@@ -22,7 +22,10 @@ no sequences to count, so it raises an error of class
 \code{expand} that is not a cluster is reported first.}
 
 \item{expand}{The clusters to expand into their member states. \code{NULL}
-(default) collapses every cluster, which reproduces the macro layer;
+(default) collapses every cluster. With the default \code{method = "relative"} this reproduces the macro layer of an \code{mcml} built with
+\code{\link[=build_mcml]{build_mcml()}}'s defaults (\code{type = "tna"}, \code{method = "sum"}); for one
+built with \code{type = "raw"} pass \code{method = "frequency"}, since the
+default returns row proportions where its macro layer holds counts;
 \code{"all"} or \code{TRUE} expands every cluster, so each state is its own
 node. A name that is not a cluster raises an error. For an \code{mcml_pc},
 any value other than \code{NULL} raises an error of class

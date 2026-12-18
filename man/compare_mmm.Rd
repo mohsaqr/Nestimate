@@ -55,8 +55,10 @@ number. Default \code{200}.}
 changes by less than this between iterations (with \code{covariate_effect = "em"}, also when its relative change does). A finite positive number;
 default \code{1e-6}.}
 
-\item{smooth}{A pseudo-count added to every transition count before the
-matrices are estimated, so a transition unseen in a subgroup gets a small
+\item{smooth}{A pseudo-count added to every (posterior-weighted)
+transition count and every initial-state count of each subgroup before
+its transition matrix and initial-state probabilities are estimated, so
+a transition or first state unseen in a subgroup gets a small
 probability instead of zero. A finite non-negative number; default
 \code{0.01}.}
 
@@ -72,8 +74,11 @@ the model is set by \code{covariate_effect}. Default \code{NULL}.}
 
 \item{covariate_effect}{How \code{covariates} enter the model. \code{"em"}
 (default) makes the mixing proportions depend on them during EM, so they
-shape the subgroups found and add \code{(k - 1) * p} parameters for \code{p}
-covariate columns; rows with a missing covariate are dropped first, with
+shape the subgroups found and add \code{(k - 1) * p} parameters, where \code{p}
+counts the columns of the covariates' design matrix (a numeric
+covariate counts 1, a factor with L levels counts L - 1, and a
+collinear column or unused level counts 0); rows with a missing
+covariate are dropped first, with
 a warning. \code{"posthoc"} fits a plain mixture on every sequence and relates
 the covariates to the subgroups only afterwards, with a multinomial logit,
 so neither their values nor their missingness change the subgroups.
@@ -105,8 +110,14 @@ frame with a \code{best} column holding \code{"BIC"}, \code{"ICL"} or \code{""};
 row has both minima it is marked \code{"BIC"} only. \code{plot()} draws BIC, AIC
 and ICL against \code{k}, and returns the \code{ggplot} invisibly after printing
 it. The table's columns are \code{k}, \code{log_likelihood}, \code{AIC}, \code{BIC},
-\code{ICL}, \code{AvePP}, \code{Entropy} and \code{converged}; \code{return_fits = TRUE} adds the
-\code{"fits"} attribute.
+\code{ICL} (defined under \code{\link[=build_mmm]{build_mmm()}}; lower is better), \code{AvePP} (the mean
+over all sequences of their largest posterior probability; higher is a
+cleaner separation), \code{Entropy} and \code{converged} (whether the retained
+EM run met \code{tol}). \code{Entropy} is the normalised entropy of the posterior
+probabilities: 0 when every sequence is classified with certainty, 1
+when all posteriors are equal, so lower is cleaner. It is the reverse of
+the relative entropy often reported for latent class models, which is
+\code{1 - Entropy}. \code{return_fits = TRUE} adds the \code{"fits"} attribute.
 }
 \description{
 \code{compare_mmm()} fits a mixed Markov model with \code{\link[=build_mmm]{build_mmm()}} for each

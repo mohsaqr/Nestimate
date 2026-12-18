@@ -25,8 +25,10 @@ set_state_colors(x, colors)
 state_colors(x) <- value
 }
 \arguments{
-\item{x}{A \code{netobject}, \code{netobject_group}, \code{mcml} or \code{htna}; any other
-object raises an error.}
+\item{x}{A \code{netobject}, \code{netobject_group}, \code{mcml} or \code{htna}. A \code{tna}
+model, a \code{group_tna} (package tna) or a bare \code{cograph_network} is first
+converted with \code{\link[=as_netobject]{as_netobject()}}, and the converted network is returned.
+Any other object raises an error.}
 
 \item{colors}{The palette: a named character vector of colours, such as
 \code{c(plan = "#0072B2", monitor = "#D55E00")}. Names are states (for a
@@ -34,8 +36,9 @@ network built with \code{labels}, the labels it draws), and for an
 \code{mcml} may also be cluster names. A name the object does not carry is
 reported in a message and draws nothing, so one project-wide palette can
 be attached to every object. States left unnamed are dealt the
-Okabe-Ito colours the palette does not already use, in the object's
-state order (recycled when there are more such states than colours).
+Okabe-Ito colours the palette does not already use, in the sorted order
+of the states (numeric order when every state is a number), recycled
+when there are more such states than colours.
 The palette replaces any palette set earlier, and \code{NULL} removes it. An
 unnamed vector raises an error.}
 
@@ -43,7 +46,9 @@ unnamed vector raises an error.}
 \code{state_colors(x) <- value}.}
 }
 \value{
-\code{x} with the palette stored on it; the class is unchanged.
+\code{x} with the palette stored on it; the class is unchanged, except
+that a converted \code{tna} model, \code{group_tna} or bare \code{cograph_network}
+comes back as a \code{netobject} (a \code{netobject_group} for a \code{group_tna}).
 \code{\link[=state_colors]{state_colors()}} shows the colours it resolves to. For a \code{netobject} or
 \code{htna}, the palette is also written, in node order, into the
 \code{meta$splot} producer contract (\code{defaults$node_fill}), so

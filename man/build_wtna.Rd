@@ -26,7 +26,13 @@ build_wtna(
 1 per code.}
 
 \item{codes}{The code columns (one per state, 1 when the state is
-active). Default \code{NULL}: every column outside the other roles.}
+active). Default \code{NULL}: every column outside \code{actor}, \code{session},
+\code{metadata_cols} and \code{group}, which must then all hold only 0, 1 or
+missing. When one of them holds other values, the frame is not read as
+one-hot: every column is read as a sequence position and its values as
+states (\code{data.frame(A = c(1, 0, 1, 1), B = c(0, 1, 1, 0), s = c("a", "b", "c", "d"))} gives the nodes \code{"0"}, \code{"1"}, \code{"a"}, ...). Name the
+codes, or declare the other columns, whenever the frame holds more than
+the codes.}
 
 \item{window_size}{How many consecutive rows form one window. Default
 \code{3}.}
@@ -56,21 +62,29 @@ order given: \code{"minmax"} rescales the weights to run from 0 to 1, over
 every cell for the transition methods (tna's rule, so with no zero cell
 the smallest weight becomes 0) and over the non-zero weights, into
 (0, 1], for the other methods, \code{"max"} divides by the largest absolute
-weight, \code{"rank"} replaces the non-zero weights by their ranks, and
+weight, \code{"rank"} replaces the non-zero weights by their ranks (1 for
+the smallest; tied weights share the average of their ranks), and
 \code{"normalize"} makes each row's absolute weights sum to 1; an undirected
 network whose matrix it makes asymmetric becomes directed, so both of
 a pair's values are kept as edges. Zero weights stay zero under every
-option. Combine them as in \code{c("rank", "minmax")}. Default \code{NULL}
-(none).}
+option. \code{"minmax"} and \code{"rank"} read the signed weight, so on a network
+with negative edges (\code{cor}, \code{pcor}, \code{glasso}, \code{ising}, \code{mgm}) every
+weight comes out positive and the most negative edge gets the lowest
+value: a partial correlation of -0.10 among positive ones becomes a
+small positive weight. \code{"max"} and \code{"normalize"} keep the signs.
+Combine them as in \code{c("rank", "minmax")}. Default \code{NULL} (none).}
 
 \item{threshold}{Weights whose absolute value is below this are set to
-zero. Default \code{0} (none).}
+zero. The comparison is made after \code{scaling}, on the scaled weights:
+with \code{scaling = "max"} and \code{threshold = 0.5}, every edge under half the
+largest weight is removed. Default \code{0} (none).}
 
 \item{labels}{New display labels for the nodes, applied after estimation:
 a two-column data frame (\code{name}, \code{label}), a named character vector
-\code{c(name = "label")} or a named list. It rewrites the node labels and the
-weight matrix's dimnames; nodes not listed keep their names. Default
-\code{NULL}.}
+\code{c(name = "label")} or a named list. It rewrites \code{nodes$label}, the
+weight matrix's dimnames, the states in \code{data} and the names of
+\code{initial}; \code{nodes$name} keeps the original names, and nodes not listed
+keep their names everywhere. Default \code{NULL}.}
 
 \item{params}{Settings for the estimator, as a named list. The network
 keeps them. Default \code{list()}.}
@@ -86,8 +100,13 @@ A \code{netobject} (a \code{netobject_group} with \code{group}), as
 \code{build_network(method = "wtna")}, or for short \code{build_wtna()}, estimates
 a window transition network analysis (WTNA) model from one-hot codes. The
 rows are cut into windows of \code{window_size} rows, and the edge from code A
-to code B counts the times B is active in the window after one where A is
-active.
+to code B counts pairs of rows, one in a window and one in the next
+window, with A active in the first row and B in the second: the product
+of A's active rows in the window and B's active rows in the next one,
+summed over consecutive windows. With \code{window_size = 2}, the rows
+\verb{A, A, B, B} form two windows and give an A-to-B weight of 2 x 2 = 4,
+not 1. A final, shorter window counts as the successor of the last full
+one; \code{\link[=wtna]{wtna()}} gives the details.
 
 Windows do not cross actors (\code{actor}) or sessions (\code{session}).
 \code{build_network(method = "wtna_cooccurrence")} counts the codes active in

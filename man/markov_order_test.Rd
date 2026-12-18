@@ -133,8 +133,10 @@ numeric vector, counted as set by \code{dof}.}
 \item{transition_matrices}{The fitted transition matrices, the
 order-0 state distribution first.}
 \item{states}{The observed states.}
-\item{n_sequences, n_observations}{The number of sequences (after
-splitting at missing values) and of observed states.}
+\item{n_sequences, n_observations}{The number of sequences after
+splitting at missing values (pieces with fewer than two states
+dropped), and the number of states in those pieces, which is the
+sample size of BIC.}
 \item{n_perm, alpha, max_order}{The settings used; \code{max_order} is the
 highest order actually tested.}
 }
@@ -177,7 +179,9 @@ no p-value and counts as not rejected.
 
 The AIC and BIC columns come from the log-likelihood of each order's
 fitted chain and its cumulative number of parameters (see \code{dof}); BIC
-takes the number of observations (observed states) as the sample size.
+takes the number of observations as the sample size: the observed states
+of the pieces kept after splitting at missing values (\code{n_observations}),
+so a state that stands alone between missing values is not counted.
 The deterministic columns agree with \code{tna::markov_order()} (tna 1.4.1
 or later).
 }
@@ -200,7 +204,7 @@ grey.
 \examples{
 # Is one previous state enough to predict the next one?
 res <- markov_order_test(as.data.frame(trajectories),
-                         max_order = 2, n_perm = 19, seed = 1)
+                         max_order = 2, n_perm = 99, seed = 1)
 res
 summary(res)
 plot(res)

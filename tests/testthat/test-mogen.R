@@ -580,3 +580,19 @@ test_that("path DoF has one value per layer for max_order 1 and one-state models
   m <- build_mogen(list(c("A", "B")), max_order = 1L)
   expect_length(m$layer_dof, 2L)
 })
+
+test_that("path_counts keeps its three columns when no path has k states", {
+  res <- path_counts(list(c("A", "B")), k = 3L)
+  expect_identical(names(res), c("path", "count", "proportion"))
+  expect_identical(nrow(res), 0L)
+  expect_type(res$path, "character")
+})
+
+test_that("build_mogen refuses empty-string states with a classed error", {
+  df <- data.frame(T1 = c("A", "A", "B"), T2 = c("", "B", "A"),
+                   T3 = c("B", "A", "B"))
+  expect_error(build_mogen(df, max_order = 1), "empty strings",
+               class = "nestimate_bad_input")
+  expect_error(build_mogen(list(c("A", "", "B")), max_order = 1),
+               class = "nestimate_bad_input")
+})

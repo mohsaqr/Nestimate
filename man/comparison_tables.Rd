@@ -56,8 +56,12 @@ with \code{digits} decimals and p-values and probabilities of direction with
 three decimals, and returns the table invisibly. The tables:
 \itemize{
 \item \code{summary()}: one row per pair, with \code{pair}, \code{network_a}, \code{network_b},
-\code{n_cells} (cells compared), \code{n_differing} (cells whose weights differ),
-\code{share_higher_a}, \code{share_higher_b}, \code{mean_abs_diff}, \code{max_abs_diff},
+\code{n_cells} (cells compared, the diagonal and the cells that are 0 in
+both networks included), \code{n_differing} (cells whose absolute difference
+exceeds \code{sqrt(.Machine$double.eps)}), \code{share_higher_a} and
+\code{share_higher_b} (the shares of the \code{n_cells} cells in which \code{a}, or
+\code{b}, is higher by more than that tolerance), \code{mean_abs_diff},
+\code{max_abs_diff},
 \code{pearson}, \code{spearman}, \code{cosine}, \code{jaccard}, \code{top_edge} (the cell with
 the largest absolute difference) and \code{top_edge_higher}; with the
 permutation or Bayesian test, also \code{n_sig_edges}, and with the

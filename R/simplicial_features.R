@@ -46,9 +46,10 @@ utils::globalVariables(c("network", "feature", "value"))
 #'   are comparable; `n_edges` stays a count. Default `FALSE`.
 #' @param type The complex construction passed to [build_simplicial()]:
 #'   `"clique"` (default), `"pathway"`, `"vr"` or its alias `"rips"`.
-#'   `"pathway"` needs networks of class `netobject` or `tna`, from which a
-#'   higher-order network is built; a matrix, a bare `cograph_network` or an
-#'   `mcml` (whose cluster layers are matrices) raises an error.
+#'   `"pathway"` needs a `netobject` or `tna`, from which a higher-order
+#'   network is built, or a `net_hon`, `net_hypa` or `net_mogen`; a matrix,
+#'   a bare `cograph_network` or an `mcml` (whose cluster layers are
+#'   matrices) raises an error.
 #'
 #' @return A data frame with one row per network and threshold, ordered by
 #'   network name and then threshold, and columns `network`, `threshold`,

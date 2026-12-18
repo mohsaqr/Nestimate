@@ -79,9 +79,9 @@
 #'   collisions are filled and whether `reciprocity` is available. Default
 #'   `NULL` reads the network's own directedness, and for a matrix (or a
 #'   network that records none) treats an asymmetric matrix as directed.
-#' @param seed A seed passed to [set.seed()] before resampling, so the run
-#'   can be repeated; the session's random-number stream then continues from
-#'   it. Default `NULL` uses the current stream.
+#' @param seed A number that makes the resamples reproducible. The
+#'   session's own random stream is left as it was when the call returns.
+#'   Default `NULL` draws from the current stream, which then moves on.
 #'
 #' @return A `net_vertex_bootstrap` object. Printing it shows the number of
 #'   nodes, the directedness, the number of replicates and the interval
@@ -480,9 +480,10 @@ plot.net_vertex_bootstrap <- function(x, bins = 30, ...) {
 #'   [vertex_bootstrap()]: `density`, `mean_weight`, `centralization` and,
 #'   for directed networks, `reciprocity`. Default `NULL`: all that apply.
 #'   A name not available for a network raises an error.
-#' @param seed A seed passed to [set.seed()] once, before both bootstraps
-#'   run, so the comparison can be repeated; the session's random-number
-#'   stream then continues from it. Default `NULL` uses the current stream.
+#' @param seed A number set once, before both bootstraps run, so the
+#'   comparison can be repeated. The session's own random stream is left as
+#'   it was when the call returns. Default `NULL` draws from the current
+#'   stream, which then moves on.
 #' @param labels Two names for the networks, used in the print header and
 #'   the plot axis. The columns are always `observed_x` (the first network)
 #'   and `observed_y` (the second). Default `c("x", "y")`.
@@ -494,7 +495,7 @@ plot.net_vertex_bootstrap <- function(x, bins = 30, ...) {
 #' @inheritParams vertex_bootstrap
 #'
 #' @return A `net_vertex_comparison` object. Printing it shows the two
-#'   networks' sizes and the first network's number of replicates, then the
+#'   networks' sizes and the number of replicates of each bootstrap, then the
 #'   summary table
 #'   with significance stars; `summary()` returns that table as a data frame
 #'   with one row per statistic and the columns `statistic`, the two

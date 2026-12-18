@@ -42,21 +42,26 @@
 #'   `cograph::splot()` (through the network's `meta$splot` contract).
 #' * `state_colors =` on one of those figures changes that figure only.
 #'
-#' @param x A `netobject`, `netobject_group`, `mcml` or `htna`; any other
-#'   object raises an error.
+#' @param x A `netobject`, `netobject_group`, `mcml` or `htna`. A `tna`
+#'   model, a `group_tna` (package tna) or a bare `cograph_network` is first
+#'   converted with [as_netobject()], and the converted network is returned.
+#'   Any other object raises an error.
 #' @param colors The palette: a named character vector of colours, such as
 #'   `c(plan = "#0072B2", monitor = "#D55E00")`. Names are states (for a
 #'   network built with `labels`, the labels it draws), and for an
 #'   `mcml` may also be cluster names. A name the object does not carry is
 #'   reported in a message and draws nothing, so one project-wide palette can
 #'   be attached to every object. States left unnamed are dealt the
-#'   Okabe-Ito colours the palette does not already use, in the object's
-#'   state order (recycled when there are more such states than colours).
+#'   Okabe-Ito colours the palette does not already use, in the sorted order
+#'   of the states (numeric order when every state is a number), recycled
+#'   when there are more such states than colours.
 #'   The palette replaces any palette set earlier, and `NULL` removes it. An
 #'   unnamed vector raises an error.
 #' @param value The palette, as for `colors`, in the replacement form
 #'   `state_colors(x) <- value`.
-#' @return `x` with the palette stored on it; the class is unchanged.
+#' @return `x` with the palette stored on it; the class is unchanged, except
+#'   that a converted `tna` model, `group_tna` or bare `cograph_network`
+#'   comes back as a `netobject` (a `netobject_group` for a `group_tna`).
 #'   [state_colors()] shows the colours it resolves to. For a `netobject` or
 #'   `htna`, the palette is also written, in node order, into the
 #'   `meta$splot` producer contract (`defaults$node_fill`), so
@@ -133,13 +138,15 @@ set_state_colors.netobject_group <- function(x, colors) {
 #'
 #' @param x A `netobject`, `netobject_group`, `mcml` or `htna`. A `tna` model
 #'   or a `group_tna` (package tna) is first rebuilt as a network from its own
-#'   sequences (see [as_netobject()]). Any other object raises an error.
+#'   sequences (see [as_netobject()]), and a bare `cograph_network` is
+#'   converted the same way. Any other object raises an error.
 #' @param ... Not used.
 #' @return A data frame with one row per colour key the object carries
 #'   (for a `netobject_group`, the states of all its networks): `state` (the
 #'   key), `color` (the colour it draws with) and `source` (`"set"` when the
-#'   palette named it, `"default"` when it fell back to Okabe-Ito). For an
-#'   `mcml`, the cluster names follow the states.
+#'   object's own palette names it, `"default"` otherwise: an Okabe-Ito
+#'   colour, or the colour carried from the network the object was derived
+#'   from). For an `mcml`, the cluster names follow the states.
 #' @seealso \code{\link{set_state_colors}}.
 #' @examples
 #' net <- build_network(group_regulation_long, method = "relative",

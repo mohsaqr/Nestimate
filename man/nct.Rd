@@ -98,8 +98,9 @@ groups (binarised with \code{weighted = FALSE}).}
 \item{structure}{The network-structure test (statistic M, the largest
 absolute edge difference): \code{observed}, \code{perm} (the statistic in each
 permutation) and \code{p_value}.}
-\item{strength}{The global-strength test (statistic S): the same, plus
-\code{by_group}, each network's global strength (NCT's \code{glstrinv.sep}).}
+\item{strength}{The global-strength test (statistic S, the absolute
+difference of the two global strengths): the same, plus \code{by_group},
+each network's global strength (NCT's \code{glstrinv.sep}).}
 \item{E}{The per-edge tests: \code{observed} and \code{p_value} hold one value per
 node pair (the upper triangle), \code{perm} is an \code{iter} by node-pair
 matrix, and \code{edge_names} is a data frame with the columns \code{from} and
@@ -133,10 +134,13 @@ pair, with the columns \code{from}, \code{to},
 \code{nct()} tests whether two networks estimated from two samples of the same
 variables differ, at the three levels of van Borkulo et al. (2022):
 \strong{network structure} (statistic M, the largest absolute edge
-difference), \strong{global strength} (statistic S, the difference in the
-summed absolute edge weights, or with \code{abs = FALSE} in the summed signed
-weights, the global expected influence) and \strong{individual edges}
-(statistic E, the absolute difference of each edge). Each network is an
+difference), \strong{global strength} (statistic S, the absolute difference
+between the two groups' global strengths, each the sum of the absolute
+edge weights over the node pairs, every edge counted once; with
+\code{abs = FALSE}, the sum of the signed weights, the global expected
+influence) and \strong{individual edges} (statistic E, the absolute difference
+of each edge). S is never negative and does not change when the groups
+are swapped; \verb{$strength$by_group} gives the direction. Each network is an
 EBIC graphical lasso network of the Pearson correlations, and each
 p-value comes from re-estimating both networks on permuted group labels
 (within-pair swaps with \code{paired = TRUE}).

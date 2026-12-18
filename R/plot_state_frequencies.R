@@ -423,9 +423,9 @@
 #' and [cooccurrence()].
 #'
 #' A `netobject_group`
-#' must hold sequence networks: the group method counts whatever its
-#' networks' data hold, so a group of association networks is drawn
-#' without an error, each distinct numeric value counted as a state. An
+#' must hold sequence networks: a group of association networks (`cor`,
+#' `pcor`, `glasso`, `ising`, `mgm`) raises an error of class
+#' `nestimate_bad_input`. An
 #' `mcml` is counted the same way as a network, layer by layer; a cluster
 #' with a single state has no table to draw: when it holds self-transitions
 #' it is left out of the per-cluster figure with a warning, and when it holds
@@ -454,8 +454,12 @@
 #'   instead (the first value per cell).
 #' @param colors For a data frame with `fill = "y"`: fill colours, either an
 #'   unnamed vector in level order (at least one per level) or a named
-#'   lookup such as `c(plan = "#0072B2")` that overrides only the levels
-#'   named. Default `NULL`, the Okabe-Ito palette, recycled.
+#'   lookup such as `c(plan = "#0072B2")` that sets the colours of the
+#'   levels it names. The levels it does not name are dealt the Okabe-Ito
+#'   colours afresh, in level order, skipping any colour given to a named
+#'   level, so they can differ from their default colours; name every level
+#'   whose colour must stay fixed. Default `NULL`, the Okabe-Ito palette,
+#'   recycled past its nine colours.
 #' @param show_labels,label_size For a data frame: whether to print each
 #'   segment's percentage inside it (default `TRUE`; segments under 4% stay
 #'   unlabelled), and the label size (default `3.5`). With
@@ -2558,11 +2562,18 @@ knit_print.nestimate_facet_list <- function(x, ...) {
 #'   `"border"` draws a thin grey rectangle around it.
 #' @param sort_states The order of the states in the legend, the tiles and
 #'   the bars: `"frequency"` (default), the most frequent first;
-#'   `"alpha"`, alphabetical; or `"none"`, the order of the table.
+#'   `"alpha"`, alphabetical; or `"none"`, the order in which the states
+#'   first appear in the frequency table, which lists each group's states
+#'   from most to least frequent (so the first group's order, then states
+#'   new in later groups).
 #' @param state_colors Fill colours for the states, overriding the palette
 #'   attached to `x` with [set_state_colors()] for this chart: an unnamed
 #'   vector in state order (at least one per state) or a named lookup such
-#'   as `c(plan = "#0072B2")` that overrides only the states named. Default
+#'   as `c(plan = "#0072B2")` that sets the colours of the states it names.
+#'   The states it does not name are dealt the Okabe-Ito colours afresh, in
+#'   the chart's state order, skipping any colour given to a named state, so
+#'   they can differ from their default colours; name every state whose
+#'   colour must stay fixed. Default
 #'   `NULL`: the attached palette, or else Okabe-Ito, as every figure of `x`
 #'   draws them.
 #' @param colors Deprecated name of `state_colors`; it still works, with a
@@ -2614,8 +2625,9 @@ knit_print.nestimate_facet_list <- function(x, ...) {
 #'   `state`, `count` and `proportion`, the share within the group), and
 #'   the `style`, `metric` and source class of the call. The `print()`
 #'   methods return their input invisibly, `plot()` returns `NULL`
-#'   invisibly. Any other class raises an error, a tna model included;
-#'   draw a tna model with `tna::plot_frequencies()`.
+#'   invisibly. A `tna` model, a `group_tna` or a bare `cograph_network` is
+#'   converted to a network first;
+#'   any other class raises an error of class `nestimate_bad_input`.
 #'
 #' @examples
 #' if (requireNamespace("ggplot2", quietly = TRUE)) {

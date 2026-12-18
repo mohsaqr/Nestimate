@@ -22,9 +22,15 @@
 #'   \item \strong{Clique complex} (`"clique"`): every clique of the network
 #'     whose edges reach `threshold` becomes a simplex, the standard bridge
 #'     from a graph to algebraic topology.
-#'   \item \strong{Pathway complex} (`"pathway"`): the states on each
-#'     higher-order pathway of a `net_hon`, `net_hypa` or `net_mogen` (or of
-#'     one built from a `tna` model or `netobject`) become a simplex.
+#'   \item \strong{Pathway complex} (`"pathway"`): each pathway of a
+#'     `net_hon`, `net_hypa` or `net_mogen` (or of one built from a `tna`
+#'     model or `netobject`) contributes the set of its distinct states as a
+#'     simplex, so `A -> B -> A` gives the edge between A and B, and a pathway with
+#'     fewer than two distinct states (`A -> A`) gives none. The pathways
+#'     are the edges from higher-order nodes of a `net_hon`, the observed
+#'     anomalous paths of a `net_hypa`, and every transition of a
+#'     `net_mogen` at its selected order, which are plain transitions when
+#'     that order is 1.
 #'   \item \strong{Vietoris-Rips complex} (`"vr"`, alias `"rips"`): the input
 #'     is a non-negative distance matrix, every group of nodes whose pairwise
 #'     distances are all at most `max_scale` becomes a simplex, and each
@@ -1001,8 +1007,9 @@ euler_characteristic <- function(sc) {
 #'   holds).
 #'
 #' @return A `persistent_homology` object. `print()` shows the threshold
-#'   range, the number of features per dimension and the three
-#'   longest-lived; `plot()` draws the Betti curve and the persistence
+#'   range, the number of features per dimension, with in brackets how many
+#'   of them are essential (never die; printed as "persistent"), and the
+#'   three longest-lived; `plot()` draws the Betti curve and the persistence
 #'   diagram; [bottleneck_distance()] and [persistence_landscape()] read it.
 #'   The object's fields:
 #' \describe{

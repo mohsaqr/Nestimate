@@ -47,15 +47,18 @@ association or one-hot network) raises an error of class
 \item{action}{The column of an event log holding each event's state.
 Default \code{NULL}, which reads \code{data} as sequences.}
 
-\item{actor}{The column identifying sequences: transitions are formed only
-between consecutive events of the same actor (within the same group).
-Default \code{NULL}, which reads the data as one sequence.}
+\item{actor}{The column of an event log identifying sequences:
+transitions are formed only between consecutive events of the same
+actor (within the same group). Default \code{NULL}, which reads the log as
+one sequence. Ignored for sequence input (\code{action = NULL}), where each
+sequence is its own actor.}
 
 \item{time}{The timestamp column, which orders the events within each
 actor and places the windows on a time axis. Default \code{NULL}, which keeps
 the row order and uses the row number of the event that ends each
 transition as the axis. The column must be numeric, a \code{Date} or a
-\code{POSIXct}; a character timestamp fails, so parse it first.}
+\code{POSIXct}; a character timestamp fails, so parse it first. Ignored for
+sequence input (\code{action = NULL}), where the position is the time.}
 
 \item{group}{A column splitting the data into parallel trajectories (for
 example a condition or an achievement level), each with its own windows.
@@ -127,6 +130,9 @@ time, or row number, of the window's first and last transition),
 \eqn{\log_b} of the window's number of states, floored at 2 states so
 the ceiling is never zero; in \eqn{[0, 1]}).}
 \item{window, step, base}{The settings used.}
+\item{time_col}{The name of the time column: \code{time} as given for an
+event log (\code{NULL} when the row order was used), and \code{"time"}, the
+position, for sequence input. \code{plot()} labels its axis with it.}
 \item{states}{The states of the whole log.}
 \item{stream}{The transitions in time order within each group (state
 codes, time, group and actor), from which \code{plot()} resamples.}
@@ -166,8 +172,9 @@ stretches.
 The transitions of all actors are pooled in time order within each group
 (ties broken by actor, then by input order). A window shorter than
 \code{window} at the end of a stream is dropped; a group whose stream is
-shorter than \code{window} gets one window covering all of it, with a warning.
-Fewer than two transitions in all raise an error.
+shorter than \code{window} gets one window covering all of it, with a warning
+of class \code{nestimate_short_stream}. Fewer than two transitions in all
+raise an error of class \code{nestimate_bad_input}.
 
 The band of \code{plot()} is a bootstrap over actors (Davison & Hinkley, 1997):
 each resample draws a group's actors with replacement, rebuilds its

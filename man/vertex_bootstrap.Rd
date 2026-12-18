@@ -62,9 +62,9 @@ collisions are filled and whether \code{reciprocity} is available. Default
 \code{NULL} reads the network's own directedness, and for a matrix (or a
 network that records none) treats an asymmetric matrix as directed.}
 
-\item{seed}{A seed passed to \code{\link[=set.seed]{set.seed()}} before resampling, so the run
-can be repeated; the session's random-number stream then continues from
-it. Default \code{NULL} uses the current stream.}
+\item{seed}{A number that makes the resamples reproducible. The
+session's own random stream is left as it was when the call returns.
+Default \code{NULL} draws from the current stream, which then moves on.}
 
 \item{digits}{For the \code{print()} method: the number of decimals shown.
 Default \code{3}.}

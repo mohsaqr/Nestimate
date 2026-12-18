@@ -87,11 +87,11 @@ net
 # the first 30\% of each session set apart, the rest in two phases
 with_start <- mark_phases(human_long, actor = "session_id",
                           time = "order_in_session", burn_in = 0.3)
-table(with_start$phase)
+head(with_start)
 
 # calendar weeks
 weekly <- mark_phases(human_long, time = "session_date", period = "week")
-table(weekly$phase)
+head(weekly)
 
 }
 \seealso{

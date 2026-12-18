@@ -42,11 +42,13 @@
 #' The p-value tests the null hypothesis that the two variables are
 #' independent; with large samples almost any departure is significant, so
 #' read Cramer's V for the size of the association. The label follows
-#' Cohen's (1988) thresholds for the table's degrees of freedom,
-#' `min(rows, columns) - 1`: 0.10 / 0.30 / 0.50 for small /
+#' Cohen's (1988) thresholds for \eqn{k - 1}, where \eqn{k} is the smaller
+#' of the numbers of rows and columns of the table after the categories
+#' below `min_count` are dropped (this is not the test's `df`, which is
+#' \eqn{(rows - 1)(columns - 1)}): 0.10 / 0.30 / 0.50 for small /
 #' medium / large at 1, 0.07 / 0.21 / 0.35 at 2, 0.06 / 0.17 / 0.29 at 3,
-#' and 0.05 / 0.15 / 0.25 above (Cohen's w divided by the square root of the
-#' degrees of freedom); a V below the small threshold is labelled
+#' and 0.05 / 0.15 / 0.25 above (Cohen's w divided by the square root of
+#' \eqn{k - 1}); a V below the small threshold is labelled
 #' `"negligible"`. The residuals are `chisq.test()`'s standardised
 #' residuals, roughly standard normal under independence, so one beyond
 #' about +-2 marks a cell that holds more (or fewer) rows than independence
@@ -170,16 +172,18 @@
 #'     where it is undefined and drawn at 0) and `pct` (on
 #'     `percentage_base`); `expected` and `residual` are rounded to 3
 #'     decimals, `pct` to 2.}
-#'   \item{stats}{A one-row data frame: `test`, `statistic`, `df`, `df2`,
-#'     `p_value`, `cramers_v`, `effect_size`, `n`, `clusters`,
-#'     `design_effect` and `icc`, rounded (`statistic` and `cramers_v` to 3
-#'     decimals, `p_value` to 4 significant digits). `statistic` and `df`
-#'     are `NA` for Fisher's test. `df2` (the denominator degrees of freedom
-#'     of the Rao-Scott F), `clusters`, `design_effect` and `icc` are `NA`
-#'     where the test has none.}
+#'   \item{stats}{A one-row data frame: `test`, `statistic`, `df`,
+#'     `p_value`, `cramers_v`, `effect_size` and `n`, rounded (`statistic`
+#'     and `cramers_v` to 3 decimals, `p_value` to 4 significant digits).
+#'     `statistic` and `df` are `NA` for Fisher's test. With
+#'     `nested = TRUE` the table also has `df2` after `df` (the denominator
+#'     degrees of freedom of the Rao-Scott F, rounded to 1 decimal, `NA`
+#'     where the test has none) and `clusters`, `design_effect` and `icc`
+#'     (rounded to 3 decimals) after `n`, and `df` is rounded to 3
+#'     decimals; without it these four columns are absent.}
 #'   \item{test}{The `htest` object of the test reported; `NULL` for a
 #'     nested test.}
-#'   \item{actor}{The `actor` column names, or `NULL`.}
+#'   \item{actor}{With `nested = TRUE` only: the `actor` column names.}
 #'   \item{cramers_v, effect_size}{Cramer's V, unrounded, and its label.
 #'     V is computed from Pearson's chi-square without Yates' continuity
 #'     correction, as Cramer defined it, so a perfect 2 x 2 association

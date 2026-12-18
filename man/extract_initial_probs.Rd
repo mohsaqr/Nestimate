@@ -47,12 +47,13 @@ them as \code{initial}, \code{initial_probs} or \code{inits} (models from the tn
 package store \code{inits}), or an \code{mcml} (one vector per layer).
 
 Of the \code{build_network()} methods, the transition methods (\code{"relative"},
-\code{"frequency"}, \code{"attention"}, \code{"ngram"}, \code{"gap"} and \code{"reverse"}) store
-initial probabilities, as do \code{\link[=wtna]{wtna()}} transition networks. For
-co-occurrence and association networks, and for a model that keeps them
-under another name, the function returns a uniform distribution over the
-states of the weight matrix, with a warning: those values are a
-placeholder, not an estimate.
+\code{"frequency"}, \code{"attention"}, \code{"ngram"}, \code{"gap"} and \code{"reverse"}) and
+\code{"latency"} store initial probabilities, as do \code{\link[=wtna]{wtna()}} transition
+networks. For co-occurrence and association networks, and for a model
+that keeps them under another name, the function returns a uniform
+distribution over the states of the weight matrix, with a warning of
+class \code{nestimate_uniform_initial}: those values are a placeholder, not
+an estimate.
 }
 \examples{
 seqs <- data.frame(V1 = c("A","B","A"), V2 = c("B","A","C"), V3 = c("A","C","B"))

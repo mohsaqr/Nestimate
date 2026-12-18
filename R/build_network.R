@@ -42,10 +42,19 @@
 #'     `"ising"` \tab Ising model \tab see [build_ising()] for details \cr
 #'     `"mgm"` \tab mixed graphical model (MGM) \tab see [build_mgm()] for details \cr
 #'   }
-#'   The other names [list_estimators()] shows (`"tna"`, `"ftna"`,
-#'   `"atna"`, `"cna"`, ...) also work, and an estimator added with
-#'   [register_estimator()] is called by its name. Required, except for a
-#'   fitted clustering, whose own method is used.
+#'   These aliases also work, and are resolved to the method on the right
+#'   before the estimator registry is read: `"tna"` and `"transition"`
+#'   (`"relative"`); `"ftna"` and `"counts"` (`"frequency"`); `"atna"`
+#'   (`"attention"`); `"cna"`, `"wcna"` and `"co-occurrence"`
+#'   (`"co_occurrence"`); `"n-gram"` and `"n_gram"` (`"ngram"`);
+#'   `"wtna_transition"` (`"wtna"`); `"corr"` and `"correlation"`
+#'   (`"cor"`); `"partial"` (`"pcor"`); `"ebicglasso"` and `"regularized"`
+#'   (`"glasso"`); `"isingfit"` (`"ising"`); `"mixed"` and
+#'   `"mixed_graphical"` (`"mgm"`). The names are matched exactly, case
+#'   included. [list_estimators()] shows the registered names, not the
+#'   aliases, and an estimator added with [register_estimator()] is called
+#'   by its name. Required, except for a fitted clustering, whose own method
+#'   is used.
 #' @param ... The method's arguments, by name, as listed on its page, such as
 #'   `actor`, `action`, `start` or `lambda`. For the `print()` and
 #'   `summary()` methods: ignored. For the `plot()` methods: passed to
@@ -58,12 +67,17 @@
 #'   every cell for the transition methods (tna's rule, so with no zero cell
 #'   the smallest weight becomes 0) and over the non-zero weights, into
 #'   (0, 1], for the other methods, `"max"` divides by the largest absolute
-#'   weight, `"rank"` replaces the non-zero weights by their ranks, and
+#'   weight, `"rank"` replaces the non-zero weights by their ranks (1 for
+#'   the smallest; tied weights share the average of their ranks), and
 #'   `"normalize"` makes each row's absolute weights sum to 1; an undirected
 #'   network whose matrix it makes asymmetric becomes directed, so both of
 #'   a pair's values are kept as edges. Zero weights stay zero under every
-#'   option. Combine them as in `c("rank", "minmax")`. Default `NULL`
-#'   (none).
+#'   option. `"minmax"` and `"rank"` read the signed weight, so on a network
+#'   with negative edges (`cor`, `pcor`, `glasso`, `ising`, `mgm`) every
+#'   weight comes out positive and the most negative edge gets the lowest
+#'   value: a partial correlation of -0.10 among positive ones becomes a
+#'   small positive weight. `"max"` and `"normalize"` keep the signs.
+#'   Combine them as in `c("rank", "minmax")`. Default `NULL` (none).
 #' @param scaling_scope With `group`: whether `scaling` puts each group's
 #'   network on its own scale (`"group"`, the default) or all of them on
 #'   one scale (`"all"`), so a weight means the same in every group: `"max"`
@@ -78,12 +92,15 @@
 #'   from the same build (class `nestimate_bad_input` otherwise). Not
 #'   available for latency networks.
 #' @param threshold Weights whose absolute value is below this are set to
-#'   zero. Default `0` (none).
+#'   zero. The comparison is made after `scaling`, on the scaled weights:
+#'   with `scaling = "max"` and `threshold = 0.5`, every edge under half the
+#'   largest weight is removed. Default `0` (none).
 #' @param labels New display labels for the nodes, applied after estimation:
 #'   a two-column data frame (`name`, `label`), a named character vector
-#'   `c(name = "label")` or a named list. It rewrites the node labels and the
-#'   weight matrix's dimnames; nodes not listed keep their names. Default
-#'   `NULL`.
+#'   `c(name = "label")` or a named list. It rewrites `nodes$label`, the
+#'   weight matrix's dimnames, the states in `data` and the names of
+#'   `initial`; `nodes$name` keeps the original names, and nodes not listed
+#'   keep their names everywhere. Default `NULL`.
 #' @param actor_weight How much each actor's transitions count, for the
 #'   networks counted from sequences (`"relative"`, `"frequency"`,
 #'   `"co_occurrence"`) built with `actor`. `"pooled"` (the default) counts
@@ -122,21 +139,29 @@
 #'   for an overview; [extract_edges()] gives one row per edge, [extract_transition_matrix()]
 #'   and [extract_initial_probs()] the weights and initial-state
 #'   probabilities, and `cograph::splot()` draws it. [summary()] returns the
-#'   descriptive metrics, one row per metric (a `netobject_group` gives one
-#'   row per metric and group, with a `group` column). The `print()` methods
+#'   descriptive metrics as a data frame with one row per metric and the
+#'   columns `metric` and `value` (a `netobject_group` gives one row per
+#'   metric and group, with a `group` column). The `print()` methods
 #'   return their input invisibly.
 #'   The `netobject`'s fields:
 #' \describe{
-#'   \item{data}{The state columns of the cleaned input data, as a data frame.}
+#'   \item{data}{The cleaned input the network was estimated from. For the
+#'     sequence and one-hot methods, a data frame of the state (or code)
+#'     columns. For `cor`, `pcor`, `glasso` and `ising`, a numeric matrix
+#'     of the variables over the complete rows; for `mgm`, a data frame of
+#'     the modelled variables.}
 #'   \item{metadata}{Data frame of the non-state columns of the cleaned input
-#'     (and, for long input, the per-sequence metadata), or NULL.}
+#'     (and, for long input, the per-sequence metadata), or NULL. The
+#'     association methods (`cor`, `pcor`, `glasso`, `ising`, `mgm`) keep no
+#'     metadata: their non-variable columns are dropped.}
 #'   \item{event_metadata}{For an event log, the other columns of every event
 #'     (`.row` and `.position` give its cell in `data`), which `periods =` in
 #'     [landscape_trend()] and [sequence_plot()] reads. Text columns whose
 #'     values mostly occur once (ids, free text) are left out.}
 #'   \item{weights}{The estimated network weight matrix.}
-#'   \item{nodes}{Data frame with columns \code{id}, \code{label}, \code{name},
-#'     \code{x}, \code{y}.}
+#'   \item{nodes}{Data frame with columns \code{id} (the node's row and
+#'     column in `weights`), \code{label} (the name drawn, changed by
+#'     `labels`) and \code{name} (the original state or variable name).}
 #'   \item{edges}{Data frame of non-zero edges with integer \code{from}/\code{to}
 #'     (node IDs) and numeric \code{weight}.}
 #'   \item{directed}{Logical. Whether the network is directed.}
@@ -163,8 +188,9 @@
 #'   \item{build_args}{The resolved column/format arguments (\code{actor},
 #'     \code{action}, \code{time}, \code{session}, \code{order}, \code{codes},
 #'     \code{format}, \code{window_size}, \code{mode}) used for this build.}
-#'   \item{meta}{List with \code{source}, \code{layout}, and \code{tna} metadata
-#'     (cograph-compatible).}
+#'   \item{meta}{List with \code{source}, \code{layout} and \code{tna}
+#'     metadata (cograph-compatible) and \code{splot}, the drawing defaults
+#'     `cograph::splot()` reads.}
 #'   \item{node_groups}{Node groupings data frame, or NULL.}
 #'   \item{predictability}{Named numeric vector of R-squared predictability
 #'     values per node, for `cor`, `pcor` and `glasso` when

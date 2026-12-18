@@ -69,15 +69,22 @@ A \code{net_transition_entropy} object, or for a \code{netobject_group} a
 \code{print()} shows the entropy rate, stationary entropy and redundancy, raw
 and normalised, and for a group the entropy rate of each group.
 \code{summary()} returns a data frame. With \code{table = "states"} (default),
-one row per state (\code{state}, the stationary probability, raw and
-normalised branching entropy, the state's additive contribution
-\eqn{\pi_i H(P_{i\cdot})} to the entropy rate and that contribution as
-a percentage of it), sorted by contribution, largest first; for a group,
-with a \code{group} column first. With \code{table = "chain"}, one row per
-chain-level quantity (entropy rate, stationary entropy, redundancy and
-the ceiling, raw and normalised, with the unit); for a group, one row
-per group (\code{group}, \code{n_states}, the raw and normalised entropy rate and
-stationary entropy, \code{redundancy} and \code{unit}). For a group, \code{plot()}
+one row per state, sorted by contribution, largest first, with the
+columns \code{state}, \code{stationary} (\eqn{\pi_i}), \code{row_entropy} and
+\code{row_entropy_norm} (the branching entropy, raw and divided by
+\eqn{\log_b n}), \code{contribution} (\eqn{\pi_i H(P_{i\cdot})}, the
+state's additive share of the entropy rate, in \code{base} units) and
+\code{contribution_pct} (\code{contribution} as a percentage of the entropy rate;
+the column sums to 100, or is 0 throughout when the entropy rate is 0);
+for a group, with a \code{group} column first. With \code{table = "chain"}, four
+rows (entropy rate, stationary entropy, redundancy and the ceiling
+\eqn{\log_b n}) with the columns \code{quantity}, \code{raw}, \code{normalised} and
+\code{unit}; \code{normalised} is the value divided by the ceiling, except for
+the redundancy, whose \code{normalised} value is the relative redundancy
+(see \code{redundancy_norm}), and the ceiling, which is 1. For a group,
+\code{table = "chain"} gives one row per group (\code{group}, \code{n_states},
+\code{entropy_rate}, \code{entropy_rate_norm}, \code{stationary_entropy},
+\code{stationary_entropy_norm}, \code{redundancy} and \code{unit}). For a group, \code{plot()}
 draws the bar chart below in one panel per group.
 \code{plot()} returns a \code{ggplot} bar chart of each state's branching entropy,
 with bar widths proportional to the stationary probability (so a bar's

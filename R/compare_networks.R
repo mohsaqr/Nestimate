@@ -83,9 +83,9 @@
 #'   sequences. It cannot be combined with `actor` (an error of class
 #'   `nestimate_bad_actor`). Default `FALSE`.
 #' @param rope The half-width of a region of practical equivalence on the
-#'   difference scale, for the Bayesian test. It adds `bayes_p_rope` and a
-#'   `bayes_decision` of `"different"`, `"equivalent"` or `"undecided"` to
-#'   the edge table. Default `NULL` (none).
+#'   difference scale, for the Bayesian test. It adds `bayes_p_rope` and
+#'   `bayes_decision` to the edge table (see *Details*). Default `NULL`
+#'   (none).
 #' @param seed An integer that makes the tests reproducible. It is passed
 #'   unchanged to the test of every pair, so `test = "permutation"` gives
 #'   the p-values of [permutation()] called with the same `seed`, and
@@ -130,9 +130,17 @@
 #' `"Design effect (M)"`. `"bayes"` runs [bayes_compare()] per pair (prior
 #' `0.5`, `iter` draws) and adds to the edge table `bayes_diff` (posterior
 #' mean difference), `bayes_ci_lower`, `bayes_ci_upper`, `bayes_pd`
-#' (probability of direction), `bayes_p` (`2 * (1 - pd)`) and `bayes_sig`;
-#' with `rope`, also `bayes_p_rope` (a normal approximation from the
-#' posterior mean and SD) and `bayes_decision`. `"bootstrap"` runs the
+#' (probability of direction), `bayes_p` (`2 * (1 - pd)`) and `bayes_sig`,
+#' the credibility flag of [bayes_compare()] at its default thresholds (for
+#' relative networks: the interval excludes 0, the absolute posterior mean
+#' difference exceeds 0.01 and the bound nearest 0 exceeds 0.001 in absolute
+#' value; for frequency networks its rate-ratio rules). With `rope`, also
+#' `bayes_p_rope`, the posterior probability that the difference lies inside
+#' between `-rope` and `rope`, from a normal distribution with the posterior mean and
+#' SD of the difference, and `bayes_decision`, read from the credible
+#' interval: `"different"` when it lies wholly outside the region,
+#' `"equivalent"` when it lies wholly inside, `"undecided"` otherwise.
+#' `"bootstrap"` runs the
 #' vertex bootstrap of [vertex_compare()] per pair and adds structural rows
 #' (density, mean weight, centralization and, for directed networks,
 #' reciprocity) to the global table,
@@ -155,14 +163,19 @@
 #'   `network_b`;
 #' * `edges`: one row per pair and cell: `pair`, `network_a`, `network_b`,
 #'   `from`, `to`, `weight_a`, `weight_b`, `diff`, `abs_diff`, `rel_diff`,
-#'   `ratio`, `log_ratio`, `rank_a`, `rank_b`, `rank_diff`,
-#'   `percentile_diff`, `status` (`both`, `only_a`, `only_b` or `neither`),
+#'   `ratio`, `log_ratio`, `rank_a`, `rank_b` (the cell's rank among the
+#'   pair's cells in its own network, 1 for the smallest weight, ties
+#'   averaged), `rank_diff` (`rank_a - rank_b`), `percentile_diff` (the
+#'   cell's empirical percentile among the cells of `a` minus that in `b`),
+#'   `status` (`both`, `only_a`, `only_b` or `neither`, a weight counting as
+#'   absent when its absolute value is at most `sqrt(.Machine$double.eps)`),
 #'   `higher` (the name of the higher network, or `equal`), and the
 #'   inference columns;
 #' * `nodes`: one row per pair, node and measure: `pair`, `network_a`,
 #'   `network_b`, `node`, `measure`, `value_a`, `value_b`, `diff`,
-#'   `abs_diff`, `rank_a`, `rank_b`, `higher`, and the inference columns;
-#'   `NULL` without `measures`;
+#'   `abs_diff`, `rank_a`, `rank_b` (the node's rank on the measure among
+#'   the nodes of its network, 1 for the smallest value, ties averaged),
+#'   `higher`, and the inference columns; `NULL` without `measures`;
 #' * `global`: one row per pair and metric (22 descriptive metrics in five
 #'   categories, and the inference rows): `pair`, `network_a`, `network_b`,
 #'   `category`, `metric`, `key`, `value`, and the inference columns;
@@ -1103,8 +1116,12 @@ print.net_network_comparison <- function(x, digits = 2L, ...) {
 #'   with `digits` decimals and p-values and probabilities of direction with
 #'   three decimals, and returns the table invisibly. The tables:
 #' * `summary()`: one row per pair, with `pair`, `network_a`, `network_b`,
-#'   `n_cells` (cells compared), `n_differing` (cells whose weights differ),
-#'   `share_higher_a`, `share_higher_b`, `mean_abs_diff`, `max_abs_diff`,
+#'   `n_cells` (cells compared, the diagonal and the cells that are 0 in
+#'   both networks included), `n_differing` (cells whose absolute difference
+#'   exceeds `sqrt(.Machine$double.eps)`), `share_higher_a` and
+#'   `share_higher_b` (the shares of the `n_cells` cells in which `a`, or
+#'   `b`, is higher by more than that tolerance), `mean_abs_diff`,
+#'   `max_abs_diff`,
 #'   `pearson`, `spearman`, `cosine`, `jaccard`, `top_edge` (the cell with
 #'   the largest absolute difference) and `top_edge_higher`; with the
 #'   permutation or Bayesian test, also `n_sig_edges`, and with the
@@ -1233,7 +1250,8 @@ print.net_table <- function(x, digits = attr(x, "digits") %||% 2L, ...) {
   }
   shown[num & !is_p] <- lapply(shown[num & !is_p], fmt_value)
   shown[num & is_p] <- lapply(shown[num & is_p], function(v)
-    ifelse(is.na(v), NA_character_, formatC(v, digits = 3L, format = "f")))
+    ifelse(is.na(v), NA_character_,
+           ifelse(v < 0.001, "<0.001", formatC(v, digits = 3L, format = "f"))))
   shown[] <- lapply(shown, function(v) { v <- as.character(v); v[is.na(v)] <- "NA"; v })
   print.data.frame(shown, row.names = FALSE, right = TRUE)
   invisible(x)

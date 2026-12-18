@@ -50,7 +50,7 @@ columns, a group and a period, is compared by both.}
 \item{indices}{The numeric metrics to compare, by name, or \code{"all"}. Default
 \code{NULL}, which takes \code{dominant_proportion}, \code{transition_rate},
 \code{mean_spell_duration}, \code{longitudinal_entropy} and \code{complexity_index}, and
-without \code{period} also \code{valid_n}, the length.}
+without \code{period} also \code{valid_n}, the number of observed positions.}
 
 \item{actor}{The column identifying the person. Default \code{NULL}: the actor
 the network was built with, or every sequence its own person when there
@@ -89,7 +89,10 @@ distribution over people as boxplots, with the mean as a white point.
 \value{
 An object of class \code{net_metric_comparison}. It holds the tables
 below, as \code{x$tests}, \code{x$means} and so on; \code{summary(x, table = )} returns
-one as a plain data frame:
+one as a plain data frame. Beside them it keeps the settings \code{metrics}
+(the metrics compared), \code{group}, \code{period}, \code{actor} and \code{adjust}, and
+\code{steps}, the mean number of observed positions per sequence in each
+period (\code{NULL} without \code{period}). The tables:
 \describe{
 \item{\code{"tests"}}{One row per metric and effect: \code{metric}, \code{effect}
 (\code{"group"}, \code{"period"} or \code{"group:period"}), \code{statistic} (F), \code{df1},
@@ -154,9 +157,12 @@ the period effect and the interaction. \code{p_adj} corrects each effect for the
 number of metrics tested. The pairwise table compares two groups with
 Welch's t test and two periods with the paired t test, with Holm's
 correction within each metric; with both factors the groups are compared
-within each period and the periods within each group. \code{hedges_g} divides
-the difference by the pooled standard deviation of the two sets of values,
-for periods too, so that it is comparable between the two designs.
+within each period and the periods within each group. \code{hedges_g} is
+\code{(mean_b - mean_a) / s_pooled} times the small-sample correction
+\code{1 - 3 / (4 * (n_a + n_b) - 9)}, with the same sign as \code{difference};
+\code{s_pooled} is the pooled standard deviation of the two sets of values,
+for periods too (the pairing is ignored), so that it is comparable between
+the two designs.
 
 Clusters found from the sequences themselves differ by construction, so
 their F and p describe the clusters and are not evidence that they exist.

@@ -2,12 +2,24 @@
 % Please edit documentation in R/transition_regression_simulate.R
 \name{simulate.net_transition_regression}
 \alias{simulate.net_transition_regression}
+\alias{simulate.net_transition_mixed}
 \title{Simulate sequences from a transition regression}
 \usage{
 \method{simulate}{net_transition_regression}(object, nsim = 1, seed = NULL, ...)
+
+\method{simulate}{net_transition_mixed}(object, nsim = 1, seed = NULL, ...)
 }
 \arguments{
-\item{object}{A \code{net_transition_regression} from \code{\link[=transition_regression]{transition_regression()}}.}
+\item{object}{A \code{net_transition_regression} from \code{\link[=transition_regression]{transition_regression()}},
+or a \code{net_transition_mixed} (\code{mixed = TRUE}). For a mixed fit every copy
+draws new random intercepts for every actor, unit and next state from
+their fitted normal distributions (as \code{simulate()} does for an lme4 model
+by default), so the copies vary between actors as the model says. A
+covariate split by \code{within_between} is split for the state a simulated
+sequence is in: its between part is the actor's mean over its departures
+from that state, and a sequence stops in a state its actor never left in
+the data. The table must have the \code{position} column of
+\code{\link[=transition_data]{transition_data()}}.}
 
 \item{nsim}{Integer. Number of simulated copies of the data. Default \code{1}.}
 

@@ -478,7 +478,7 @@ plot.net_network_comparison <- function(x,
 
   if (labels && !is.null(p_col)) {
     d$lab <- ifelse(is.na(d[[p_col]]), NA_character_,
-                    sprintf("%s = %.3f", p_lab, d[[p_col]]))
+                    .mc_p_text(d[[p_col]], p_lab))
     # One right-hand column of p-values, as a forest plot reads. Anchoring
     # each label to its own interval instead would pile every negative row
     # onto the zero line.
@@ -525,8 +525,8 @@ plot.net_network_comparison <- function(x,
   ref <- ref[ref$category %in% d$category, , drop = FALSE]
   d$has_ci <- "boot_ci_lower" %in% names(d) & !is.na(d$boot_ci_lower %||% NA)
   d$ptext <- NA_character_
-  if ("perm_p" %in% names(d)) d$ptext <- ifelse(is.na(d$perm_p), d$ptext, sprintf("p = %.3f", d$perm_p))
-  if ("boot_p" %in% names(d)) d$ptext <- ifelse(is.na(d$boot_p), d$ptext, sprintf("p = %.3f", d$boot_p))
+  if ("perm_p" %in% names(d)) d$ptext <- ifelse(is.na(d$perm_p), d$ptext, .mc_p_text(d$perm_p))
+  if ("boot_p" %in% names(d)) d$ptext <- ifelse(is.na(d$boot_p), d$ptext, .mc_p_text(d$boot_p))
   d$vtext <- .cn_fmt(d$value, digits)
 
   # Two columns, not five: with free scales each category carries its own

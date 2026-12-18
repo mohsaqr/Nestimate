@@ -14,7 +14,16 @@
 #' that never occurred among the departures from that state. Its remaining
 #' steps are not returned.
 #'
-#' @param object A `net_transition_regression` from [transition_regression()].
+#' @param object A `net_transition_regression` from [transition_regression()],
+#'   or a `net_transition_mixed` (`mixed = TRUE`). For a mixed fit every copy
+#'   draws new random intercepts for every actor, unit and next state from
+#'   their fitted normal distributions (as `simulate()` does for an lme4 model
+#'   by default), so the copies vary between actors as the model says. A
+#'   covariate split by `within_between` is split for the state a simulated
+#'   sequence is in: its between part is the actor's mean over its departures
+#'   from that state, and a sequence stops in a state its actor never left in
+#'   the data. The table must have the `position` column of
+#'   [transition_data()].
 #' @param nsim Integer. Number of simulated copies of the data. Default `1`.
 #' @param seed `NULL` (default) or an integer passed to `set.seed()`; the
 #'   session's random state is restored afterwards.
@@ -36,7 +45,7 @@
 #' @importFrom stats simulate
 #' @export
 simulate.net_transition_regression <- function(object, nsim = 1, seed = NULL, ...) {
-  .tr_check_fit(object)
+  if (!inherits(object, "net_transition_mixed")) .tr_check_fit(object)
   stopifnot("`nsim` must be a single positive integer" =
               length(nsim) == 1L && is.finite(nsim) && nsim >= 1 && nsim == floor(nsim))
   if (!exists(".Random.seed", envir = globalenv(), inherits = FALSE)) stats::runif(1)
@@ -47,15 +56,31 @@ simulate.net_transition_regression <- function(object, nsim = 1, seed = NULL, ..
   }
   started <- get(".Random.seed", envir = globalenv())
   trans <- object$transitions
+  if (!"position" %in% names(trans)) {
+    stop(errorCondition(paste(
+      "simulate() needs the `position` of every transition within its sequence, as transition_data() gives it;",
+      "the fitted table has no `position` column."), class = "nestimate_bad_input", call = NULL))
+  }
   trans <- trans[order(trans$sequence, trans$position), , drop = FALSE]
   states <- levels(trans$from)
-  cumulative <- lapply(states, function(s) .tr_cumulative(object$fits[[s]], trans, states))
+  mixed <- inherits(object, "net_transition_mixed")
+  if (mixed) {
+    # new random intercepts for every copy, actor and unit (a unit is nested in its actor)
+    actor_id <- match(as.character(trans[[object$actor]]), unique(as.character(trans[[object$actor]])))
+    nested <- paste(trans[[object$actor]], trans[[object$unit]], sep = "/")
+    unit_id <- match(nested, unique(nested))
+    split <- .tm_split_means(object)
+  } else {
+    fixed <- lapply(states, function(s) .tr_cumulative(object$fits[[s]], trans, states))
+  }
   step <- stats::ave(seq_len(nrow(trans)), trans$sequence, FUN = seq_along)
   keep <- unique(c("sequence", "position", object$actor, object$covariates))
   copies <- lapply(seq_len(nsim), function(i) {
+    cumulative <- if (mixed) lapply(states, function(s)
+      .tm_cumulative(object$fits[[s]], trans, s, states, actor_id, unit_id, object, split)) else fixed
     path <- .tr_simulate_paths(trans, step, cumulative, states)
     out <- data.frame(sim = i, trans[keep], from = factor(states[path$from], levels = states),
-                      to = factor(states[path$to], levels = states))
+                      to = factor(states[path$to], levels = states), check.names = FALSE)
     out <- out[!is.na(path$to), c("sim", setdiff(keep, object$covariates), "from", "to", object$covariates),
                drop = FALSE]
     rownames(out) <- NULL
@@ -101,4 +126,10 @@ simulate.net_transition_regression <- function(object, nsim = 1, seed = NULL, ..
     to[live] <- reached
   }
   list(from = from, to = to)
+}
+
+#' @rdname simulate.net_transition_regression
+#' @export
+simulate.net_transition_mixed <- function(object, nsim = 1, seed = NULL, ...) {
+  simulate.net_transition_regression(object, nsim = nsim, seed = seed, ...)
 }

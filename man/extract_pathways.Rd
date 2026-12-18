@@ -22,7 +22,10 @@ within each unit unless \code{order} is given. A unit's rows need not be
 contiguous: rows of other units in between are not part of its
 pathways.}
 
-\item{action}{The name of the column holding each event's state.}
+\item{action}{The name of the column holding each event's state. A
+missing value is kept as an event: it is written \code{NA} in \code{path}, counts
+in \code{length}, and gives \code{NA} in \code{opens} or \code{closes} when it opens or
+closes a pathway.}
 
 \item{group}{The names of the columns defining the unit a pathway may not
 cross, typically the actor, or the actor and the session.}

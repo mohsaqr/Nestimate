@@ -70,7 +70,7 @@ A \code{chain_structure} object, or for a \code{netobject_group} a
 \code{chain_structure_group}, a named list holding one \code{chain_structure} per network. \code{print()} shows
 the chain-level properties (for a group, one block per network);
 \code{summary()} returns a data frame (see \emph{Summary columns}): for a
-\code{chain_structure}, a \code{summary_chain_structure} data frame with one row per state, carrying the chain-level flags as attributes that its \code{print()} method shows above the table; for a
+\code{chain_structure}, a \code{summary_chain_structure} data frame with one row per state, carrying the chain-level flags as attributes that its \code{print()} method shows above the table (with \code{table = "absorption"}, a plain data frame); for a
 \code{chain_structure_group}, a plain data frame with one row per group and
 state. \code{plot()} returns a \code{ggplot} heatmap of the hitting probabilities
 (see \emph{Plot colours}). The \code{print()} methods return their input
@@ -134,9 +134,11 @@ matrix or sequences, and analyses a grouped network one network at a
 time.
 
 It is a diagnostic to run before trusting \code{\link[=passage_time]{passage_time()}} or
-\code{\link[=markov_stability]{markov_stability()}}. Both assume a regular chain (irreducible and
-aperiodic), whose stationary distribution is unique; \code{is_regular} says
-whether that holds. The structure follows the estimated matrix: a
+\code{\link[=markov_stability]{markov_stability()}}. They give finite passage times between all states
+only for an irreducible chain (\code{is_irreducible}), periodic ones included;
+in any other chain the times into states that are not reached with
+certainty are \code{Inf}. The stationary distribution is unique only when the
+chain has one closed class (\code{recurrent_classes}). The structure follows the estimated matrix: a
 transition never observed in the data counts as impossible, so a chain
 estimated from few sequences can look reducible because a rare move was
 not seen.

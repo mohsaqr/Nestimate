@@ -50,7 +50,9 @@ The object's fields:
 \describe{
 \item{embeddings}{Numeric matrix (nodes x \code{dim}) of coordinates, with
 the node names as row names and columns \code{dim_1}, \code{dim_2}, ...}
-\item{nodes}{Character vector of node names.}
+\item{nodes}{Character vector of node names, or \code{NULL} when the
+input matrix has no row names (\code{summary()} then names the nodes
+\code{n1}, \code{n2}, ... and \code{plot()} draws no labels).}
 \item{singular_values}{The \code{dim} leading singular values.}
 \item{explained_variance}{Share of the squared singular values held
 by the kept dimensions.}

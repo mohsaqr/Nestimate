@@ -34,7 +34,9 @@ run of observed states, so each run is its own trajectory, and
 trajectories with fewer than two states are dropped; with none left,
 \code{build_mogen()} stops. A one-hot network, an association network
 (\code{cor}, \code{pcor}, \code{glasso}, \code{ising}, \code{mgm}), a \code{netobject_group} and a
-0/1 matrix raise an error of class \code{nestimate_bad_input}.}
+0/1 matrix raise an error of class \code{nestimate_bad_input}. An empty
+string is not read as missing: data holding one raise an error of class
+\code{nestimate_bad_input}, so convert empty strings to \code{NA} first.}
 
 \item{max_order}{The highest order fitted, a whole number of at least 1;
 a value such as \code{2.7} is an error, not truncated. Default \code{5}. A value
@@ -51,12 +53,19 @@ strictly between 0 and 1. Default \code{0.01}. It only affects the selection
 with \code{criterion = "lrt"}; the p-values are computed under every
 criterion.}
 
-\item{dof}{How the parameters of each layer are counted. \code{"paths"}
-(default) counts every transition of the paths of length k that the
-observed first-order topology allows, as Scholtes (2017, Eq. 7) and
-pathpy do. \code{"observed"} counts only the transitions seen in the data
-(the rule before Nestimate 0.9.28); that count can fall as the order
-rises, and it under-penalises high orders on sparse data.}
+\item{dof}{How the parameters of each layer are counted. A layer's
+degrees of freedom are its free transition probabilities: for each
+context, the number of next states it may move to minus one, since a
+context's probabilities sum to 1. \code{"paths"} (default) takes the next
+states the observed first-order transitions allow after every context
+of k states those transitions allow, as Scholtes (2017, Eq. 7) and
+pathpy do.
+\code{"observed"} takes only the next states seen in the data after each
+observed context (the rule before Nestimate 0.9.28); that count can
+fall as the order rises, and it under-penalises high orders on sparse
+data. Order 0 has one fewer degree of freedom than there are states
+under both rules. With three states that all follow one another, order
+1 has 3 x (3 - 1) = 6.}
 
 \item{x}{For the \code{print()} and \code{plot()} methods: a \code{net_mogen} object.}
 
@@ -113,7 +122,10 @@ transitions; its marginal is the first element of
 keys (states joined by a non-printing separator), not arrow
 notation.}
 \item{nodes}{Data frame (\code{id}, \code{label}, \code{name}) of the nodes of the
-selected order (the states at order 0).}
+selected order (the states at order 0). At order 1 and above,
+\code{label} and \code{name} are the k states joined by the internal
+separator \code{"\\x01"}, as in the dimnames of \code{weights};
+\code{\link[=mogen_transitions]{mogen_transitions()}} gives the paths in arrow notation.}
 \item{edges}{The \code{cograph_network} edge data frame, with integer
 \code{from} and \code{to} node indices and a numeric \code{weight};
 \code{\link[=mogen_transitions]{mogen_transitions()}} gives the readable table.}

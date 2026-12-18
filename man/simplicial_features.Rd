@@ -36,9 +36,10 @@ are comparable; \code{n_edges} stays a count. Default \code{FALSE}.}
 
 \item{type}{The complex construction passed to \code{\link[=build_simplicial]{build_simplicial()}}:
 \code{"clique"} (default), \code{"pathway"}, \code{"vr"} or its alias \code{"rips"}.
-\code{"pathway"} needs networks of class \code{netobject} or \code{tna}, from which a
-higher-order network is built; a matrix, a bare \code{cograph_network} or an
-\code{mcml} (whose cluster layers are matrices) raises an error.}
+\code{"pathway"} needs a \code{netobject} or \code{tna}, from which a higher-order
+network is built, or a \code{net_hon}, \code{net_hypa} or \code{net_mogen}; a matrix,
+a bare \code{cograph_network} or an \code{mcml} (whose cluster layers are
+matrices) raises an error.}
 }
 \value{
 A data frame with one row per network and threshold, ordered by

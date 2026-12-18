@@ -43,10 +43,11 @@
 #' diagonal of the precision matrix, bounded to 0--1.
 #'
 #' The case-dropping bootstrap follows \pkg{bootnet}: each of the `cs_iter`
-#' iterations draws one proportion from `cs_drop` at random, keeps that
-#' share of the rows (at least `p + 1` of them) without replacement, and
-#' correlates the subsample's centralities with the original ones; a
-#' centrality that is constant across nodes counts as a correlation of 0.
+#' iterations draws one proportion from `cs_drop` at random, drops that
+#' share of the rows and keeps the other `floor(n * (1 - proportion))` (at
+#' least `p + 1`), drawn without replacement, and correlates (Pearson) the
+#' subsample's centralities with the original ones; a centrality that is
+#' constant across nodes, or not finite, counts as a correlation of 0.
 #' The difference tests give, for each pair, the two-sided bootstrap p-value
 #' `2 * min(P(d >= 0), P(d <= 0))` of the difference `d` between the two
 #' edges or nodes, capped at 1, with ties counted in both tails. The

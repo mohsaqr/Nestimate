@@ -25,7 +25,9 @@ transition_curve(x, term, at = NULL, iter = 200, level = 0.95, cores = 1L)
 )
 }
 \arguments{
-\item{x}{A \code{net_transition_regression}. For the \code{print()} and \code{plot()}
+\item{x}{A \code{net_transition_regression}, or a \code{net_transition_mixed}, whose
+intervals come from draws of its fixed effects (no refitting; \code{cores} is
+not used). For the \code{print()} and \code{plot()}
 methods: a \code{net_transition_curve}, or its \code{summary()} for \code{print()}.}
 
 \item{term}{Character. A numeric covariate of the model.}

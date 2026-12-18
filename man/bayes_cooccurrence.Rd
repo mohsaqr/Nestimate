@@ -70,8 +70,8 @@ Default \code{1.1}.}
 it to be flagged (rarer pairs are reported with \code{rare = TRUE}).
 Default \code{20}.}
 
-\item{draws}{Posterior (or, with \code{actor}, bootstrap) draws. Default
-\code{4000}.}
+\item{draws}{Posterior (or, with \code{actor}, bootstrap) draws, at least
+100. Default \code{4000}.}
 
 \item{ci}{The mass of the credible interval. Default \code{0.95}.}
 
@@ -100,19 +100,40 @@ shows its prevalence ratio (first group / second) under its name.}
 \value{
 A \code{net_bayes_cooc} object, a list with
 \describe{
-\item{results}{One row per pair: units with both in each group
-(\code{both_x}, \code{both_y}), the share of units with both (\code{share_x},
-\code{share_y}), the size-adjusted lifts (\code{lift_x}, \code{lift_y}), the lift
-ratio with its interval (\code{ratio}, \code{ratio_lower}, \code{ratio_upper}), the
-probability of direction, \code{consistent} (the ratio points the same way
-within every size with enough data), \code{rare} and \code{sig}.}
-\item{prevalence}{One row per state: its share of units in each group,
-their ratio and interval.}
-\item{ratio, ratio_lower, ratio_upper, sig, diff}{Symmetric state x
-state matrices of the same, with \code{diff} the log lift ratio.}
-\item{groups, n_units, n_dropped, sizes, settings}{The two group labels,
-units per group, units left out for being too small, the sizes used,
-and the settings.}
+\item{results}{One row per pair of states \code{a}, \code{b}: \code{both_x} and
+\code{both_y} (units with both), \code{share_x} and \code{share_y} (the share of units
+with both), \code{lift_x} and \code{lift_y} (the size-adjusted lifts, posterior
+medians; with \code{actor}, medians over the bootstrap draws), \code{ratio},
+\code{ratio_lower} and \code{ratio_upper} (the median lift ratio \code{x / y} and its
+interval), \code{p_difference} (the probability of direction: the share of
+draws on the more probable side of a ratio of 1), \code{n_sizes} (the size
+groups with enough data, below), \code{consistent}, \code{rare} (fewer than
+\code{min_pair} units with both in either group) and \code{sig}. A size group
+has enough data when each group holds at least 2 units of that size
+and at least 5 of them contain the pair; \code{consistent} is \code{TRUE} when
+at least 2 size groups have enough data and the crude lift ratio of
+every one of them lies on the same side of 1 as \code{ratio}, and \code{FALSE}
+otherwise. With \code{actor}, also \code{pooled_lower}, \code{pooled_upper} and
+\code{width_ratio} (see \emph{Details}).}
+\item{prevalence}{One row per state: \code{share_x} and \code{share_y} (its
+observed share of units in each group), \code{ratio}, \code{ratio_lower} and
+\code{ratio_upper} (the posterior median share ratio \code{x / y} and its
+interval; with \code{actor}, over the bootstrap draws) and \code{sig} (the
+interval excludes 1 and the ratio is beyond \code{ratio_threshold}).}
+\item{ratio, ratio_lower, ratio_upper, sig, diff, p_values}{Symmetric
+state x state matrices of the same, with \code{diff} the log lift ratio and
+\code{p_values} the two-sided p-equivalent \code{2 * (1 - p_difference)}, which
+is not a p-value.}
+\item{groups, n_units, n_dropped, sizes, size_range, settings}{The two
+group labels, units per group, units left out for being too small, the
+labels of the size groups used (\code{"3"} or \code{"13-20"}), the smallest and
+largest unit size kept, and the settings.}
+\item{actor, n_actors}{The \code{actor} column and the actors per group
+(\code{NULL} without \code{actor}).}
+\item{units, args}{The parsed units (a units x states presence matrix
+\code{P}, the group indicator \code{g}, the size group \code{size} and the actor
+\code{cluster}) and the call's arguments, which \code{\link[=bayes_sensitivity]{bayes_sensitivity()}}
+reruns.}
 }
 \code{print()} summarises it, \code{summary()} returns \code{results}, \code{plot()} draws the
 difference network, and

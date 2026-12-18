@@ -64,9 +64,10 @@ applies to both networks, not to a precomputed result. Default \code{NULL}
 reads each network's own directedness, and for a matrix (or a network
 that records none) treats an asymmetric matrix as directed.}
 
-\item{seed}{A seed passed to \code{\link[=set.seed]{set.seed()}} once, before both bootstraps
-run, so the comparison can be repeated; the session's random-number
-stream then continues from it. Default \code{NULL} uses the current stream.}
+\item{seed}{A number set once, before both bootstraps run, so the
+comparison can be repeated. The session's own random stream is left as
+it was when the call returns. Default \code{NULL} draws from the current
+stream, which then moves on.}
 
 \item{labels}{Two names for the networks, used in the print header and
 the plot axis. The columns are always \code{observed_x} (the first network)
@@ -82,7 +83,7 @@ result.}
 }
 \value{
 A \code{net_vertex_comparison} object. Printing it shows the two
-networks' sizes and the first network's number of replicates, then the
+networks' sizes and the number of replicates of each bootstrap, then the
 summary table
 with significance stars; \code{summary()} returns that table as a data frame
 with one row per statistic and the columns \code{statistic}, the two

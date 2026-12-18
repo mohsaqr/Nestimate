@@ -164,7 +164,8 @@ utils::globalVariables(c(
 #'     in the group, rare ones included) and `resid_<group>` (the
 #'     standardised residual). With `test = "permutation"` also
 #'     `effect_size` and `p_value`; with `test = "chisq"`, `statistic` and
-#'     `p_value`. The p-values are adjusted. Rows are ordered by ascending
+#'     `p_value`. `p_value` holds the p-value adjusted with `adjust`; the
+#'     unadjusted value is not stored. Rows are ordered by ascending
 #'     `p_value` (ties by the larger absolute effect size, or the larger
 #'     statistic) when a test
 #'     was run, and by descending largest absolute residual otherwise.}
@@ -957,6 +958,14 @@ plot.net_sequence_comparison <- function(x, top_n = 10L,
   gutter <- x_max * if (has_pval) 0.12 else 0.06
   bar_hw <- 0.42
   y_num <- as.numeric(pyramid$pattern)
+  # The bars start at the edges of the gap, so the axis counts from there:
+  # each side's ticks are moved outwards by the gap, up to its longest bar.
+  ticks <- pretty(c(0, x_max), n = 5L)
+  side_ticks <- lapply(list(-pyramid$left, pyramid$right), function(prop) {
+    ticks[ticks <= max(prop, na.rm = TRUE) + 1e-12]
+  })
+  tick_at <- c(-rev(side_ticks[[1L]]) - gutter, side_ticks[[2L]] + gutter)
+  tick_value <- c(rev(side_ticks[[1L]]), side_ticks[[2L]])
 
   rect_df <- rbind(
     data.frame(yidx = y_num, ymin = y_num - bar_hw, ymax = y_num + bar_hw,
@@ -1029,7 +1038,8 @@ plot.net_sequence_comparison <- function(x, top_n = 10L,
     scale_y_continuous(breaks = y_num,
                        labels = as.character(pat$pattern)) +
     scale_x_continuous(
-      labels = function(x) format(abs(x), scientific = FALSE),
+      breaks = tick_at,
+      labels = format(tick_value, scientific = FALSE, trim = TRUE),
       # room for the counts printed beyond the longest bars
       expand = ggplot2::expansion(mult = 0.15)
     ) +

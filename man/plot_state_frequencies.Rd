@@ -160,7 +160,10 @@ force one.}
 
 \item{sort_states}{The order of the states in the legend, the tiles and
 the bars: \code{"frequency"} (default), the most frequent first;
-\code{"alpha"}, alphabetical; or \code{"none"}, the order of the table.}
+\code{"alpha"}, alphabetical; or \code{"none"}, the order in which the states
+first appear in the frequency table, which lists each group's states
+from most to least frequent (so the first group's order, then states
+new in later groups).}
 
 \item{colors}{Deprecated name of \code{state_colors}; it still works, with a
 warning of class \code{nestimate_deprecated}.}
@@ -201,7 +204,11 @@ Default \code{NULL}.}
 \item{state_colors}{Fill colours for the states, overriding the palette
 attached to \code{x} with \code{\link[=set_state_colors]{set_state_colors()}} for this chart: an unnamed
 vector in state order (at least one per state) or a named lookup such
-as \code{c(plan = "#0072B2")} that overrides only the states named. Default
+as \code{c(plan = "#0072B2")} that sets the colours of the states it names.
+The states it does not name are dealt the Okabe-Ito colours afresh, in
+the chart's state order, skipping any colour given to a named state, so
+they can differ from their default colours; name every state whose
+colour must stay fixed. Default
 \code{NULL}: the attached palette, or else Okabe-Ito, as every figure of \code{x}
 draws them.}
 
@@ -227,8 +234,9 @@ of class \code{nestimate_facet_plot}, or a list of \code{ggplot}s of class
 \code{state}, \code{count} and \code{proportion}, the share within the group), and
 the \code{style}, \code{metric} and source class of the call. The \code{print()}
 methods return their input invisibly, \code{plot()} returns \code{NULL}
-invisibly. Any other class raises an error, a tna model included;
-draw a tna model with \code{tna::plot_frequencies()}.
+invisibly. A \code{tna} model, a \code{group_tna} or a bare \code{cograph_network} is
+converted to a network first;
+any other class raises an error of class \code{nestimate_bad_input}.
 }
 \description{
 \code{plot_state_frequencies()} counts how often each state occurs in the

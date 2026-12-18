@@ -115,21 +115,29 @@ order given: \code{"minmax"} rescales the weights to run from 0 to 1, over
 every cell for the transition methods (tna's rule, so with no zero cell
 the smallest weight becomes 0) and over the non-zero weights, into
 (0, 1], for the other methods, \code{"max"} divides by the largest absolute
-weight, \code{"rank"} replaces the non-zero weights by their ranks, and
+weight, \code{"rank"} replaces the non-zero weights by their ranks (1 for
+the smallest; tied weights share the average of their ranks), and
 \code{"normalize"} makes each row's absolute weights sum to 1; an undirected
 network whose matrix it makes asymmetric becomes directed, so both of
 a pair's values are kept as edges. Zero weights stay zero under every
-option. Combine them as in \code{c("rank", "minmax")}. Default \code{NULL}
-(none).}
+option. \code{"minmax"} and \code{"rank"} read the signed weight, so on a network
+with negative edges (\code{cor}, \code{pcor}, \code{glasso}, \code{ising}, \code{mgm}) every
+weight comes out positive and the most negative edge gets the lowest
+value: a partial correlation of -0.10 among positive ones becomes a
+small positive weight. \code{"max"} and \code{"normalize"} keep the signs.
+Combine them as in \code{c("rank", "minmax")}. Default \code{NULL} (none).}
 
 \item{threshold}{Weights whose absolute value is below this are set to
-zero. Default \code{0} (none).}
+zero. The comparison is made after \code{scaling}, on the scaled weights:
+with \code{scaling = "max"} and \code{threshold = 0.5}, every edge under half the
+largest weight is removed. Default \code{0} (none).}
 
 \item{labels}{New display labels for the nodes, applied after estimation:
 a two-column data frame (\code{name}, \code{label}), a named character vector
-\code{c(name = "label")} or a named list. It rewrites the node labels and the
-weight matrix's dimnames; nodes not listed keep their names. Default
-\code{NULL}.}
+\code{c(name = "label")} or a named list. It rewrites \code{nodes$label}, the
+weight matrix's dimnames, the states in \code{data} and the names of
+\code{initial}; \code{nodes$name} keeps the original names, and nodes not listed
+keep their names everywhere. Default \code{NULL}.}
 
 \item{params}{Settings for the estimator, as a named list, as for
 \code{\link[=build_tna]{build_tna()}}; also \code{duration} (one value per position, accumulated

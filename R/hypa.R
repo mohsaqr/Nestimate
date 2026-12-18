@@ -430,7 +430,9 @@
 #'       under-represented.}
 #'     \item{adjacency}{The weighted adjacency matrix (path counts) of the
 #'       lowest-order De Bruijn graph.}
-#'     \item{weights}{The cograph weight matrix of the lowest-order graph.}
+#'     \item{weights}{The same matrix as `adjacency` (the observed path
+#'       counts of the lowest-order graph), under the `cograph_network`
+#'       field name.}
 #'     \item{xi}{The fitted propensity matrix of the lowest-order graph.}
 #'     \item{edges}{The cograph edge data frame of the lowest-order graph.}
 #'     \item{by_order}{A list with the results of each order built, named

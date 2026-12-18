@@ -142,7 +142,8 @@ holds:
 in the group, rare ones included) and \verb{resid_<group>} (the
 standardised residual). With \code{test = "permutation"} also
 \code{effect_size} and \code{p_value}; with \code{test = "chisq"}, \code{statistic} and
-\code{p_value}. The p-values are adjusted. Rows are ordered by ascending
+\code{p_value}. \code{p_value} holds the p-value adjusted with \code{adjust}; the
+unadjusted value is not stored. Rows are ordered by ascending
 \code{p_value} (ties by the larger absolute effect size, or the larger
 statistic) when a test
 was run, and by descending largest absolute residual otherwise.}

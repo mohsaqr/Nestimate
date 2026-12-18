@@ -25,7 +25,7 @@ one column per variable, continuous or categorical.}
 
 \item{actor}{The id column naming whose observation each row is (a
 person). With \code{level}, the decomposition groups by it; without, it is
-set aside, not modelled. Default \code{NULL}.}
+left out of the variables and dropped, not modelled. Default \code{NULL}.}
 
 \item{level}{With \code{actor}, a multilevel decomposition (\code{"between"},
 \code{"within"} or \code{"both"}), as for \code{\link[=build_cor]{build_cor()}}. A numeric vector instead
@@ -38,8 +38,9 @@ categories from the data. Default \code{NULL}.}
 \item{ruleReg}{\code{"AND"} (default) keeps an edge when both regressions
 select it, \code{"OR"} when either does.}
 
-\item{metadata_cols}{Columns to keep as the network's metadata
-(covariates), never read as variables. Default \code{NULL}.}
+\item{metadata_cols}{Columns left out of the variables. Association
+networks keep no metadata, so these columns are dropped: the network's
+\code{metadata} is \code{NULL}. Default \code{NULL}.}
 
 \item{group}{A column to split the data by: one network per value,
 returned as a \code{netobject_group}. Default \code{NULL}.}
@@ -49,22 +50,31 @@ order given: \code{"minmax"} rescales the weights to run from 0 to 1, over
 every cell for the transition methods (tna's rule, so with no zero cell
 the smallest weight becomes 0) and over the non-zero weights, into
 (0, 1], for the other methods, \code{"max"} divides by the largest absolute
-weight, \code{"rank"} replaces the non-zero weights by their ranks, and
+weight, \code{"rank"} replaces the non-zero weights by their ranks (1 for
+the smallest; tied weights share the average of their ranks), and
 \code{"normalize"} makes each row's absolute weights sum to 1; an undirected
 network whose matrix it makes asymmetric becomes directed, so both of
 a pair's values are kept as edges. Zero weights stay zero under every
-option. Combine them as in \code{c("rank", "minmax")}. Default \code{NULL}
-(none).}
+option. \code{"minmax"} and \code{"rank"} read the signed weight, so on a network
+with negative edges (\code{cor}, \code{pcor}, \code{glasso}, \code{ising}, \code{mgm}) every
+weight comes out positive and the most negative edge gets the lowest
+value: a partial correlation of -0.10 among positive ones becomes a
+small positive weight. \code{"max"} and \code{"normalize"} keep the signs.
+Combine them as in \code{c("rank", "minmax")}. Default \code{NULL} (none).}
 
-\item{threshold}{Weights whose absolute value is below this are set to
-zero (default \code{0}); or \code{"LW"} or \code{"none"}, mgm's rule for thresholding
-the coefficients (mgm's default is \code{"LW"}).}
+\item{threshold}{Either a number or mgm's rule for thresholding the
+regression coefficients, \code{"LW"} or \code{"none"}. A number (default \code{0})
+sets weights whose absolute value is below it to zero after the fit,
+and leaves mgm's \code{"LW"} rule in force, so the default fit equals
+\code{threshold = "LW"}. \code{"none"} turns that rule off; a string threshold
+applies no numeric cut.}
 
 \item{labels}{New display labels for the nodes, applied after estimation:
 a two-column data frame (\code{name}, \code{label}), a named character vector
-\code{c(name = "label")} or a named list. It rewrites the node labels and the
-weight matrix's dimnames; nodes not listed keep their names. Default
-\code{NULL}.}
+\code{c(name = "label")} or a named list. It rewrites \code{nodes$label}, the
+weight matrix's dimnames, the states in \code{data} and the names of
+\code{initial}; \code{nodes$name} keeps the original names, and nodes not listed
+keep their names everywhere. Default \code{NULL}.}
 
 \item{params}{Settings for the estimator, as a named list. The network
 stores them. Default \code{list()}.}

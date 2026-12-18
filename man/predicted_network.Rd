@@ -7,7 +7,9 @@
 predicted_network(x, term = NULL, value = NULL)
 }
 \arguments{
-\item{x}{A \code{net_transition_regression}.}
+\item{x}{A \code{net_transition_regression}, or a \code{net_transition_mixed}
+(\code{transition_regression(mixed = TRUE)}), whose network is that of a typical
+actor and unit (random effects at zero).}
 
 \item{term}{Character or \code{NULL}. The covariate to set. \code{NULL} averages the
 fitted probabilities over the data, which for a model without covariates is
@@ -17,8 +19,8 @@ the TNA network.}
 One value gives one network. Several, or none, give a \code{netobject_group}
 with one network per value; without values, a numeric covariate is set to
 its 25th and 75th percentile over the transitions the model is fitted on
-(named \code{p25} and \code{p75}), a two-level factor to its two levels. Named
-values name the networks.}
+(named \code{p25} and \code{p75}), and a factor to each of its levels, one network
+per level. Named values name the networks.}
 }
 \value{
 For one value, or without \code{term}, a \code{netobject} (method

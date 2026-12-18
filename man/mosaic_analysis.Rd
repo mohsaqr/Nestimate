@@ -118,16 +118,18 @@ two variables (named after them), \code{observed}, \code{expected}, \code{residu
 where it is undefined and drawn at 0) and \code{pct} (on
 \code{percentage_base}); \code{expected} and \code{residual} are rounded to 3
 decimals, \code{pct} to 2.}
-\item{stats}{A one-row data frame: \code{test}, \code{statistic}, \code{df}, \code{df2},
-\code{p_value}, \code{cramers_v}, \code{effect_size}, \code{n}, \code{clusters},
-\code{design_effect} and \code{icc}, rounded (\code{statistic} and \code{cramers_v} to 3
-decimals, \code{p_value} to 4 significant digits). \code{statistic} and \code{df}
-are \code{NA} for Fisher's test. \code{df2} (the denominator degrees of freedom
-of the Rao-Scott F), \code{clusters}, \code{design_effect} and \code{icc} are \code{NA}
-where the test has none.}
+\item{stats}{A one-row data frame: \code{test}, \code{statistic}, \code{df},
+\code{p_value}, \code{cramers_v}, \code{effect_size} and \code{n}, rounded (\code{statistic}
+and \code{cramers_v} to 3 decimals, \code{p_value} to 4 significant digits).
+\code{statistic} and \code{df} are \code{NA} for Fisher's test. With
+\code{nested = TRUE} the table also has \code{df2} after \code{df} (the denominator
+degrees of freedom of the Rao-Scott F, rounded to 1 decimal, \code{NA}
+where the test has none) and \code{clusters}, \code{design_effect} and \code{icc}
+(rounded to 3 decimals) after \code{n}, and \code{df} is rounded to 3
+decimals; without it these four columns are absent.}
 \item{test}{The \code{htest} object of the test reported; \code{NULL} for a
 nested test.}
-\item{actor}{The \code{actor} column names, or \code{NULL}.}
+\item{actor}{With \code{nested = TRUE} only: the \code{actor} column names.}
 \item{cramers_v, effect_size}{Cramer's V, unrounded, and its label.
 V is computed from Pearson's chi-square without Yates' continuity
 correction, as Cramer defined it, so a perfect 2 x 2 association
@@ -155,11 +157,13 @@ residual. The per-cell results come as a data frame, one row per cell.
 The p-value tests the null hypothesis that the two variables are
 independent; with large samples almost any departure is significant, so
 read Cramer's V for the size of the association. The label follows
-Cohen's (1988) thresholds for the table's degrees of freedom,
-\code{min(rows, columns) - 1}: 0.10 / 0.30 / 0.50 for small /
+Cohen's (1988) thresholds for \eqn{k - 1}, where \eqn{k} is the smaller
+of the numbers of rows and columns of the table after the categories
+below \code{min_count} are dropped (this is not the test's \code{df}, which is
+\eqn{(rows - 1)(columns - 1)}): 0.10 / 0.30 / 0.50 for small /
 medium / large at 1, 0.07 / 0.21 / 0.35 at 2, 0.06 / 0.17 / 0.29 at 3,
-and 0.05 / 0.15 / 0.25 above (Cohen's w divided by the square root of the
-degrees of freedom); a V below the small threshold is labelled
+and 0.05 / 0.15 / 0.25 above (Cohen's w divided by the square root of
+\eqn{k - 1}); a V below the small threshold is labelled
 \code{"negligible"}. The residuals are \code{chisq.test()}'s standardised
 residuals, roughly standard normal under independence, so one beyond
 about +-2 marks a cell that holds more (or fewer) rows than independence

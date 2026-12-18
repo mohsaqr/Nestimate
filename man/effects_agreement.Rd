@@ -23,7 +23,9 @@ the same term and values in \code{b}, one row per contrast, with \code{term},
 \item{...}{Ignored.}
 }
 \value{
-A data frame with one row per compared contrast: \code{compared} (transitions in both),
+A data frame with one row per compared contrast: \code{compared} (the
+transitions present in both tables with a finite difference and an
+available interval in both; every other measure is computed on these),
 \code{correlation} of the differences, \code{same_sign} (share of differences with
 the same sign), \code{excludes_zero_a}, \code{excludes_zero_b}, \code{excludes_zero_both},
 \code{opposite} (transitions whose intervals exclude zero in both with opposite

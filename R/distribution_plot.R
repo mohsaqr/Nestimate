@@ -34,8 +34,9 @@
 #'   `nrow(x)`), drawing one panel per group in the order of its factor
 #'   levels (sorted for a character or numeric vector). `NULL` (default)
 #'   uses the cluster assignments carried by a `net_clustering`, `net_mmm`
-#'   or `netobject_group`; a `group` given overrides them. Panels are
-#'   titled `"Cluster <label>"`, whatever the grouping.
+#'   or `netobject_group`; a `group` given overrides them. Each panel is
+#'   titled with its group label; a label made only of digits reads
+#'   `"Cluster <label>"`.
 #' @param scale What the y-axis shows: `"proportion"` (default) divides
 #'   each time point by its total, so the bands fill 0 to 1; `"count"`
 #'   keeps the counts, and the axis reaches the tallest stack.
@@ -53,15 +54,21 @@
 #'   time points (`trim = 50`). The second number ends each sequence earlier
 #'   before the proportions are taken: a count keeps its first that many
 #'   observed states, a fraction its first share of them (`trim = c(0.9,
-#'   0.9)`); no sequence is removed.
+#'   0.9)`); no sequence is removed. The states it cuts become missing: with
+#'   `na = TRUE` they are drawn in the missing band, with `na = FALSE` they
+#'   are left out, so a time point left with no state is empty.
 #' @param trim_clusterwise For grouped plots with a fractional `trim`:
 #'   `FALSE` (default) chooses one set of time points over all sequences, so
 #'   every panel has the same time axis; `TRUE` chooses them within each
 #'   group, so panels can differ in width.
 #' @param state_colors Colours for the state bands: an unnamed vector, one
 #'   colour per state in sorted state order, or a named vector such as
-#'   `c(plan = "#0072B2")`, where only the named states change and the rest
-#'   keep the Okabe-Ito defaults. Names this plot does not draw are dropped
+#'   `c(plan = "#0072B2")`, which sets the colours of the states it names.
+#'   The states it does not name are dealt the Okabe-Ito colours afresh, in
+#'   sorted state order, skipping any colour given to a named state, so
+#'   they can differ from their default colours; name every state whose
+#'   colour must stay fixed. Okabe-Ito has nine colours; beyond nine states
+#'   they repeat. Names this plot does not draw are dropped
 #'   with a message, so one palette can serve several figures. `NULL`
 #'   (default) uses the palette stored on `x` with [set_state_colors()], or
 #'   the Okabe-Ito palette.

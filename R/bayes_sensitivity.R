@@ -12,36 +12,48 @@
 #' @details
 #' Each setting named in `...` is changed on its own, with every other
 #' setting kept as in the original comparison. The original comparison is
-#' run again with the same `seed`, so all runs share the same random draws
-#' and differ only in the setting.
+#' refitted with `seed`, as is every run, so all runs share the same random
+#' draws and differ only in the setting. That refit (the `"original"` run)
+#' can differ from `x` in its Monte Carlo parts when `x` was fitted with
+#' another seed or none; the comparisons are made against the refit.
 #'
 #' Settings that can be varied, as named in the comparison function:
 #' \describe{
-#'   \item{Both}{`prior`, `ci`, `ratio_threshold`, `draws`, and `actor` (give
-#'     `NA` for a comparison that treats every sequence or unit as
-#'     independent).}
+#'   \item{Both}{`prior`, `ci`, `draws`, and `actor` (give `NA` for a
+#'     comparison that treats every sequence or unit as independent).}
 #'   \item{[bayes_compare()]}{`mean_threshold`, `bound_threshold` (relative
-#'     networks); `ratio_bound`, `min_count`, `exposure` (frequency
-#'     networks); `min_actors`, `prior_icc`, `prior_spread` (with `actor`).}
-#'   \item{[bayes_cooccurrence()]}{`min_pair`, `min_size`, `min_units`,
-#'     `size`.}
+#'     networks); `ratio_threshold`, `ratio_bound`, `min_count`, `exposure`
+#'     (frequency networks); `min_actors`, `prior_icc`, `prior_spread` (when
+#'     the original comparison was fitted with `actor`).}
+#'   \item{[bayes_cooccurrence()]}{`ratio_threshold`, `min_pair`,
+#'     `min_size`, `min_units`, `size`.}
 #' }
+#' Any other name raises an error of class `nestimate_bad_input` that lists
+#' the settings the comparison accepts.
 #'
 #' @param x A result of [bayes_compare()] that holds one comparison (two
 #'   networks, or a grouped network with two groups) or of
 #'   [bayes_cooccurrence()].
 #' @param ... The settings to vary, each a vector of values, for example
 #'   `prior = c(0.1, 1, 2)`.
-#' @param seed An integer: every run uses the same random draws. Default `1`.
+#' @param seed An integer set before every run, the original refit
+#'   included, so all runs use the same random draws. Default `1`.
 #'
 #' @return A `net_bayes_sensitivity` object, a list with
 #' \describe{
-#'   \item{runs}{One row per run: its name (`run`), the setting changed and
-#'     its value, the number of edges flagged, and how many of the edges
-#'     flagged under the original settings are retained or removed, and how
-#'     many are added.}
-#'   \item{edges}{One row per edge flagged in any run: in how many runs it
-#'     is flagged, and whether it is flagged in all of them (`robust`).}
+#'   \item{runs}{One row per run: `run` (its name), `setting` and `value`
+#'     (the setting changed and its value; `"original"` for the first run),
+#'     `flagged` (edges flagged in the run), `retained` (edges flagged under
+#'     the original settings and flagged again in the same direction),
+#'     `removed` (edges flagged under the original settings that are no
+#'     longer flagged, or flagged in the other direction), `added` (edges
+#'     flagged in the run but not under the original settings), `original`
+#'     (`TRUE` for the first run) and `original_value` (the value the setting
+#'     had in the original comparison).}
+#'   \item{edges}{One row per edge flagged in any run: `edge`,
+#'     `flagged_original` (flagged under the original settings),
+#'     `runs_flagged` (in how many runs it is flagged), `runs` (the number of
+#'     runs) and `robust` (flagged in every run).}
 #'   \item{decisions}{Edges x runs: `1` flagged higher in the first group,
 #'     `-1` flagged lower, `0` not flagged.}
 #'   \item{fits}{Every run's full comparison, named as in `runs$run`
@@ -103,7 +115,10 @@ bayes_sensitivity <- function(x, ..., seed = 1L) {
     a <- list(x = x$x, y = x$y, actor = x$actor, prior = x$prior,
               draws = x$draws, ci = x$ci)
     if (rate) {
-      a$exposure <- if (is.character(x$exposure$type)) x$exposure$type else "sequences"
+      # a numeric exposure is stored as type "numeric" with its two values
+      a$exposure <- if (identical(x$exposure$type, "numeric")) {
+        c(x$exposure$x, x$exposure$y)
+      } else x$exposure$type %||% "sequences"
       a[c("ratio_threshold", "ratio_bound", "min_count")] <-
         list(x$ratio_threshold, x$ratio_bound, x$min_count)
     } else {
@@ -135,7 +150,9 @@ bayes_sensitivity <- function(x, ..., seed = 1L) {
       stats::setNames(ifelse(s$sig, sign(s$diff), 0), paste(s$from, "->", s$to))
     }
   }
-  show <- function(v) if (is.null(v) || (length(v) == 1L && is.na(v))) "none" else as.character(v)
+  # one label per setting: a numeric exposure holds two values, written "12, 8"
+  show <- function(v) if (is.null(v) || (length(v) == 1L && is.na(v))) "none" else
+    paste(as.character(v), collapse = ", ")
   run <- function(a) {
     a$seed <- seed
     suppressMessages(do.call(fun, a))

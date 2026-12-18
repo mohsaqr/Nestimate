@@ -30,7 +30,11 @@
 #'   once for the whole column: any first field above 12 means day-first, any
 #'   second field above 12 means month-first. When the column cannot decide,
 #'   values are read day-first with a warning of class
-#'   `nestimate_ambiguous_dates`; `custom_format` settles it. An empty or
+#'   `nestimate_ambiguous_dates`; `custom_format` settles it. A column that
+#'   holds both kinds of evidence is not decided: each value is read by the
+#'   layout it fits, day-first tried first, so `"25/03/2024"` and
+#'   `"03/25/2024"` are both 25 March, and a value that fits both, such as
+#'   `"02/03/2024"`, is read day-first with the same warning. An empty or
 #'   missing timestamp is not an error: that event is sorted after its
 #'   session's timed events and starts a session of its own.
 #' @param order The column that orders the events: with `time`, it breaks

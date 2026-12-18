@@ -47,8 +47,11 @@ data. An association network, or any other network
 whose counts cannot be recovered, raises an error of class
 \code{nestimate_bad_input}; a matrix of probabilities raises an error, and
 so does a network of one state or with no observed transition (class
-\code{nestimate_bad_input}). A \code{netobject_group}, or a \code{group_tna} (read as
-the networks it converts to), gives one result per group. For the \code{print()} and
+\code{nestimate_bad_input}). A network built with \code{actor_weight} raises an
+error of class \code{nestimate_unsupported_setting}: the posterior rests on
+the pooled counts, not on reweighted ones. A \code{netobject_group}, or a
+\code{group_tna} (read as the networks it converts to), gives one result per
+group. For the \code{print()} and
 \code{plot()} methods: an \code{entropy_bayes()} result; \code{print()} also takes a
 group result.}
 
@@ -63,8 +66,9 @@ Default \code{4000}.}
 
 \item{min_share}{The credibility threshold, a proportion in \eqn{[0, 1)}:
 an edge is credible when the lower limit of the credible interval of its
-\emph{share} of the entropy rate exceeds it. Default \code{0.01}: the edge
-credibly accounts for at least 1\% of the entropy rate.}
+\emph{share} of the entropy rate (\code{share_lower}) is greater than it.
+Default \code{0.01}: the edge credibly accounts for more than 1\% of the
+entropy rate.}
 
 \item{base}{The logarithm base, which sets the unit: \code{2} (default) for
 bits. Any finite number greater than 1; another value raises an error
@@ -105,21 +109,28 @@ are stacked under a \code{group} column, and \code{plot()} draws the forest plot
 below in one panel per group. \code{plot()} returns a \code{ggplot} forest plot of the edges
 with the largest posterior mean contributions: the mean and credible
 interval of each, credible edges in Okabe-Ito blue and unstable ones in
-grey, with a dashed line at \code{min_share} of the posterior mean entropy
-rate, the stability criterion. The \code{print()} methods return their input
+grey, with a dashed line at \code{min_share} times the posterior mean entropy
+rate. The colour follows \code{credible}, which is decided on the share of
+each draw; the line shows the same threshold on the contribution scale,
+so it is a guide, not the rule. The \code{print()} methods return their input
 invisibly. The object's fields:
 \describe{
 \item{summary}{Data frame, one row per chain-level quantity
 (\code{entropy_rate}, \code{stationary_entropy}, \code{redundancy}), with the
 posterior \code{mean}, \code{sd}, \code{ci_lower} and \code{ci_upper}.}
-\item{states}{Data frame, one row per state: the posterior mean, sd and
-credible interval of its branching entropy, and the posterior mean and
-credible interval of its stationary probability.}
-\item{edges}{Data frame, one row per observed transition (\code{from}, \code{to},
-\code{count}), sorted by contribution, largest first: the posterior mean,
-sd and credible interval of its contribution (in \code{base} units), the
-posterior mean and credible interval of its share of the entropy rate
-(a proportion), and the \code{credible} flag.}
+\item{states}{Data frame, one row per state: \code{state}; \code{row_entropy},
+\code{row_entropy_sd}, \code{row_entropy_lower} and \code{row_entropy_upper} (the
+posterior mean, sd and credible interval of its branching entropy);
+and \code{stationary}, \code{stationary_lower} and \code{stationary_upper} (the
+posterior mean and credible interval of its stationary probability).}
+\item{edges}{Data frame, one row per observed transition, sorted by
+\code{contribution}, largest first: \code{from}, \code{to}, \code{count} (the observed
+count); \code{contribution}, \code{sd}, \code{ci_lower} and \code{ci_upper} (the posterior
+mean, sd and credible interval of \eqn{\pi_i P_{ij} \log_b(1/P_{ij})},
+in \code{base} units); \code{share}, \code{share_lower} and \code{share_upper} (the
+posterior mean and credible interval of the contribution divided by
+the entropy rate of the same draw, a proportion); and \code{credible}
+(\code{share_lower > min_share}).}
 \item{network}{A \code{netobject}: the posterior-mean entropy network, every
 observed edge included, with the entropy edge style (vermilion edges,
 2-digit labels, no minimum-weight pruning, node rings showing the
@@ -160,7 +171,12 @@ contribution draws are strictly positive and a rule such as "the interval
 excludes zero" would flag every edge as credible. The share criterion is
 used instead: an edge is stable when it credibly carries at least
 \code{min_share} of \eqn{h(P)}. An unobserved transition (count 0) gets prior
-mass only; it is left out of the edge table and of both networks.
+mass only; it is left out of the edge table and of both networks. Its
+prior mass still enters the entropy rate of each draw, which is the
+denominator of \code{share}, so the shares of the reported edges sum to less
+than 1, and to less still the sparser the counts. On the first 300 events
+of \code{group_regulation_long} (49 observed transitions, \code{prior = 0.5}) the
+posterior mean shares sum to about 0.90.
 
 The posterior mean entropy rate differs from the plug-in estimate of
 \code{\link[=transition_entropy]{transition_entropy()}} in two opposite ways: the prior pulls every row

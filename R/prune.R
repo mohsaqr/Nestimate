@@ -200,8 +200,10 @@
 #'   \item{`"threshold"`}{Removes positive edges with weight at most
 #'     `threshold`.}
 #'   \item{`"lowest"`}{Removes positive edges with weight at most the
-#'     `lowest` quantile of the positive weights (self-loops included in
-#'     the quantile; each pair counted once on an undirected network).}
+#'     `lowest` quantile of the positive weights, computed by
+#'     [stats::quantile()] with its default interpolation (type 7);
+#'     self-loops are included in the quantile and each pair is counted once
+#'     on an undirected network.}
 #'   \item{`"disparity"`}{Keeps the backbone found by the disparity filter
 #'     of Serrano, Boguna & Vespignani (2009): an edge stays when, at its
 #'     source's outgoing or its target's incoming edges, its share of the
@@ -235,7 +237,8 @@
 #'
 #' @param x The network: a `netobject` or a `netobject_group`. A `tna` model or
 #'   a `group_tna` (package tna) is first rebuilt as a network from its own
-#'   sequences (see [as_netobject()]). Another class raises an error. A network
+#'   sequences, and a bare `cograph_network` is converted (see
+#'   [as_netobject()]). Another class raises an error. A network
 #'   whose pruning is active raises an error of class `nestimate_bad_input`;
 #'   after [net_deprune()] it can be pruned again with other settings, which
 #'   replaces its pruning record.
@@ -268,7 +271,9 @@
 #'   described above. [net_pruning_details()] reads the record,
 #'   [net_deprune()] and [net_reprune()] switch between the original and
 #'   the pruned weights. For a `netobject_group`, each network is pruned
-#'   and carries its own record.
+#'   and carries its own record. A converted `tna` model or bare
+#'   `cograph_network` comes back as a `netobject`, and a `group_tna` as a
+#'   `netobject_group`.
 #'
 #' @references
 #' Serrano, M. A., Boguna, M., & Vespignani, A. (2009). Extracting the

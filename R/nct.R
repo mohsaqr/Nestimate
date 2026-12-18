@@ -156,10 +156,13 @@
 #' `nct()` tests whether two networks estimated from two samples of the same
 #' variables differ, at the three levels of van Borkulo et al. (2022):
 #' **network structure** (statistic M, the largest absolute edge
-#' difference), **global strength** (statistic S, the difference in the
-#' summed absolute edge weights, or with `abs = FALSE` in the summed signed
-#' weights, the global expected influence) and **individual edges**
-#' (statistic E, the absolute difference of each edge). Each network is an
+#' difference), **global strength** (statistic S, the absolute difference
+#' between the two groups' global strengths, each the sum of the absolute
+#' edge weights over the node pairs, every edge counted once; with
+#' `abs = FALSE`, the sum of the signed weights, the global expected
+#' influence) and **individual edges** (statistic E, the absolute difference
+#' of each edge). S is never negative and does not change when the groups
+#' are swapped; `$strength$by_group` gives the direction. Each network is an
 #' EBIC graphical lasso network of the Pearson correlations, and each
 #' p-value comes from re-estimating both networks on permuted group labels
 #' (within-pair swaps with `paired = TRUE`).
@@ -243,8 +246,9 @@
 #'   \item{structure}{The network-structure test (statistic M, the largest
 #'     absolute edge difference): `observed`, `perm` (the statistic in each
 #'     permutation) and `p_value`.}
-#'   \item{strength}{The global-strength test (statistic S): the same, plus
-#'     `by_group`, each network's global strength (NCT's `glstrinv.sep`).}
+#'   \item{strength}{The global-strength test (statistic S, the absolute
+#'     difference of the two global strengths): the same, plus `by_group`,
+#'     each network's global strength (NCT's `glstrinv.sep`).}
 #'   \item{E}{The per-edge tests: `observed` and `p_value` hold one value per
 #'     node pair (the upper triangle), `perm` is an `iter` by node-pair
 #'     matrix, and `edge_names` is a data frame with the columns `from` and

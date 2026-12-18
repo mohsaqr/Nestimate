@@ -366,5 +366,5 @@ test_that("levels in the wrong order are refused; the ICC message names the caus
   expect_match(Nestimate:::.format_icc(NA, NA, NA, 100L, 1L),
                "fewer than two actors")
   expect_match(Nestimate:::.format_icc(NA, NA, NA, 100L, 20L),
-               "no variation in the transition shares")
+               "transition shares that vary")
 })

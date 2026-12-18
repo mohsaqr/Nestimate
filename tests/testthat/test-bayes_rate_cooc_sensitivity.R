@@ -129,6 +129,22 @@ test_that("bayes_sensitivity reruns one setting at a time", {
   expect_equal(sm$added[2L], 0)
 })
 
+test_that("bayes_sensitivity reruns a rate comparison with a numeric exposure", {
+  s <- .bc_seqs()
+  n1 <- build_network(s$x, method = "frequency")
+  n2 <- build_network(s$y, method = "frequency")
+  fit <- bayes_compare(n1, n2, exposure = c(12, 8), draws = 200, seed = 1)
+  sens <- bayes_sensitivity(fit, prior = 1)
+  orig <- sens$fits$original
+  expect_identical(orig$exposure$type, "numeric")
+  expect_equal(c(orig$exposure$x, orig$exposure$y), c(12, 8))
+  # same seed, same settings: the original comparison is reproduced
+  expect_equal(orig$summary, fit$summary)
+  # varying the exposure itself: the original numeric value is one label
+  varied <- bayes_sensitivity(fit, exposure = "sequences")
+  expect_identical(varied$runs$original_value[2], "12, 8")
+})
+
 test_that("bayes_sensitivity takes a grouped comparison of two groups", {
   d <- rbind(cbind(.bc_seqs()$x, g = "x"), cbind(.bc_seqs()$y, g = "y"))
   nets <- build_network(d, method = "relative", group = "g")

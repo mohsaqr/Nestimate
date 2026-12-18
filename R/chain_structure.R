@@ -225,9 +225,11 @@
 #' time.
 #'
 #' It is a diagnostic to run before trusting [passage_time()] or
-#' [markov_stability()]. Both assume a regular chain (irreducible and
-#' aperiodic), whose stationary distribution is unique; `is_regular` says
-#' whether that holds. The structure follows the estimated matrix: a
+#' [markov_stability()]. They give finite passage times between all states
+#' only for an irreducible chain (`is_irreducible`), periodic ones included;
+#' in any other chain the times into states that are not reached with
+#' certainty are `Inf`. The stationary distribution is unique only when the
+#' chain has one closed class (`recurrent_classes`). The structure follows the estimated matrix: a
 #' transition never observed in the data counts as impossible, so a chain
 #' estimated from few sequences can look reducible because a rare move was
 #' not seen.
@@ -265,7 +267,7 @@
 #'   `chain_structure_group`, a named list holding one `chain_structure` per network. `print()` shows
 #'   the chain-level properties (for a group, one block per network);
 #'   `summary()` returns a data frame (see *Summary columns*): for a
-#'   `chain_structure`, a `summary_chain_structure` data frame with one row per state, carrying the chain-level flags as attributes that its `print()` method shows above the table; for a
+#'   `chain_structure`, a `summary_chain_structure` data frame with one row per state, carrying the chain-level flags as attributes that its `print()` method shows above the table (with `table = "absorption"`, a plain data frame); for a
 #'   `chain_structure_group`, a plain data frame with one row per group and
 #'   state. `plot()` returns a `ggplot` heatmap of the hitting probabilities
 #'   (see *Plot colours*). The `print()` methods return their input

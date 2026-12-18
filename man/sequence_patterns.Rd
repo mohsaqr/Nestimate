@@ -119,20 +119,25 @@ show 3 significant digits.}
 group comparison is a plain data frame.}
 }
 \value{
-A data frame with one row per pattern, ordered by \code{support}
-(then \code{occurrences}, then \code{pattern}):
+A data frame with one row per pattern, ordered by decreasing
+\code{support}, then decreasing \code{occurrences}, then \code{pattern} alphabetically
+(see \emph{Details} for the definitions):
 \describe{
-\item{pattern}{The states joined by \code{"->"}; \code{*} marks a wildcard
-position.}
+\item{pattern}{The states joined by \code{"->"}; in a gapped pattern \code{*}
+marks a wildcard position. A \code{pattern} template search returns the
+concrete instances, with the wildcards filled in.}
 \item{length}{The number of positions the pattern spans, gaps
 included.}
-\item{occurrences}{The number of times it occurs.}
-\item{proportion}{\code{occurrences} as a share of all patterns of the
-same length.}
-\item{n_sequences}{The number of sequences that contain it.}
+\item{occurrences}{The number of windows, over all sequences, that
+hold the pattern; overlapping windows each count.}
+\item{proportion}{\code{occurrences} divided by the occurrences of all
+patterns of the same \code{length} found by this search, before the
+filters.}
+\item{n_sequences}{The number of sequences that contain it at least
+once.}
 \item{support}{\code{n_sequences} divided by the number of sequences.}
-\item{lift}{Support relative to the independent presence of its
-states.}
+\item{lift}{\code{support} divided by the product of the supports of its
+states, one factor per fixed position.}
 }
 With \code{group}, a data frame of class \code{c("net_sequence_patterns", "data.frame")} with one row per pattern and group: the columns above,
 then \code{group} and \code{group_support} (the share of the group's sequences
@@ -177,22 +182,41 @@ compare how often each run of states occurs in each group,
 \code{\link[=sequence_compare]{sequence_compare()}}.
 }
 \details{
-\code{support} is the share of sequences that contain the pattern at least
-once. \code{lift} compares it with the support expected if the states in the
-pattern appeared in sequences independently:
-\code{support / prod(state_support)}, where the support of a state is the
-share of sequences in which it occurs and wildcard positions are left
-out.
+A pattern is searched in every window of its span: a window starts at
+each position of each sequence, so windows overlap. \code{occurrences} counts
+the windows, over all sequences, that hold the pattern; the sequence
+\verb{A A A A} holds \code{A->A} three times. A window that contains a missing
+value, at a fixed or a wildcard position, is skipped, so a pattern never
+spans a gap or the end of a sequence.
 
-A window that contains a missing value, at a fixed or a wildcard
-position, is skipped, so a pattern never spans a gap or the end of a
-sequence.
+\code{proportion} is \code{occurrences} divided by the occurrences of all patterns
+of the same \code{length} that this search finds: all patterns of that type
+(\code{"ngram"}, \code{"gapped"} or \code{"repeated"}), or with \code{pattern} all instances
+of the template. It is computed before \code{min_freq}, \code{min_support},
+\code{start}, \code{end} and \code{contain} are applied, so it does not change with the
+filters.
 
-\code{proportion} is computed over all patterns of the same length before
-\code{min_freq}, \code{min_support}, \code{start}, \code{end} and \code{contain} are applied, so
-it does not change with the filters. Counts, support and lift agree with
-\code{codyna::discover_patterns()}, which computes \code{proportion} after the
-filters instead.
+\code{support} is \code{n_sequences} divided by the number of sequences (after
+sequences with a missing group are dropped). \code{lift} divides \code{support} by
+the product of the supports of the pattern's states, the support of a
+state being the share of sequences in which it occurs. The product runs
+over the pattern's fixed positions (wildcards are left out), so a state
+that appears twice enters twice: \code{A->A->A} is compared with
+\eqn{s_A^3}, not \eqn{s_A}, and a repeated or same-state gapped pattern
+gets a larger lift than its single state's presence explains.
+
+For example, take three sequences \verb{A A A A}, \verb{A B A B} and \verb{B A B NA}.
+They hold eight 2-state windows: three \code{A->A} (all in the first
+sequence), three \code{A->B} and two \code{B->A}. \code{A->B} has \code{occurrences} 3,
+\code{proportion} 3/8 = 0.375, \code{n_sequences} 2 and \code{support} 2/3; \code{A} occurs
+in all three sequences and \code{B} in two, so its \code{lift} is
+(2/3) / (1 x 2/3) = 1. \code{A->A} has \code{support} 1/3 and \code{lift}
+(1/3) / (1 x 1) = 1/3. With \code{pattern = "A->*"} the search finds only the
+six windows that start with \code{A}, so \code{A->B} and \code{A->A} each have
+\code{proportion} 3/6 = 0.5.
+
+Counts, support and lift agree with \code{codyna::discover_patterns()}, which
+computes \code{proportion} after the filters instead.
 }
 \section{Group test}{
 

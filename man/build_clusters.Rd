@@ -175,8 +175,11 @@ views.}
 \value{
 A \code{net_clustering} object. \code{print()} shows the method,
 dissimilarity and average silhouette width, then one row per cluster
-with its size (count and percentage), mean within-cluster distance and,
-for PAM, its medoid; after a covariate analysis it adds a line
+with its size (count and percentage), mean within-cluster distance (the
+mean dissimilarity between pairs of its members, in the units of
+\code{dissimilarity}; 0 for a one-member cluster, which has no pairs, so a 0
+does not mean a tight cluster) and, for PAM, its medoid (the row number
+of its central sequence); after a covariate analysis it adds a line
 naming the covariates. \code{\link[=summary]{summary()}} prints the method, dissimilarity and
 average silhouette width and a per-cluster table of sizes and mean
 within-cluster distances, followed by the covariate analysis when there

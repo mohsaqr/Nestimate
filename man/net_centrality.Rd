@@ -71,11 +71,14 @@ the \code{plot()} methods: the result of \code{net_centrality()}.}
 \code{"OutStrength"} and \code{"InStrength"} (sum of outgoing or incoming weights),
 \code{"ClosenessOut"}, \code{"ClosenessIn"} and \code{"Closeness"} (inverse of the
 summed shortest-path distances from, to, or ignoring the direction of
-edges), \code{"Betweenness"} (how many shortest paths pass through the node),
+edges, summed over the nodes the node reaches or is reached from;
+unreachable nodes are left out, and a node joined to none gets \code{NaN}),
+\code{"Betweenness"} (how many shortest paths pass through the node),
 \code{"BetweennessRSP"} (betweenness over randomised shortest paths, which
 also counts near-shortest routes), \code{"Diffusion"} (the summed weights of
 walks of length 1 to n from the node) and \code{"Clustering"} (weighted
-clustering coefficient). \code{"InCloseness"} and \code{"OutCloseness"} are
+clustering coefficient, computed on \code{W + t(W)}, so a directed network is
+read as undirected). \code{"InCloseness"} and \code{"OutCloseness"} are
 accepted for \code{"ClosenessIn"} and \code{"ClosenessOut"}. With \code{centrality_fn},
 name its measures here to have them returned.}
 

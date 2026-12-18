@@ -225,6 +225,7 @@ reference:
       - transition_regression
       - logLik.net_transition_regression
       - transition_cv
+      - coef_table
       - simulate.net_transition_regression
       - transition_data
       - transition_effects
@@ -268,6 +269,7 @@ articles:
 - title: Comparing groups and periods
   navbar: Comparing
   contents:
+  - articles/comparing-phases
   - articles/compare-networks
   - articles/compare-metrics
   - articles/sequence-comparison

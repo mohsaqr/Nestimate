@@ -72,6 +72,16 @@
                      if (is.factor(trans$to)) levels(trans$to) else as.character(trans$to)))
   trans$from <- factor(trans$from, levels = states)
   trans$to <- factor(trans$to, levels = states)
+  fit <- .tm_fit_states(trans, covariates, actor, unit)
+  fit$within_between <- within_between
+  fit
+}
+
+# The fit of every origin state on a checked table whose covariates are already prepared
+# (split by `within_between` where asked). transition_cv() refits through it on each
+# training fold, where the split parts vary within a sequence across origin states.
+.tm_fit_states <- function(trans, covariates, actor, unit) {
+  states <- levels(trans$from)
   # the unit is nested in the actor: the same unit id under two actors is two units
   nested <- paste(trans[[actor]], trans[[unit]], sep = "/")
   # with one unit per actor the two levels are the same grouping: only the actor's is fitted
@@ -99,12 +109,26 @@
 # Columns of the fixed part for next state `to`: next-state intercepts and next-state by
 # covariate slopes, the reference next state dropped.
 .tm_design <- function(to, newdata, covariates, to_levels) {
+  z <- .tm_covariate_matrix(newdata, covariates)
+  others <- to_levels[-1L]
+  is_next <- outer(as.character(to), others, `==`) * 1
+  # the next-state intercepts, then each covariate column for every next state, named as
+  # model.matrix() names the interaction of the next state with the covariate
+  blocks <- lapply(colnames(z), function(t) is_next * z[, t])
+  mm <- do.call(cbind, blocks)
+  colnames(mm) <- unlist(lapply(colnames(z), function(t)
+    if (t == "(Intercept)") paste0(".next", others) else paste0(".next", others, ":", t)))
+  mm
+}
+
+# The covariate columns with an intercept: a numeric covariate as one column, a categorical
+# one as one column per level against the first (treatment coding, whatever the session's
+# contrasts option).
+.tm_covariate_matrix <- function(newdata, covariates) {
   df <- newdata[covariates]
-  # the next state under a name no covariate can start with: its columns are picked by name
-  df$.next <- factor(to, levels = to_levels)
-  terms <- paste(sprintf("`%s`", covariates), collapse = " + ")
-  mm <- stats::model.matrix(stats::as.formula(paste("~ .next * (", terms, ")")), df)
-  mm[, grepl("^\\.next", colnames(mm)), drop = FALSE]
+  factors <- covariates[vapply(df, is.factor, logical(1))]
+  stats::model.matrix(stats::as.formula(paste("~", paste(sprintf("`%s`", covariates), collapse = " + "))), df,
+                      contrasts.arg = stats::setNames(rep(list("contr.treatment"), length(factors)), factors))
 }
 
 # Categorical covariates as factors over the levels seen among one origin state's
@@ -188,7 +212,7 @@ print.net_transition_mixed <- function(x, ...) {
   cat(sprintf("  %d transitions, %d origin states (%d with a mixed model), covariates: %s\n",
               nrow(x$transitions), length(x$fits), sum(fitted), paste(x$covariates, collapse = ", ")))
   cat(sprintf("  random intercepts per %s and per %s within it, for every next state\n", x$actor, x$unit))
-  cat("  summary() gives the fit of every origin state; transition_effects() reads the model.\n")
+  cat("  summary() gives the fit of every origin state; transition_effects() and predicted_network() read the model.\n")
   invisible(x)
 }
 
@@ -239,6 +263,47 @@ print.net_transition_mixed <- function(x, ...) {
   draws
 }
 
+# A covariate of the departures `d` set to `value` (a named list of one value), on the scale
+# of the fitted transitions.
+.tm_set <- function(trans, d, value) {
+  for (v in names(value)) {
+    d[[v]] <- if (is.numeric(trans[[v]])) rep(value[[v]], nrow(d)) else
+      factor(rep(as.character(value[[v]]), nrow(d)),
+             levels = if (is.factor(trans[[v]])) levels(trans[[v]]) else sort(unique(as.character(trans[[v]]))))
+  }
+  d
+}
+
+# Per origin state: its fit, its departures, the estimate and (with `iter`) draws of the
+# fixed effects. The draws are taken in the order of the origin states.
+.tm_per_state <- function(x, iter = NULL) {
+  trans <- x$transitions
+  lapply(levels(trans$from), function(s) {
+    f <- x$fits[[s]]
+    list(f = f, d = trans[trans$from == s, , drop = FALSE],
+         point = if (is.null(f$beta)) matrix(numeric(0), 1L, 0L) else matrix(f$beta, 1L, dimnames = list(NULL, names(f$beta))),
+         draws = if (is.null(iter)) NULL else .tm_draws(f, iter))
+  })
+}
+
+# Predicted probabilities with `value` set in every departure (g-computation, random effects
+# at zero), as an array origin state x next state x draw (one draw for "point"). `value` is
+# a named list of one value, or empty for the observed covariates. A level of a categorical
+# covariate that never occurs among an origin state's departures has no estimate there: its
+# probabilities are missing.
+.tm_at <- function(x, per_state, value, which) {
+  trans <- x$transitions
+  states <- levels(trans$from)
+  n <- if (which == "point") 1L else nrow(per_state[[1L]]$draws)
+  slices <- lapply(per_state, function(st) {
+    absent <- length(value) && !is.numeric(trans[[names(value)]]) &&
+      !as.character(value[[1L]]) %in% as.character(st$d[[names(value)]])
+    if (!nrow(st$d) || absent) return(matrix(NA_real_, length(states), n))
+    .tm_probabilities(st$f, st[[which]], .tm_set(trans, st$d, value), states)
+  })
+  aperm(array(unlist(slices), dim = c(length(states), n, length(states))), c(3L, 1L, 2L))
+}
+
 # transition_effects() of a mixed fit: the same table as for a transition regression.
 .tm_effects <- function(x, term, values, iter, level, min_probability, adjust, sort) {
   terms <- term %||% x$covariates
@@ -250,42 +315,224 @@ print.net_transition_mixed <- function(x, ...) {
   specs <- .tr_contrast_specs(x, terms, values)
   trans <- x$transitions
   states <- levels(trans$from)
-  set_to <- function(d, value) {
-    v <- names(value)
-    d[[v]] <- if (is.numeric(trans[[v]])) rep(value[[v]], nrow(d)) else
-      factor(rep(as.character(value[[v]]), nrow(d)),
-             levels = if (is.factor(trans[[v]])) levels(trans[[v]]) else sort(unique(as.character(trans[[v]]))))
-    d
-  }
-  # per origin state: its departures, the estimate and the draws of the fixed effects
-  per_state <- lapply(states, function(s) {
-    f <- x$fits[[s]]
-    list(f = f, d = trans[trans$from == s, , drop = FALSE],
-         point = if (is.null(f$beta)) matrix(numeric(0), 1L, 0L) else matrix(f$beta, 1L, dimnames = list(NULL, names(f$beta))),
-         draws = .tm_draws(f, iter))
-  })
-  # next state x draw x origin state. A level of a categorical covariate that never occurs
-  # among an origin state's departures has no estimate there: its probabilities are missing.
-  at <- function(value, which) {
-    n <- if (which == "point") 1L else iter
-    v <- names(value)
-    slices <- lapply(per_state, function(st) {
-      absent <- !is.numeric(trans[[v]]) && !as.character(value[[v]]) %in% as.character(st$d[[v]])
-      if (!nrow(st$d) || absent) return(matrix(NA_real_, length(states), n))
-      .tm_probabilities(st$f, st[[which]], set_to(st$d, value), states)
-    })
-    array(unlist(slices), dim = c(length(states), n, length(states)))
-  }
+  per_state <- .tm_per_state(x, iter)
   pooled <- prop.table(table(trans$from, trans$to), 1)
   parts <- Map(function(sp, j) {
-    # arrays next state x draw x origin state, turned to origin x next state x draw
-    a <- aperm(at(sp$ref, "draws"), c(3L, 1L, 2L))
-    b <- aperm(at(sp$cmp, "draws"), c(3L, 1L, 2L))
-    as_matrix <- function(value) matrix(aperm(at(value, "point"), c(3L, 1L, 2L)), length(states),
+    a <- .tm_at(x, per_state, sp$ref, "draws")
+    b <- .tm_at(x, per_state, sp$cmp, "draws")
+    as_matrix <- function(value) matrix(.tm_at(x, per_state, value, "point"), length(states),
                                         dimnames = list(states, states))
     pt <- list(a = as_matrix(sp$ref), b = as_matrix(sp$cmp))
     .tr_contrast_rows(sp, pt, b - a, .tr_ratio(b, a), level, states, pooled, min_probability, j, adjust)
   }, specs, seq_along(specs))
   out <- do.call(rbind, unname(parts))
   .tr_effects_table(out, specs, adjust, sort, states, iter, x$actor, level)
+}
+
+# The predicted network of a mixed fit as a matrix, origin x next state: g-computation over
+# each origin state's departures, random effects at zero (a typical actor and unit), as in
+# transition_effects().
+.tm_marginal_matrix <- function(x, values = list()) {
+  states <- levels(x$transitions$from)
+  matrix(.tm_at(x, .tm_per_state(x), values, "point"), length(states), dimnames = list(states, states))
+}
+
+# transition_curve() of a mixed fit: the estimate and draws of the fixed effects, as arrays
+# (origin x next state) x value and (origin x next state) x value x draw. The same draws
+# serve every value, so the change along the covariate has an interval from them.
+.tm_curve <- function(x, term, at, iter) {
+  per_state <- .tm_per_state(x, iter)
+  value <- function(v, which) .tm_at(x, per_state, stats::setNames(list(v), term), which)
+  est <- vapply(at, function(v) as.vector(value(v, "point")), numeric(length(levels(x$transitions$from))^2))
+  boot <- simplify2array(lapply(at, function(v) matrix(value(v, "draws"), ncol = iter)))
+  list(est = est, boot = aperm(boot, c(1L, 3L, 2L)))
+}
+
+# The fixed effects of one origin state as coef() reports them for a transition regression:
+# one row per next state but the first, one column per covariate column.
+.tm_coef_row <- function(f) {
+  d <- data.frame(row.names = 1L)
+  for (v in f$covariates) d[[v]] <- if (v %in% names(f$xlevels)) factor(f$xlevels[[v]][1L], levels = f$xlevels[[v]]) else 0
+  terms <- colnames(.tm_covariate_matrix(d, f$covariates))
+  to <- f$to_levels[-1L]
+  data.frame(to = rep(to, times = length(terms)), baseline = f$to_levels[1L],
+             term = rep(terms, each = length(to)),
+             estimate = unname(f$beta[paste0("X", colnames(.tm_design(f$to_levels[1L], d, f$covariates, f$to_levels)))]))
+}
+
+#' @rdname logLik.net_transition_regression
+#' @export
+coef.net_transition_mixed <- function(object, ...) {
+  rows <- lapply(names(object$fits), function(s) {
+    f <- object$fits[[s]]
+    if (is.null(f$beta)) return(NULL)
+    cbind(from = s, .tm_coef_row(f))
+  })
+  out <- do.call(rbind, rows)
+  if (is.null(out)) {
+    out <- data.frame(from = character(0), to = character(0), baseline = character(0),
+                      term = character(0), estimate = numeric(0))
+  }
+  rownames(out) <- NULL
+  out
+}
+
+#' @rdname logLik.net_transition_regression
+#' @export
+nobs.net_transition_mixed <- function(object, ...) nrow(object$transitions)
+
+#' @rdname logLik.net_transition_regression
+#' @export
+logLik.net_transition_mixed <- function(object, ...) {
+  stop(errorCondition(paste(
+    "A mixed fit has no multinomial log-likelihood: it is fitted through a Poisson model with a",
+    "fixed intercept per sequence, whose likelihood is on another scale. Compare it with other",
+    "models with transition_cv()."), class = "nestimate_bad_input", call = NULL))
+}
+
+# The number of estimated parameters per origin state: fixed effects and standard deviations.
+.tm_parameters <- function(x) {
+  vapply(x$fits, function(f) if (is.null(f$beta)) 0L else
+    length(f$beta) + sum(!is.na(f$sd)), integer(1))
+}
+
+# Probabilities of every next state for the rows of `newdata`, averaged over the random
+# effects of a new actor and unit: each next state's two random intercepts sum to a normal
+# with variance sd_actor^2 + sd_unit^2, integrated over the standard normal draws `z` (one
+# row per draw, one column per next state of the fit). Returns rows x states.
+.tm_predict_new <- function(f, newdata, states, z) {
+  out <- matrix(NA_real_, nrow(newdata), length(states), dimnames = list(NULL, states))
+  newdata <- .tm_as_levels(newdata, f$xlevels)
+  ok <- stats::complete.cases(newdata[f$covariates])
+  if (!any(ok)) return(out)
+  spread <- sqrt(sum(f$sd^2, na.rm = TRUE))
+  key <- do.call(paste, c(newdata[ok, f$covariates, drop = FALSE], sep = "\r"))
+  first <- !duplicated(key)
+  patterns <- newdata[ok, , drop = FALSE][first, f$covariates, drop = FALSE]
+  k <- length(f$to_levels)
+  eta <- matrix(vapply(f$to_levels, function(j) {
+    design <- .tm_design(rep(j, nrow(patterns)), patterns, f$covariates, f$to_levels)
+    drop(design %*% f$beta[paste0("X", colnames(design))])
+  }, numeric(nrow(patterns))), nrow(patterns))
+  noise <- spread * z[, seq_len(k), drop = FALSE]
+  p <- t(vapply(seq_len(nrow(patterns)), function(r) {
+    e <- sweep(noise, 2L, eta[r, ], `+`)
+    e <- exp(e - apply(e, 1L, max))
+    colMeans(e / rowSums(e))
+  }, numeric(k)))
+  out[ok, f$to_levels] <- matrix(p, nrow(patterns))[match(key, key[first]), , drop = FALSE]
+  out[ok, setdiff(states, f$to_levels)] <- 0
+  out
+}
+
+# Rows of `newdata` whose categorical covariates take values seen among `departures`. A
+# covariate with one value among an origin state's departures is left out of that state's
+# model, so its other values are unsupported there although the model never reads them.
+.tm_supported <- function(newdata, departures, covariates) {
+  categorical <- covariates[!vapply(covariates, function(v) is.numeric(departures[[v]]), logical(1))]
+  Reduce(`&`, lapply(categorical, function(v) as.character(newdata[[v]]) %in% as.character(departures[[v]])),
+         rep(TRUE, nrow(newdata)))
+}
+
+# The predicted probability of each transition's destination from a mixed refit that left
+# its actor's fold out, for a new actor: random effects integrated over the standard normal
+# draws `z` (draws x states), shared by the models transition_cv() compares. An origin
+# state the refit has no model for predicts the training proportions; an origin state
+# absent from a training set, or a categorical value its training departures never had,
+# predicts nothing (zero). A coefficient the refit could not estimate (aliased in the
+# training fold) is set to zero, with a warning.
+.tm_cv_log_probability <- function(fit, fold, folds, z) {
+  trans <- fit$transitions
+  states <- levels(trans$from)
+  to <- match(as.character(trans$to), states)
+  parts <- lapply(seq_len(folds), function(k) {
+    test <- which(fold == k)
+    train <- trans[fold != k, , drop = FALSE]
+    refit <- .tm_fit_states(train, fit$covariates, fit$actor, fit$unit)
+    from <- as.character(trans$from[test])
+    values <- lapply(states[states %in% from], function(s) {
+      rows <- test[from == s]
+      f <- refit$fits[[s]]
+      departures <- train[train$from == s, , drop = FALSE]
+      aliased <- !is.null(f$beta) && anyNA(f$beta)
+      if (aliased) f$beta[is.na(f$beta)] <- 0
+      predicted <- if (isTRUE(f$empty)) {
+        matrix(NA_real_, length(rows), length(states))
+      } else if (is.null(f$beta)) {
+        seen <- prop.table(table(factor(departures$to, levels = states)))
+        matrix(as.vector(seen), length(rows), length(states), byrow = TRUE)
+      } else .tm_predict_new(f, trans[rows, , drop = FALSE], states, z)
+      predicted[!.tm_supported(trans[rows, , drop = FALSE], departures, fit$covariates), ] <- NA_real_
+      probability <- predicted[cbind(seq_along(rows), to[rows])]
+      data.frame(row = rows, probability = ifelse(is.na(probability), 0, probability),
+                 aliased = if (aliased) s else NA_character_)
+    })
+    do.call(rbind, values)
+  })
+  all_rows <- do.call(rbind, parts)
+  aliased <- unique(stats::na.omit(all_rows$aliased))
+  if (length(aliased)) {
+    warning(warningCondition(sprintf(
+      "A training fold could not estimate every coefficient of %s (aliased covariates); those coefficients were set to zero.",
+      paste(aliased, collapse = ", ")), class = "nestimate_rank_deficient"))
+  }
+  out <- numeric(nrow(trans))
+  out[all_rows$row] <- all_rows$probability
+  out
+}
+
+# With `within_between`, the between part of a covariate is the actor's mean over its
+# departures from one origin state. For each split covariate: that mean per actor and
+# origin state, looked up by "actor\rorigin".
+.tm_split_means <- function(object) {
+  vars <- object$within_between
+  if (is.null(vars)) return(NULL)
+  trans <- object$transitions
+  key <- paste(trans[[object$actor]], trans$from, sep = "\r")
+  first <- !duplicated(key)
+  stats::setNames(lapply(vars, function(v) stats::setNames(trans[[paste0(v, "_between")]][first], key[first])), vars)
+}
+
+# Cumulative probabilities of every destination for every transition row, were the sequence
+# in origin state `s`, with random intercepts drawn for this copy per actor (`actor_id`),
+# unit (`unit_id`) and next state. A covariate split by `within_between` is split again for
+# origin `s`: the between part is the actor's mean over its departures from `s` (`split`),
+# missing when the actor never left `s`. Rows the model cannot predict (that, a categorical
+# value never seen among the departures from `s`, a state never left) are missing.
+.tm_cumulative <- function(f, trans, s, states, actor_id, unit_id, object, split = NULL) {
+  out <- matrix(NA_real_, nrow(trans), length(states))
+  if (isTRUE(f$empty)) return(out)
+  d <- trans
+  for (v in names(split)) {
+    between <- unname(split[[v]][paste(trans[[object$actor]], s, sep = "\r")])
+    d[[paste0(v, "_between")]] <- between
+    d[[paste0(v, "_within")]] <- d[[v]] - between
+  }
+  departures <- trans[trans$from == s, , drop = FALSE]
+  ok <- .tm_supported(d, departures, object$covariates) & stats::complete.cases(d[object$covariates])
+  if (!is.null(f$single) || is.null(f$beta)) {
+    # one next state, or no covariate varies among the departures: the observed proportions
+    seen <- if (!is.null(f$single)) as.numeric(states == f$single) else
+      as.vector(prop.table(table(factor(departures$to, levels = states))))
+    out[ok, ] <- rep(cumsum(seen), each = sum(ok))
+    return(out)
+  }
+  d <- .tm_as_levels(d, f$xlevels)
+  ok <- ok & stats::complete.cases(d[f$covariates])
+  if (!any(ok)) return(out)
+  k <- length(f$to_levels)
+  a <- matrix(stats::rnorm(max(actor_id) * k, sd = f$sd[["actor"]]), ncol = k)
+  b <- if (is.na(f$sd[["unit"]])) matrix(0, max(unit_id), k) else
+    matrix(stats::rnorm(max(unit_id) * k, sd = f$sd[["unit"]]), ncol = k)
+  eta <- vapply(f$to_levels, function(j) {
+    design <- .tm_design(rep(j, sum(ok)), d[ok, , drop = FALSE], f$covariates, f$to_levels)
+    drop(design %*% f$beta[paste0("X", colnames(design))])
+  }, numeric(sum(ok)))
+  eta <- matrix(eta, sum(ok)) + a[actor_id[ok], , drop = FALSE] + b[unit_id[ok], , drop = FALSE]
+  p <- exp(eta - apply(eta, 1L, max))
+  p <- p / rowSums(p)
+  full <- matrix(0, sum(ok), length(states))
+  full[, match(f$to_levels, states)] <- p
+  out[ok, ] <- t(apply(full, 1L, cumsum))
+  out
 }

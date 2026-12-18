@@ -75,10 +75,11 @@ the states and the network.}
 \item{exposure}{Frequency networks only: what the counts are a rate of.
 \code{"sequences"} (default) gives moves per sequence; \code{"transitions"} moves
 per move observed (each edge's share of all moves); \code{"actors"} moves per
-actor (needs \code{actor}); or a numeric vector \code{c(x, y)} of exposures. With
-\code{actor}, the per-actor exposure is the actor's number of sequences (or
-moves, or 1). The rate ratios depend on this choice: it decides the
-question being asked.}
+actor (needs \code{actor}); or a numeric vector \code{c(x, y)} of two positive
+exposures, which cannot be combined with \code{actor}. With \code{actor}, the
+per-actor exposure is the actor's number of sequences (or moves, or 1).
+The rate ratios depend on this choice: it decides the question being
+asked.}
 
 \item{prior}{The Dirichlet concentration (relative) or Gamma shape
 (frequency) added to every count. Default \code{0.5}, the Jeffreys prior.}
@@ -168,20 +169,59 @@ frequency networks, of the log rate ratio), so every consumer of a
 \code{net_permutation} reads \code{diff} and its interval on one scale.}
 \item{ratio, ratio_lower, ratio_upper}{Frequency only: the posterior
 median rate ratio and its interval.}
-\item{p_difference, p_values, p_bayes, effect_size}{Probability of
-direction, the two-sided Bayesian p-equivalent \eqn{2(1 - p_d)} (not a
-p-value), and the posterior mean over its posterior sd.}
+\item{p_difference}{The probability of direction \eqn{p_d}: the
+posterior share of the difference on its more probable side of no
+difference (of 0 for relative networks, of 1 for the rate ratio), so
+it lies between 0.5 and 1.}
+\item{p_values, p_bayes}{The same matrix: the two-sided Bayesian
+p-equivalent \eqn{2(1 - p_d)}. It is not a p-value.}
+\item{effect_size}{The posterior mean of the difference (frequency: of
+the log rate ratio) over its posterior SD; 0 where that SD is 0.}
 \item{prob_x, prob_y}{Relative: posterior mean transition probabilities
 (with \code{actor}, of the average actor). Frequency: posterior mean rates.}
-\item{volume}{Frequency only: one row per state with the volume ratio
-and its interval.}
+\item{rare}{Frequency only: logical matrix, \code{TRUE} where either group
+has fewer than \code{min_count} moves on the edge.}
+\item{exposure}{Frequency only: a list of \code{type} (\code{"sequences"},
+\code{"transitions"}, \code{"actors"} or \code{"numeric"}) and the exposures \code{x} and
+\code{y} the rates are per.}
+\item{volume}{Frequency only: one row per state, with \code{moves_x} and
+\code{moves_y} (observed moves out of the state), \code{rate_x} and \code{rate_y}
+(posterior mean rates of leaving it), \code{ratio}, \code{ratio_lower} and
+\code{ratio_upper} (posterior median volume ratio \code{x / y} and its interval),
+\code{p_difference} and \code{sig} (flagged by the rules of the edges, without
+\code{min_count}). With \code{actor} it adds \code{kappa_x} and \code{kappa_y} (the
+posterior mode of the shape of the actors' rates around the group
+rate; \code{NA} for a state fitted as independent) and \code{dispersion_x} and
+\code{dispersion_y} (the Pearson dispersion ratio of the actors' moves out
+of the state against their exposures; near 1 when every actor moves
+at the group rate, above 1 when the actors differ).}
 \item{sig}{Logical matrix of flagged edges.}
-\item{summary}{One row per edge observed in either network.}
-\item{hierarchical, actor, n_actors, icc, kappa, fallback, pooled}{With
-\code{actor}: \code{TRUE}, the actor column, the numbers of actors, the ICC per
-state and group (relative), the shape per state and group (frequency),
-the states fitted as independent instead (too few actors), and the
+\item{summary}{One row per edge with at least one move in either
+network. Relative networks: \code{from}, \code{to}, \code{weight_x} and \code{weight_y}
+(\code{prob_x}, \code{prob_y}), \code{count_x} and \code{count_y} (observed moves), \code{diff},
+\code{effect_size}, \code{ci_lower}, \code{ci_upper}, \code{ci_width}, \code{p_difference},
+\code{p_value} (the p-equivalent \eqn{2(1 - p_d)}, not a p-value) and
+\code{sig}. Frequency networks: \code{from}, \code{to}, \code{weight_x} and \code{weight_y}
+(posterior mean rates), \code{count_x}, \code{count_y}, \code{ratio}, \code{ratio_lower}
+and \code{ratio_upper} (rate ratio), \code{rate_diff}, \code{rate_diff_lower} and
+\code{rate_diff_upper} (posterior median of rate \code{x} minus rate \code{y}, with
+its interval), \code{volume_ratio} (the source state's volume ratio),
+\code{choice_ratio}, \code{choice_lower}, \code{choice_upper} and \code{choice_p_value}
+(the choice part of the rate ratio), \code{diff}, \code{ci_lower} and
+\code{ci_upper} (log rate ratio), \code{effect_size}, \code{p_difference}, \code{p_value},
+\code{rare} and \code{sig}.}
+\item{hierarchical, actor, n_actors, fallback, pooled}{\code{hierarchical}
+is \code{TRUE} with \code{actor}, \code{FALSE} without. With \code{actor}: the actor
+column, the numbers of actors in \code{x} and \code{y}, the states fitted as
+independent instead (fewer than \code{min_actors} actors), and the
 independent comparison of the same networks, for reference.}
+\item{icc}{With \code{actor}: one row per state. Relative networks:
+\code{state}, \code{actors_x} and \code{actors_y} (actors leaving the state),
+\code{icc_x}, \code{icc_x_lower}, \code{icc_x_upper} (posterior median ICC of \code{x}
+and its interval), the same for \code{y}, and \code{pooled_x}, \code{pooled_y}
+(\code{TRUE} where the state was fitted as independent, its ICC then
+\code{NA}). Frequency networks: \code{state}, \code{icc_x} and \code{icc_y}, the
+posterior median ICC of the choice part.}
 \item{actor_networks}{With \code{actor}, relative: each actor's own
 transition probabilities (posterior means, partially pooled), as a
 list with \code{x} and \code{y}, each an actors x states x states array.}

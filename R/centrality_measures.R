@@ -367,11 +367,14 @@ centrality <- function(x, ...) {
 #'   `"OutStrength"` and `"InStrength"` (sum of outgoing or incoming weights),
 #'   `"ClosenessOut"`, `"ClosenessIn"` and `"Closeness"` (inverse of the
 #'   summed shortest-path distances from, to, or ignoring the direction of
-#'   edges), `"Betweenness"` (how many shortest paths pass through the node),
+#'   edges, summed over the nodes the node reaches or is reached from;
+#'   unreachable nodes are left out, and a node joined to none gets `NaN`),
+#'   `"Betweenness"` (how many shortest paths pass through the node),
 #'   `"BetweennessRSP"` (betweenness over randomised shortest paths, which
 #'   also counts near-shortest routes), `"Diffusion"` (the summed weights of
 #'   walks of length 1 to n from the node) and `"Clustering"` (weighted
-#'   clustering coefficient). `"InCloseness"` and `"OutCloseness"` are
+#'   clustering coefficient, computed on `W + t(W)`, so a directed network is
+#'   read as undirected). `"InCloseness"` and `"OutCloseness"` are
 #'   accepted for `"ClosenessIn"` and `"ClosenessOut"`. With `centrality_fn`,
 #'   name its measures here to have them returned.
 #' @param loops Whether self-loops (staying in a state) count. With `FALSE`

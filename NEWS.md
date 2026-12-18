@@ -1,3 +1,24 @@
+# Nestimate 1.4.3
+
+- The help pages were checked against the code and corrected. Statements the code contradicted were fixed. Among them:
+  - `boot_glasso()` drops the drawn share of rows (it said it kept it);
+  - `predict_links()` scores are weight products under the default `weighted = TRUE`;
+  - `build_wtna()` edges count pairs of rows;
+  - `transition_effects()` needs no `values` for a factor with more than two levels;
+  - `centrality_stability()` runs a drop proportion that drops no sequence on the full data;
+  - `markov_order_test()`'s example used 19 permutations, too few to select any order.
+  Undocumented columns and fields were added, and every index of `sequence_metrics()` now has its formula, denominator and a worked example. No result changes.
+- `bayes_sensitivity()` reruns a frequency comparison fitted with a numeric `exposure` (it stopped with an error), also when `exposure` itself is varied.
+- `path_counts()` keeps its `path`, `count` and `proportion` columns when no trajectory holds `k` states.
+- `build_mogen()` refuses empty-string states with a classed error (`nestimate_bad_input`) where it stopped with "NAs are not allowed in subscripted assignments".
+- New `coef_table()` gives the coefficients of a transition regression (plain or mixed), of the covariate model of `build_clusters()` and `build_mmm()`, of an `outcome_model()` or of a `build_mlvar()` fit (its lagged effects), with standard errors, Wald intervals, odds ratios, p-values (optionally adjusted) and significance stars, by origin state or cluster. `print(x, html = TRUE)` opens it as a page; in an R Markdown or Quarto document it is set as a ruled table, as latents sets its tables (HTML, booktabs in LaTeX, Markdown elsewhere); `plot()` draws the estimates with their intervals. It is an addition: `effects_table()`, `coefs()` and every existing result are unchanged.
+- The readers of a transition regression now read a mixed fit (`transition_regression(mixed = TRUE)`), which before only `summary()` and `transition_effects()` did. `predicted_network()`, `plot()` and `transition_curve()` give the network of a typical actor and unit (random effects at zero), with intervals from draws of the fixed effects. `transition_cv()` refits the mixed model on each training fold and predicts a held-out actor by averaging over 1,000 draws of its random intercepts. `simulate()` draws new random intercepts for every copy, actor and unit. `coef()` gives the fixed effects and `nobs()` the number of transitions. `logLik()` stops with a message: the likelihood of the mixed fit is that of a Poisson surrogate, not on the scale of the multinomial.
+- The bars of the `sequence_compare()` pyramid now end at their value on the axis. The bars start at the edge of the gap that holds the p-values, and the axis counted from its middle.
+- `compare_networks()` plots and tables write a p-value below 0.001 as `p < 0.001`, not as 0.000.
+- `plot()` of an `entropy_trajectory()` gives the yellow of the palette to a group only when no other colour is left.
+- `plot()` of a `bayes_compare()` result labels each edge with its difference to three decimals (it was rounded to two first, so 0.076 was written .080) and leaves room for the labels of the loops.
+- `print()` of `permutation(actor = )` says what a missing ICC needs: actors with two or more sequences in one network, and transition shares that vary. It named only the second.
+
 # Nestimate 1.4.2
 
 - Diffusion centrality is always scaled to 0-1, as in tna. The `normalize_diffusion` argument of `net_centrality()` and `centrality_stability()` is removed, and giving it stops with an error; the arguments after it move one place forward, which matters only for calls that give them by position. Default values are unchanged.

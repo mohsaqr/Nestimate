@@ -64,8 +64,9 @@ curve and the persistence diagram side by side, which needs
 }
 \value{
 A \code{persistent_homology} object. \code{print()} shows the threshold
-range, the number of features per dimension and the three
-longest-lived; \code{plot()} draws the Betti curve and the persistence
+range, the number of features per dimension, with in brackets how many
+of them are essential (never die; printed as "persistent"), and the
+three longest-lived; \code{plot()} draws the Betti curve and the persistence
 diagram; \code{\link[=bottleneck_distance]{bottleneck_distance()}} and \code{\link[=persistence_landscape]{persistence_landscape()}} read it.
 The object's fields:
 \describe{

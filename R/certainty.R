@@ -46,8 +46,11 @@
 #' \eqn{X^2 = (K - 1) \sum_u (1 - n_u / N)(1 + (n_u - 1)\rho)}, truncated
 #' to \eqn{[0, 1]}, and the design effect is
 #' \eqn{\sum_u n_u (1 + (n_u - 1)\rho) / N}, where \eqn{n_u} are the
-#' actors' departures from the state and \eqn{N} their sum (\eqn{X^2} over
-#' its degrees of freedom when the actors are of equal size). When the
+#' actors' departures from the state, \eqn{N} their sum and \eqn{K} the
+#' number of destinations reached from the state; actors that never leave
+#' the state and destinations never reached from it are left out of the
+#' table (\eqn{X^2} over its degrees of freedom when the actors are of
+#' equal size). When the
 #' actors are alike the estimate is 1 or close to it, and nothing changes.
 #' The scaled counts keep the observed proportions but carry less evidence,
 #' so the intervals reflect the effective number of transitions. Against the
@@ -96,7 +99,8 @@
 #'   weights. Ignored for `"stability"`.
 #' @param actor The column identifying the actor each sequence belongs to
 #'   (for example `"Actor"` or `"Group"`), looked up in the network's
-#'   metadata and then in its sequence data. Default `NULL`: every transition
+#'   metadata and then in its sequence data. One column only; nested levels
+#'   (several columns) are not accepted. Default `NULL`: every transition
 #'   treated as independent. Naming the column that identifies the sequences
 #'   nests the transitions in sequences.
 #' @param min_actors With `actor`: the fewest actors leaving a state for its
@@ -402,7 +406,9 @@ print.net_certainty <- function(x, ...) {
 #'   non-zero edge as described under Value; `"states"`, with `actor`, one row
 #'   per state: `state`, `transitions`, `units` (actors leaving the state),
 #'   `icc` (the moment estimate of the intraclass correlation; 0 when the
-#'   actors are alike), `design_effect`, `effective_transitions`
+#'   actors are alike, `NA` for a state that is not nested),
+#'   `design_effect` (1 for a state that is not nested),
+#'   `effective_transitions`
 #'   (`transitions / design_effect`) and `nested` (`FALSE` where fewer than
 #'   `min_actors` actors leave the state, which is then treated as
 #'   independent).
@@ -440,7 +446,7 @@ summary.net_certainty_group <- function(object, table = c("edges", "states"), ..
 #' correlation rho its expectation is approximately
 #' `(K - 1) * sum((1 - n_u / N) * (1 + (n_u - 1) * rho))` (Brier, 1980;
 #' Koehler & Wilson, 1986), so rho is estimated by moments and truncated to
-#' [0, 1]; the design effect of the pooled proportion is
+#' the interval from 0 to 1; the design effect of the pooled proportion is
 #' `sum(n_u * (1 + (n_u - 1) * rho)) / N`, X2 / df for equal sizes. No prior
 #' and no iteration: under identical actors the estimate is 1 or close to
 #' it. A state left by fewer than `min_actors` actors keeps design effect 1.

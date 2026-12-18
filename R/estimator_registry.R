@@ -148,8 +148,8 @@ get_estimator <- function(name) {
 #' `list_estimators()` returns the estimators [build_network()] can call by
 #' name: the fifteen built-ins and any added with
 #' [register_estimator()]. Aliases such as
-#' `"tna"` or `"ebicglasso"` are not listed; the *Estimators* section of
-#' [build_network()] gives them.
+#' `"tna"` or `"ebicglasso"` are not listed; the `method` argument of
+#' [build_network()] gives them with the method each resolves to.
 #'
 #' @return A data frame with one row per registered estimator, sorted by
 #'   name, and columns `name`, `description` and `directed` (`TRUE` for

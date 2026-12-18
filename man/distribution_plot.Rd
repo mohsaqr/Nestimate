@@ -50,8 +50,9 @@ frame's columns as positions), raise an error of class
 \code{nrow(x)}), drawing one panel per group in the order of its factor
 levels (sorted for a character or numeric vector). \code{NULL} (default)
 uses the cluster assignments carried by a \code{net_clustering}, \code{net_mmm}
-or \code{netobject_group}; a \code{group} given overrides them. Panels are
-titled \code{"Cluster <label>"}, whatever the grouping.}
+or \code{netobject_group}; a \code{group} given overrides them. Each panel is
+titled with its group label; a label made only of digits reads
+\code{"Cluster <label>"}.}
 
 \item{scale}{What the y-axis shows: \code{"proportion"} (default) divides
 each time point by its total, so the bands fill 0 to 1; \code{"count"}
@@ -72,7 +73,9 @@ states, wherever they sit, and the kept ones close up under their own
 labels (\code{trim = 0.95}); a value of 1 or more keeps the first that many
 time points (\code{trim = 50}). The second number ends each sequence earlier
 before the proportions are taken: a count keeps its first that many
-observed states, a fraction its first share of them (\code{trim = c(0.9, 0.9)}); no sequence is removed.}
+observed states, a fraction its first share of them (\code{trim = c(0.9, 0.9)}); no sequence is removed. The states it cuts become missing: with
+\code{na = TRUE} they are drawn in the missing band, with \code{na = FALSE} they
+are left out, so a time point left with no state is empty.}
 
 \item{trim_clusterwise}{For grouped plots with a fractional \code{trim}:
 \code{FALSE} (default) chooses one set of time points over all sequences, so
@@ -81,8 +84,12 @@ group, so panels can differ in width.}
 
 \item{state_colors}{Colours for the state bands: an unnamed vector, one
 colour per state in sorted state order, or a named vector such as
-\code{c(plan = "#0072B2")}, where only the named states change and the rest
-keep the Okabe-Ito defaults. Names this plot does not draw are dropped
+\code{c(plan = "#0072B2")}, which sets the colours of the states it names.
+The states it does not name are dealt the Okabe-Ito colours afresh, in
+sorted state order, skipping any colour given to a named state, so
+they can differ from their default colours; name every state whose
+colour must stay fixed. Okabe-Ito has nine colours; beyond nine states
+they repeat. Names this plot does not draw are dropped
 with a message, so one palette can serve several figures. \code{NULL}
 (default) uses the palette stored on \code{x} with \code{\link[=set_state_colors]{set_state_colors()}}, or
 the Okabe-Ito palette.}

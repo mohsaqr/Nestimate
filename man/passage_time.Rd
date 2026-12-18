@@ -96,13 +96,16 @@ A \code{net_mpt} object; for a \code{netobject_group}, a \code{net_mpt_group},
 a named list holding one \code{net_mpt} per group. \code{print()} shows the
 passage-time matrix and the stationary distribution. \code{summary()}
 returns a data frame with one row per state: \code{state}, \code{return_time} (mean recurrence time),
-\code{stationary} (\eqn{\pi_i}), \code{mean_out} (the mean number of steps from
-the state to the others) and
-\code{mean_in} (the mean number of steps from the others to the state),
-rounded to 2 decimals (\code{stationary} to 4); with \code{table = "pairs"}, one
-row per ordered pair of states, the diagonal included (\code{from}, \code{to},
-\code{passage_time}). \code{plot()} returns a \code{ggplot}
-heatmap of the matrix, rows the starting state and columns the target;
+\code{stationary} (\eqn{\pi_i}), \code{mean_out} (the unweighted mean of the
+passage times from the state to the other states of the result) and
+\code{mean_in} (the unweighted mean of the passage times from the other
+states of the result to the state), rounded to 2 decimals
+(\code{stationary} to 4); with \code{states}, the means run over the kept states
+only, and a mean is \code{Inf} when any of its times is \code{Inf}. With
+\code{table = "pairs"}, one row per ordered pair of states, the diagonal
+included (\code{from}, \code{to}, \code{passage_time}), not rounded. \code{plot()} returns
+a \code{ggplot} heatmap of the matrix, rows the starting state and columns
+the target, an infinite time drawn as a grey tile labelled \code{Inf};
 for a \code{net_mpt_group}, one panel per group on a shared colour scale.
 The \code{print()} methods return their input invisibly. A \code{net_mpt} holds:
 \describe{
@@ -151,8 +154,9 @@ of \eqn{P} for eigenvalue 1, scaled to sum to 1. The fundamental matrix
 exists for every irreducible chain (an ergodic chain in Kemeny and
 Snell's terms), periodic ones included.
 
-A chain that is not irreducible (for example one with an absorbing state,
-or with several closed classes) has no fundamental matrix. Its times are
+For a chain that is not irreducible (for example one with an absorbing
+state, or with several closed classes), \eqn{\pi} is zero on some
+states or not unique, so the formula above does not apply. Its times are
 the expected hitting times: the time from \eqn{i} to \eqn{j} is \code{Inf}
 when the chain started in \eqn{i} may never reach \eqn{j}, and
 otherwise the minimal non-negative solution of

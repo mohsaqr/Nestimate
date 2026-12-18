@@ -741,8 +741,11 @@
 #'   `print()` of a `tidy_covariates` table ignores it.
 #' @return A `net_clustering` object. `print()` shows the method,
 #'   dissimilarity and average silhouette width, then one row per cluster
-#'   with its size (count and percentage), mean within-cluster distance and,
-#'   for PAM, its medoid; after a covariate analysis it adds a line
+#'   with its size (count and percentage), mean within-cluster distance (the
+#'   mean dissimilarity between pairs of its members, in the units of
+#'   `dissimilarity`; 0 for a one-member cluster, which has no pairs, so a 0
+#'   does not mean a tight cluster) and, for PAM, its medoid (the row number
+#'   of its central sequence); after a covariate analysis it adds a line
 #'   naming the covariates. [summary()] prints the method, dissimilarity and
 #'   average silhouette width and a per-cluster table of sizes and mean
 #'   within-cluster distances, followed by the covariate analysis when there

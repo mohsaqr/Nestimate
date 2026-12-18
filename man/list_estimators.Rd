@@ -15,8 +15,8 @@ directed networks). With an empty registry it has no rows.
 \code{list_estimators()} returns the estimators \code{\link[=build_network]{build_network()}} can call by
 name: the fifteen built-ins and any added with
 \code{\link[=register_estimator]{register_estimator()}}. Aliases such as
-\code{"tna"} or \code{"ebicglasso"} are not listed; the \emph{Estimators} section of
-\code{\link[=build_network]{build_network()}} gives them.
+\code{"tna"} or \code{"ebicglasso"} are not listed; the \code{method} argument of
+\code{\link[=build_network]{build_network()}} gives them with the method each resolves to.
 }
 \note{
 The \pkg{idiographic} package exports a function with the same

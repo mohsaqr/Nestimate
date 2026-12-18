@@ -66,9 +66,12 @@ class \code{nestimate_ignored_argument}.}
 \value{
 A \code{net_markov_stability} object; for a \code{netobject_group}, a
 \code{net_markov_stability_group}, a named list holding one such object per
-group. \code{print()} names the attractor (the state with the lowest mean
-passage time from the other states) and the stickiest state (the
-longest sojourn time) in its header, shows the per-state table and
+group. \code{print()} names the attractor (the state with the lowest
+\code{avg_time_from_others}) and the stickiest state (the longest
+\code{sojourn_time}) in its header; on a tie, including a tie of \code{Inf}
+values, the first such state in the matrix is named, so the two names
+are meaningful only for an irreducible chain. It shows the per-state
+table and
 returns its input invisibly. \code{summary()} returns the per-state table as a data frame and
 prints nothing. \code{plot()} returns a \code{ggplot} with one panel of bars per metric and
 the states ordered by stationary probability; with \code{combined = FALSE},
@@ -123,13 +126,18 @@ in a state before leaving it, \eqn{1/(1-P_{ii})}, the mean of a geometric
 distribution. A state with \code{persistence = 1} never leaves and has
 \code{sojourn_time = Inf}.
 
-\strong{avg_time_to_others} is the mean passage time from the state to
-each other state: a high value means the chain takes long to get
-anywhere else from it.
+\strong{avg_time_to_others} is the unweighted mean of the passage times
+from the state to each other state: a high value means the chain takes
+long to get anywhere else from it.
 
-\strong{avg_time_from_others} is the mean passage time from each other
-state to this one: a low value means the state is reached quickly from
-elsewhere.
+\strong{avg_time_from_others} is the unweighted mean of the passage
+times from each other state to this one: a low value means the state is
+reached quickly from elsewhere.
+
+Both are \code{Inf} when any one of their passage times is \code{Inf}, as in a
+chain with an absorbing state: from the absorbing state every other
+state is unreachable. In \code{plot()} an infinite value is drawn as a bar
+reaching the edge of its panel, and an \code{NA} value is not drawn.
 }
 \examples{
 net <- build_network(as.data.frame(trajectories), method = "relative")

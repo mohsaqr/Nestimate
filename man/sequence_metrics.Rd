@@ -164,53 +164,109 @@ sequence, the result can be summarised, plotted or used as predictors;
 recur and how they relate to an outcome.
 }
 \details{
-Positions after a sequence's last observed state are not part of it;
-\code{p} below is the position of the last observed state.
+Terms used below. A position is one column of the sequence; it is
+observed when it holds a state. \code{p} is the position of the last
+observed state: later positions are padding and not part of the
+sequence, while missing positions before \code{p} are. A spell is a run
+of one state over consecutive observed positions; a missing position
+ends it. A transition is a pair of adjacent observed positions. \code{a}
+is the number of distinct states in the whole data, not in the sequence.
+The states are ordered as \code{\link[=sort]{sort()}} orders them in the session's locale,
+and ties (for example two dominant states) go to the first in that order.
 \describe{
-\item{valid_n, valid_proportion}{The number of observed states, and
-their share of the first \code{p} positions.}
-\item{unique_states}{The number of distinct states.}
-\item{mean_spell_duration, max_spell_duration}{The mean and the longest
-run of one state.}
-\item{longitudinal_entropy}{The Shannon entropy of the state
-proportions, divided by the log of the number of states in the data
-(0 to 1; 0 when the data hold one state).}
-\item{simpson_diversity}{One minus the sum of squared proportions.}
-\item{self_loop_tendency, transition_rate}{The share of transitions
-(pairs of adjacent observed states) that repeat the state, and the
-share that change it; the two sum to 1.}
+\item{valid_n}{The number of observed positions.}
+\item{valid_proportion}{\code{valid_n / p}: the share of the positions
+up to the last observed one that are observed. It is below 1 only
+when the sequence has missing positions before its end.}
+\item{unique_states}{The number of distinct states in the sequence.}
+\item{mean_spell_duration, max_spell_duration}{The mean and the
+largest length of the sequence's spells, in positions. In
+\code{A A B A} the spells are 2, 1 and 1: mean 4/3, longest 2.}
+\item{longitudinal_entropy}{The Shannon entropy of the shares of the
+states among the observed positions, divided by \code{log(a)}, so 0
+(one state throughout) to 1 (every state of the data equally often).
+It is 0 when the data hold one state.}
+\item{simpson_diversity}{One minus the sum of the squared shares of the
+states: the probability that two observed positions drawn at random,
+with replacement, hold different states.}
+\item{self_loop_tendency}{The share of the transitions that stay in
+the same state.}
+\item{transition_rate}{The share of the transitions that change the
+state; \code{self_loop_tendency + transition_rate = 1}. Both are
+\code{NA} for a sequence without a transition.}
 \item{transition_complexity}{The number of distinct state-changing
-transitions, as a share of the \eqn{a(a - 1)} possible ones, where
-\eqn{a} is the number of states in the data; \code{NA} when the data
-hold one state.}
-\item{initial_state_persistence}{The length of the opening spell as a
-share of \code{p}.}
-\item{initial_state_proportion}{The share of the observed states that
-are the first state.}
-\item{initial_state_influence_decay}{The share of the first third spent
-in the first state minus the share of the last third.}
-\item{cyclic_feedback_strength}{The largest share, over lags of 2 or
-more, of positions whose state recurs that many steps later.}
-\item{first_state, last_state, dominant_state, dominant_proportion,
-dominant_max_spell}{The opening and closing states; the most frequent
-state (ties go to the state that sorts first), its share and its
-longest spell.}
-\item{emergent_state, emergent_state_persistence,
-emergent_state_proportion}{A state that settles in later, its spell
-and its share; \code{NA} when there is none. The candidates are a
-spell of at least 3 that outlasts the dominant spell, the dominant
-state when it is not the first and has a spell of at least 3, and a
-return to the first state in a spell of at least 3 and more than half
-the opening one; the longest of them is taken.}
-\item{integrative_potential}{With \code{favorable}: the
-position-weighted share of favourable states over the observed
-positions, with weights \code{position^omega} (Brzinsky-Fay 2018).}
+transitions in the sequence (\code{A -> B} and \code{B -> A} count as
+two) divided by the \eqn{a(a - 1)} possible ones; \code{NA} when the
+data hold one state.}
+\item{initial_state_persistence}{The length of the opening spell (from
+the first observed position until the state changes or a position is
+missing) divided by \code{p}. In \code{A A B A} it is 2/4.}
+\item{initial_state_proportion}{The share of the observed positions
+that hold the first state, wherever they are. In \code{A A B A} it is
+3/4.}
+\item{initial_state_influence_decay}{The share of the first third of
+the sequence (positions 1 to \code{ceiling(p / 3)}) that holds the
+first state, minus the share of the last third (positions
+\code{ceiling(2 * p / 3)} to \code{p}). Missing positions count in
+the length of a third, not as the first state. Positive when the
+first state fades, negative when it grows, 0 when it holds steady.
+In \code{A A B A}: 2/2 - 1/2 = 0.5.}
+\item{cyclic_feedback_strength}{For each lag \eqn{l} from 2 to the
+width of the data minus 1, the number of positions \eqn{i} at which
+the state at \eqn{i + l} is the same as at \eqn{i} (both observed),
+divided by \code{p - l}, the number of pairs at that lag; the largest
+of these shares. \code{A B A B} scores 1 at lag 2. At large lags there
+are few pairs, so one match is enough for 1: \code{A A B A} scores 1
+because its first and last states match (lag 3, one pair). A sequence
+that stays in one state also scores 1. Read it beside \code{p} and
+\code{unique_states}.}
+\item{first_state, last_state}{The states at the first and at the last
+observed position.}
+\item{dominant_state}{The state at the most observed positions.}
+\item{dominant_proportion}{The share of the observed positions that
+hold the dominant state.}
+\item{dominant_max_spell}{The longest spell of the dominant state, in
+positions.}
+\item{emergent_state}{The state of the longest qualifying spell; only
+spells of at least 3 positions qualify. Three kinds of spell
+qualify: (1) any spell longer than \code{dominant_max_spell}, the
+opening spell included; (2) the
+longest spell of the dominant state, when the dominant state is not
+the first state; (3) a later spell of the first state, when it is
+more than half as long as the opening spell. Of these, the longest is
+taken; equal lengths go in the order (1), (2), (3). When none
+qualifies, the state and its two indices are \code{NA}. The rule
+picks a long spell anywhere in the sequence: it does not ask that the
+state comes after the opening or lasts to the end. In
+\code{A A A B B C B B} the emergent state is the first state \code{A},
+whose opening spell of 3 outlasts the dominant \code{B}'s spells of
+2.}
+\item{emergent_state_persistence}{The length of that spell, in
+positions (a count, not a share).}
+\item{emergent_state_proportion}{The share of the observed positions
+that hold the emergent state, every spell of it counted, not only the
+one that qualified. In \code{A B B B B} the emergent state is
+\code{B}, its persistence 4 and its proportion 4/5; in
+\code{B B A A A B B} it is \code{A} (a spell of 3, longer than the
+dominant \code{B}'s 2), with persistence 3 and proportion 3/7.}
+\item{integrative_potential}{With \code{favorable}: the share of the
+observed positions that hold a favourable state, each weighted by its
+position raised to \code{omega}, so later positions weigh more
+(Brzinsky-Fay 2018). 1 when every observed position is favourable, 0
+when none is; with \code{omega = 0}, the plain share.}
 \item{complexity_index}{\code{0.4 * longitudinal_entropy + 0.4 *
-    transition_rate + 0.2 * min(CV of spell durations, 1)}; 0 for a
-sequence of one spell (one state, no change). This is codyna's
-composite, not the complexity index of Gabadinho et al. (2011) that
-\code{TraMineR::seqici()} computes.}
+    transition_rate + 0.2 * min(CV, 1)}, where CV is the standard
+deviation of the spell lengths divided by their mean; 0 for a
+sequence of one spell. This is codyna's composite, not the complexity
+index of Gabadinho et al. (2011) that \code{TraMineR::seqici()}
+computes.}
 }
+
+Several of these indices (\code{emergent_state},
+\code{cyclic_feedback_strength}, the thirds of
+\code{initial_state_influence_decay}) are codyna's descriptive rules,
+kept so the values match codyna; they flag a pattern and are not
+estimates of a quantity.
 
 Missing values: a missing position is not an observation. The first
 state is the first observed one, a missing position inside a sequence
@@ -240,26 +296,32 @@ unfavourable and as possible transitions.
 
 Without a burn-in the first observed state stands for the start of the
 sequence. With \code{burn_in}, the start is the most frequent state of the
-opening steps (of tied states, the one that appears first), reported in an
-added column \code{initial_state}; \code{first_state} stays the first observed state.
-The indices that compare with the initial state then read the steps after
-the burn-in:
+first \code{burn_in} positions (of tied states, the one that appears first),
+reported in an added column \code{initial_state}; \code{first_state} stays the
+first observed state. Four indices then compare the steps after the
+burn-in with the initial state; \code{q} is the position, counted from
+the end of the burn-in, of the last observed step:
 \describe{
-\item{initial_state_proportion}{The share of the observed steps after the
-burn-in spent in the initial state.}
-\item{initial_state_persistence}{The steps after the burn-in before the
-initial state is first left, as a share of the steps after the burn-in,
-counted from the first observed one; 0 when it has been left by the end
-of the burn-in. Missing positions between the burn-in and that step do
-not count as leaving.}
-\item{initial_state_influence_decay}{The share of the burn-in spent in
-the initial state minus the share of the last third of the steps after
-the burn-in (from the step at two thirds of them, included). The initial state is the most frequent one of the burn-in,
-so the first share is high by construction.}
-\item{emergent_state and its two indices}{Looked for after the burn-in,
-against the initial state.}
+\item{initial_state_proportion}{The share of the observed steps after
+the burn-in that hold the initial state.}
+\item{initial_state_persistence}{The number of steps after the burn-in
+before the initial state is first left, divided by \code{q}; 0 when
+the burn-in already ends in another state. A missing step before
+that point ends the count, as it ends a spell.}
+\item{initial_state_influence_decay}{The share of the burn-in that
+holds the initial state minus the share of the last third of the
+steps after it (steps \code{ceiling(2 * q / 3)} to \code{q}). The
+initial state is the most frequent of the burn-in, so the first share
+is high by construction and the index is usually positive.}
+\item{emergent_state and its two indices}{The rule of \emph{Details}
+applied to the steps after the burn-in, with the initial state in
+place of the first state: the opening spell is the initial state's
+spell right after the burn-in (none when the burn-in ends in another
+state), and the dominant state and the proportion are counted over
+the steps after the burn-in.}
 }
-They are \code{NA} for a sequence with no observed step after the burn-in.
+The other indices read the whole sequence. The four above are \code{NA} for a
+sequence with no observed step after the burn-in.
 }
 
 \section{Comparing groups}{

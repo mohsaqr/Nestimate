@@ -245,10 +245,11 @@ without igraph. Predictability is \eqn{1 - 1 / \Theta_{ii}}, from the
 diagonal of the precision matrix, bounded to 0--1.
 
 The case-dropping bootstrap follows \pkg{bootnet}: each of the \code{cs_iter}
-iterations draws one proportion from \code{cs_drop} at random, keeps that
-share of the rows (at least \code{p + 1} of them) without replacement, and
-correlates the subsample's centralities with the original ones; a
-centrality that is constant across nodes counts as a correlation of 0.
+iterations draws one proportion from \code{cs_drop} at random, drops that
+share of the rows and keeps the other \code{floor(n * (1 - proportion))} (at
+least \code{p + 1}), drawn without replacement, and correlates (Pearson) the
+subsample's centralities with the original ones; a centrality that is
+constant across nodes, or not finite, counts as a correlation of 0.
 The difference tests give, for each pair, the two-sided bootstrap p-value
 \code{2 * min(P(d >= 0), P(d <= 0))} of the difference \code{d} between the two
 edges or nodes, capped at 1, with ties counted in both tails. The

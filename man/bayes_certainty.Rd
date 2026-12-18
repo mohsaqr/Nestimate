@@ -70,7 +70,8 @@ weights. Ignored for \code{"stability"}.}
 
 \item{actor}{The column identifying the actor each sequence belongs to
 (for example \code{"Actor"} or \code{"Group"}), looked up in the network's
-metadata and then in its sequence data. Default \code{NULL}: every transition
+metadata and then in its sequence data. One column only; nested levels
+(several columns) are not accepted. Default \code{NULL}: every transition
 treated as independent. Naming the column that identifies the sequences
 nests the transitions in sequences.}
 
@@ -86,7 +87,9 @@ Default \code{3}.}
 non-zero edge as described under Value; \code{"states"}, with \code{actor}, one row
 per state: \code{state}, \code{transitions}, \code{units} (actors leaving the state),
 \code{icc} (the moment estimate of the intraclass correlation; 0 when the
-actors are alike), \code{design_effect}, \code{effective_transitions}
+actors are alike, \code{NA} for a state that is not nested),
+\code{design_effect} (1 for a state that is not nested),
+\code{effective_transitions}
 (\code{transitions / design_effect}) and \code{nested} (\code{FALSE} where fewer than
 \code{min_actors} actors leave the state, which is then treated as
 independent).}
@@ -152,8 +155,11 @@ Koehler & Wilson, 1986): the intraclass correlation \eqn{\rho} solves
 \eqn{X^2 = (K - 1) \sum_u (1 - n_u / N)(1 + (n_u - 1)\rho)}, truncated
 to \eqn{[0, 1]}, and the design effect is
 \eqn{\sum_u n_u (1 + (n_u - 1)\rho) / N}, where \eqn{n_u} are the
-actors' departures from the state and \eqn{N} their sum (\eqn{X^2} over
-its degrees of freedom when the actors are of equal size). When the
+actors' departures from the state, \eqn{N} their sum and \eqn{K} the
+number of destinations reached from the state; actors that never leave
+the state and destinations never reached from it are left out of the
+table (\eqn{X^2} over its degrees of freedom when the actors are of
+equal size). When the
 actors are alike the estimate is 1 or close to it, and nothing changes.
 The scaled counts keep the observed proportions but carry less evidence,
 so the intervals reflect the effective number of transitions. Against the

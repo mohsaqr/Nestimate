@@ -104,14 +104,22 @@
 #'       by node.}
 #'     \item{difference_matrix}{The scaled `x` minus the scaled `y`.}
 #'     \item{edge_metrics}{A data frame with one row per cell (`source`,
-#'       `target`, self-loops included): the two weights and their raw,
-#'       absolute, squared, relative and rank differences, percentile
-#'       difference, ratio (`similarity_strength_index`), relative change
-#'       (`difference_index`), log ratio of 1 + weight
-#'       (`logarithmic_ratio`, `NA` where a weight is -1 or below),
-#'       standardised weights and their ratio. A ratio is `NA` where its
-#'       denominator is zero, and the standardised weights are `NA` when a
-#'       matrix is constant.}
+#'       `target`, self-loops included). With `x` and `y` the two scaled
+#'       weights of the cell: `weight_x`, `weight_y`; `raw_difference`
+#'       (`x - y`); `absolute_difference` (`|x - y|`); `squared_difference`;
+#'       `relative_difference` (`|x - y| / (x + y)`); `similarity_strength_index`
+#'       (`x / y`); `difference_index` (`(x - y) / y`); `rank_difference`
+#'       (`|rank(x) - rank(y)|`, each cell ranked among all cells of its own
+#'       matrix, ties averaged); `percentile_difference` (the absolute
+#'       difference of the cell's empirical percentiles in the two matrices);
+#'       `logarithmic_ratio` (`log(1 + x) - log(1 + y)`, `NA` where a weight
+#'       is -1 or below); `standardized_weight_x`, `standardized_weight_y`
+#'       (each weight minus its matrix's mean, divided by its standard
+#'       deviation); and `standardized_score_inflation` (their ratio). The
+#'       rank and percentile differences are absolute, unlike `rank_diff`
+#'       and `percentile_diff` of [compare_networks()], which are signed. A
+#'       ratio is `NA` where its denominator is zero, and the standardised
+#'       weights are `NA` when a matrix is constant.}
 #'     \item{summary_metrics}{A data frame of the 22 agreement measures, with
 #'       columns `category`, `metric` and `value`.}
 #'     \item{network_metrics}{When `network = TRUE`: a data frame with

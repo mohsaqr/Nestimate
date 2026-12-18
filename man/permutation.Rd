@@ -214,10 +214,17 @@ effect over edges), \code{deff_global} (the design effect for M) and
 \code{min_p}, the smallest p-value the exact test over the actors'
 arrangements can give: one over their number, or \code{1 / (iter + 1)}
 when larger. The reported p-values are Monte Carlo estimates, so with
-few arrangements one can fall below it by chance.}
+few arrangements one can fall below it by chance. Last,
+\code{effective_actors}, Kish's effective number of actors weighted by
+transitions, \eqn{(\sum_a T_a)^2 / \sum_a T_a^2} with \eqn{T_a} the
+transitions of actor \eqn{a} in both networks: the number of equally
+sized actors the sample is worth.}
 \item{clustering_edges}{Only with \code{actor}: one row per edge of the edge
 table, with \code{from}, \code{to}, \code{icc}, \code{null_sd_actor}, \code{null_sd_sequence}
 and \code{deff}.}
+\item{equal_actors}{Only with \code{equal_actors} other than \code{"none"}: a
+list of \code{contrast} (\code{"mean"} or \code{"max"}), \code{n_actors} (the actors each
+group is drawn down to) and \code{subsets} (the number of subsets, 200).}
 \item{centralities}{Only with \code{measures}: a list of \code{stats} (one row
 per state and measure, with \code{state}, \code{centrality}, \code{diff_true},
 \code{effect_size} and \code{p_value}), \code{diffs_true} (the observed differences,

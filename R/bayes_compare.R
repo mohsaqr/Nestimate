@@ -137,10 +137,11 @@
 #' @param exposure Frequency networks only: what the counts are a rate of.
 #'   `"sequences"` (default) gives moves per sequence; `"transitions"` moves
 #'   per move observed (each edge's share of all moves); `"actors"` moves per
-#'   actor (needs `actor`); or a numeric vector `c(x, y)` of exposures. With
-#'   `actor`, the per-actor exposure is the actor's number of sequences (or
-#'   moves, or 1). The rate ratios depend on this choice: it decides the
-#'   question being asked.
+#'   actor (needs `actor`); or a numeric vector `c(x, y)` of two positive
+#'   exposures, which cannot be combined with `actor`. With `actor`, the
+#'   per-actor exposure is the actor's number of sequences (or moves, or 1).
+#'   The rate ratios depend on this choice: it decides the question being
+#'   asked.
 #' @param prior The Dirichlet concentration (relative) or Gamma shape
 #'   (frequency) added to every count. Default `0.5`, the Jeffreys prior.
 #' @param draws The number of posterior draws behind the credible intervals,
@@ -193,20 +194,59 @@
 #'     `net_permutation` reads `diff` and its interval on one scale.}
 #'   \item{ratio, ratio_lower, ratio_upper}{Frequency only: the posterior
 #'     median rate ratio and its interval.}
-#'   \item{p_difference, p_values, p_bayes, effect_size}{Probability of
-#'     direction, the two-sided Bayesian p-equivalent \eqn{2(1 - p_d)} (not a
-#'     p-value), and the posterior mean over its posterior sd.}
+#'   \item{p_difference}{The probability of direction \eqn{p_d}: the
+#'     posterior share of the difference on its more probable side of no
+#'     difference (of 0 for relative networks, of 1 for the rate ratio), so
+#'     it lies between 0.5 and 1.}
+#'   \item{p_values, p_bayes}{The same matrix: the two-sided Bayesian
+#'     p-equivalent \eqn{2(1 - p_d)}. It is not a p-value.}
+#'   \item{effect_size}{The posterior mean of the difference (frequency: of
+#'     the log rate ratio) over its posterior SD; 0 where that SD is 0.}
 #'   \item{prob_x, prob_y}{Relative: posterior mean transition probabilities
 #'     (with `actor`, of the average actor). Frequency: posterior mean rates.}
-#'   \item{volume}{Frequency only: one row per state with the volume ratio
-#'     and its interval.}
+#'   \item{rare}{Frequency only: logical matrix, `TRUE` where either group
+#'     has fewer than `min_count` moves on the edge.}
+#'   \item{exposure}{Frequency only: a list of `type` (`"sequences"`,
+#'     `"transitions"`, `"actors"` or `"numeric"`) and the exposures `x` and
+#'     `y` the rates are per.}
+#'   \item{volume}{Frequency only: one row per state, with `moves_x` and
+#'     `moves_y` (observed moves out of the state), `rate_x` and `rate_y`
+#'     (posterior mean rates of leaving it), `ratio`, `ratio_lower` and
+#'     `ratio_upper` (posterior median volume ratio `x / y` and its interval),
+#'     `p_difference` and `sig` (flagged by the rules of the edges, without
+#'     `min_count`). With `actor` it adds `kappa_x` and `kappa_y` (the
+#'     posterior mode of the shape of the actors' rates around the group
+#'     rate; `NA` for a state fitted as independent) and `dispersion_x` and
+#'     `dispersion_y` (the Pearson dispersion ratio of the actors' moves out
+#'     of the state against their exposures; near 1 when every actor moves
+#'     at the group rate, above 1 when the actors differ).}
 #'   \item{sig}{Logical matrix of flagged edges.}
-#'   \item{summary}{One row per edge observed in either network.}
-#'   \item{hierarchical, actor, n_actors, icc, kappa, fallback, pooled}{With
-#'     `actor`: `TRUE`, the actor column, the numbers of actors, the ICC per
-#'     state and group (relative), the shape per state and group (frequency),
-#'     the states fitted as independent instead (too few actors), and the
+#'   \item{summary}{One row per edge with at least one move in either
+#'     network. Relative networks: `from`, `to`, `weight_x` and `weight_y`
+#'     (`prob_x`, `prob_y`), `count_x` and `count_y` (observed moves), `diff`,
+#'     `effect_size`, `ci_lower`, `ci_upper`, `ci_width`, `p_difference`,
+#'     `p_value` (the p-equivalent \eqn{2(1 - p_d)}, not a p-value) and
+#'     `sig`. Frequency networks: `from`, `to`, `weight_x` and `weight_y`
+#'     (posterior mean rates), `count_x`, `count_y`, `ratio`, `ratio_lower`
+#'     and `ratio_upper` (rate ratio), `rate_diff`, `rate_diff_lower` and
+#'     `rate_diff_upper` (posterior median of rate `x` minus rate `y`, with
+#'     its interval), `volume_ratio` (the source state's volume ratio),
+#'     `choice_ratio`, `choice_lower`, `choice_upper` and `choice_p_value`
+#'     (the choice part of the rate ratio), `diff`, `ci_lower` and
+#'     `ci_upper` (log rate ratio), `effect_size`, `p_difference`, `p_value`,
+#'     `rare` and `sig`.}
+#'   \item{hierarchical, actor, n_actors, fallback, pooled}{`hierarchical`
+#'     is `TRUE` with `actor`, `FALSE` without. With `actor`: the actor
+#'     column, the numbers of actors in `x` and `y`, the states fitted as
+#'     independent instead (fewer than `min_actors` actors), and the
 #'     independent comparison of the same networks, for reference.}
+#'   \item{icc}{With `actor`: one row per state. Relative networks:
+#'     `state`, `actors_x` and `actors_y` (actors leaving the state),
+#'     `icc_x`, `icc_x_lower`, `icc_x_upper` (posterior median ICC of `x`
+#'     and its interval), the same for `y`, and `pooled_x`, `pooled_y`
+#'     (`TRUE` where the state was fitted as independent, its ICC then
+#'     `NA`). Frequency networks: `state`, `icc_x` and `icc_y`, the
+#'     posterior median ICC of the choice part.}
 #'   \item{actor_networks}{With `actor`, relative: each actor's own
 #'     transition probabilities (posterior means, partially pooled), as a
 #'     list with `x` and `y`, each an actors x states x states array.}
@@ -916,6 +956,9 @@ plot.net_bayes <- function(x, type = c("network", "split"),
       args[["node_fill"]] <- .bc_state_fill(x$x, rownames(x$diff), state_colors)
       if (is.null(args[["label_color"]])) args[["label_color"]] <- .label_contrast(args[["node_fill"]])
     }
+    # the labels print three decimals, so the weights keep three; a rate plot
+    # labels its edges with ratios and keeps two
+    if (!rate && is.null(args[["weight_digits"]])) args[["weight_digits"]] <- 3L
     weights_display <- if (isTRUE(significant_only)) x$diff_sig else x$diff
     weights_display <- round(weights_display, args[["weight_digits"]] %||% 2)
     directed <- if (!is.null(x$x$directed)) isTRUE(x$x$directed) else TRUE
@@ -956,6 +999,8 @@ plot.net_bayes <- function(x, type = c("network", "split"),
       return(do.call(cograph::splot, c(list(x = obj), args)))
     }
 
+    # room beside the outer nodes for the interval labels of their loops
+    if (is.null(args[["layout_margin"]])) args[["layout_margin"]] <- 0.3
     if (is.null(args[["edge_ci_lower"]])) args[["edge_ci_lower"]] <- x$ci_lower[edge_pos]
     if (is.null(args[["edge_ci_upper"]])) args[["edge_ci_upper"]] <- x$ci_upper[edge_pos]
     if (is.null(args[["edge_ci"]])) {
@@ -1307,7 +1352,6 @@ summary.net_bayes_group <- function(object, ...) {
 #' @noRd
 .bc_logsumexp <- function(v) { m <- max(v); m + log(sum(exp(v - m))) }
 
-#' @noRd
 #' lgamma(v + a) - lgamma(a), stable for large a
 #'
 #' The plain difference loses every digit once a passes about 1e15 (both terms

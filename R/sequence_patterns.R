@@ -27,22 +27,41 @@
 #' [sequence_compare()].
 #'
 #' @details
-#' `support` is the share of sequences that contain the pattern at least
-#' once. `lift` compares it with the support expected if the states in the
-#' pattern appeared in sequences independently:
-#' `support / prod(state_support)`, where the support of a state is the
-#' share of sequences in which it occurs and wildcard positions are left
-#' out.
+#' A pattern is searched in every window of its span: a window starts at
+#' each position of each sequence, so windows overlap. `occurrences` counts
+#' the windows, over all sequences, that hold the pattern; the sequence
+#' `A A A A` holds `A->A` three times. A window that contains a missing
+#' value, at a fixed or a wildcard position, is skipped, so a pattern never
+#' spans a gap or the end of a sequence.
 #'
-#' A window that contains a missing value, at a fixed or a wildcard
-#' position, is skipped, so a pattern never spans a gap or the end of a
-#' sequence.
+#' `proportion` is `occurrences` divided by the occurrences of all patterns
+#' of the same `length` that this search finds: all patterns of that type
+#' (`"ngram"`, `"gapped"` or `"repeated"`), or with `pattern` all instances
+#' of the template. It is computed before `min_freq`, `min_support`,
+#' `start`, `end` and `contain` are applied, so it does not change with the
+#' filters.
 #'
-#' `proportion` is computed over all patterns of the same length before
-#' `min_freq`, `min_support`, `start`, `end` and `contain` are applied, so
-#' it does not change with the filters. Counts, support and lift agree with
-#' `codyna::discover_patterns()`, which computes `proportion` after the
-#' filters instead.
+#' `support` is `n_sequences` divided by the number of sequences (after
+#' sequences with a missing group are dropped). `lift` divides `support` by
+#' the product of the supports of the pattern's states, the support of a
+#' state being the share of sequences in which it occurs. The product runs
+#' over the pattern's fixed positions (wildcards are left out), so a state
+#' that appears twice enters twice: `A->A->A` is compared with
+#' \eqn{s_A^3}, not \eqn{s_A}, and a repeated or same-state gapped pattern
+#' gets a larger lift than its single state's presence explains.
+#'
+#' For example, take three sequences `A A A A`, `A B A B` and `B A B NA`.
+#' They hold eight 2-state windows: three `A->A` (all in the first
+#' sequence), three `A->B` and two `B->A`. `A->B` has `occurrences` 3,
+#' `proportion` 3/8 = 0.375, `n_sequences` 2 and `support` 2/3; `A` occurs
+#' in all three sequences and `B` in two, so its `lift` is
+#' (2/3) / (1 x 2/3) = 1. `A->A` has `support` 1/3 and `lift`
+#' (1/3) / (1 x 1) = 1/3. With `pattern = "A->*"` the search finds only the
+#' six windows that start with `A`, so `A->B` and `A->A` each have
+#' `proportion` 3/6 = 0.5.
+#'
+#' Counts, support and lift agree with `codyna::discover_patterns()`, which
+#' computes `proportion` after the filters instead.
 #'
 #' @param x The sequences, in any form [extract_sequences()] accepts:
 #'   prepared data, a long event log (with `action`), a wide data frame or
@@ -112,20 +131,25 @@
 #' `adjust` over all patterns that pass the filters, before `top` is
 #' applied, and the rows are ordered by `p_value`.
 #'
-#' @return A data frame with one row per pattern, ordered by `support`
-#'   (then `occurrences`, then `pattern`):
+#' @return A data frame with one row per pattern, ordered by decreasing
+#'   `support`, then decreasing `occurrences`, then `pattern` alphabetically
+#'   (see *Details* for the definitions):
 #'   \describe{
-#'     \item{pattern}{The states joined by `"->"`; `*` marks a wildcard
-#'       position.}
+#'     \item{pattern}{The states joined by `"->"`; in a gapped pattern `*`
+#'       marks a wildcard position. A `pattern` template search returns the
+#'       concrete instances, with the wildcards filled in.}
 #'     \item{length}{The number of positions the pattern spans, gaps
 #'       included.}
-#'     \item{occurrences}{The number of times it occurs.}
-#'     \item{proportion}{`occurrences` as a share of all patterns of the
-#'       same length.}
-#'     \item{n_sequences}{The number of sequences that contain it.}
+#'     \item{occurrences}{The number of windows, over all sequences, that
+#'       hold the pattern; overlapping windows each count.}
+#'     \item{proportion}{`occurrences` divided by the occurrences of all
+#'       patterns of the same `length` found by this search, before the
+#'       filters.}
+#'     \item{n_sequences}{The number of sequences that contain it at least
+#'       once.}
 #'     \item{support}{`n_sequences` divided by the number of sequences.}
-#'     \item{lift}{Support relative to the independent presence of its
-#'       states.}
+#'     \item{lift}{`support` divided by the product of the supports of its
+#'       states, one factor per fixed position.}
 #'   }
 #'   With `group`, a data frame of class `c("net_sequence_patterns",
 #'   "data.frame")` with one row per pattern and group: the columns above,

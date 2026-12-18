@@ -57,8 +57,10 @@ transition_effects(
 methods: a table from \code{transition_effects()}, or its \code{summary()} for
 \code{print()}.}
 
-\item{term}{Character. The covariate whose effect is reported; the other
-covariates keep their observed values. For the \code{plot()}, \code{summary()} and
+\item{term}{Character or \code{NULL}. The covariate whose effect is reported;
+the other covariates keep their observed values. \code{NULL} (default)
+reports every covariate of the model, each against its own reference
+value. For the \code{plot()}, \code{summary()} and
 \code{as.data.frame()} methods: \code{NULL} (default) for every covariate of the
 table, or the covariate(s) whose contrasts are drawn or listed, so that a table
 computed for several covariates gives one covariate's change network or
@@ -68,9 +70,11 @@ bars per call. A name absent from the table raises \code{nestimate_bad_input}.}
 comparison. Numbers for a numeric covariate, levels for a factor. By
 default a numeric covariate is compared at its 75th against its 25th
 percentile over the transitions the model is fitted on (the interquartile
-contrast; labelled \code{p75} and \code{p25}), and a two-level factor at its second
-against its first level; a factor with more levels needs \code{values}. The
-model is fitted once, so any two values can be read without refitting.
+contrast; labelled \code{p75} and \code{p25}), and a factor level by level against
+its first level, one contrast per other level (with levels \code{A}, \code{B} and
+\code{C}: \code{B} against \code{A} and \code{C} against \code{A}). \code{values} is accepted only
+with a single \code{term}. The model is fitted once, so any two values can
+be read without refitting.
 Names given to the values label the table and the plots.}
 
 \item{iter}{Integer of at least two. Number of bootstrap resamples. Default \code{200}.}
@@ -84,7 +88,11 @@ Gentleman & Huber 2010). Default \code{0.05}.}
 
 \item{adjust}{Whether, and how, the table adjusts for the number of
 transitions tested. \code{FALSE} (default): the interval only. \code{TRUE}: adds
-\code{p}, the two-sided bootstrap p-value, and \code{p_adjusted}, Storey's adaptive
+\code{p}, the two-sided bootstrap p-value, and \code{p_adjusted}. Of the \code{B}
+usable draws of the difference, let \code{n_le} be those at or below 0 and
+\code{n_ge} those at or above 0; \code{p} is
+\code{min(1, 2 * min(n_le + 1, n_ge + 1) / (B + 1))}, and 1 when every draw
+is 0. \code{p_adjusted} is Storey's adaptive
 false discovery rate over the tested transitions of a contrast, whose
 values are never larger than Benjamini-Hochberg's (when the upper tail is
 empty, the adjustment uses Benjamini-Hochberg). A type may be named

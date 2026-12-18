@@ -13,7 +13,8 @@ point, a \code{tna} model or a \code{netobject} built from sequences. A data
 frame needs position columns named as a numbered run (\code{T1}, \code{T2}, ...);
 any other frame, a one-hot or association network and a 0/1 matrix
 raise an error of class \code{nestimate_bad_input}. A missing value ends a
-run of observed states, and no path spans it.}
+run of observed states, and no path spans it. An empty string is read
+as a state, not as missing; convert empty strings to \code{NA} first.}
 
 \item{k}{The number of states in each path, a whole number of at least
 2; a non-integer value is an error, not truncated. Default \code{2}, which
@@ -24,10 +25,12 @@ every path.}
 }
 \value{
 A data frame with one row per distinct path, sorted by \code{count}
-(descending), with columns \code{path} (the k states in arrow notation, such
-as \code{"A -> B"}), \code{count} and \code{proportion} (the path's share of all paths
-counted, rounded to 4 decimal places). When no trajectory holds \code{k}
-consecutive observed states, the data frame has no rows.
+(descending, ties in alphabetical order of \code{path}), with columns \code{path}
+(the k states in arrow notation, such as \code{"A -> B"}), \code{count} and
+\code{proportion} (the path's count divided by the number of paths of \code{k}
+states counted over all trajectories, rounded to 4 decimal places).
+When no trajectory holds \code{k} consecutive observed states, the data
+frame has the same three columns and no rows.
 }
 \description{
 \code{path_counts()} counts how often each path of \code{k} consecutive states

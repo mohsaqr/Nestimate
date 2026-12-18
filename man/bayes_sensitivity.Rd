@@ -23,7 +23,8 @@ networks, or a grouped network with two groups) or of
 \item{...}{The settings to vary, each a vector of values, for example
 \code{prior = c(0.1, 1, 2)}.}
 
-\item{seed}{An integer: every run uses the same random draws. Default \code{1}.}
+\item{seed}{An integer set before every run, the original refit
+included, so all runs use the same random draws. Default \code{1}.}
 
 \item{object}{A \code{net_bayes_sensitivity} object.}
 
@@ -46,12 +47,19 @@ of every edge flagged in any run against every run.}
 \value{
 A \code{net_bayes_sensitivity} object, a list with
 \describe{
-\item{runs}{One row per run: its name (\code{run}), the setting changed and
-its value, the number of edges flagged, and how many of the edges
-flagged under the original settings are retained or removed, and how
-many are added.}
-\item{edges}{One row per edge flagged in any run: in how many runs it
-is flagged, and whether it is flagged in all of them (\code{robust}).}
+\item{runs}{One row per run: \code{run} (its name), \code{setting} and \code{value}
+(the setting changed and its value; \code{"original"} for the first run),
+\code{flagged} (edges flagged in the run), \code{retained} (edges flagged under
+the original settings and flagged again in the same direction),
+\code{removed} (edges flagged under the original settings that are no
+longer flagged, or flagged in the other direction), \code{added} (edges
+flagged in the run but not under the original settings), \code{original}
+(\code{TRUE} for the first run) and \code{original_value} (the value the setting
+had in the original comparison).}
+\item{edges}{One row per edge flagged in any run: \code{edge},
+\code{flagged_original} (flagged under the original settings),
+\code{runs_flagged} (in how many runs it is flagged), \code{runs} (the number of
+runs) and \code{robust} (flagged in every run).}
 \item{decisions}{Edges x runs: \code{1} flagged higher in the first group,
 \code{-1} flagged lower, \code{0} not flagged.}
 \item{fits}{Every run's full comparison, named as in \code{runs$run}
@@ -73,20 +81,24 @@ that come and go depend on the choice and deserve a more careful reading.
 \details{
 Each setting named in \code{...} is changed on its own, with every other
 setting kept as in the original comparison. The original comparison is
-run again with the same \code{seed}, so all runs share the same random draws
-and differ only in the setting.
+refitted with \code{seed}, as is every run, so all runs share the same random
+draws and differ only in the setting. That refit (the \code{"original"} run)
+can differ from \code{x} in its Monte Carlo parts when \code{x} was fitted with
+another seed or none; the comparisons are made against the refit.
 
 Settings that can be varied, as named in the comparison function:
 \describe{
-\item{Both}{\code{prior}, \code{ci}, \code{ratio_threshold}, \code{draws}, and \code{actor} (give
-\code{NA} for a comparison that treats every sequence or unit as
-independent).}
+\item{Both}{\code{prior}, \code{ci}, \code{draws}, and \code{actor} (give \code{NA} for a
+comparison that treats every sequence or unit as independent).}
 \item{\code{\link[=bayes_compare]{bayes_compare()}}}{\code{mean_threshold}, \code{bound_threshold} (relative
-networks); \code{ratio_bound}, \code{min_count}, \code{exposure} (frequency
-networks); \code{min_actors}, \code{prior_icc}, \code{prior_spread} (with \code{actor}).}
-\item{\code{\link[=bayes_cooccurrence]{bayes_cooccurrence()}}}{\code{min_pair}, \code{min_size}, \code{min_units},
-\code{size}.}
+networks); \code{ratio_threshold}, \code{ratio_bound}, \code{min_count}, \code{exposure}
+(frequency networks); \code{min_actors}, \code{prior_icc}, \code{prior_spread} (when
+the original comparison was fitted with \code{actor}).}
+\item{\code{\link[=bayes_cooccurrence]{bayes_cooccurrence()}}}{\code{ratio_threshold}, \code{min_pair},
+\code{min_size}, \code{min_units}, \code{size}.}
 }
+Any other name raises an error of class \code{nestimate_bad_input} that lists
+the settings the comparison accepts.
 }
 \examples{
 \donttest{

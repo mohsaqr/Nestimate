@@ -159,14 +159,22 @@ The object is a list with:
 by node.}
 \item{difference_matrix}{The scaled \code{x} minus the scaled \code{y}.}
 \item{edge_metrics}{A data frame with one row per cell (\code{source},
-\code{target}, self-loops included): the two weights and their raw,
-absolute, squared, relative and rank differences, percentile
-difference, ratio (\code{similarity_strength_index}), relative change
-(\code{difference_index}), log ratio of 1 + weight
-(\code{logarithmic_ratio}, \code{NA} where a weight is -1 or below),
-standardised weights and their ratio. A ratio is \code{NA} where its
-denominator is zero, and the standardised weights are \code{NA} when a
-matrix is constant.}
+\code{target}, self-loops included). With \code{x} and \code{y} the two scaled
+weights of the cell: \code{weight_x}, \code{weight_y}; \code{raw_difference}
+(\code{x - y}); \code{absolute_difference} (\verb{|x - y|}); \code{squared_difference};
+\code{relative_difference} (\verb{|x - y| / (x + y)}); \code{similarity_strength_index}
+(\code{x / y}); \code{difference_index} (\code{(x - y) / y}); \code{rank_difference}
+(\verb{|rank(x) - rank(y)|}, each cell ranked among all cells of its own
+matrix, ties averaged); \code{percentile_difference} (the absolute
+difference of the cell's empirical percentiles in the two matrices);
+\code{logarithmic_ratio} (\code{log(1 + x) - log(1 + y)}, \code{NA} where a weight
+is -1 or below); \code{standardized_weight_x}, \code{standardized_weight_y}
+(each weight minus its matrix's mean, divided by its standard
+deviation); and \code{standardized_score_inflation} (their ratio). The
+rank and percentile differences are absolute, unlike \code{rank_diff}
+and \code{percentile_diff} of \code{\link[=compare_networks]{compare_networks()}}, which are signed. A
+ratio is \code{NA} where its denominator is zero, and the standardised
+weights are \code{NA} when a matrix is constant.}
 \item{summary_metrics}{A data frame of the 22 agreement measures, with
 columns \code{category}, \code{metric} and \code{value}.}
 \item{network_metrics}{When \code{network = TRUE}: a data frame with

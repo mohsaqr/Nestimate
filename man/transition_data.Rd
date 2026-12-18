@@ -26,10 +26,16 @@ by the number that ends their id.}
 }
 \value{
 A data frame with one row per transition: \code{sequence}, \code{position}
-(1 = first transition of the sequence), \code{from}, \code{to} (factors over the
-network's states), the network's metadata, the columns of
-\code{covariate_data}, \code{progress} (position divided by the number of
-transitions of the sequence) and \code{session_progress} when requested.
+(the column of the state the transition leaves), \code{from}, \code{to} (factors
+over the network's states), the network's metadata, the columns of
+\code{covariate_data}, \code{progress} (\code{position} divided by the number of
+transitions of the sequence) and \code{session_progress} when requested. A
+transition is a pair of adjacent observed states, so a sequence with a
+missing position has fewer transitions than columns: \code{position} is then
+not the rank of the transition, and \code{progress} can exceed 1. For
+example, the sequence \verb{NA, A, B, A} gives two transitions, at positions 2
+and 3, with \code{progress} 1 and 1.5; without missing positions, \code{position}
+1 is the first transition and \code{progress} runs up to 1.
 }
 \description{
 Turns a transition network into a table with one row per observed

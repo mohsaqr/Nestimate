@@ -55,7 +55,8 @@ used for a HYPA.}
 \item{order}{For a HON: keep only pathways whose source has this order.
 Default \code{NULL}, every order above 1; order 1 returns nothing. For a
 MOGen: the Markov order to extract. Default \code{NULL}, the optimal order
-from model selection; an order below 1 returns \code{character(0)}.}
+from model selection; an order below 1, including a selected order 0,
+returns \code{character(0)}.}
 
 \item{type}{For a HYPA: which anomalies to include, \code{"all"} (default),
 \code{"over"} (over-represented paths) or \code{"under"} (under-represented ones).}
@@ -99,14 +100,20 @@ notation, \code{"A B -> C"}: the states before the arrow lead, together, to the
 state after it. The strings are what \code{cograph::plot_simplicial()} draws,
 one simplex per pathway. Which pathways are returned depends on the input:
 \itemize{
-\item a \code{net_hon} gives its higher-order edges, those whose source node
-has order above 1, i.e. the transitions that differ from a first-order
-Markov chain, ranked by count;
+\item a \code{net_hon} gives the edges whose source node has order above 1,
+ranked by count: the histories kept because their next-state
+distribution differs from the shorter history's, and the shorter
+histories kept because a longer kept history begins with them (whose
+distribution can equal the first-order one);
 \item a \code{net_hypa} gives its anomalous paths, over- or under-represented
 relative to the hypergeometric null model, the over-represented ones
-first;
+first (by decreasing observed / expected ratio), then the
+under-represented ones (by increasing ratio). The under-represented
+paths include possible paths that never occur (\code{observed = 0});
+\code{\link[=build_simplicial]{build_simplicial()}} leaves these out of a pathway complex;
 \item a \code{net_mogen} gives every transition at the optimal order (or the
-order given), ranked by count;
+order given), ranked by count; when the model selected order 0, which
+has no transitions, it returns \code{character(0)} unless \code{order} is given;
 \item a \code{netobject} built from sequences is first turned into a HON or a
 HYPA, and that result's pathways are returned;
 \item a \code{net_association_rules} gives its rules \verb{\{A, B\} => \{C\}} as
@@ -118,6 +125,10 @@ set is kept; the rules are ranked by lift, then confidence;
 with \code{evidence = TRUE} each predicted edge \code{A -> B} is extended with the
 common neighbours that support it, \code{"A cn1 cn2 -> B"}.
 }
+
+The source states are joined by spaces, so a state label that contains a
+space makes the string ambiguous; rename such states before building the
+model.
 
 The strings keep only which pathways passed the filters, not the counts,
 probabilities, scores or tests behind them; those stay in the source

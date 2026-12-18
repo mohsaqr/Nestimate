@@ -7,6 +7,7 @@
 \alias{print.net_transition_regression}
 \alias{summary.net_transition_regression}
 \alias{plot.net_transition_regression}
+\alias{plot.net_transition_mixed}
 \title{Transition regression}
 \usage{
 \method{summary}{net_transition_mixed}(object, ...)
@@ -32,6 +33,8 @@ transition_regression(
 \method{summary}{net_transition_regression}(object, ...)
 
 \method{plot}{net_transition_regression}(x, term = NULL, value = NULL, ...)
+
+\method{plot}{net_transition_mixed}(x, term = NULL, value = NULL, ...)
 }
 \arguments{
 \item{object, ...}{For the \code{summary()} method: an object of class
@@ -49,7 +52,9 @@ against the first. \code{NULL} fits intercepts only, which reproduces TNA.}
 \item{actor}{Character or \code{NULL}. The column whose units the bootstraps of
 \code{\link[=transition_effects]{transition_effects()}} and \code{\link[=transition_curve]{transition_curve()}} resample, such as the
 student when each student holds several sequences. \code{NULL} resamples
-sequences. The fit itself does not use it.}
+sequences. Without \code{within_between} and \code{mixed}, the fit itself does not
+use it; with \code{within_between} it defines the actor means, and with
+\code{mixed = TRUE} it carries the outer random intercept.}
 
 \item{estimator}{\code{"auto"} (default): maximum likelihood with
 \code{\link[nnet:multinom]{nnet::multinom()}}, refitted penalized for a row whose fit does not
@@ -106,13 +111,18 @@ share one row; pass \code{nrow} or \code{ncol} for another layout.}
 \value{
 An object of class \code{net_transition_regression}: a list with \code{fits}
 (one fitted model per current state), \code{transitions} (the table that was
-fitted), \code{covariates}, \code{actor}, \code{estimator} (per state), \code{converged}
+fitted), \code{covariates}, \code{actor} (\code{"sequence"} when \code{NULL} was given),
+\code{estimator} (per state, the setting the bootstraps refit with: under
+\code{"auto"}, \code{"penalized"} for a state that was refitted penalized and
+\code{"auto"} otherwise; under another estimator, its name), \code{converged}
 (per state) and \code{call}, so that \code{update(fit, covariates = ...)} refits
 with one argument changed. \code{summary()} returns a data frame with one row per current
 state: \code{from}, \code{transitions}, \code{targets} (next states reached),
 \code{parameters}, \code{deviance} (as the fitting function reports it, so for a
 penalized state it includes the penalty; \code{\link[=logLik]{logLik()}} is unpenalized),
-\code{estimator}, \code{converged}. \code{print()} returns \code{x}
+\code{estimator} (the estimator that produced the fit: \code{"multinom"},
+\code{"penalized"}, \code{"firth"}, or \code{"none"} for a state never left or left
+to a single next state), \code{converged}. \code{print()} returns \code{x}
 invisibly; \code{plot()} draws the predicted network(s) with cograph and
 returns \code{x} invisibly.
 }
@@ -165,7 +175,11 @@ sequence absorbs whatever varies only inside a sequence, so a covariate of
 the position within a sequence belongs in the default fit, and every
 sequence must belong to one actor and one unit.
 
-The result has class \code{net_transition_mixed}. Its \code{summary()} has one row
+The result has class \code{net_transition_mixed}: a list with \code{fits} (one
+fit per origin state), \code{transitions} (the table that was fitted),
+\code{covariates} (after any \code{within_between} split), \code{actor}, \code{unit}
+(\code{"sequence"} when \code{NULL} was given), \code{converged} (per origin state),
+\code{within_between} and \code{call}; it has no \code{estimator}. Its \code{summary()} has one row
 per origin state: \code{from}, \code{transitions}, \code{units} (units with a departure
 from the state), \code{converged}, \code{warnings} (raised while fitting),
 \code{sd_actor} and \code{sd_unit} (the standard deviations of the random
@@ -177,8 +191,16 @@ from draws of the fixed effects, which are valid when the random effects
 are specified correctly and are usually narrower than the actor
 bootstrap. A level of a categorical covariate that never occurs among the
 departures of an origin state has no estimate there, and its contrasts
-are unavailable. The other functions of a transition regression do not read a
-mixed fit yet. A missing glmmTMB raises \code{nestimate_missing_package}.
+are unavailable. \code{\link[=predicted_network]{predicted_network()}}, \code{plot()} and \code{\link[=transition_curve]{transition_curve()}}
+read a mixed fit the same way: random effects at zero, intervals from draws
+of the fixed effects. \code{\link[=transition_cv]{transition_cv()}} refits it on each training fold and
+predicts a held-out actor by averaging over the random effects, because
+that actor's own are unknown. \code{simulate()} draws new random intercepts for
+every copy, actor and unit. \code{coef()} gives the fixed effects and \code{nobs()}
+the number of transitions; \code{logLik()} raises \code{nestimate_bad_input},
+because the Poisson surrogate's likelihood is not on the scale of the
+multinomial likelihood of a fit without random effects. A missing glmmTMB
+raises \code{nestimate_missing_package}.
 }
 
 \examples{

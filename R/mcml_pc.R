@@ -70,7 +70,12 @@
 #'
 #' \strong{Reverse-keyed items.} With `signed = TRUE` (default), the item
 #' signs come from the leading eigenvector of the within-cluster block of the
-#' node-level network, oriented so most items are positive. An item with a
+#' node-level network (the eigenvector of its largest eigenvalue), oriented
+#' so that its elements sum to a positive number: the sign carrying the
+#' larger total counts as positive. This is not a majority vote, so more
+#' than half of a cluster's items can be flipped when a few items carry
+#' most of the eigenvector's weight. A block whose off-diagonal weights are
+#' all zero keeps every sign at +1. An item with a
 #' negative sign enters its cluster score with sign -1, so a reverse-keyed
 #' item reinforces its cluster score instead of cancelling it. Flips are
 #' reported in the `sign` column of [item_loadings()] and, on the score

@@ -89,15 +89,22 @@
 #'   `print()` shows the entropy rate, stationary entropy and redundancy, raw
 #'   and normalised, and for a group the entropy rate of each group.
 #'   `summary()` returns a data frame. With `table = "states"` (default),
-#'   one row per state (`state`, the stationary probability, raw and
-#'   normalised branching entropy, the state's additive contribution
-#'   \eqn{\pi_i H(P_{i\cdot})} to the entropy rate and that contribution as
-#'   a percentage of it), sorted by contribution, largest first; for a group,
-#'   with a `group` column first. With `table = "chain"`, one row per
-#'   chain-level quantity (entropy rate, stationary entropy, redundancy and
-#'   the ceiling, raw and normalised, with the unit); for a group, one row
-#'   per group (`group`, `n_states`, the raw and normalised entropy rate and
-#'   stationary entropy, `redundancy` and `unit`). For a group, `plot()`
+#'   one row per state, sorted by contribution, largest first, with the
+#'   columns `state`, `stationary` (\eqn{\pi_i}), `row_entropy` and
+#'   `row_entropy_norm` (the branching entropy, raw and divided by
+#'   \eqn{\log_b n}), `contribution` (\eqn{\pi_i H(P_{i\cdot})}, the
+#'   state's additive share of the entropy rate, in `base` units) and
+#'   `contribution_pct` (`contribution` as a percentage of the entropy rate;
+#'   the column sums to 100, or is 0 throughout when the entropy rate is 0);
+#'   for a group, with a `group` column first. With `table = "chain"`, four
+#'   rows (entropy rate, stationary entropy, redundancy and the ceiling
+#'   \eqn{\log_b n}) with the columns `quantity`, `raw`, `normalised` and
+#'   `unit`; `normalised` is the value divided by the ceiling, except for
+#'   the redundancy, whose `normalised` value is the relative redundancy
+#'   (see `redundancy_norm`), and the ceiling, which is 1. For a group,
+#'   `table = "chain"` gives one row per group (`group`, `n_states`,
+#'   `entropy_rate`, `entropy_rate_norm`, `stationary_entropy`,
+#'   `stationary_entropy_norm`, `redundancy` and `unit`). For a group, `plot()`
 #'   draws the bar chart below in one panel per group.
 #'   `plot()` returns a `ggplot` bar chart of each state's branching entropy,
 #'   with bar widths proportional to the stationary probability (so a bar's
@@ -588,14 +595,17 @@ entropy_network <- function(x, base = 2,
 #'   `nestimate_bad_input`.
 #' @param action The column of an event log holding each event's state.
 #'   Default `NULL`, which reads `data` as sequences.
-#' @param actor The column identifying sequences: transitions are formed only
-#'   between consecutive events of the same actor (within the same group).
-#'   Default `NULL`, which reads the data as one sequence.
+#' @param actor The column of an event log identifying sequences:
+#'   transitions are formed only between consecutive events of the same
+#'   actor (within the same group). Default `NULL`, which reads the log as
+#'   one sequence. Ignored for sequence input (`action = NULL`), where each
+#'   sequence is its own actor.
 #' @param time The timestamp column, which orders the events within each
 #'   actor and places the windows on a time axis. Default `NULL`, which keeps
 #'   the row order and uses the row number of the event that ends each
 #'   transition as the axis. The column must be numeric, a `Date` or a
-#'   `POSIXct`; a character timestamp fails, so parse it first.
+#'   `POSIXct`; a character timestamp fails, so parse it first. Ignored for
+#'   sequence input (`action = NULL`), where the position is the time.
 #' @param group A column splitting the data into parallel trajectories (for
 #'   example a condition or an achievement level), each with its own windows.
 #'   Default `NULL` (one trajectory, labelled `"all"`). A missing value in it
@@ -628,6 +638,9 @@ entropy_network <- function(x, base = 2,
 #'     \eqn{\log_b} of the window's number of states, floored at 2 states so
 #'     the ceiling is never zero; in \eqn{[0, 1]}).}
 #'   \item{window, step, base}{The settings used.}
+#'   \item{time_col}{The name of the time column: `time` as given for an
+#'     event log (`NULL` when the row order was used), and `"time"`, the
+#'     position, for sequence input. `plot()` labels its axis with it.}
 #'   \item{states}{The states of the whole log.}
 #'   \item{stream}{The transitions in time order within each group (state
 #'     codes, time, group and actor), from which `plot()` resamples.}
@@ -650,8 +663,9 @@ entropy_network <- function(x, base = 2,
 #' The transitions of all actors are pooled in time order within each group
 #' (ties broken by actor, then by input order). A window shorter than
 #' `window` at the end of a stream is dropped; a group whose stream is
-#' shorter than `window` gets one window covering all of it, with a warning.
-#' Fewer than two transitions in all raise an error.
+#' shorter than `window` gets one window covering all of it, with a warning
+#' of class `nestimate_short_stream`. Fewer than two transitions in all
+#' raise an error of class `nestimate_bad_input`.
 #'
 #' The band of `plot()` is a bootstrap over actors (Davison & Hinkley, 1997):
 #' each resample draws a group's actors with replacement, rebuilds its
@@ -1062,7 +1076,9 @@ plot.net_entropy_trajectory <- function(x, normalized = FALSE, span = 0.4,
   # The groups (clusters, conditions) take the Okabe-Ito colours the states
   # leave, as the clusters of an mcml do, so a group is never drawn in the
   # colour of a state.
-  group_colours <- setdiff(.okabe_ito, unname(x$state_palette))
+  # Yellow comes last: a thin line in it is hard to see on white.
+  group_colours <- setdiff(.okabe_ito[c(1:3, 5:9, 4)],
+                           unname(x$state_palette))
   # More groups than those colours: one panel per group, all in one colour,
   # instead of a colour scale that cannot cover them. When the states take
   # every colour, the groups are told apart by their panels alone, drawn in
@@ -1491,8 +1507,11 @@ plot.net_entropy_trajectory <- function(x, normalized = FALSE, span = 0.4,
 #'   whose counts cannot be recovered, raises an error of class
 #'   `nestimate_bad_input`; a matrix of probabilities raises an error, and
 #'   so does a network of one state or with no observed transition (class
-#'   `nestimate_bad_input`). A `netobject_group`, or a `group_tna` (read as
-#'   the networks it converts to), gives one result per group. For the `print()` and
+#'   `nestimate_bad_input`). A network built with `actor_weight` raises an
+#'   error of class `nestimate_unsupported_setting`: the posterior rests on
+#'   the pooled counts, not on reweighted ones. A `netobject_group`, or a
+#'   `group_tna` (read as the networks it converts to), gives one result per
+#'   group. For the `print()` and
 #'   `plot()` methods: an `entropy_bayes()` result; `print()` also takes a
 #'   group result.
 #' @param prior The Dirichlet concentration added to every cell of the count
@@ -1503,8 +1522,9 @@ plot.net_entropy_trajectory <- function(x, normalized = FALSE, span = 0.4,
 #'   `0.95`.
 #' @param min_share The credibility threshold, a proportion in \eqn{[0, 1)}:
 #'   an edge is credible when the lower limit of the credible interval of its
-#'   \emph{share} of the entropy rate exceeds it. Default `0.01`: the edge
-#'   credibly accounts for at least 1% of the entropy rate.
+#'   \emph{share} of the entropy rate (`share_lower`) is greater than it.
+#'   Default `0.01`: the edge credibly accounts for more than 1% of the
+#'   entropy rate.
 #' @param base The logarithm base, which sets the unit: `2` (default) for
 #'   bits. Any finite number greater than 1; another value raises an error
 #'   of class `nestimate_bad_input`.
@@ -1525,21 +1545,28 @@ plot.net_entropy_trajectory <- function(x, normalized = FALSE, span = 0.4,
 #'   below in one panel per group. `plot()` returns a `ggplot` forest plot of the edges
 #'   with the largest posterior mean contributions: the mean and credible
 #'   interval of each, credible edges in Okabe-Ito blue and unstable ones in
-#'   grey, with a dashed line at `min_share` of the posterior mean entropy
-#'   rate, the stability criterion. The `print()` methods return their input
+#'   grey, with a dashed line at `min_share` times the posterior mean entropy
+#'   rate. The colour follows `credible`, which is decided on the share of
+#'   each draw; the line shows the same threshold on the contribution scale,
+#'   so it is a guide, not the rule. The `print()` methods return their input
 #'   invisibly. The object's fields:
 #' \describe{
 #'   \item{summary}{Data frame, one row per chain-level quantity
 #'     (`entropy_rate`, `stationary_entropy`, `redundancy`), with the
 #'     posterior `mean`, `sd`, `ci_lower` and `ci_upper`.}
-#'   \item{states}{Data frame, one row per state: the posterior mean, sd and
-#'     credible interval of its branching entropy, and the posterior mean and
-#'     credible interval of its stationary probability.}
-#'   \item{edges}{Data frame, one row per observed transition (`from`, `to`,
-#'     `count`), sorted by contribution, largest first: the posterior mean,
-#'     sd and credible interval of its contribution (in `base` units), the
-#'     posterior mean and credible interval of its share of the entropy rate
-#'     (a proportion), and the `credible` flag.}
+#'   \item{states}{Data frame, one row per state: `state`; `row_entropy`,
+#'     `row_entropy_sd`, `row_entropy_lower` and `row_entropy_upper` (the
+#'     posterior mean, sd and credible interval of its branching entropy);
+#'     and `stationary`, `stationary_lower` and `stationary_upper` (the
+#'     posterior mean and credible interval of its stationary probability).}
+#'   \item{edges}{Data frame, one row per observed transition, sorted by
+#'     `contribution`, largest first: `from`, `to`, `count` (the observed
+#'     count); `contribution`, `sd`, `ci_lower` and `ci_upper` (the posterior
+#'     mean, sd and credible interval of \eqn{\pi_i P_{ij} \log_b(1/P_{ij})},
+#'     in `base` units); `share`, `share_lower` and `share_upper` (the
+#'     posterior mean and credible interval of the contribution divided by
+#'     the entropy rate of the same draw, a proportion); and `credible`
+#'     (`share_lower > min_share`).}
 #'   \item{network}{A `netobject`: the posterior-mean entropy network, every
 #'     observed edge included, with the entropy edge style (vermilion edges,
 #'     2-digit labels, no minimum-weight pruning, node rings showing the
@@ -1558,7 +1585,12 @@ plot.net_entropy_trajectory <- function(x, normalized = FALSE, span = 0.4,
 #' excludes zero" would flag every edge as credible. The share criterion is
 #' used instead: an edge is stable when it credibly carries at least
 #' `min_share` of \eqn{h(P)}. An unobserved transition (count 0) gets prior
-#' mass only; it is left out of the edge table and of both networks.
+#' mass only; it is left out of the edge table and of both networks. Its
+#' prior mass still enters the entropy rate of each draw, which is the
+#' denominator of `share`, so the shares of the reported edges sum to less
+#' than 1, and to less still the sparser the counts. On the first 300 events
+#' of `group_regulation_long` (49 observed transitions, `prior = 0.5`) the
+#' posterior mean shares sum to about 0.90.
 #'
 #' The posterior mean entropy rate differs from the plug-in estimate of
 #' [transition_entropy()] in two opposite ways: the prior pulls every row

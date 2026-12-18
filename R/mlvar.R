@@ -278,8 +278,10 @@ build_mlvar <- function(data, vars, id,
 #' The p-values are not adjusted for the number of coefficients, and
 #' `significant` is `p < 0.05` for each coefficient on its own.
 #'
-#' @param x A fitted model; only a `net_mlvar` from [build_mlvar()] has a
-#'   method, and any other object raises an error.
+#' @param x A `net_mlvar` from [build_mlvar()]. A `net_gimme` from
+#'   [build_gimme()] has a method too, which returns idiographic's table of
+#'   per-person coefficients (see [build_gimme()]). Any other object raises
+#'   an error of class `nestimate_bad_input`.
 #' @param ... Not used.
 #' @return A data frame with one row per `(outcome, predictor)` pair and the
 #'   columns `outcome` (the variable predicted), `predictor` (the variable at

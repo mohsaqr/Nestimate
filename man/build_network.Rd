@@ -81,10 +81,19 @@ times): name another \code{method}, or the error has class
 \code{"ising"} \tab Ising model \tab see \code{\link[=build_ising]{build_ising()}} for details \cr
 \code{"mgm"} \tab mixed graphical model (MGM) \tab see \code{\link[=build_mgm]{build_mgm()}} for details \cr
 }
-The other names \code{\link[=list_estimators]{list_estimators()}} shows (\code{"tna"}, \code{"ftna"},
-\code{"atna"}, \code{"cna"}, ...) also work, and an estimator added with
-\code{\link[=register_estimator]{register_estimator()}} is called by its name. Required, except for a
-fitted clustering, whose own method is used.}
+These aliases also work, and are resolved to the method on the right
+before the estimator registry is read: \code{"tna"} and \code{"transition"}
+(\code{"relative"}); \code{"ftna"} and \code{"counts"} (\code{"frequency"}); \code{"atna"}
+(\code{"attention"}); \code{"cna"}, \code{"wcna"} and \code{"co-occurrence"}
+(\code{"co_occurrence"}); \code{"n-gram"} and \code{"n_gram"} (\code{"ngram"});
+\code{"wtna_transition"} (\code{"wtna"}); \code{"corr"} and \code{"correlation"}
+(\code{"cor"}); \code{"partial"} (\code{"pcor"}); \code{"ebicglasso"} and \code{"regularized"}
+(\code{"glasso"}); \code{"isingfit"} (\code{"ising"}); \code{"mixed"} and
+\code{"mixed_graphical"} (\code{"mgm"}). The names are matched exactly, case
+included. \code{\link[=list_estimators]{list_estimators()}} shows the registered names, not the
+aliases, and an estimator added with \code{\link[=register_estimator]{register_estimator()}} is called
+by its name. Required, except for a fitted clustering, whose own method
+is used.}
 
 \item{...}{The method's arguments, by name, as listed on its page, such as
 \code{actor}, \code{action}, \code{start} or \code{lambda}. For the \code{print()} and
@@ -100,12 +109,17 @@ order given: \code{"minmax"} rescales the weights to run from 0 to 1, over
 every cell for the transition methods (tna's rule, so with no zero cell
 the smallest weight becomes 0) and over the non-zero weights, into
 (0, 1], for the other methods, \code{"max"} divides by the largest absolute
-weight, \code{"rank"} replaces the non-zero weights by their ranks, and
+weight, \code{"rank"} replaces the non-zero weights by their ranks (1 for
+the smallest; tied weights share the average of their ranks), and
 \code{"normalize"} makes each row's absolute weights sum to 1; an undirected
 network whose matrix it makes asymmetric becomes directed, so both of
 a pair's values are kept as edges. Zero weights stay zero under every
-option. Combine them as in \code{c("rank", "minmax")}. Default \code{NULL}
-(none).}
+option. \code{"minmax"} and \code{"rank"} read the signed weight, so on a network
+with negative edges (\code{cor}, \code{pcor}, \code{glasso}, \code{ising}, \code{mgm}) every
+weight comes out positive and the most negative edge gets the lowest
+value: a partial correlation of -0.10 among positive ones becomes a
+small positive weight. \code{"max"} and \code{"normalize"} keep the signs.
+Combine them as in \code{c("rank", "minmax")}. Default \code{NULL} (none).}
 
 \item{scaling_scope}{With \code{group}: whether \code{scaling} puts each group's
 network on its own scale (\code{"group"}, the default) or all of them on
@@ -122,13 +136,16 @@ from the same build (class \code{nestimate_bad_input} otherwise). Not
 available for latency networks.}
 
 \item{threshold}{Weights whose absolute value is below this are set to
-zero. Default \code{0} (none).}
+zero. The comparison is made after \code{scaling}, on the scaled weights:
+with \code{scaling = "max"} and \code{threshold = 0.5}, every edge under half the
+largest weight is removed. Default \code{0} (none).}
 
 \item{labels}{New display labels for the nodes, applied after estimation:
 a two-column data frame (\code{name}, \code{label}), a named character vector
-\code{c(name = "label")} or a named list. It rewrites the node labels and the
-weight matrix's dimnames; nodes not listed keep their names. Default
-\code{NULL}.}
+\code{c(name = "label")} or a named list. It rewrites \code{nodes$label}, the
+weight matrix's dimnames, the states in \code{data} and the names of
+\code{initial}; \code{nodes$name} keeps the original names, and nodes not listed
+keep their names everywhere. Default \code{NULL}.}
 
 \item{inherit}{Only when \code{data} is a fitted clustering (\code{net_clustering}
 or \code{net_mmm}) of a network: whether the per-cluster networks also take
@@ -198,21 +215,29 @@ A \code{netobject} (class \code{c("netobject", "cograph_network")}). Print it
 for an overview; \code{\link[=extract_edges]{extract_edges()}} gives one row per edge, \code{\link[=extract_transition_matrix]{extract_transition_matrix()}}
 and \code{\link[=extract_initial_probs]{extract_initial_probs()}} the weights and initial-state
 probabilities, and \code{cograph::splot()} draws it. \code{\link[=summary]{summary()}} returns the
-descriptive metrics, one row per metric (a \code{netobject_group} gives one
-row per metric and group, with a \code{group} column). The \code{print()} methods
+descriptive metrics as a data frame with one row per metric and the
+columns \code{metric} and \code{value} (a \code{netobject_group} gives one row per
+metric and group, with a \code{group} column). The \code{print()} methods
 return their input invisibly.
 The \code{netobject}'s fields:
 \describe{
-\item{data}{The state columns of the cleaned input data, as a data frame.}
+\item{data}{The cleaned input the network was estimated from. For the
+sequence and one-hot methods, a data frame of the state (or code)
+columns. For \code{cor}, \code{pcor}, \code{glasso} and \code{ising}, a numeric matrix
+of the variables over the complete rows; for \code{mgm}, a data frame of
+the modelled variables.}
 \item{metadata}{Data frame of the non-state columns of the cleaned input
-(and, for long input, the per-sequence metadata), or NULL.}
+(and, for long input, the per-sequence metadata), or NULL. The
+association methods (\code{cor}, \code{pcor}, \code{glasso}, \code{ising}, \code{mgm}) keep no
+metadata: their non-variable columns are dropped.}
 \item{event_metadata}{For an event log, the other columns of every event
 (\code{.row} and \code{.position} give its cell in \code{data}), which \verb{periods =} in
 \code{\link[=landscape_trend]{landscape_trend()}} and \code{\link[=sequence_plot]{sequence_plot()}} reads. Text columns whose
 values mostly occur once (ids, free text) are left out.}
 \item{weights}{The estimated network weight matrix.}
-\item{nodes}{Data frame with columns \code{id}, \code{label}, \code{name},
-\code{x}, \code{y}.}
+\item{nodes}{Data frame with columns \code{id} (the node's row and
+column in \code{weights}), \code{label} (the name drawn, changed by
+\code{labels}) and \code{name} (the original state or variable name).}
 \item{edges}{Data frame of non-zero edges with integer \code{from}/\code{to}
 (node IDs) and numeric \code{weight}.}
 \item{directed}{Logical. Whether the network is directed.}
@@ -239,8 +264,9 @@ a decomposition, the category count of each variable.}
 \item{build_args}{The resolved column/format arguments (\code{actor},
 \code{action}, \code{time}, \code{session}, \code{order}, \code{codes},
 \code{format}, \code{window_size}, \code{mode}) used for this build.}
-\item{meta}{List with \code{source}, \code{layout}, and \code{tna} metadata
-(cograph-compatible).}
+\item{meta}{List with \code{source}, \code{layout} and \code{tna}
+metadata (cograph-compatible) and \code{splot}, the drawing defaults
+\code{cograph::splot()} reads.}
 \item{node_groups}{Node groupings data frame, or NULL.}
 \item{predictability}{Named numeric vector of R-squared predictability
 values per node, for \code{cor}, \code{pcor} and \code{glasso} when

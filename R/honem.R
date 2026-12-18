@@ -152,7 +152,9 @@
 #'   \describe{
 #'     \item{embeddings}{Numeric matrix (nodes x `dim`) of coordinates, with
 #'       the node names as row names and columns `dim_1`, `dim_2`, ...}
-#'     \item{nodes}{Character vector of node names.}
+#'     \item{nodes}{Character vector of node names, or `NULL` when the
+#'       input matrix has no row names (`summary()` then names the nodes
+#'       `n1`, `n2`, ... and `plot()` draws no labels).}
 #'     \item{singular_values}{The `dim` leading singular values.}
 #'     \item{explained_variance}{Share of the squared singular values held
 #'       by the kept dimensions.}

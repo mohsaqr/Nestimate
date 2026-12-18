@@ -66,8 +66,10 @@ number. Default \code{200}.}
 changes by less than this between iterations (with \code{covariate_effect = "em"}, also when its relative change does). A finite positive number;
 default \code{1e-6}.}
 
-\item{smooth}{A pseudo-count added to every transition count before the
-matrices are estimated, so a transition unseen in a subgroup gets a small
+\item{smooth}{A pseudo-count added to every (posterior-weighted)
+transition count and every initial-state count of each subgroup before
+its transition matrix and initial-state probabilities are estimated, so
+a transition or first state unseen in a subgroup gets a small
 probability instead of zero. A finite non-negative number; default
 \code{0.01}.}
 
@@ -83,8 +85,11 @@ the model is set by \code{covariate_effect}. Default \code{NULL}.}
 
 \item{covariate_effect}{How \code{covariates} enter the model. \code{"em"}
 (default) makes the mixing proportions depend on them during EM, so they
-shape the subgroups found and add \code{(k - 1) * p} parameters for \code{p}
-covariate columns; rows with a missing covariate are dropped first, with
+shape the subgroups found and add \code{(k - 1) * p} parameters, where \code{p}
+counts the columns of the covariates' design matrix (a numeric
+covariate counts 1, a factor with L levels counts L - 1, and a
+collinear column or unused level counts 0); rows with a missing
+covariate are dropped first, with
 a warning. \code{"posthoc"} fits a plain mixture on every sequence and relates
 the covariates to the subgroups only afterwards, with a multinomial logit,
 so neither their values nor their missingness change the subgroups.
@@ -125,9 +130,13 @@ cluster.}
 }
 \value{
 A \code{net_mmm} object. \code{print()} shows the fit statistics,
-classification quality and subgroup sizes; \code{\link[=summary]{summary()}} adds each
-subgroup's transition matrix and returns one row per subgroup (mixing
-proportion, sequences assigned, mean posterior, AvePP); \code{plot()} draws
+classification quality and subgroup sizes; \code{\link[=summary]{summary()}} prints the same
+and each subgroup's transition matrix, and returns a data frame with one
+row per subgroup and the columns \code{component} (the subgroup number),
+\code{prior} (its mixing proportion), \code{n_assigned} (the sequences assigned
+to it), and \code{mean_posterior} and \code{avepp}, which hold the same value: the
+mean posterior probability of this subgroup over the sequences assigned
+to it (\code{NA} for a subgroup with none); \code{plot()} draws
 the posterior probabilities or the covariate effects;
 \code{\link[=build_network]{build_network()}} turns the fit into one network per subgroup (a
 \code{netobject_group}); \code{\link[=cluster_diagnostics]{cluster_diagnostics()}} and \code{\link[=session_ids]{session_ids()}} give the
@@ -139,16 +148,43 @@ component carries the rows assigned to that component in its
 \code{$data} slot, while its transition matrix is the EM-estimated
 component transition matrix.}
 \item{k}{Number of components.}
-\item{mixing}{Numeric vector of mixing proportions.}
-\item{posterior}{N x k matrix of posterior probabilities.}
-\item{assignments}{Integer vector of hard assignments (1..k).}
-\item{quality}{List: \code{avepp} (per-class), \code{avepp_overall},
-\code{entropy}, \code{relative_entropy},
-\code{classification_error}, \code{class_entropy}.}
-\item{log_likelihood, BIC, AIC, ICL}{Model fit statistics.}
-\item{n_params}{Number of free parameters behind BIC/AIC/ICL. With
-\code{covariate_effect = "em"} it grows by \code{(k - 1) * p} for
-\code{p} covariate columns.}
+\item{mixing}{Numeric vector of mixing proportions, summing to 1 (with
+\code{covariate_effect = "em"}, the mean over the sequences of each
+sequence's covariate-dependent proportions).}
+\item{posterior}{N x k matrix of posterior probabilities
+\eqn{p_{im}}, the probability that sequence i belongs to subgroup
+m; each row sums to 1.}
+\item{assignments}{Integer vector of hard assignments (1..k): each
+sequence's most probable subgroup, the lowest-numbered one on a
+tie.}
+\item{quality}{List of the classification measures, for N sequences
+and k subgroups: \code{avepp}, per subgroup the mean of
+\eqn{p_{im}} over the sequences assigned to m (\code{NA} for an
+empty subgroup); \code{avepp_overall}, the mean over all sequences
+of their largest posterior; \code{entropy}, the normalised entropy
+\eqn{-\sum_i \sum_m p_{im} \log p_{im} / (N \log k)}, 0 when every
+sequence is assigned with certainty and 1 when all posteriors are
+equal; \code{relative_entropy}, \code{1 - entropy} (the form usually
+reported for latent class models, where 1 is a clean separation);
+\code{classification_error}, the mean over all sequences of one
+minus the largest posterior, which equals \code{1 - avepp_overall};
+and \code{class_entropy}, \eqn{-\sum_i \log p_{i, c_i}} for the
+assigned subgroup \eqn{c_i}, the term ICL adds.}
+\item{log_likelihood, BIC, AIC, ICL}{The log-likelihood \eqn{LL} of
+the retained fit (a sequence without an observed first state adds no
+initial-state term); \eqn{BIC = -2 LL + n_{params} \log N} with N the
+number of sequences fitted; \eqn{AIC = -2 LL + 2 n_{params}}; and
+\code{ICL = BIC + 2 * class_entropy} (Biernacki, Celeux & Govaert,
+2000). Lower is better for all three.}
+\item{n_params}{Number of free parameters behind BIC/AIC/ICL: for S
+states, \eqn{k S (S - 1)} transition probabilities, \eqn{k (S - 1)}
+initial-state probabilities and \eqn{k - 1} mixing proportions. With
+\code{covariate_effect = "em"} the mixing part is \eqn{(k - 1)} times
+the rank of the covariate design matrix with its intercept, so it
+grows by \code{(k - 1) * p} for \code{p} design columns (see
+\code{covariate_effect}). For example, k = 2 and S = 3 give
+\eqn{12 + 4 + 1 = 17}, and a four-level factor covariate under
+\code{"em"} adds 3.}
 \item{iterations, converged}{EM iterations used by the retained fit
 and whether it met \code{tol}.}
 \item{states}{Character vector of state names.}
@@ -193,10 +229,13 @@ estimation or be related to the subgroups afterwards (see
 \code{covariate_effect}).
 
 EM finds a local maximum, so the fit is started \code{n_starts} times (one
-start from k-means on the transition counts, the rest random), each is
-screened with a short EM run, the most promising are continued for up to
-\code{max_iter} iterations, and the one with the highest log-likelihood is
-kept. \code{print()} reports whether it converged within
+start from k-means on the transition counts, the rest random). Each start
+is first screened with \code{min(25, max_iter)} EM iterations. The
+\code{max(3, n_starts \%/\% 10)} starts with the highest log-likelihood after
+screening, together with every start that already converged, are then
+continued from where they stopped for up to \code{max_iter} further
+iterations (a converged start is kept as it is, unless \code{covariate_effect = "em"}, whose screening runs without the covariates), and the one with
+the highest log-likelihood is kept. \code{print()} reports whether it converged within
 \code{max_iter}; a fit that did not is not a result. The information criteria
 (BIC, AIC, ICL) compare fits with different \code{k} -- \code{\link[=compare_mmm]{compare_mmm()}} fits a
 range of them -- while average posterior probability (AvePP), entropy and
@@ -267,6 +306,11 @@ summary(mmm)
 
 }
 \references{
+Biernacki, C., Celeux, G., & Govaert, G. (2000). Assessing a mixture
+model for clustering with the integrated completed likelihood.
+\emph{IEEE Transactions on Pattern Analysis and Machine Intelligence},
+22(7), 719--725. \doi{10.1109/34.865189}
+
 Helske, S., & Helske, J. (2019). Mixture hidden Markov models for
 sequence data: The seqHMM package in R. \emph{Journal of Statistical
 Software}, 88(3), 1--32. \doi{10.18637/jss.v088.i03}

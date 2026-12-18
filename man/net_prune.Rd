@@ -50,7 +50,8 @@ net_prune(
 \arguments{
 \item{x}{The network: a \code{netobject} or a \code{netobject_group}. A \code{tna} model or
 a \code{group_tna} (package tna) is first rebuilt as a network from its own
-sequences (see \code{\link[=as_netobject]{as_netobject()}}). Another class raises an error. A network
+sequences, and a bare \code{cograph_network} is converted (see
+\code{\link[=as_netobject]{as_netobject()}}). Another class raises an error. A network
 whose pruning is active raises an error of class \code{nestimate_bad_input};
 after \code{\link[=net_deprune]{net_deprune()}} it can be pruned again with other settings, which
 replaces its pruning record.}
@@ -90,7 +91,9 @@ table and edge count updated to them, and the \code{"pruning"} attribute
 described above. \code{\link[=net_pruning_details]{net_pruning_details()}} reads the record,
 \code{\link[=net_deprune]{net_deprune()}} and \code{\link[=net_reprune]{net_reprune()}} switch between the original and
 the pruned weights. For a \code{netobject_group}, each network is pruned
-and carries its own record.
+and carries its own record. A converted \code{tna} model or bare
+\code{cograph_network} comes back as a \code{netobject}, and a \code{group_tna} as a
+\code{netobject_group}.
 }
 \description{
 \code{net_prune()} removes weak or non-significant edges from a network and
@@ -119,8 +122,10 @@ cut-off; \code{\link[=bootstrap_network]{bootstrap_network()}} gives the uncerta
 \item{\code{"threshold"}}{Removes positive edges with weight at most
 \code{threshold}.}
 \item{\code{"lowest"}}{Removes positive edges with weight at most the
-\code{lowest} quantile of the positive weights (self-loops included in
-the quantile; each pair counted once on an undirected network).}
+\code{lowest} quantile of the positive weights, computed by
+\code{\link[stats:quantile]{stats::quantile()}} with its default interpolation (type 7);
+self-loops are included in the quantile and each pair is counted once
+on an undirected network.}
 \item{\code{"disparity"}}{Keeps the backbone found by the disparity filter
 of Serrano, Boguna & Vespignani (2009): an edge stays when, at its
 source's outgoing or its target's incoming edges, its share of the

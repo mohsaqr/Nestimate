@@ -172,10 +172,21 @@ bootstrap settings.}
 \item{actor, n_actors}{The \code{actor} column (or columns, outermost first)
 and the number of actors resampled (at the outermost level); \code{NULL}
 without \code{actor}.}
-\item{clustering}{Only with \code{actor}: a one-row data frame of
+\item{equal_actors}{Only with \code{equal_actors = "mean"}: a list holding
+\code{n_actors}, the number of actors drawn in every replicate of every
+group.}
+\item{latency_cap}{Only for a latency network: \code{"resolved"} when the
+cap was resolved again in every resample, \code{"held"} when it kept its
+value.}
+\item{meta}{The drawing defaults for \code{cograph::splot()}: the source
+network's state colours and, for a latency network, its edge-width
+rule.}
+\item{clustering}{Only with \code{actor}, and not with \code{equal_actors}
+(which draws no sequence-level reference): a one-row data frame of
 \code{n_sequences}, \code{n_actors}, \code{icc}, \code{icc_ci_lower}, \code{icc_ci_upper} and
 \code{deff_edges}.}
-\item{clustering_edges}{Only with \code{actor}: one row per edge of
+\item{clustering_edges}{Only with \code{actor}, as \code{clustering}: one row
+per edge of
 \code{summary}, with \code{from}, \code{to}, \code{icc}, \code{sd_actor}, \code{sd_sequence} and
 \code{deff}.}
 }

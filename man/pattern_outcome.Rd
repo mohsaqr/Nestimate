@@ -60,7 +60,10 @@ number. Default \code{10}.}
 \item{priority}{The columns ranking the patterns for selection, applied
 in order: \code{"chisq"} (default), \code{"p_value"}, \code{"support"},
 \code{"n_sequences"}, \code{"occurrences"}, \code{"proportion"}, \code{"lift"} and
-\code{"length"}.}
+\code{"length"}. \code{"chisq"} and \code{"p_value"} are the selection statistic of
+step 2 and its p-value (one degree of freedom); this p-value is not the
+\code{p_value} column of the result, which is the Wald p-value of the fitted
+model. The other columns are those of \code{\link[=sequence_patterns]{sequence_patterns()}}.}
 
 \item{desc}{Whether each \code{priority} column ranks in descending order,
 recycled to the length of \code{priority}. Default \code{TRUE}, so \code{"p_value"}
@@ -110,7 +113,7 @@ log odds ratio, adjusted for the other terms), \code{std_error}, \code{ci_lower}
 \code{ci_upper} and \code{p_value} (Wald z); and \code{odds_ratio}, \code{or_lower} and
 \code{or_upper}.
 
-Raises the warning \code{nestimate_missing_outcome} when it drops sequences with a missing outcome, covariate or group. A selected pattern collinear with the other terms keeps its descriptive columns but gets \code{NA} estimates, intervals, p-value and odds ratios, with a warning. Warnings from the model fit (such as
+Raises the warning \code{nestimate_missing_outcome} when it drops sequences with a missing outcome, covariate or group. A selected pattern collinear with the other terms keeps its descriptive columns but gets \code{NA} estimates, intervals, p-value and odds ratios, with a warning of class \code{nestimate_aliased_pattern}. Warnings from the model fit (such as
 separation) are passed on unchanged.
 }
 \description{

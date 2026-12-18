@@ -105,8 +105,15 @@ intracluster correlation) and \code{note} (why a test did not run, else
 \code{NA}). With \code{level = "cells"}, one row per cell and test: \code{method},
 the two variables (\code{from}/\code{to} for a network, \code{group}/\code{state} for a
 group, the variable names for a data frame, \code{row}/\code{column} for a
-table), \code{observed} and \code{residual} (the residual the mosaic draws for
-that method; \code{NA} where undefined). An unsupported input raises an
+table), \code{observed} and \code{residual}, the residual of that method's test:
+for \code{"chisq"} the adjusted (standardised) Pearson residual, which
+\code{\link[=mosaic_plot]{mosaic_plot()}} draws with \code{residuals = "asymptotic"} (its default
+draws permutation residuals); for the other methods the
+cluster-adjusted residual the nested mosaic draws for that method.
+\code{residual} is \code{NA} where it is
+undefined, such as the cells of an empty row or column, and for every
+cell of a method that did not run; the mosaic draws such cells at 0.
+An unsupported input raises an
 error of class \code{nestimate_bad_input}.
 }
 \description{

@@ -7,7 +7,7 @@
 transition_cv(..., folds = 10L, iter = 2000L, level = 0.95, epsilon = 1e-06)
 }
 \arguments{
-\item{...}{Two or more \code{net_transition_regression} fits of the same
+\item{...}{Two or more \code{net_transition_regression} or \code{net_transition_mixed} fits of the same
 transitions with the same \code{actor}, named or not. The first is the
 reference of the differences.}
 
@@ -35,7 +35,9 @@ transitions they did not see, which respects the clustering of transitions
 within actors: \code{AIC()} and \code{BIC()} assume independent transitions.
 }
 \details{
-The actors (the resampling unit of the fit) are split into \code{folds} groups.
+The actors (the resampling unit of the fit) are assigned at random to
+\code{folds} groups of nearly equal size, one assignment shared by every model;
+call \code{set.seed()} first to reproduce it.
 For each group every model is refitted on the other groups, with the
 estimator of each origin state as chosen on the full data, and predicts the
 destination of every transition of the left-out actors. The log loss of a
@@ -47,6 +49,18 @@ The difference in log loss between each model and the first is given with a
 percentile interval from resampling actors (their held-out losses, without
 refitting), so it reflects how consistently one model predicts better across
 actors. The interval treats the fold assignment as fixed.
+
+A mixed fit (\code{transition_regression(mixed = TRUE)}) is refitted on each
+training fold. A held-out actor is new to it, so its random intercepts are
+unknown: each destination's probability is averaged over 1,000 draws of
+them from their fitted normal distribution, not set at zero. The draws are
+shared by the mixed models compared, so two equal models differ by exactly
+zero. Its \code{parameters} count the fixed effects and the standard deviations.
+An origin state the refit has no model for (no covariate varies among its
+departures) predicts the training proportions. A categorical value that the
+training departures from an origin state never had predicts nothing (zero),
+and a coefficient a training fold cannot estimate (aliased covariates) is
+set to zero, with a warning of class \code{nestimate_rank_deficient}.
 
 Raises \code{nestimate_bad_input} when fewer than two fits are given,
 when a fit is not a transition regression, or when the fits do not share

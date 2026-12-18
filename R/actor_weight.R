@@ -113,11 +113,11 @@
 #' groups is not read as clustering of actors. Under rho, a stratum's
 #' statistic has expectation (C_s - 1) * sum(w + rho * w * (n - 1)), with
 #' w = 1 - n / N_s and C_s the destinations the stratum holds; summing the
-#' strata gives one equation for rho, truncated to [0, 1]. One stratum is
+#' strata gives one equation for rho, truncated to the interval from 0 to 1. One stratum is
 #' .ct_moment_icc().
 #' @param tables List of actors x destinations count matrices (same
 #'   columns), one per group.
-#' @return A scalar in [0, 1]; 0 when clustering cannot be seen.
+#' @return A scalar between 0 and 1; 0 when clustering cannot be seen.
 #' @noRd
 .moment_icc_strata <- function(tables) {
   parts <- vapply(tables, function(N) {

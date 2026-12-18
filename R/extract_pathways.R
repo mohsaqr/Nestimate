@@ -36,7 +36,10 @@ utils::globalVariables(c("..pid", "..pos"))
 #'   within each unit unless `order` is given. A unit's rows need not be
 #'   contiguous: rows of other units in between are not part of its
 #'   pathways.
-#' @param action The name of the column holding each event's state.
+#' @param action The name of the column holding each event's state. A
+#'   missing value is kept as an event: it is written `NA` in `path`, counts
+#'   in `length`, and gives `NA` in `opens` or `closes` when it opens or
+#'   closes a pathway.
 #' @param group The names of the columns defining the unit a pathway may not
 #'   cross, typically the actor, or the actor and the session.
 #' @param order The name of a column giving the order of events within a

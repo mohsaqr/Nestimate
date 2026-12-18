@@ -160,10 +160,15 @@ distribution view raises an error of class \code{nestimate_bad_input}).
 \code{trim} then counts periods, not time points. Default \code{NULL} plots the
 sequences as they are.}
 
-\item{period_unit}{With a date \code{periods} column (a \code{Date}, a \code{POSIXct} or
-text in the form \code{"2026-03-05"}), the length of one block: \code{"day"}
-(default), \code{"week"} (weeks starting on Monday, labelled by their
-Monday) or \code{"month"} (labelled by their first day). Every week or month
+\item{period_unit}{The length of one block: \code{"day"} (default), \code{"week"}
+(weeks starting on Monday, labelled by their Monday) or \code{"month"}
+(labelled by their first day). \code{"day"} uses the \code{periods} column as it
+is: a \code{Date} column gives one block per calendar day from the first to
+the last, but a \code{POSIXct} column gives one block per distinct
+date-time and a text column one block per distinct value, with no
+empty blocks for days nobody acted; convert such a column with
+\code{as.Date()} for calendar days. \code{"week"} and \code{"month"} read a \code{Date}, a
+\code{POSIXct} or text in the form \code{"2026-03-05"}, and every week or month
 from the first to the last is a block, so one in which nobody acted is
 an empty block. \code{"week"} or \code{"month"} with a \code{periods} column that is
 not a date raises an error of class \code{nestimate_bad_input}.}
@@ -305,8 +310,15 @@ Default \code{NULL} (no separators).}
 
 \item{state_colors}{Colours for the fill keys, in one of two forms:
 \emph{unnamed}, one colour per state in level order (states are ordered as
-\code{sort(unique(...))}); or \emph{named}, a lookup where only the keys you name
-are overridden and every other key keeps its default (Okabe-Ito).
+\code{sort(unique(...))}); or \emph{named}, a lookup that sets the colours of the
+keys it names. The keys it does not name are dealt the Okabe-Ito
+colours afresh, in sorted key order, skipping any colour given to a
+named key, so they can differ from their default colours: with the
+states Active, Average and Disengaged, \code{c(Active = "red")} gives
+Average and Disengaged \code{"#E69F00"} and \code{"#56B4E9"}, the default colours
+of Active and Average. Name every key whose colour must stay fixed.
+Okabe-Ito has nine colours; beyond nine keys they repeat, so give a
+colour per key to keep many states apart.
 Names this figure does not draw are dropped with a message naming
 them, so one project-wide palette can be handed to every plot and each
 takes the keys that apply to it. Default \code{NULL} uses the palette
@@ -443,7 +455,9 @@ a macro \code{Summary} panel and one panel per cluster (see the section
 \emph{Multichannel view of an mcml}). That figure is drawn with ggplot2 and
 takes only \code{type}, \code{trim}, \code{state_colors}, \code{na_color}, \code{main},
 \code{time_label} (or \code{xlab}) and the mcml options (\code{normalize}, \code{na},
-\code{panel}, \code{expand}, \code{combine}, \code{rest}, \code{rest_label}); any other argument
+\code{panel}, \code{expand}, \code{combine}, \code{rest}, \code{rest_label}); \code{na_color} colours
+the missing band of the distribution view only, and the heatmap and index
+views of an \code{mcml} ignore it. Any other argument
 given with an \code{mcml} is ignored with a warning of class
 \code{nestimate_ignored_argument}. Every other figure is drawn with base
 graphics.

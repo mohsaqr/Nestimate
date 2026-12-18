@@ -13,9 +13,16 @@
 #' hyperedges. It takes a `net_hypergraph` from [build_hypergraph()] or
 #' [bipartite_groups()] and returns an undirected
 #' [netobject][build_network]. With binary incidence, the weight `W[i, j]`
-#' is the number of hyperedges containing both `i` and `j`; with weighted
-#' incidence, it is the sum over hyperedges of the product of the two
-#' members' incidence values.
+#' is the number of hyperedges containing both `i` and `j`. With weighted
+#' incidence and `weighted = TRUE`, it is
+#' \eqn{\sum_e B_{ie} B_{je}}{sum over e of B[i, e] * B[j, e]} over every
+#' hyperedge `e`, where `B` is the incidence matrix as stored, including its
+#' cells of zero or negative summed weight. [bipartite_groups()] keeps such a
+#' cell in the incidence although the player is not a member of that
+#' hyperedge, so a non-member can add to, or subtract from, a pair's weight:
+#' with weights 2 and 3 for A and B in a group where C sums to -1, the
+#' projection gives A-B 6 and A-C -2 from that group alone. Use
+#' `weighted = FALSE` to count shared memberships only.
 #'
 #' The projection keeps which pairs co-occur and how often, and drops the
 #' groups themselves: three hyperedges `{A, B}`, `{B, C}` and `{A, C}` give
@@ -27,8 +34,9 @@
 #' @param weighted Whether to use the hypergraph's incidence values. With
 #'   `TRUE` (default), a weighted hypergraph (from [bipartite_groups()] with
 #'   `weight`) gives a weighted projection; with `FALSE`, the incidence is
-#'   binarised first, so each weight counts the hyperedges the pair shares.
-#'   For an unweighted hypergraph the two agree.
+#'   binarised first (a cell counts when it is positive), so each weight
+#'   counts the hyperedges the pair shares. For an unweighted hypergraph the
+#'   two agree.
 #'
 #' @return A `netobject` (class `c("netobject", "cograph_network")`) with
 #'   method `"clique_expansion"`, undirected. `print()`, `summary()`,

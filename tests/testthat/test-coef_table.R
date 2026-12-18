@@ -1,0 +1,159 @@
+# coef_table(): standard errors against their sources, columns, stars, renderers.
+
+.ct_toy_net <- function() {
+  set.seed(11)
+  rows <- lapply(seq_len(40), function(i) {
+    grp <- if (i <= 20) "a" else "b"
+    x <- ((i - 1) %% 20) / 19
+    s <- character(12)
+    s[1] <- "A"
+    for (t in 2:12) {   # sequential by construction: each state depends on the previous one
+      s[t] <- switch(s[t - 1],
+                     A = sample(c("B", "C"), 1, prob = if (grp == "a") c(0.3, 0.7) else c(0.7, 0.3)),
+                     B = sample(c("A", "C"), 1, prob = c(0.7 - 0.4 * x, 0.3 + 0.4 * x)),
+                     C = sample(c("A", "B", "C"), 1, prob = c(0.4, 0.3, 0.3)))
+    }
+    data.frame(id = i, step = seq_len(12), state = s, grp = grp, x = x, student = ((i - 1) %% 20) + 1)
+  })
+  build_ftna(do.call(rbind, rows), action = "state", actor = "id", order = "step")
+}
+
+test_that("standard errors equal those of the fitting functions", {
+  net <- .ct_toy_net()
+  fit <- transition_regression(net, covariates = c("grp", "x"), estimator = "multinom")
+  table <- coef_table(fit, intercept = TRUE)
+  expect_s3_class(table, "net_coef_table")
+  expect_identical(names(table), c("from", "to", "baseline", "term", "estimate", "std_error", "statistic", "lower",
+                                   "upper", "odds_ratio", "p", "stars"))
+  expect_identical(nrow(table), nrow(coef(fit)))
+  # nnet's vcov() names a coefficient "to:term" when an origin state has three next states
+  from_c <- sqrt(diag(stats::vcov(fit$fits[["C"]])))
+  rows <- table[table$from == "C", ]
+  expect_equal(rows$std_error, unname(from_c[paste(rows$to, rows$term, sep = ":")]), tolerance = 1e-8)
+  from_a <- sqrt(diag(stats::vcov(fit$fits[["A"]])))
+  expect_equal(table$std_error[table$from == "A"], unname(from_a[table$term[table$from == "A"]]), tolerance = 1e-8)
+  # the Wald quantities follow from the estimate and its standard error
+  expect_equal(table$statistic, table$estimate / table$std_error)
+  expect_equal(table$p, 2 * stats::pnorm(-abs(table$statistic)))
+  expect_equal(table$upper - table$lower, 2 * stats::qnorm(0.975) * table$std_error)
+  expect_equal(table$odds_ratio, exp(table$estimate))
+  expect_identical(table$stars, ifelse(table$p < 0.001, "***", ifelse(table$p < 0.01, "**",
+                                                                       ifelse(table$p < 0.05, "*", ""))))
+  # intercepts are left out by default; level widens the interval
+  expect_false("(Intercept)" %in% coef_table(fit)$term)
+  wide <- coef_table(fit, level = 0.99)
+  expect_true(all(wide$upper - wide$lower > coef_table(fit)$upper - coef_table(fit)$lower))
+  # an adjustment adds the adjusted p-values, and the stars follow them
+  adjusted <- coef_table(fit, adjust = "bonferroni")
+  expect_equal(adjusted$p_adjusted, pmin(1, adjusted$p * nrow(adjusted)))
+  expect_identical(adjusted$stars == "", adjusted$p_adjusted >= 0.05)
+})
+
+test_that("penalized and bias-reduced rows have standard errors of their own estimator", {
+  net <- .ct_toy_net()
+  penalized <- coef_table(transition_regression(net, covariates = "grp", estimator = "penalized"), intercept = TRUE)
+  plain <- coef_table(transition_regression(net, covariates = "grp", estimator = "multinom"), intercept = TRUE)
+  # the prior's curvature makes the standard errors smaller, never larger
+  expect_true(all(penalized$std_error < plain$std_error))
+  testthat::skip_if_not_installed("brglm2")
+  firth_fit <- transition_regression(net, covariates = "grp", estimator = "firth")
+  firth <- coef_table(firth_fit, intercept = TRUE)
+  from_c <- sqrt(diag(stats::vcov(firth_fit$fits[["C"]])))
+  rows <- firth[firth$from == "C", ]
+  expect_equal(rows$std_error, unname(from_c[paste(rows$to, rows$term, sep = ":")]), tolerance = 1e-8)
+})
+
+test_that("a mixed fit and a cluster covariate model have tables", {
+  testthat::skip_on_cran()
+  testthat::skip_if_not_installed("glmmTMB", "1.1.9")
+  net <- .ct_toy_net()
+  mixed <- transition_regression(net, covariates = c("grp", "x"), actor = "student", mixed = TRUE)
+  table <- coef_table(mixed, intercept = TRUE)
+  f <- mixed$fits[["C"]]
+  rows <- table[table$from == "C", ]
+  expect_equal(rows$estimate, coef(mixed)$estimate[coef(mixed)$from == "C"])
+  expect_true(all(abs(rows$std_error^2 - diag(f$vcov)[paste0("X.next", rows$to,
+                                                               ifelse(rows$term == "(Intercept)", "", paste0(":", rows$term)))]) < 1e-12))
+  expect_match(attr(table, "blocks")$note[1], "SD actor")
+})
+
+test_that("a cluster covariate model has a table, and one without coefficients is refused", {
+  testthat::skip_on_cran()
+  net <- build_ftna(group_regulation_long, action = "Action", actor = "Actor", time = "Time")
+  clusters <- build_clusters(net, k = 3, covariates = "Achiever")
+  table <- coef_table(clusters, intercept = TRUE)
+  stored <- clusters$covariates$coefficients
+  expect_identical(names(table)[1:3], c("cluster", "reference", "term"))
+  expect_equal(table$estimate, stored$estimate)
+  expect_equal(table$std_error, stored$std_error)
+  expect_equal(table$p, stored$p, tolerance = 1e-12)
+  expect_identical(unique(table$reference), "1")
+  tested <- build_clusters(net, k = 3, covariates = "Achiever", estimator = "chisq")
+  expect_error(coef_table(tested), class = "nestimate_bad_input")
+  expect_error(coef_table(build_clusters(net, k = 3)), class = "nestimate_bad_input")
+  expect_error(coef_table(net), class = "nestimate_bad_input")
+})
+
+test_that("print, HTML, document and plot render the table", {
+  net <- .ct_toy_net()
+  fit <- transition_regression(net, covariates = c("grp", "x"), estimator = "multinom")
+  table <- coef_table(fit)
+  expect_output(print(table), "From A")
+  expect_output(print(table), "baseline B")
+  file <- tempfile(fileext = ".html")
+  expect_message(print(table, html = TRUE, file = file), "Table written")
+  page <- paste(readLines(file, encoding = "UTF-8"), collapse = "")
+  expect_match(page, "<table class=\"latents-table\">", fixed = TRUE)
+  # one body row per coefficient, the stars in the last cell
+  expect_identical(lengths(regmatches(page, gregexpr("<td style", page, fixed = TRUE))),
+                   nrow(table) * 9L)
+  expect_identical(lengths(regmatches(page, gregexpr(">\\*+</td>", page))), sum(table$stars != ""))
+  # HTML special characters in state names are escaped
+  expect_match(Nestimate:::.ct_escape("a<b&c"), "a&lt;b&amp;c", fixed = TRUE)
+  # a rounded zero has no sign
+  expect_identical(Nestimate:::.ct_number(c(-0.004, -1.5)), c("0.00", "−1.50"))
+  testthat::skip_if_not_installed("knitr")
+  markdown <- knitr::knit_print(table)
+  expect_match(as.character(markdown), "|From |Next state |Term |", fixed = TRUE)
+  expect_match(as.character(markdown), "|A    |C          |grpb |", fixed = TRUE)
+  p <- plot(table)
+  expect_s3_class(p, "ggplot")
+  expect_silent(ggplot2::ggplot_build(p))
+})
+
+test_that("an outcome model and an mlVAR fit have tables, and their own results are unchanged", {
+  set.seed(1)
+  d <- data.frame(hint = rbinom(200, 1, 0.5), effort = rnorm(200))
+  d$success <- rbinom(200, 1, plogis(-0.3 + 0.9 * d$hint))
+  d$score <- 1 + 0.5 * d$effort + rnorm(200)
+  binomial <- outcome_model(d, outcome = "success", predictors = c("hint", "effort"))
+  before <- effects_table(binomial)
+  table <- coef_table(binomial, intercept = TRUE)
+  expect_identical(effects_table(binomial), before)
+  expect_equal(table$estimate, binomial$effects$estimate)
+  expect_equal(table$lower, binomial$effects$ci_lower)
+  expect_equal(table$p, binomial$effects$p_value)
+  expect_equal(table$odds_ratio, exp(table$estimate))
+  # a Gaussian outcome: t on the residual degrees of freedom, no odds ratio
+  gaussian <- outcome_model(d, outcome = "score", predictors = c("hint", "effort"))
+  table <- coef_table(gaussian, intercept = TRUE)
+  expect_equal(table$p, gaussian$effects$p_value)
+  expect_equal(table$upper, gaussian$effects$ci_upper)
+  expect_null(table$odds_ratio)
+  expect_output(print(table), "95% t intervals")
+  expect_false(grepl("Odds", paste(knitr::knit_print(table), collapse = "")))
+
+  testthat::skip_on_cran()
+  testthat::skip_if_not_installed("lme4")
+  d <- simulate_data("mlvar", seed = 1)
+  vars <- attr(d, "vars")
+  fit <- build_mlvar(d, vars = vars, id = "id", day = "day", beep = "beep")
+  stored <- coefs(fit)
+  table <- coef_table(fit)
+  expect_identical(coefs(fit), stored)
+  expect_identical(table$outcome, as.character(stored$outcome))
+  expect_equal(table$estimate, stored$beta)
+  expect_equal(table$p, stored$p)
+  expect_equal(table$lower, stored$ci_lower)
+  expect_null(table$odds_ratio)
+})

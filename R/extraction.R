@@ -151,12 +151,13 @@ summary.nest_transition_matrix <- function(object, ...) {
 #' package store `inits`), or an `mcml` (one vector per layer).
 #'
 #' Of the `build_network()` methods, the transition methods (`"relative"`,
-#' `"frequency"`, `"attention"`, `"ngram"`, `"gap"` and `"reverse"`) store
-#' initial probabilities, as do [wtna()] transition networks. For
-#' co-occurrence and association networks, and for a model that keeps them
-#' under another name, the function returns a uniform distribution over the
-#' states of the weight matrix, with a warning: those values are a
-#' placeholder, not an estimate.
+#' `"frequency"`, `"attention"`, `"ngram"`, `"gap"` and `"reverse"`) and
+#' `"latency"` store initial probabilities, as do [wtna()] transition
+#' networks. For co-occurrence and association networks, and for a model
+#' that keeps them under another name, the function returns a uniform
+#' distribution over the states of the weight matrix, with a warning of
+#' class `nestimate_uniform_initial`: those values are a placeholder, not
+#' an estimate.
 #'
 #' @param model The network: a `netobject`, a group of networks
 #'   (`netobject_group`), a `tna`-family model, an `mcml`, or a list
