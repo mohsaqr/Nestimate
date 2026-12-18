@@ -45,7 +45,7 @@ shown by bootstrap_network()."><meta property="og:image" content="https://pak.dy
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -67,6 +67,7 @@ shown by bootstrap_network()."><meta property="og:image" content="https://pak.dy
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -195,9 +196,12 @@ class <code>nestimate_ignored_argument</code>.</p></dd>
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A <code>net_markov_stability</code> object; for a <code>netobject_group</code>, a
 <code>net_markov_stability_group</code>, a named list holding one such object per
-group. <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> names the attractor (the state with the lowest mean
-passage time from the other states) and the stickiest state (the
-longest sojourn time) in its header, shows the per-state table and
+group. <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> names the attractor (the state with the lowest
+<code>avg_time_from_others</code>) and the stickiest state (the longest
+<code>sojourn_time</code>) in its header; on a tie, including a tie of <code>Inf</code>
+values, the first such state in the matrix is named, so the two names
+are meaningful only for an irreducible chain. It shows the per-state
+table and
 returns its input invisibly. <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> returns the per-state table as a data frame and
 prints nothing. <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> returns a <code>ggplot</code> with one panel of bars per metric and
 the states ordered by stationary probability; with <code>combined = FALSE</code>,
@@ -230,12 +234,16 @@ columns of the single-network stability table.</p>
 in a state before leaving it, \(1/(1-P_{ii})\), the mean of a geometric
 distribution. A state with <code>persistence = 1</code> never leaves and has
 <code>sojourn_time = Inf</code>.</p>
-<p><strong>avg_time_to_others</strong> is the mean passage time from the state to
-each other state: a high value means the chain takes long to get
-anywhere else from it.</p>
-<p><strong>avg_time_from_others</strong> is the mean passage time from each other
-state to this one: a low value means the state is reached quickly from
-elsewhere.</p>
+<p><strong>avg_time_to_others</strong> is the unweighted mean of the passage times
+from the state to each other state: a high value means the chain takes
+long to get anywhere else from it.</p>
+<p><strong>avg_time_from_others</strong> is the unweighted mean of the passage
+times from each other state to this one: a low value means the state is
+reached quickly from elsewhere.</p>
+<p>Both are <code>Inf</code> when any one of their passage times is <code>Inf</code>, as in a
+chain with an absorbing state: from the absorbing state every other
+state is unreachable. In <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> an infinite value is drawn as a bar
+reaching the edge of its panel, and an <code>NA</code> value is not drawn.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>

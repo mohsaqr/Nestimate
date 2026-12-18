@@ -11,6 +11,15 @@ coefficients as one tidy table.
 ## Usage
 
 ``` r
+# S3 method for class 'net_transition_mixed'
+coef(object, ...)
+
+# S3 method for class 'net_transition_mixed'
+nobs(object, ...)
+
+# S3 method for class 'net_transition_mixed'
+logLik(object, ...)
+
 # S3 method for class 'net_transition_regression'
 logLik(object, ...)
 

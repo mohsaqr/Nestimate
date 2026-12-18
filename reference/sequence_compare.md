@@ -227,10 +227,11 @@ residuals of the top patterns (see *Plot styles*). The object holds:
   (the count as a share of all k-grams of that length in the group, rare
   ones included) and `resid_<group>` (the standardised residual). With
   `test = "permutation"` also `effect_size` and `p_value`; with
-  `test = "chisq"`, `statistic` and `p_value`. The p-values are
-  adjusted. Rows are ordered by ascending `p_value` (ties by the larger
-  absolute effect size, or the larger statistic) when a test was run,
-  and by descending largest absolute residual otherwise.
+  `test = "chisq"`, `statistic` and `p_value`. `p_value` holds the
+  p-value adjusted with `adjust`; the unadjusted value is not stored.
+  Rows are ordered by ascending `p_value` (ties by the larger absolute
+  effect size, or the larger statistic) when a test was run, and by
+  descending largest absolute residual otherwise.
 
 - groups:
 

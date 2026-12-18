@@ -31,7 +31,7 @@ ordinary pairwise network, project it with clique_expansion()."><meta property="
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -53,6 +53,7 @@ ordinary pairwise network, project it with clique_expansion()."><meta property="
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -170,7 +171,11 @@ hyperedge lies in the larger. The diagonal is zero.</p></dd>
 <dt><code>density</code></dt>
 <dd><p>For a hypergraph whose hyperedges all have size <code>k</code>:
 <code>m / choose(n, k)</code>. For mixed sizes:
-<code>sum(|e|) / (n * m)</code>, the mean fraction of nodes per hyperedge.</p></dd>
+<code>sum(|e|) / (n * m)</code>, the mean fraction of nodes per hyperedge. The
+two definitions are on different scales: two triangles on 6 nodes
+give 2 / 20 = 0.1, and adding one pair gives 8 / 18 = 0.44. Compare
+densities only between hypergraphs that are both uniform of the same
+size or both mixed.</p></dd>
 
 <dt><code>avg_edge_size</code></dt>
 <dd><p>The mean of <code>edge_sizes</code>.</p></dd>

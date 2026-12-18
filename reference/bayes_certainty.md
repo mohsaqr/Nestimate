@@ -30,21 +30,24 @@ departures (Brier, 1980; Koehler & Wilson, 1986): the intraclass
 correlation \\\rho\\ solves \\X^2 = (K - 1) \sum_u (1 - n_u / N)(1 +
 (n_u - 1)\rho)\\, truncated to \\\[0, 1\]\\, and the design effect is
 \\\sum_u n_u (1 + (n_u - 1)\rho) / N\\, where \\n_u\\ are the actors'
-departures from the state and \\N\\ their sum (\\X^2\\ over its degrees
-of freedom when the actors are of equal size). When the actors are alike
-the estimate is 1 or close to it, and nothing changes. The scaled counts
-keep the observed proportions but carry less evidence, so the intervals
-reflect the effective number of transitions. Against the smaller counts
-the prior weighs more: with a large design effect and many states the
-posterior mean moves toward \\1/k\\ and an interval can even narrow. Two
-approximations: \\\rho\\ is a point estimate, so its own uncertainty is
-not carried into the intervals; and the formula takes each actor's
-number of departures as fixed, while in a Markov chain an actor's habits
-also change how often it returns to a state, which can make the design
-effect too large or too small. A state left by fewer than `min_actors`
-actors is not nested: its intervals treat every transition as
-independent, as without `actor`, and its edges are marked
-`nested = FALSE` in [`summary()`](https://rdrr.io/r/base/summary.html).
+departures from the state, \\N\\ their sum and \\K\\ the number of
+destinations reached from the state; actors that never leave the state
+and destinations never reached from it are left out of the table
+(\\X^2\\ over its degrees of freedom when the actors are of equal size).
+When the actors are alike the estimate is 1 or close to it, and nothing
+changes. The scaled counts keep the observed proportions but carry less
+evidence, so the intervals reflect the effective number of transitions.
+Against the smaller counts the prior weighs more: with a large design
+effect and many states the posterior mean moves toward \\1/k\\ and an
+interval can even narrow. Two approximations: \\\rho\\ is a point
+estimate, so its own uncertainty is not carried into the intervals; and
+the formula takes each actor's number of departures as fixed, while in a
+Markov chain an actor's habits also change how often it returns to a
+state, which can make the design effect too large or too small. A state
+left by fewer than `min_actors` actors is not nested: its intervals
+treat every transition as independent, as without `actor`, and its edges
+are marked `nested = FALSE` in
+[`summary()`](https://rdrr.io/r/base/summary.html).
 
 `certainty()` is the same function under its earlier name.
 
@@ -137,7 +140,8 @@ summary(object, table = c("edges", "states"), ...)
 
   The column identifying the actor each sequence belongs to (for example
   `"Actor"` or `"Group"`), looked up in the network's metadata and then
-  in its sequence data. Default `NULL`: every transition treated as
+  in its sequence data. One column only; nested levels (several columns)
+  are not accepted. Default `NULL`: every transition treated as
   independent. Naming the column that identifies the sequences nests the
   transitions in sequences.
 
@@ -163,8 +167,9 @@ summary(object, table = c("edges", "states"), ...)
   `"edges"` (default), one row per non-zero edge as described under
   Value; `"states"`, with `actor`, one row per state: `state`,
   `transitions`, `units` (actors leaving the state), `icc` (the moment
-  estimate of the intraclass correlation; 0 when the actors are alike),
-  `design_effect`, `effective_transitions`
+  estimate of the intraclass correlation; 0 when the actors are alike,
+  `NA` for a state that is not nested), `design_effect` (1 for a state
+  that is not nested), `effective_transitions`
   (`transitions / design_effect`) and `nested` (`FALSE` where fewer than
   `min_actors` actors leave the state, which is then treated as
   independent).

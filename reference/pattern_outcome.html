@@ -37,7 +37,7 @@ each pattern occurs, overall and by group."><meta property="og:image" content="h
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -59,6 +59,7 @@ each pattern occurs, overall and by group."><meta property="og:image" content="h
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -173,7 +174,10 @@ number. Default <code>10</code>.</p></dd>
 <dd><p>The columns ranking the patterns for selection, applied
 in order: <code>"chisq"</code> (default), <code>"p_value"</code>, <code>"support"</code>,
 <code>"n_sequences"</code>, <code>"occurrences"</code>, <code>"proportion"</code>, <code>"lift"</code> and
-<code>"length"</code>.</p></dd>
+<code>"length"</code>. <code>"chisq"</code> and <code>"p_value"</code> are the selection statistic of
+step 2 and its p-value (one degree of freedom); this p-value is not the
+<code>p_value</code> column of the result, which is the Wald p-value of the fitted
+model. The other columns are those of <code><a href="sequence_patterns.html">sequence_patterns()</a></code>.</p></dd>
 
 
 <dt id="arg-desc">desc<a class="anchor" aria-label="anchor" href="#arg-desc"></a></dt>
@@ -244,7 +248,7 @@ share of the sequences of each outcome value that contain the pattern
 log odds ratio, adjusted for the other terms), <code>std_error</code>, <code>ci_lower</code>,
 <code>ci_upper</code> and <code>p_value</code> (Wald z); and <code>odds_ratio</code>, <code>or_lower</code> and
 <code>or_upper</code>.</p>
-<p>Raises the warning <code>nestimate_missing_outcome</code> when it drops sequences with a missing outcome, covariate or group. A selected pattern collinear with the other terms keeps its descriptive columns but gets <code>NA</code> estimates, intervals, p-value and odds ratios, with a warning. Warnings from the model fit (such as
+<p>Raises the warning <code>nestimate_missing_outcome</code> when it drops sequences with a missing outcome, covariate or group. A selected pattern collinear with the other terms keeps its descriptive columns but gets <code>NA</code> estimates, intervals, p-value and odds ratios, with a warning of class <code>nestimate_aliased_pattern</code>. Warnings from the model fit (such as
 separation) are passed on unchanged.</p>
     </div>
     <div class="section level2">

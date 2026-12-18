@@ -33,7 +33,7 @@ use transition_entropy() and entropy_bayes()."><meta property="og:image" content
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -55,6 +55,7 @@ use transition_entropy() and entropy_bayes()."><meta property="og:image" content
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -150,9 +151,11 @@ Default <code>NULL</code>, which reads <code>data</code> as sequences.</p></dd>
 
 
 <dt id="arg-actor">actor<a class="anchor" aria-label="anchor" href="#arg-actor"></a></dt>
-<dd><p>The column identifying sequences: transitions are formed only
-between consecutive events of the same actor (within the same group).
-Default <code>NULL</code>, which reads the data as one sequence.</p></dd>
+<dd><p>The column of an event log identifying sequences:
+transitions are formed only between consecutive events of the same
+actor (within the same group). Default <code>NULL</code>, which reads the log as
+one sequence. Ignored for sequence input (<code>action = NULL</code>), where each
+sequence is its own actor.</p></dd>
 
 
 <dt id="arg-time">time<a class="anchor" aria-label="anchor" href="#arg-time"></a></dt>
@@ -160,7 +163,8 @@ Default <code>NULL</code>, which reads the data as one sequence.</p></dd>
 actor and places the windows on a time axis. Default <code>NULL</code>, which keeps
 the row order and uses the row number of the event that ends each
 transition as the axis. The column must be numeric, a <code>Date</code> or a
-<code>POSIXct</code>; a character timestamp fails, so parse it first.</p></dd>
+<code>POSIXct</code>; a character timestamp fails, so parse it first. Ignored for
+sequence input (<code>action = NULL</code>), where the position is the time.</p></dd>
 
 
 <dt id="arg-group">group<a class="anchor" aria-label="anchor" href="#arg-group"></a></dt>
@@ -264,6 +268,11 @@ the ceiling is never zero; in \([0, 1]\)).</p></dd>
 <dt>window, step, base</dt>
 <dd><p>The settings used.</p></dd>
 
+<dt>time_col</dt>
+<dd><p>The name of the time column: <code>time</code> as given for an
+event log (<code>NULL</code> when the row order was used), and <code>"time"</code>, the
+position, for sequence input. <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> labels its axis with it.</p></dd>
+
 <dt>states</dt>
 <dd><p>The states of the whole log.</p></dd>
 
@@ -292,8 +301,9 @@ stretches.</p>
 <p>The transitions of all actors are pooled in time order within each group
 (ties broken by actor, then by input order). A window shorter than
 <code>window</code> at the end of a stream is dropped; a group whose stream is
-shorter than <code>window</code> gets one window covering all of it, with a warning.
-Fewer than two transitions in all raise an error.</p>
+shorter than <code>window</code> gets one window covering all of it, with a warning
+of class <code>nestimate_short_stream</code>. Fewer than two transitions in all
+raise an error of class <code>nestimate_bad_input</code>.</p>
 <p>The band of <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> is a bootstrap over actors (Davison &amp; Hinkley, 1997):
 each resample draws a group's actors with replacement, rebuilds its
 windows from their transitions in time order and fits the same loess

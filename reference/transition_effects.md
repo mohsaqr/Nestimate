@@ -75,8 +75,9 @@ as.data.frame(
 
 - term:
 
-  Character. The covariate whose effect is reported; the other
-  covariates keep their observed values. For the
+  Character or `NULL`. The covariate whose effect is reported; the other
+  covariates keep their observed values. `NULL` (default) reports every
+  covariate of the model, each against its own reference value. For the
   [`plot()`](https://rdrr.io/r/graphics/plot.default.html),
   [`summary()`](https://rdrr.io/r/base/summary.html) and
   [`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html)
@@ -92,11 +93,12 @@ as.data.frame(
   Numbers for a numeric covariate, levels for a factor. By default a
   numeric covariate is compared at its 75th against its 25th percentile
   over the transitions the model is fitted on (the interquartile
-  contrast; labelled `p75` and `p25`), and a two-level factor at its
-  second against its first level; a factor with more levels needs
-  `values`. The model is fitted once, so any two values can be read
-  without refitting. Names given to the values label the table and the
-  plots.
+  contrast; labelled `p75` and `p25`), and a factor level by level
+  against its first level, one contrast per other level (with levels
+  `A`, `B` and `C`: `B` against `A` and `C` against `A`). `values` is
+  accepted only with a single `term`. The model is fitted once, so any
+  two values can be read without refitting. Names given to the values
+  label the table and the plots.
 
 - iter:
 
@@ -117,7 +119,10 @@ as.data.frame(
 
   Whether, and how, the table adjusts for the number of transitions
   tested. `FALSE` (default): the interval only. `TRUE`: adds `p`, the
-  two-sided bootstrap p-value, and `p_adjusted`, Storey's adaptive false
+  two-sided bootstrap p-value, and `p_adjusted`. Of the `B` usable draws
+  of the difference, let `n_le` be those at or below 0 and `n_ge` those
+  at or above 0; `p` is `min(1, 2 * min(n_le + 1, n_ge + 1) / (B + 1))`,
+  and 1 when every draw is 0. `p_adjusted` is Storey's adaptive false
   discovery rate over the tested transitions of a contrast, whose values
   are never larger than Benjamini-Hochberg's (when the upper tail is
   empty, the adjustment uses Benjamini-Hochberg). A type may be named

@@ -37,11 +37,16 @@ macro_network(
 - expand:
 
   The clusters to expand into their member states. `NULL` (default)
-  collapses every cluster, which reproduces the macro layer; `"all"` or
-  `TRUE` expands every cluster, so each state is its own node. A name
-  that is not a cluster raises an error. For an `mcml_pc`, any value
-  other than `NULL` raises an error of class `nestimate_no_expand`:
-  there are no sequences to count again.
+  collapses every cluster. With the default `method = "relative"` this
+  reproduces the macro layer of an `mcml` built with
+  [`build_mcml()`](https://pak.dynasite.org/Nestimate/reference/build_mcml.md)'s
+  defaults (`type = "tna"`, `method = "sum"`); for one built with
+  `type = "raw"` pass `method = "frequency"`, since the default returns
+  row proportions where its macro layer holds counts; `"all"` or `TRUE`
+  expands every cluster, so each state is its own node. A name that is
+  not a cluster raises an error. For an `mcml_pc`, any value other than
+  `NULL` raises an error of class `nestimate_no_expand`: there are no
+  sequences to count again.
 
 - method:
 

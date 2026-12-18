@@ -45,7 +45,7 @@ context."><meta property="og:image" content="https://pak.dynasite.org/Nestimate/
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -67,6 +67,7 @@ context."><meta property="og:image" content="https://pak.dynasite.org/Nestimate/
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -138,8 +139,11 @@ context.</p>
 <dl><dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
 <dd><p>The sequences: a wide data frame or matrix (one row per sequence,
 one column per time step), or a <code>netobject</code> built from sequences, whose
-stored data are read. A data frame needs position columns named as a
-numbered run (<code>T1</code>, <code>T2</code>, ...); any other frame, a one-hot network and an
+stored data are read. A data frame must hold only position columns
+named as a numbered run (<code>T1</code>, <code>T2</code>, ...), with no other column beside
+them; for a frame with an id or covariate column, build the network
+with <code><a href="build_network.html">build_network()</a></code> first and pass it. Any other frame, a one-hot
+network and an
 association network raise an error of class <code>nestimate_bad_input</code>, and a
 network without its data stops <code>path_dependence()</code>. Paths that touch a
 missing cell are left out. A <code>tna</code> model (package tna) or a bare
@@ -158,7 +162,8 @@ compares a three-state history, and so on. The data need at least
 
 <dt id="arg-min-count">min_count<a class="anchor" aria-label="anchor" href="#arg-min-count"></a></dt>
 <dd><p>The number of times a context must be observed to be
-reported, a whole number of at least 1. Default <code>5</code>. Contexts seen less
+reported, a number of at least 1; a non-integer value is truncated.
+Default <code>5</code>. Contexts seen less
 often give noisy KL estimates; when no context reaches <code>min_count</code>,
 <code>path_dependence()</code> stops with an error of class
 <code>nestimate_bad_input</code>.</p></dd>
@@ -201,26 +206,35 @@ order.</p></dd>
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A <code>net_path_dependence</code> object. <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> shows the chain-level
 summaries and the <code>top</code> contexts by KL; <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> returns a
-<code>summary.net_path_dependence</code> holding the full sorted table, which
-prints every context and the chain-level summaries; <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> returns a
-ggplot lollipop chart of each context's KL, highest first, with point
-size proportional to the context's count and the contexts whose modal
+<code>summary.net_path_dependence</code>, a list with <code>contexts</code> (the full table,
+sorted by KL), <code>chain</code>, <code>order</code>, <code>base</code>, <code>min_count</code> and <code>n_states</code>
+(the number of states), whose <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> method prints every context
+and the chain-level summaries; <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> returns a ggplot lollipop chart
+of each context's KL, highest first, with point size increasing with
+the context's count and the contexts whose modal
 next state flips coloured and labelled with the change. The <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>
 methods return their input invisibly. The object's fields:</p><dl><dt>contexts</dt>
 <dd><p>Data frame with one row per context, sorted by KL
-(descending), with columns <code>context</code> (such as <code>"A -&gt; B"</code>), <code>n</code> (its
-count), <code>H_order1</code> (entropy of \(P_1(\cdot \mid s_k)\)),
+(descending), with columns <code>context</code> (such as <code>"A -&gt; B"</code>), <code>n</code> (the
+number of times the context is followed by an observed next state,
+the denominator of \(P_k\); an occurrence at the end of a sequence
+or before a missing cell is not counted), <code>H_order1</code> (entropy of \(P_1(\cdot \mid s_k)\)),
 <code>H_orderk</code> (entropy of \(P_k(\cdot \mid c)\)), <code>H_drop</code>
 (<code>H_order1 - H_orderk</code>), <code>KL</code>
 (\(D_{KL}(P_k \| P_1)\)), <code>top_o1</code> (the most
 likely next state under order 1), <code>top_ok</code> (the most likely next
-state under order k) and <code>flips</code> (whether the two differ).</p></dd>
+state under order k) and <code>flips</code> (whether the two differ). On a tie
+for the most likely next state, <code>top_o1</code> and <code>top_ok</code> take the first
+of the tied states in alphabetical order, so a tie alone can make
+<code>flips</code> <code>TRUE</code>; check the probabilities before reading a flip.</p></dd>
 
 <dt>chain</dt>
-<dd><p>List of chain-level summaries: <code>KL_weighted</code> (the
-count-weighted mean KL over contexts), <code>H_drop_weighted</code> (the
-count-weighted mean entropy drop), <code>n_contexts</code> and <code>n_flips</code> (the
-number of contexts whose most likely next state changes).</p></dd>
+<dd><p>List of chain-level summaries: <code>KL_weighted</code> (the mean KL
+over the reported contexts, those seen at least <code>min_count</code> times,
+each weighted by its <code>n</code>; a context with infinite KL is left out),
+<code>H_drop_weighted</code> (the mean <code>H_drop</code> over the same contexts with the
+same weights), <code>n_contexts</code> and <code>n_flips</code> (the number of contexts
+whose most likely next state changes).</p></dd>
 
 <dt>order</dt>
 <dd><p>The context length used.</p></dd>
@@ -250,8 +264,9 @@ uncertainty removed by the longer memory in this context;</p></li>
 \(D_{KL}(P_k \,\|\, P_1)\), the expected extra
 surprise of predicting with the first-order model when the order-k
 distribution holds.</p></li>
-</ul><p>A negative <code>H_drop</code> means the order-k context spreads its probability
-over more outcomes than the last state alone does, which can be
+</ul><p>A negative <code>H_drop</code> means the next state is less predictable (higher
+entropy) after the order-k context than after the last state alone,
+which can be
 small-sample noise or uncertainty the context adds; inspect <code>n</code>.</p>
     </div>
     <div class="section level2">

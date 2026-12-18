@@ -35,7 +35,7 @@ instead of equal parts."><meta property="og:image" content="https://pak.dynasite
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -57,6 +57,7 @@ instead of equal parts."><meta property="og:image" content="https://pak.dynasite
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -214,17 +215,39 @@ raises an error of class <code>nestimate_bad_input</code>.</p>
 <span class="r-in"><span><span class="co"># the first 30% of each session set apart, the rest in two phases</span></span></span>
 <span class="r-in"><span><span class="va">with_start</span> <span class="op">&lt;-</span> <span class="fu">mark_phases</span><span class="op">(</span><span class="va">human_long</span>, actor <span class="op">=</span> <span class="st">"session_id"</span>,</span></span>
 <span class="r-in"><span>                          time <span class="op">=</span> <span class="st">"order_in_session"</span>, burn_in <span class="op">=</span> <span class="fl">0.3</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">with_start</span><span class="op">$</span><span class="va">phase</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>       1       2 burn-in </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>    3658    3872    3266 </span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">with_start</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   message_id   project   session_id  timestamp session_date      code</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1       3439 Project_7 0086cabebd15 1772661600   2026-03-05   Specify</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2       3439 Project_7 0086cabebd15 1772661600   2026-03-05   Command</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3       3439 Project_7 0086cabebd15 1772661600   2026-03-05   Specify</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4       3440 Project_7 0086cabebd15 1772661600   2026-03-05 Interrupt</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5       3442 Project_7 0086cabebd15 1772661600   2026-03-05    Verify</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6       3444 Project_7 0086cabebd15 1772661600   2026-03-05   Specify</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         cluster code_order order_in_session   phase</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1     Directive          1                1 burn-in</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2     Directive          2                2 burn-in</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3     Directive          3                3 burn-in</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4 Metacognitive          1                4 burn-in</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5    Evaluative          1                7       1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6     Directive          1               10       1</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># calendar weeks</span></span></span>
 <span class="r-in"><span><span class="va">weekly</span> <span class="op">&lt;-</span> <span class="fu">mark_phases</span><span class="op">(</span><span class="va">human_long</span>, time <span class="op">=</span> <span class="st">"session_date"</span>, period <span class="op">=</span> <span class="st">"week"</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">weekly</span><span class="op">$</span><span class="va">phase</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2026-02-02 2026-02-09 2026-02-16 2026-02-23 2026-03-02 </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>       1427       2335       2611       2326       2097 </span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">weekly</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   message_id   project   session_id  timestamp session_date      code</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1       3439 Project_7 0086cabebd15 1772661600   2026-03-05   Specify</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2       3439 Project_7 0086cabebd15 1772661600   2026-03-05   Command</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3       3439 Project_7 0086cabebd15 1772661600   2026-03-05   Specify</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4       3440 Project_7 0086cabebd15 1772661600   2026-03-05 Interrupt</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5       3442 Project_7 0086cabebd15 1772661600   2026-03-05    Verify</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6       3444 Project_7 0086cabebd15 1772661600   2026-03-05   Specify</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         cluster code_order order_in_session      phase</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1     Directive          1                1 2026-03-02</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2     Directive          2                2 2026-03-02</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3     Directive          3                3 2026-03-02</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4 Metacognitive          1                4 2026-03-02</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5    Evaluative          1                7 2026-03-02</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6     Directive          1               10 2026-03-02</span>
 <span class="r-in"><span></span></span>
 </code></pre></div>
     </div>

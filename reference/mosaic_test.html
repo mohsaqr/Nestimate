@@ -53,7 +53,7 @@ of NA with the reason in note; asked for alone, it raises the error."><meta prop
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -75,6 +75,7 @@ of NA with the reason in note; asked for alone, it raises the error."><meta prop
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -246,8 +247,15 @@ intracluster correlation) and <code>note</code> (why a test did not run, else
 <code>NA</code>). With <code>level = "cells"</code>, one row per cell and test: <code>method</code>,
 the two variables (<code>from</code>/<code>to</code> for a network, <code>group</code>/<code>state</code> for a
 group, the variable names for a data frame, <code>row</code>/<code>column</code> for a
-table), <code>observed</code> and <code>residual</code> (the residual the mosaic draws for
-that method; <code>NA</code> where undefined). An unsupported input raises an
+table), <code>observed</code> and <code>residual</code>, the residual of that method's test:
+for <code>"chisq"</code> the adjusted (standardised) Pearson residual, which
+<code><a href="mosaic_plot.html">mosaic_plot()</a></code> draws with <code>residuals = "asymptotic"</code> (its default
+draws permutation residuals); for the other methods the
+cluster-adjusted residual the nested mosaic draws for that method.
+<code>residual</code> is <code>NA</code> where it is
+undefined, such as the cells of an empty row or column, and for every
+cell of a method that did not run; the mosaic draws such cells at 0.
+An unsupported input raises an
 error of class <code>nestimate_bad_input</code>.</p>
     </div>
     <div class="section level2">

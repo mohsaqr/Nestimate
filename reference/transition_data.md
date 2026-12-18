@@ -46,11 +46,17 @@ transition_data(net, covariate_data = NULL, by = NULL, session_progress = NULL)
 
 ## Value
 
-A data frame with one row per transition: `sequence`, `position` (1 =
-first transition of the sequence), `from`, `to` (factors over the
-network's states), the network's metadata, the columns of
-`covariate_data`, `progress` (position divided by the number of
-transitions of the sequence) and `session_progress` when requested.
+A data frame with one row per transition: `sequence`, `position` (the
+column of the state the transition leaves), `from`, `to` (factors over
+the network's states), the network's metadata, the columns of
+`covariate_data`, `progress` (`position` divided by the number of
+transitions of the sequence) and `session_progress` when requested. A
+transition is a pair of adjacent observed states, so a sequence with a
+missing position has fewer transitions than columns: `position` is then
+not the rank of the transition, and `progress` can exceed 1. For
+example, the sequence `NA, A, B, A` gives two transitions, at positions
+2 and 3, with `progress` 1 and 1.5; without missing positions,
+`position` 1 is the first transition and `progress` runs up to 1.
 
 ## Details
 

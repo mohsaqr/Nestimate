@@ -43,7 +43,7 @@ question, which markov_order_test() tests."><meta property="og:image" content="h
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -65,6 +65,7 @@ question, which markov_order_test() tests."><meta property="og:image" content="h
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -161,8 +162,11 @@ data. An association network, or any other network
 whose counts cannot be recovered, raises an error of class
 <code>nestimate_bad_input</code>; a matrix of probabilities raises an error, and
 so does a network of one state or with no observed transition (class
-<code>nestimate_bad_input</code>). A <code>netobject_group</code>, or a <code>group_tna</code> (read as
-the networks it converts to), gives one result per group. For the <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and
+<code>nestimate_bad_input</code>). A network built with <code>actor_weight</code> raises an
+error of class <code>nestimate_unsupported_setting</code>: the posterior rests on
+the pooled counts, not on reweighted ones. A <code>netobject_group</code>, or a
+<code>group_tna</code> (read as the networks it converts to), gives one result per
+group. For the <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and
 <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> methods: an <code>entropy_bayes()</code> result; <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> also takes a
 group result.</p></dd>
 
@@ -185,8 +189,9 @@ Default <code>4000</code>.</p></dd>
 <dt id="arg-min-share">min_share<a class="anchor" aria-label="anchor" href="#arg-min-share"></a></dt>
 <dd><p>The credibility threshold, a proportion in \([0, 1)\):
 an edge is credible when the lower limit of the credible interval of its
-<em>share</em> of the entropy rate exceeds it. Default <code>0.01</code>: the edge
-credibly accounts for at least 1% of the entropy rate.</p></dd>
+<em>share</em> of the entropy rate (<code>share_lower</code>) is greater than it.
+Default <code>0.01</code>: the edge credibly accounts for more than 1% of the
+entropy rate.</p></dd>
 
 
 <dt id="arg-base">base<a class="anchor" aria-label="anchor" href="#arg-base"></a></dt>
@@ -245,24 +250,31 @@ are stacked under a <code>group</code> column, and <code><a href="https://rdrr.i
 below in one panel per group. <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> returns a <code>ggplot</code> forest plot of the edges
 with the largest posterior mean contributions: the mean and credible
 interval of each, credible edges in Okabe-Ito blue and unstable ones in
-grey, with a dashed line at <code>min_share</code> of the posterior mean entropy
-rate, the stability criterion. The <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> methods return their input
+grey, with a dashed line at <code>min_share</code> times the posterior mean entropy
+rate. The colour follows <code>credible</code>, which is decided on the share of
+each draw; the line shows the same threshold on the contribution scale,
+so it is a guide, not the rule. The <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> methods return their input
 invisibly. The object's fields:</p><dl><dt>summary</dt>
 <dd><p>Data frame, one row per chain-level quantity
 (<code>entropy_rate</code>, <code>stationary_entropy</code>, <code>redundancy</code>), with the
 posterior <code>mean</code>, <code>sd</code>, <code>ci_lower</code> and <code>ci_upper</code>.</p></dd>
 
 <dt>states</dt>
-<dd><p>Data frame, one row per state: the posterior mean, sd and
-credible interval of its branching entropy, and the posterior mean and
-credible interval of its stationary probability.</p></dd>
+<dd><p>Data frame, one row per state: <code>state</code>; <code>row_entropy</code>,
+<code>row_entropy_sd</code>, <code>row_entropy_lower</code> and <code>row_entropy_upper</code> (the
+posterior mean, sd and credible interval of its branching entropy);
+and <code>stationary</code>, <code>stationary_lower</code> and <code>stationary_upper</code> (the
+posterior mean and credible interval of its stationary probability).</p></dd>
 
 <dt>edges</dt>
-<dd><p>Data frame, one row per observed transition (<code>from</code>, <code>to</code>,
-<code>count</code>), sorted by contribution, largest first: the posterior mean,
-sd and credible interval of its contribution (in <code>base</code> units), the
-posterior mean and credible interval of its share of the entropy rate
-(a proportion), and the <code>credible</code> flag.</p></dd>
+<dd><p>Data frame, one row per observed transition, sorted by
+<code>contribution</code>, largest first: <code>from</code>, <code>to</code>, <code>count</code> (the observed
+count); <code>contribution</code>, <code>sd</code>, <code>ci_lower</code> and <code>ci_upper</code> (the posterior
+mean, sd and credible interval of \(\pi_i P_{ij} \log_b(1/P_{ij})\),
+in <code>base</code> units); <code>share</code>, <code>share_lower</code> and <code>share_upper</code> (the
+posterior mean and credible interval of the contribution divided by
+the entropy rate of the same draw, a proportion); and <code>credible</code>
+(<code>share_lower &gt; min_share</code>).</p></dd>
 
 <dt>network</dt>
 <dd><p>A <code>netobject</code>: the posterior-mean entropy network, every
@@ -293,7 +305,12 @@ contribution draws are strictly positive and a rule such as "the interval
 excludes zero" would flag every edge as credible. The share criterion is
 used instead: an edge is stable when it credibly carries at least
 <code>min_share</code> of \(h(P)\). An unobserved transition (count 0) gets prior
-mass only; it is left out of the edge table and of both networks.</p>
+mass only; it is left out of the edge table and of both networks. Its
+prior mass still enters the entropy rate of each draw, which is the
+denominator of <code>share</code>, so the shares of the reported edges sum to less
+than 1, and to less still the sparser the counts. On the first 300 events
+of <code>group_regulation_long</code> (49 observed transitions, <code>prior = 0.5</code>) the
+posterior mean shares sum to about 0.90.</p>
 <p>The posterior mean entropy rate differs from the plug-in estimate of
 <code><a href="transition_entropy.html">transition_entropy()</a></code> in two opposite ways: the prior pulls every row
 toward uniform, which raises the entropy, and averaging over the posterior

@@ -269,15 +269,33 @@ original network. The fields:
   The `actor` column (or columns, outermost first) and the number of
   actors resampled (at the outermost level); `NULL` without `actor`.
 
+- equal_actors:
+
+  Only with `equal_actors = "mean"`: a list holding `n_actors`, the
+  number of actors drawn in every replicate of every group.
+
+- latency_cap:
+
+  Only for a latency network: `"resolved"` when the cap was resolved
+  again in every resample, `"held"` when it kept its value.
+
+- meta:
+
+  The drawing defaults for
+  [`cograph::splot()`](https://sonsoles.me/cograph/reference/splot.html):
+  the source network's state colours and, for a latency network, its
+  edge-width rule.
+
 - clustering:
 
-  Only with `actor`: a one-row data frame of `n_sequences`, `n_actors`,
-  `icc`, `icc_ci_lower`, `icc_ci_upper` and `deff_edges`.
+  Only with `actor`, and not with `equal_actors` (which draws no
+  sequence-level reference): a one-row data frame of `n_sequences`,
+  `n_actors`, `icc`, `icc_ci_lower`, `icc_ci_upper` and `deff_edges`.
 
 - clustering_edges:
 
-  Only with `actor`: one row per edge of `summary`, with `from`, `to`,
-  `icc`, `sd_actor`, `sd_sequence` and `deff`.
+  Only with `actor`, as `clustering`: one row per edge of `summary`,
+  with `from`, `to`, `icc`, `sd_actor`, `sd_sequence` and `deff`.
 
 A `netobject_group` or `mcml` gives a `net_bootstrap_group`, a named
 list of `net_bootstrap` results: its

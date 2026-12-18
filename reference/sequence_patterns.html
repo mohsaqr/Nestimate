@@ -61,7 +61,7 @@ sequence_compare()."><meta property="og:image" content="https://pak.dynasite.org
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -83,6 +83,7 @@ sequence_compare()."><meta property="og:image" content="https://pak.dynasite.org
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -301,31 +302,36 @@ group comparison is a plain data frame.</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A data frame with one row per pattern, ordered by <code>support</code>
-(then <code>occurrences</code>, then <code>pattern</code>):</p><dl><dt>pattern</dt>
-<dd><p>The states joined by <code>"-&gt;"</code>; <code>*</code> marks a wildcard
-position.</p></dd>
+    <p>A data frame with one row per pattern, ordered by decreasing
+<code>support</code>, then decreasing <code>occurrences</code>, then <code>pattern</code> alphabetically
+(see <em>Details</em> for the definitions):</p><dl><dt>pattern</dt>
+<dd><p>The states joined by <code>"-&gt;"</code>; in a gapped pattern <code>*</code>
+marks a wildcard position. A <code>pattern</code> template search returns the
+concrete instances, with the wildcards filled in.</p></dd>
 
 <dt>length</dt>
 <dd><p>The number of positions the pattern spans, gaps
 included.</p></dd>
 
 <dt>occurrences</dt>
-<dd><p>The number of times it occurs.</p></dd>
+<dd><p>The number of windows, over all sequences, that
+hold the pattern; overlapping windows each count.</p></dd>
 
 <dt>proportion</dt>
-<dd><p><code>occurrences</code> as a share of all patterns of the
-same length.</p></dd>
+<dd><p><code>occurrences</code> divided by the occurrences of all
+patterns of the same <code>length</code> found by this search, before the
+filters.</p></dd>
 
 <dt>n_sequences</dt>
-<dd><p>The number of sequences that contain it.</p></dd>
+<dd><p>The number of sequences that contain it at least
+once.</p></dd>
 
 <dt>support</dt>
 <dd><p><code>n_sequences</code> divided by the number of sequences.</p></dd>
 
 <dt>lift</dt>
-<dd><p>Support relative to the independent presence of its
-states.</p></dd>
+<dd><p><code>support</code> divided by the product of the supports of its
+states, one factor per fixed position.</p></dd>
 
 
 </dl><p>With <code>group</code>, a data frame of class <code>c("net_sequence_patterns", "data.frame")</code> with one row per pattern and group: the columns above,
@@ -345,20 +351,37 @@ frame, and a subset is a plain data frame.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p><code>support</code> is the share of sequences that contain the pattern at least
-once. <code>lift</code> compares it with the support expected if the states in the
-pattern appeared in sequences independently:
-<code>support / prod(state_support)</code>, where the support of a state is the
-share of sequences in which it occurs and wildcard positions are left
-out.</p>
-<p>A window that contains a missing value, at a fixed or a wildcard
-position, is skipped, so a pattern never spans a gap or the end of a
-sequence.</p>
-<p><code>proportion</code> is computed over all patterns of the same length before
-<code>min_freq</code>, <code>min_support</code>, <code>start</code>, <code>end</code> and <code>contain</code> are applied, so
-it does not change with the filters. Counts, support and lift agree with
-<code>codyna::discover_patterns()</code>, which computes <code>proportion</code> after the
-filters instead.</p>
+    <p>A pattern is searched in every window of its span: a window starts at
+each position of each sequence, so windows overlap. <code>occurrences</code> counts
+the windows, over all sequences, that hold the pattern; the sequence
+<code>A A A A</code> holds <code>A-&gt;A</code> three times. A window that contains a missing
+value, at a fixed or a wildcard position, is skipped, so a pattern never
+spans a gap or the end of a sequence.</p>
+<p><code>proportion</code> is <code>occurrences</code> divided by the occurrences of all patterns
+of the same <code>length</code> that this search finds: all patterns of that type
+(<code>"ngram"</code>, <code>"gapped"</code> or <code>"repeated"</code>), or with <code>pattern</code> all instances
+of the template. It is computed before <code>min_freq</code>, <code>min_support</code>,
+<code>start</code>, <code>end</code> and <code>contain</code> are applied, so it does not change with the
+filters.</p>
+<p><code>support</code> is <code>n_sequences</code> divided by the number of sequences (after
+sequences with a missing group are dropped). <code>lift</code> divides <code>support</code> by
+the product of the supports of the pattern's states, the support of a
+state being the share of sequences in which it occurs. The product runs
+over the pattern's fixed positions (wildcards are left out), so a state
+that appears twice enters twice: <code>A-&gt;A-&gt;A</code> is compared with
+\(s_A^3\), not \(s_A\), and a repeated or same-state gapped pattern
+gets a larger lift than its single state's presence explains.</p>
+<p>For example, take three sequences <code>A A A A</code>, <code>A B A B</code> and <code>B A B NA</code>.
+They hold eight 2-state windows: three <code>A-&gt;A</code> (all in the first
+sequence), three <code>A-&gt;B</code> and two <code>B-&gt;A</code>. <code>A-&gt;B</code> has <code>occurrences</code> 3,
+<code>proportion</code> 3/8 = 0.375, <code>n_sequences</code> 2 and <code>support</code> 2/3; <code>A</code> occurs
+in all three sequences and <code>B</code> in two, so its <code>lift</code> is
+(2/3) / (1 x 2/3) = 1. <code>A-&gt;A</code> has <code>support</code> 1/3 and <code>lift</code>
+(1/3) / (1 x 1) = 1/3. With <code>pattern = "A-&gt;*"</code> the search finds only the
+six windows that start with <code>A</code>, so <code>A-&gt;B</code> and <code>A-&gt;A</code> each have
+<code>proportion</code> 3/6 = 0.5.</p>
+<p>Counts, support and lift agree with <code>codyna::discover_patterns()</code>, which
+computes <code>proportion</code> after the filters instead.</p>
     </div>
     <div class="section level2">
     <h2 id="group-test">Group test<a class="anchor" aria-label="anchor" href="#group-test"></a></h2>

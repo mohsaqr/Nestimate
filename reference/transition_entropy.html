@@ -53,7 +53,7 @@ chain_structure()."><meta property="og:image" content="https://pak.dynasite.org/
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -75,6 +75,7 @@ chain_structure()."><meta property="og:image" content="https://pak.dynasite.org/
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -216,15 +217,22 @@ Okabe-Ito blue.</p></dd>
 <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> shows the entropy rate, stationary entropy and redundancy, raw
 and normalised, and for a group the entropy rate of each group.
 <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> returns a data frame. With <code>table = "states"</code> (default),
-one row per state (<code>state</code>, the stationary probability, raw and
-normalised branching entropy, the state's additive contribution
-\(\pi_i H(P_{i\cdot})\) to the entropy rate and that contribution as
-a percentage of it), sorted by contribution, largest first; for a group,
-with a <code>group</code> column first. With <code>table = "chain"</code>, one row per
-chain-level quantity (entropy rate, stationary entropy, redundancy and
-the ceiling, raw and normalised, with the unit); for a group, one row
-per group (<code>group</code>, <code>n_states</code>, the raw and normalised entropy rate and
-stationary entropy, <code>redundancy</code> and <code>unit</code>). For a group, <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code>
+one row per state, sorted by contribution, largest first, with the
+columns <code>state</code>, <code>stationary</code> (\(\pi_i\)), <code>row_entropy</code> and
+<code>row_entropy_norm</code> (the branching entropy, raw and divided by
+\(\log_b n\)), <code>contribution</code> (\(\pi_i H(P_{i\cdot})\), the
+state's additive share of the entropy rate, in <code>base</code> units) and
+<code>contribution_pct</code> (<code>contribution</code> as a percentage of the entropy rate;
+the column sums to 100, or is 0 throughout when the entropy rate is 0);
+for a group, with a <code>group</code> column first. With <code>table = "chain"</code>, four
+rows (entropy rate, stationary entropy, redundancy and the ceiling
+\(\log_b n\)) with the columns <code>quantity</code>, <code>raw</code>, <code>normalised</code> and
+<code>unit</code>; <code>normalised</code> is the value divided by the ceiling, except for
+the redundancy, whose <code>normalised</code> value is the relative redundancy
+(see <code>redundancy_norm</code>), and the ceiling, which is 1. For a group,
+<code>table = "chain"</code> gives one row per group (<code>group</code>, <code>n_states</code>,
+<code>entropy_rate</code>, <code>entropy_rate_norm</code>, <code>stationary_entropy</code>,
+<code>stationary_entropy_norm</code>, <code>redundancy</code> and <code>unit</code>). For a group, <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code>
 draws the bar chart below in one panel per group.
 <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> returns a <code>ggplot</code> bar chart of each state's branching entropy,
 with bar widths proportional to the stationary probability (so a bar's

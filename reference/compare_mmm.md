@@ -91,10 +91,11 @@ plot(x, ...)
 
 - smooth:
 
-  A pseudo-count added to every transition count before the matrices are
-  estimated, so a transition unseen in a subgroup gets a small
-  probability instead of zero. A finite non-negative number; default
-  `0.01`.
+  A pseudo-count added to every (posterior-weighted) transition count
+  and every initial-state count of each subgroup before its transition
+  matrix and initial-state probabilities are estimated, so a transition
+  or first state unseen in a subgroup gets a small probability instead
+  of zero. A finite non-negative number; default `0.01`.
 
 - seed:
 
@@ -115,12 +116,14 @@ plot(x, ...)
 
   How `covariates` enter the model. `"em"` (default) makes the mixing
   proportions depend on them during EM, so they shape the subgroups
-  found and add `(k - 1) * p` parameters for `p` covariate columns; rows
-  with a missing covariate are dropped first, with a warning.
-  `"posthoc"` fits a plain mixture on every sequence and relates the
-  covariates to the subgroups only afterwards, with a multinomial logit,
-  so neither their values nor their missingness change the subgroups.
-  Ignored without `covariates`.
+  found and add `(k - 1) * p` parameters, where `p` counts the columns
+  of the covariates' design matrix (a numeric covariate counts 1, a
+  factor with L levels counts L - 1, and a collinear column or unused
+  level counts 0); rows with a missing covariate are dropped first, with
+  a warning. `"posthoc"` fits a plain mixture on every sequence and
+  relates the covariates to the subgroups only afterwards, with a
+  multinomial logit, so neither their values nor their missingness
+  change the subgroups. Ignored without `covariates`.
 
 - estimator:
 
@@ -166,9 +169,17 @@ holding `"BIC"`, `"ICL"` or `""`; when one row has both minima it is
 marked `"BIC"` only.
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws BIC, AIC
 and ICL against `k`, and returns the `ggplot` invisibly after printing
-it. The table's columns are `k`, `log_likelihood`, `AIC`, `BIC`, `ICL`,
-`AvePP`, `Entropy` and `converged`; `return_fits = TRUE` adds the
-`"fits"` attribute.
+it. The table's columns are `k`, `log_likelihood`, `AIC`, `BIC`, `ICL`
+(defined under
+[`build_mmm()`](https://pak.dynasite.org/Nestimate/reference/build_mmm.md);
+lower is better), `AvePP` (the mean over all sequences of their largest
+posterior probability; higher is a cleaner separation), `Entropy` and
+`converged` (whether the retained EM run met `tol`). `Entropy` is the
+normalised entropy of the posterior probabilities: 0 when every sequence
+is classified with certainty, 1 when all posteriors are equal, so lower
+is cleaner. It is the reverse of the relative entropy often reported for
+latent class models, which is `1 - Entropy`. `return_fits = TRUE` adds
+the `"fits"` attribute.
 
 ## References
 

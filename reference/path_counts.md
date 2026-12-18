@@ -26,7 +26,8 @@ path_counts(data, k = 2L, top = NULL)
   position columns named as a numbered run (`T1`, `T2`, ...); any other
   frame, a one-hot or association network and a 0/1 matrix raise an
   error of class `nestimate_bad_input`. A missing value ends a run of
-  observed states, and no path spans it.
+  observed states, and no path spans it. An empty string is read as a
+  state, not as missing; convert empty strings to `NA` first.
 
 - k:
 
@@ -41,10 +42,12 @@ path_counts(data, k = 2L, top = NULL)
 ## Value
 
 A data frame with one row per distinct path, sorted by `count`
-(descending), with columns `path` (the k states in arrow notation, such
-as `"A -> B"`), `count` and `proportion` (the path's share of all paths
-counted, rounded to 4 decimal places). When no trajectory holds `k`
-consecutive observed states, the data frame has no rows.
+(descending, ties in alphabetical order of `path`), with columns `path`
+(the k states in arrow notation, such as `"A -> B"`), `count` and
+`proportion` (the path's count divided by the number of paths of `k`
+states counted over all trajectories, rounded to 4 decimal places). When
+no trajectory holds `k` consecutive observed states, the data frame has
+the same three columns and no rows.
 
 ## Examples
 

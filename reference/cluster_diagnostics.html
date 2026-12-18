@@ -63,7 +63,7 @@ stable their edges are."><meta property="og:image" content="https://pak.dynasite
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -85,6 +85,7 @@ stable their edges are."><meta property="og:image" content="https://pak.dynasite
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -214,8 +215,14 @@ cluster sizes.</p></dd>
 depend on the family. Distance: <code>cluster</code>, <code>size</code>,
 <code>pct</code>, <code>mean_within_dist</code>, <code>sil_mean</code>. Mixture:
 <code>cluster</code>, <code>size</code>, <code>pct</code>, <code>mix_pct</code>,
-<code>avepp</code>, <code>class_err_pct</code>. <code>pct</code>, <code>mix_pct</code>
-and <code>class_err_pct</code> are in percent.</p></dd>
+<code>avepp</code>, <code>class_err_pct</code>. <code>pct</code> is the cluster's size
+as a percentage of all sequences; <code>mean_within_dist</code> the mean
+dissimilarity between pairs of its members (0 for a one-member
+cluster, which has no pairs); <code>sil_mean</code> the mean silhouette
+width of its members; <code>mix_pct</code> its mixing proportion in
+percent; <code>avepp</code> the mean posterior probability of the cluster
+over the sequences assigned to it; <code>class_err_pct</code> the mean of
+one minus the largest posterior over those sequences, in percent.</p></dd>
 
 <dt>overall</dt>
 <dd><p>List of the family's summary measures:
@@ -232,7 +239,15 @@ mixture.</p></dd>
 <code>dissimilarity</code>, <code>weighted</code>, <code>lambda</code>,
 <code>medoids</code>, <code>covariates</code>. Mixture: <code>states</code>,
 <code>n_states</code>, <code>iterations</code>, <code>converged</code>,
-<code>covariates</code>.</p></dd>
+<code>covariates</code>. In both, <code>covariates</code> lists the design
+columns of the covariate logit, not the covariate names: a factor
+covariate <code>grp</code> with levels <code>w</code>, <code>x</code>, <code>y</code>,
+<code>z</code> gives <code>"grpx"</code>, <code>"grpy"</code>, <code>"grpz"</code>. It is
+<code>NULL</code> without covariates and after a chi-square analysis
+(<code>estimator = "chisq"</code>), which fits no logit. The covariate
+names are in the <code>variable</code> column of
+<code>source$covariates$profiles$categorical</code> and
+<code>source$covariates$profiles$numeric</code>.</p></dd>
 
 <dt>source</dt>
 <dd><p>The clustering object itself, which <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> draws

@@ -51,7 +51,7 @@ state_colors = on one of those figures changes that figure only.
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -73,6 +73,7 @@ state_colors = on one of those figures changes that figure only.
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -147,8 +148,10 @@ methods of <code><a href="stability_landscape.html">stability_landscape()</a></c
 
 
 <dl><dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
-<dd><p>A <code>netobject</code>, <code>netobject_group</code>, <code>mcml</code> or <code>htna</code>; any other
-object raises an error.</p></dd>
+<dd><p>A <code>netobject</code>, <code>netobject_group</code>, <code>mcml</code> or <code>htna</code>. A <code>tna</code>
+model, a <code>group_tna</code> (package tna) or a bare <code>cograph_network</code> is first
+converted with <code><a href="as_netobject.html">as_netobject()</a></code>, and the converted network is returned.
+Any other object raises an error.</p></dd>
 
 
 <dt id="arg-colors">colors<a class="anchor" aria-label="anchor" href="#arg-colors"></a></dt>
@@ -158,8 +161,9 @@ network built with <code>labels</code>, the labels it draws), and for an
 <code>mcml</code> may also be cluster names. A name the object does not carry is
 reported in a message and draws nothing, so one project-wide palette can
 be attached to every object. States left unnamed are dealt the
-Okabe-Ito colours the palette does not already use, in the object's
-state order (recycled when there are more such states than colours).
+Okabe-Ito colours the palette does not already use, in the sorted order
+of the states (numeric order when every state is a number), recycled
+when there are more such states than colours.
 The palette replaces any palette set earlier, and <code>NULL</code> removes it. An
 unnamed vector raises an error.</p></dd>
 
@@ -171,7 +175,9 @@ unnamed vector raises an error.</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p><code>x</code> with the palette stored on it; the class is unchanged.
+    <p><code>x</code> with the palette stored on it; the class is unchanged, except
+that a converted <code>tna</code> model, <code>group_tna</code> or bare <code>cograph_network</code>
+comes back as a <code>netobject</code> (a <code>netobject_group</code> for a <code>group_tna</code>).
 <code><a href="state_colors.html">state_colors()</a></code> shows the colours it resolves to. For a <code>netobject</code> or
 <code>htna</code>, the palette is also written, in node order, into the
 <code>meta$splot</code> producer contract (<code>defaults$node_fill</code>), so

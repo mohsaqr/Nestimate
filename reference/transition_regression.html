@@ -19,7 +19,7 @@ transition_effects(), predicted_network() and transition_curve()."><meta propert
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -41,6 +41,7 @@ transition_effects(), predicted_network() and transition_curve()."><meta propert
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -104,6 +105,9 @@ relative TNA weights. Effects are read from the fitted model with
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">object</span>, <span class="va">...</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'net_transition_regression'</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">x</span>, term <span class="op">=</span> <span class="cn">NULL</span>, value <span class="op">=</span> <span class="cn">NULL</span>, <span class="va">...</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S3 method for class 'net_transition_mixed'</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">x</span>, term <span class="op">=</span> <span class="cn">NULL</span>, value <span class="op">=</span> <span class="cn">NULL</span>, <span class="va">...</span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -133,7 +137,9 @@ against the first. <code>NULL</code> fits intercepts only, which reproduces TNA.
 <dd><p>Character or <code>NULL</code>. The column whose units the bootstraps of
 <code><a href="transition_effects.html">transition_effects()</a></code> and <code><a href="transition_curve.html">transition_curve()</a></code> resample, such as the
 student when each student holds several sequences. <code>NULL</code> resamples
-sequences. The fit itself does not use it.</p></dd>
+sequences. Without <code>within_between</code> and <code>mixed</code>, the fit itself does not
+use it; with <code>within_between</code> it defines the actor means, and with
+<code>mixed = TRUE</code> it carries the outer random intercept.</p></dd>
 
 
 <dt id="arg-estimator">estimator<a class="anchor" aria-label="anchor" href="#arg-estimator"></a></dt>
@@ -210,13 +216,18 @@ share one row; pass <code>nrow</code> or <code>ncol</code> for another layout.</
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>An object of class <code>net_transition_regression</code>: a list with <code>fits</code>
 (one fitted model per current state), <code>transitions</code> (the table that was
-fitted), <code>covariates</code>, <code>actor</code>, <code>estimator</code> (per state), <code>converged</code>
+fitted), <code>covariates</code>, <code>actor</code> (<code>"sequence"</code> when <code>NULL</code> was given),
+<code>estimator</code> (per state, the setting the bootstraps refit with: under
+<code>"auto"</code>, <code>"penalized"</code> for a state that was refitted penalized and
+<code>"auto"</code> otherwise; under another estimator, its name), <code>converged</code>
 (per state) and <code>call</code>, so that <code>update(fit, covariates = ...)</code> refits
 with one argument changed. <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> returns a data frame with one row per current
 state: <code>from</code>, <code>transitions</code>, <code>targets</code> (next states reached),
 <code>parameters</code>, <code>deviance</code> (as the fitting function reports it, so for a
 penalized state it includes the penalty; <code><a href="https://rdrr.io/r/stats/logLik.html" class="external-link">logLik()</a></code> is unpenalized),
-<code>estimator</code>, <code>converged</code>. <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> returns <code>x</code>
+<code>estimator</code> (the estimator that produced the fit: <code>"multinom"</code>,
+<code>"penalized"</code>, <code>"firth"</code>, or <code>"none"</code> for a state never left or left
+to a single next state), <code>converged</code>. <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> returns <code>x</code>
 invisibly; <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> draws the predicted network(s) with cograph and
 returns <code>x</code> invisibly.</p>
     </div>
@@ -261,7 +272,11 @@ it off the zero boundary (Chung et al., 2013). The fixed intercept per
 sequence absorbs whatever varies only inside a sequence, so a covariate of
 the position within a sequence belongs in the default fit, and every
 sequence must belong to one actor and one unit.</p>
-<p>The result has class <code>net_transition_mixed</code>. Its <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> has one row
+<p>The result has class <code>net_transition_mixed</code>: a list with <code>fits</code> (one
+fit per origin state), <code>transitions</code> (the table that was fitted),
+<code>covariates</code> (after any <code>within_between</code> split), <code>actor</code>, <code>unit</code>
+(<code>"sequence"</code> when <code>NULL</code> was given), <code>converged</code> (per origin state),
+<code>within_between</code> and <code>call</code>; it has no <code>estimator</code>. Its <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> has one row
 per origin state: <code>from</code>, <code>transitions</code>, <code>units</code> (units with a departure
 from the state), <code>converged</code>, <code>warnings</code> (raised while fitting),
 <code>sd_actor</code> and <code>sd_unit</code> (the standard deviations of the random
@@ -273,8 +288,16 @@ from draws of the fixed effects, which are valid when the random effects
 are specified correctly and are usually narrower than the actor
 bootstrap. A level of a categorical covariate that never occurs among the
 departures of an origin state has no estimate there, and its contrasts
-are unavailable. The other functions of a transition regression do not read a
-mixed fit yet. A missing glmmTMB raises <code>nestimate_missing_package</code>.</p>
+are unavailable. <code><a href="predicted_network.html">predicted_network()</a></code>, <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> and <code><a href="transition_curve.html">transition_curve()</a></code>
+read a mixed fit the same way: random effects at zero, intervals from draws
+of the fixed effects. <code><a href="transition_cv.html">transition_cv()</a></code> refits it on each training fold and
+predicts a held-out actor by averaging over the random effects, because
+that actor's own are unknown. <code><a href="https://rdrr.io/r/stats/simulate.html" class="external-link">simulate()</a></code> draws new random intercepts for
+every copy, actor and unit. <code><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef()</a></code> gives the fixed effects and <code><a href="https://rdrr.io/r/stats/nobs.html" class="external-link">nobs()</a></code>
+the number of transitions; <code><a href="https://rdrr.io/r/stats/logLik.html" class="external-link">logLik()</a></code> raises <code>nestimate_bad_input</code>,
+because the Poisson surrogate's likelihood is not on the scale of the
+multinomial likelihood of a fit without random effects. A missing glmmTMB
+raises <code>nestimate_missing_package</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>

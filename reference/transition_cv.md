@@ -18,9 +18,9 @@ transition_cv(..., folds = 10L, iter = 2000L, level = 0.95, epsilon = 1e-06)
 
 - ...:
 
-  Two or more `net_transition_regression` fits of the same transitions
-  with the same `actor`, named or not. The first is the reference of the
-  differences.
+  Two or more `net_transition_regression` or `net_transition_mixed` fits
+  of the same transitions with the same `actor`, named or not. The first
+  is the reference of the differences.
 
 - folds:
 
@@ -50,20 +50,35 @@ missing for the first model) and `excludes_zero`.
 
 ## Details
 
-The actors (the resampling unit of the fit) are split into `folds`
-groups. For each group every model is refitted on the other groups, with
-the estimator of each origin state as chosen on the full data, and
-predicts the destination of every transition of the left-out actors. The
-log loss of a model is minus the mean log predicted probability of the
-destination that occurred; lower is better. A destination a refit never
-saw from that origin state has predicted probability zero, which is
-raised to `epsilon`.
+The actors (the resampling unit of the fit) are assigned at random to
+`folds` groups of nearly equal size, one assignment shared by every
+model; call [`set.seed()`](https://rdrr.io/r/base/Random.html) first to
+reproduce it. For each group every model is refitted on the other
+groups, with the estimator of each origin state as chosen on the full
+data, and predicts the destination of every transition of the left-out
+actors. The log loss of a model is minus the mean log predicted
+probability of the destination that occurred; lower is better. A
+destination a refit never saw from that origin state has predicted
+probability zero, which is raised to `epsilon`.
 
 The difference in log loss between each model and the first is given
 with a percentile interval from resampling actors (their held-out
 losses, without refitting), so it reflects how consistently one model
 predicts better across actors. The interval treats the fold assignment
 as fixed.
+
+A mixed fit (`transition_regression(mixed = TRUE)`) is refitted on each
+training fold. A held-out actor is new to it, so its random intercepts
+are unknown: each destination's probability is averaged over 1,000 draws
+of them from their fitted normal distribution, not set at zero. The
+draws are shared by the mixed models compared, so two equal models
+differ by exactly zero. Its `parameters` count the fixed effects and the
+standard deviations. An origin state the refit has no model for (no
+covariate varies among its departures) predicts the training
+proportions. A categorical value that the training departures from an
+origin state never had predicts nothing (zero), and a coefficient a
+training fold cannot estimate (aliased covariates) is set to zero, with
+a warning of class `nestimate_rank_deficient`.
 
 Raises `nestimate_bad_input` when fewer than two fits are given, when a
 fit is not a transition regression, or when the fits do not share their

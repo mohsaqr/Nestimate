@@ -10,10 +10,15 @@ during estimation or be related to the subgroups afterwards (see
 `covariate_effect`).
 
 EM finds a local maximum, so the fit is started `n_starts` times (one
-start from k-means on the transition counts, the rest random), each is
-screened with a short EM run, the most promising are continued for up to
-`max_iter` iterations, and the one with the highest log-likelihood is
-kept. [`print()`](https://rdrr.io/r/base/print.html) reports whether it
+start from k-means on the transition counts, the rest random). Each
+start is first screened with `min(25, max_iter)` EM iterations. The
+`max(3, n_starts %/% 10)` starts with the highest log-likelihood after
+screening, together with every start that already converged, are then
+continued from where they stopped for up to `max_iter` further
+iterations (a converged start is kept as it is, unless
+`covariate_effect = "em"`, whose screening runs without the covariates),
+and the one with the highest log-likelihood is kept.
+[`print()`](https://rdrr.io/r/base/print.html) reports whether it
 converged within `max_iter`; a fit that did not is not a result. The
 information criteria (BIC, AIC, ICL) compare fits with different `k` –
 [`compare_mmm()`](https://pak.dynasite.org/Nestimate/reference/compare_mmm.md)
@@ -105,10 +110,11 @@ plot(
 
 - smooth:
 
-  A pseudo-count added to every transition count before the matrices are
-  estimated, so a transition unseen in a subgroup gets a small
-  probability instead of zero. A finite non-negative number; default
-  `0.01`.
+  A pseudo-count added to every (posterior-weighted) transition count
+  and every initial-state count of each subgroup before its transition
+  matrix and initial-state probabilities are estimated, so a transition
+  or first state unseen in a subgroup gets a small probability instead
+  of zero. A finite non-negative number; default `0.01`.
 
 - seed:
 
@@ -129,12 +135,14 @@ plot(
 
   How `covariates` enter the model. `"em"` (default) makes the mixing
   proportions depend on them during EM, so they shape the subgroups
-  found and add `(k - 1) * p` parameters for `p` covariate columns; rows
-  with a missing covariate are dropped first, with a warning.
-  `"posthoc"` fits a plain mixture on every sequence and relates the
-  covariates to the subgroups only afterwards, with a multinomial logit,
-  so neither their values nor their missingness change the subgroups.
-  Ignored without `covariates`.
+  found and add `(k - 1) * p` parameters, where `p` counts the columns
+  of the covariates' design matrix (a numeric covariate counts 1, a
+  factor with L levels counts L - 1, and a collinear column or unused
+  level counts 0); rows with a missing covariate are dropped first, with
+  a warning. `"posthoc"` fits a plain mixture on every sequence and
+  relates the covariates to the subgroups only afterwards, with a
+  multinomial logit, so neither their values nor their missingness
+  change the subgroups. Ignored without `covariates`.
 
 - estimator:
 
@@ -194,9 +202,13 @@ plot(
 
 A `net_mmm` object. [`print()`](https://rdrr.io/r/base/print.html) shows
 the fit statistics, classification quality and subgroup sizes;
-[`summary()`](https://rdrr.io/r/base/summary.html) adds each subgroup's
-transition matrix and returns one row per subgroup (mixing proportion,
-sequences assigned, mean posterior, AvePP);
+[`summary()`](https://rdrr.io/r/base/summary.html) prints the same and
+each subgroup's transition matrix, and returns a data frame with one row
+per subgroup and the columns `component` (the subgroup number), `prior`
+(its mixing proportion), `n_assigned` (the sequences assigned to it),
+and `mean_posterior` and `avepp`, which hold the same value: the mean
+posterior probability of this subgroup over the sequences assigned to it
+(`NA` for a subgroup with none);
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the
 posterior probabilities or the covariate effects;
 [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
@@ -223,30 +235,53 @@ fields:
 
 - mixing:
 
-  Numeric vector of mixing proportions.
+  Numeric vector of mixing proportions, summing to 1 (with
+  `covariate_effect = "em"`, the mean over the sequences of each
+  sequence's covariate-dependent proportions).
 
 - posterior:
 
-  N x k matrix of posterior probabilities.
+  N x k matrix of posterior probabilities \\p\_{im}\\, the probability
+  that sequence i belongs to subgroup m; each row sums to 1.
 
 - assignments:
 
-  Integer vector of hard assignments (1..k).
+  Integer vector of hard assignments (1..k): each sequence's most
+  probable subgroup, the lowest-numbered one on a tie.
 
 - quality:
 
-  List: `avepp` (per-class), `avepp_overall`, `entropy`,
-  `relative_entropy`, `classification_error`, `class_entropy`.
+  List of the classification measures, for N sequences and k subgroups:
+  `avepp`, per subgroup the mean of \\p\_{im}\\ over the sequences
+  assigned to m (`NA` for an empty subgroup); `avepp_overall`, the mean
+  over all sequences of their largest posterior; `entropy`, the
+  normalised entropy \\-\sum_i \sum_m p\_{im} \log p\_{im} / (N \log
+  k)\\, 0 when every sequence is assigned with certainty and 1 when all
+  posteriors are equal; `relative_entropy`, `1 - entropy` (the form
+  usually reported for latent class models, where 1 is a clean
+  separation); `classification_error`, the mean over all sequences of
+  one minus the largest posterior, which equals `1 - avepp_overall`; and
+  `class_entropy`, \\-\sum_i \log p\_{i, c_i}\\ for the assigned
+  subgroup \\c_i\\, the term ICL adds.
 
 - log_likelihood, BIC, AIC, ICL:
 
-  Model fit statistics.
+  The log-likelihood \\LL\\ of the retained fit (a sequence without an
+  observed first state adds no initial-state term); \\BIC = -2 LL +
+  n\_{params} \log N\\ with N the number of sequences fitted; \\AIC = -2
+  LL + 2 n\_{params}\\; and `ICL = BIC + 2 * class_entropy` (Biernacki,
+  Celeux & Govaert, 2000). Lower is better for all three.
 
 - n_params:
 
-  Number of free parameters behind BIC/AIC/ICL. With
-  `covariate_effect = "em"` it grows by `(k - 1) * p` for `p` covariate
-  columns.
+  Number of free parameters behind BIC/AIC/ICL: for S states, \\k S (S -
+  1)\\ transition probabilities, \\k (S - 1)\\ initial-state
+  probabilities and \\k - 1\\ mixing proportions. With
+  `covariate_effect = "em"` the mixing part is \\(k - 1)\\ times the
+  rank of the covariate design matrix with its intercept, so it grows by
+  `(k - 1) * p` for `p` design columns (see `covariate_effect`). For
+  example, k = 2 and S = 3 give \\12 + 4 + 1 = 17\\, and a four-level
+  factor covariate under `"em"` adds 3.
 
 - iterations, converged:
 
@@ -352,6 +387,11 @@ dissimilarity-based clustering need a distance matrix, which an MMM
 clustering does not have, so asking for them raises an error.
 
 ## References
+
+Biernacki, C., Celeux, G., & Govaert, G. (2000). Assessing a mixture
+model for clustering with the integrated completed likelihood. *IEEE
+Transactions on Pattern Analysis and Machine Intelligence*, 22(7),
+719–725. [doi:10.1109/34.865189](https://doi.org/10.1109/34.865189)
 
 Helske, S., & Helske, J. (2019). Mixture hidden Markov models for
 sequence data: The seqHMM package in R. *Journal of Statistical

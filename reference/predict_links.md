@@ -176,20 +176,28 @@ writes them as pathway strings. The object's fields:
 
 - common_neighbors:
 
-  The number of shared neighbours. For a directed network, shared
+  With `weighted = FALSE`, the number of shared neighbours. With
+  `weighted = TRUE` (default), the sum over the shared neighbours z of
+  the product of the two edge weights, \\\sum_z w\_{iz} w\_{jz}\\, so a
+  pair joined through strong edges outranks a pair with as many shared
+  neighbours joined through weak ones. For a directed network, shared
   out-neighbours plus shared in-neighbours, computed as
-  `A %*% t(A) + t(A) %*% A`.
+  `M %*% t(M) + t(M) %*% M` for the weight matrix (or the 0/1 adjacency)
+  `M`.
 
 - resource_allocation:
 
   Zhou et al. (2009). Like common neighbours, but each shared neighbour
-  z is weighted by `1/degree(z)` (in- plus out-degree for a directed
-  network). It penalises hubs and rewards rare shared connections.
+  z is divided by `degree(z)`, its number of neighbours in the binary
+  adjacency (in- plus out-degree for a directed network): \\\sum_z
+  w\_{iz} w\_{zj} / \mathrm{degree}(z)\\ with `weighted = TRUE`,
+  \\\sum_z 1 / \mathrm{degree}(z)\\ with `weighted = FALSE`. It
+  penalises hubs and rewards rare shared connections.
 
 - adamic_adar:
 
-  Adamic & Adar (2003). Like resource allocation, but weighted by
-  `1/log(degree(z))`, a milder penalty; a neighbour of degree 1 adds
+  Adamic & Adar (2003). Like resource allocation, but divided by
+  `log(degree(z))`, a milder penalty; a neighbour of degree 1 adds
   nothing.
 
 - jaccard:
@@ -216,6 +224,15 @@ writes them as pathway strings. The object's fields:
 
 Every index is computed with matrix operations on the whole network at
 once.
+
+A worked example of the weighting: in an undirected network with edges
+A-C (weight 3), B-C (2), A-D (0.5) and B-D (0.5), the pairs A-B and C-D
+each have two shared neighbours, so with `weighted = FALSE` both score 2
+on common neighbours and share rank 1. With `weighted = TRUE`, A-B
+scores \\3 \times 2 + 0.5 \times 0.5 = 6.25\\ and C-D \\3 \times 0.5 + 2
+\times 0.5 = 2.5\\, so A-B ranks first; resource allocation divides each
+term by the degree of the shared neighbour (2 here), giving 3.125 and
+1.25.
 
 ## References
 

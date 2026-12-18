@@ -31,7 +31,7 @@ shares."><meta property="og:image" content="https://pak.dynasite.org/Nestimate/l
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -53,6 +53,7 @@ shares."><meta property="og:image" content="https://pak.dynasite.org/Nestimate/l
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -148,8 +149,9 @@ frame's columns as positions), raise an error of class
 <code>nrow(x)</code>), drawing one panel per group in the order of its factor
 levels (sorted for a character or numeric vector). <code>NULL</code> (default)
 uses the cluster assignments carried by a <code>net_clustering</code>, <code>net_mmm</code>
-or <code>netobject_group</code>; a <code>group</code> given overrides them. Panels are
-titled <code>"Cluster &lt;label&gt;"</code>, whatever the grouping.</p></dd>
+or <code>netobject_group</code>; a <code>group</code> given overrides them. Each panel is
+titled with its group label; a label made only of digits reads
+<code>"Cluster &lt;label&gt;"</code>.</p></dd>
 
 
 <dt id="arg-scale">scale<a class="anchor" aria-label="anchor" href="#arg-scale"></a></dt>
@@ -178,7 +180,9 @@ states, wherever they sit, and the kept ones close up under their own
 labels (<code>trim = 0.95</code>); a value of 1 or more keeps the first that many
 time points (<code>trim = 50</code>). The second number ends each sequence earlier
 before the proportions are taken: a count keeps its first that many
-observed states, a fraction its first share of them (<code>trim = c(0.9, 0.9)</code>); no sequence is removed.</p></dd>
+observed states, a fraction its first share of them (<code>trim = c(0.9, 0.9)</code>); no sequence is removed. The states it cuts become missing: with
+<code>na = TRUE</code> they are drawn in the missing band, with <code>na = FALSE</code> they
+are left out, so a time point left with no state is empty.</p></dd>
 
 
 <dt id="arg-trim-clusterwise">trim_clusterwise<a class="anchor" aria-label="anchor" href="#arg-trim-clusterwise"></a></dt>
@@ -191,8 +195,12 @@ group, so panels can differ in width.</p></dd>
 <dt id="arg-state-colors">state_colors<a class="anchor" aria-label="anchor" href="#arg-state-colors"></a></dt>
 <dd><p>Colours for the state bands: an unnamed vector, one
 colour per state in sorted state order, or a named vector such as
-<code>c(plan = "#0072B2")</code>, where only the named states change and the rest
-keep the Okabe-Ito defaults. Names this plot does not draw are dropped
+<code>c(plan = "#0072B2")</code>, which sets the colours of the states it names.
+The states it does not name are dealt the Okabe-Ito colours afresh, in
+sorted state order, skipping any colour given to a named state, so
+they can differ from their default colours; name every state whose
+colour must stay fixed. Okabe-Ito has nine colours; beyond nine states
+they repeat. Names this plot does not draw are dropped
 with a message, so one palette can serve several figures. <code>NULL</code>
 (default) uses the palette stored on <code>x</code> with <code><a href="set_state_colors.html">set_state_colors()</a></code>, or
 the Okabe-Ito palette.</p></dd>

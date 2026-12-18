@@ -39,7 +39,7 @@ edges are read at once. plot() draws one view of the comparison per call."><meta
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -61,6 +61,7 @@ edges are read at once. plot() draws one view of the comparison per call."><meta
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -236,9 +237,9 @@ sequences. It cannot be combined with <code>actor</code> (an error of class
 
 <dt id="arg-rope">rope<a class="anchor" aria-label="anchor" href="#arg-rope"></a></dt>
 <dd><p>The half-width of a region of practical equivalence on the
-difference scale, for the Bayesian test. It adds <code>bayes_p_rope</code> and a
-<code>bayes_decision</code> of <code>"different"</code>, <code>"equivalent"</code> or <code>"undecided"</code> to
-the edge table. Default <code>NULL</code> (none).</p></dd>
+difference scale, for the Bayesian test. It adds <code>bayes_p_rope</code> and
+<code>bayes_decision</code> to the edge table (see <em>Details</em>). Default <code>NULL</code>
+(none).</p></dd>
 
 
 <dt id="arg-seed">seed<a class="anchor" aria-label="anchor" href="#arg-seed"></a></dt>
@@ -346,14 +347,19 @@ object's fields:</p><ul><li><p><code>networks</code>: the input networks as <cod
 <code>network_b</code>;</p></li>
 <li><p><code>edges</code>: one row per pair and cell: <code>pair</code>, <code>network_a</code>, <code>network_b</code>,
 <code>from</code>, <code>to</code>, <code>weight_a</code>, <code>weight_b</code>, <code>diff</code>, <code>abs_diff</code>, <code>rel_diff</code>,
-<code>ratio</code>, <code>log_ratio</code>, <code>rank_a</code>, <code>rank_b</code>, <code>rank_diff</code>,
-<code>percentile_diff</code>, <code>status</code> (<code>both</code>, <code>only_a</code>, <code>only_b</code> or <code>neither</code>),
+<code>ratio</code>, <code>log_ratio</code>, <code>rank_a</code>, <code>rank_b</code> (the cell's rank among the
+pair's cells in its own network, 1 for the smallest weight, ties
+averaged), <code>rank_diff</code> (<code>rank_a - rank_b</code>), <code>percentile_diff</code> (the
+cell's empirical percentile among the cells of <code>a</code> minus that in <code>b</code>),
+<code>status</code> (<code>both</code>, <code>only_a</code>, <code>only_b</code> or <code>neither</code>, a weight counting as
+absent when its absolute value is at most <code>sqrt(.Machine$double.eps)</code>),
 <code>higher</code> (the name of the higher network, or <code>equal</code>), and the
 inference columns;</p></li>
 <li><p><code>nodes</code>: one row per pair, node and measure: <code>pair</code>, <code>network_a</code>,
 <code>network_b</code>, <code>node</code>, <code>measure</code>, <code>value_a</code>, <code>value_b</code>, <code>diff</code>,
-<code>abs_diff</code>, <code>rank_a</code>, <code>rank_b</code>, <code>higher</code>, and the inference columns;
-<code>NULL</code> without <code>measures</code>;</p></li>
+<code>abs_diff</code>, <code>rank_a</code>, <code>rank_b</code> (the node's rank on the measure among
+the nodes of its network, 1 for the smallest value, ties averaged),
+<code>higher</code>, and the inference columns; <code>NULL</code> without <code>measures</code>;</p></li>
 <li><p><code>global</code>: one row per pair and metric (22 descriptive metrics in five
 categories, and the inference rows): <code>pair</code>, <code>network_a</code>, <code>network_b</code>,
 <code>category</code>, <code>metric</code>, <code>key</code>, <code>value</code>, and the inference columns;</p></li>
@@ -394,9 +400,17 @@ also gains the rows <code>"ICC"</code>, <code>"Design effect (edges)"</code> and
 <code>"Design effect (M)"</code>. <code>"bayes"</code> runs <code><a href="bayes_compare.html">bayes_compare()</a></code> per pair (prior
 <code>0.5</code>, <code>iter</code> draws) and adds to the edge table <code>bayes_diff</code> (posterior
 mean difference), <code>bayes_ci_lower</code>, <code>bayes_ci_upper</code>, <code>bayes_pd</code>
-(probability of direction), <code>bayes_p</code> (<code>2 * (1 - pd)</code>) and <code>bayes_sig</code>;
-with <code>rope</code>, also <code>bayes_p_rope</code> (a normal approximation from the
-posterior mean and SD) and <code>bayes_decision</code>. <code>"bootstrap"</code> runs the
+(probability of direction), <code>bayes_p</code> (<code>2 * (1 - pd)</code>) and <code>bayes_sig</code>,
+the credibility flag of <code><a href="bayes_compare.html">bayes_compare()</a></code> at its default thresholds (for
+relative networks: the interval excludes 0, the absolute posterior mean
+difference exceeds 0.01 and the bound nearest 0 exceeds 0.001 in absolute
+value; for frequency networks its rate-ratio rules). With <code>rope</code>, also
+<code>bayes_p_rope</code>, the posterior probability that the difference lies inside
+between <code>-rope</code> and <code>rope</code>, from a normal distribution with the posterior mean and
+SD of the difference, and <code>bayes_decision</code>, read from the credible
+interval: <code>"different"</code> when it lies wholly outside the region,
+<code>"equivalent"</code> when it lies wholly inside, <code>"undecided"</code> otherwise.
+<code>"bootstrap"</code> runs the
 vertex bootstrap of <code><a href="vertex_compare.html">vertex_compare()</a></code> per pair and adds structural rows
 (density, mean weight, centralization and, for directed networks,
 reciprocity) to the global table,

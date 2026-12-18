@@ -155,9 +155,15 @@ correlation) and `note` (why a test did not run, else `NA`). With
 `level = "cells"`, one row per cell and test: `method`, the two
 variables (`from`/`to` for a network, `group`/`state` for a group, the
 variable names for a data frame, `row`/`column` for a table), `observed`
-and `residual` (the residual the mosaic draws for that method; `NA`
-where undefined). An unsupported input raises an error of class
-`nestimate_bad_input`.
+and `residual`, the residual of that method's test: for `"chisq"` the
+adjusted (standardised) Pearson residual, which
+[`mosaic_plot()`](https://pak.dynasite.org/Nestimate/reference/mosaic_plot.md)
+draws with `residuals = "asymptotic"` (its default draws permutation
+residuals); for the other methods the cluster-adjusted residual the
+nested mosaic draws for that method. `residual` is `NA` where it is
+undefined, such as the cells of an empty row or column, and for every
+cell of a method that did not run; the mosaic draws such cells at 0. An
+unsupported input raises an error of class `nestimate_bad_input`.
 
 ## References
 

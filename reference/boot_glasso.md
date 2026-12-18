@@ -364,21 +364,22 @@ distance 1 / \|weight\|, computed without igraph. Predictability is
 bounded to 0–1.
 
 The case-dropping bootstrap follows bootnet: each of the `cs_iter`
-iterations draws one proportion from `cs_drop` at random, keeps that
-share of the rows (at least `p + 1` of them) without replacement, and
-correlates the subsample's centralities with the original ones; a
-centrality that is constant across nodes counts as a correlation of 0.
-The difference tests give, for each pair, the two-sided bootstrap
-p-value `2 * min(P(d >= 0), P(d <= 0))` of the difference `d` between
-the two edges or nodes, capped at 1, with ties counted in both tails.
-The edge-difference test is skipped for networks with more than 500
-edges. A resample whose estimation fails (for example, a variable
-constant in the resample) is kept as missing and left out of the
-intervals and the case-dropping results; the failures are counted in
-`n_failed` and `cs_n_failed`, shown by
-[`print()`](https://rdrr.io/r/base/print.html), and reported in a
-warning of class `nestimate_resample_failed`. The function was written
-as a faster, single-call alternative to running bootnet several times.
+iterations draws one proportion from `cs_drop` at random, drops that
+share of the rows and keeps the other `floor(n * (1 - proportion))` (at
+least `p + 1`), drawn without replacement, and correlates (Pearson) the
+subsample's centralities with the original ones; a centrality that is
+constant across nodes, or not finite, counts as a correlation of 0. The
+difference tests give, for each pair, the two-sided bootstrap p-value
+`2 * min(P(d >= 0), P(d <= 0))` of the difference `d` between the two
+edges or nodes, capped at 1, with ties counted in both tails. The
+edge-difference test is skipped for networks with more than 500 edges. A
+resample whose estimation fails (for example, a variable constant in the
+resample) is kept as missing and left out of the intervals and the
+case-dropping results; the failures are counted in `n_failed` and
+`cs_n_failed`, shown by [`print()`](https://rdrr.io/r/base/print.html),
+and reported in a warning of class `nestimate_resample_failed`. The
+function was written as a faster, single-call alternative to running
+bootnet several times.
 
 ## Methods
 
@@ -425,7 +426,7 @@ print(boot)
 #>     expected_influence:    0.00 [Unstable]
 #> 
 #>   Edge differences: 0/15 pairs significantly different
-#>   Timing: 2.9s (bootstrap: 1.7s, case-drop: 1.1s)
+#>   Timing: 3.0s (bootstrap: 1.7s, case-drop: 1.2s)
 summary(boot, type = "edges")
 #>     edge weight    ci_lower  ci_upper inclusion
 #> 1 A -- B      0 -0.11158199 0.2237159      0.35

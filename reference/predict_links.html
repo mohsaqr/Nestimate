@@ -35,7 +35,7 @@ predictions as pathway strings."><meta property="og:image" content="https://pak.
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -57,6 +57,7 @@ predictions as pathway strings."><meta property="og:image" content="https://pak.
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -245,19 +246,27 @@ counted only with <code>include_self = TRUE</code>.</p></dd>
 
 
 <dl><dt>common_neighbors</dt>
-<dd><p>The number of shared neighbours. For a directed
-network, shared out-neighbours plus shared in-neighbours, computed as
-<code>A %*% t(A) + t(A) %*% A</code>.</p></dd>
+<dd><p>With <code>weighted = FALSE</code>, the number of shared
+neighbours. With <code>weighted = TRUE</code> (default), the sum over the shared
+neighbours z of the product of the two edge weights,
+\(\sum_z w_{iz} w_{jz}\), so a pair joined through strong edges
+outranks a pair with as many shared neighbours joined through weak
+ones. For a directed network, shared out-neighbours plus shared
+in-neighbours, computed as <code>M %*% t(M) + t(M) %*% M</code> for the
+weight matrix (or the 0/1 adjacency) <code>M</code>.</p></dd>
 
 <dt>resource_allocation</dt>
 <dd><p>Zhou et al. (2009). Like common neighbours,
-but each shared neighbour z is weighted by <code>1/degree(z)</code> (in- plus
-out-degree for a directed network). It penalises hubs and rewards rare
-shared connections.</p></dd>
+but each shared neighbour z is divided by <code>degree(z)</code>, its number
+of neighbours in the binary adjacency (in- plus out-degree for a
+directed network): \(\sum_z w_{iz} w_{zj} / \mathrm{degree}(z)\)
+with <code>weighted = TRUE</code>, \(\sum_z 1 / \mathrm{degree}(z)\) with
+<code>weighted = FALSE</code>. It penalises hubs and rewards rare shared
+connections.</p></dd>
 
 <dt>adamic_adar</dt>
 <dd><p>Adamic &amp; Adar (2003). Like resource allocation, but
-weighted by <code>1/log(degree(z))</code>, a milder penalty; a neighbour of
+divided by <code>log(degree(z))</code>, a milder penalty; a neighbour of
 degree 1 adds nothing.</p></dd>
 
 <dt>jaccard</dt>
@@ -283,6 +292,14 @@ inversion fails, the series is truncated after six terms.</p></dd>
 
 </dl><p>Every index is computed with matrix operations on the whole network at
 once.</p>
+<p>A worked example of the weighting: in an undirected network with edges
+A-C (weight 3), B-C (2), A-D (0.5) and B-D (0.5), the pairs A-B and C-D
+each have two shared neighbours, so with <code>weighted = FALSE</code> both score 2
+on common neighbours and share rank 1. With <code>weighted = TRUE</code>, A-B scores
+\(3 \times 2 + 0.5 \times 0.5 = 6.25\) and C-D
+\(3 \times 0.5 + 2 \times 0.5 = 2.5\), so A-B ranks first; resource
+allocation divides each term by the degree of the shared neighbour (2
+here), giving 3.125 and 1.25.</p>
 </div>
 
     </div>

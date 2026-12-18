@@ -79,10 +79,11 @@ cluster_mmm(
 
 - smooth:
 
-  A pseudo-count added to every transition count before the matrices are
-  estimated, so a transition unseen in a subgroup gets a small
-  probability instead of zero. A finite non-negative number; default
-  `0.01`.
+  A pseudo-count added to every (posterior-weighted) transition count
+  and every initial-state count of each subgroup before its transition
+  matrix and initial-state probabilities are estimated, so a transition
+  or first state unseen in a subgroup gets a small probability instead
+  of zero. A finite non-negative number; default `0.01`.
 
 - seed:
 
@@ -103,12 +104,14 @@ cluster_mmm(
 
   How `covariates` enter the model. `"em"` (default) makes the mixing
   proportions depend on them during EM, so they shape the subgroups
-  found and add `(k - 1) * p` parameters for `p` covariate columns; rows
-  with a missing covariate are dropped first, with a warning.
-  `"posthoc"` fits a plain mixture on every sequence and relates the
-  covariates to the subgroups only afterwards, with a multinomial logit,
-  so neither their values nor their missingness change the subgroups.
-  Ignored without `covariates`.
+  found and add `(k - 1) * p` parameters, where `p` counts the columns
+  of the covariates' design matrix (a numeric covariate counts 1, a
+  factor with L levels counts L - 1, and a collinear column or unused
+  level counts 0); rows with a missing covariate are dropped first, with
+  a warning. `"posthoc"` fits a plain mixture on every sequence and
+  relates the covariates to the subgroups only afterwards, with a
+  multinomial logit, so neither their values nor their missingness
+  change the subgroups. Ignored without `covariates`.
 
 - estimator:
 

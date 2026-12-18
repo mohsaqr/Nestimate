@@ -73,8 +73,9 @@ distribution_plot(
   one panel per group in the order of its factor levels (sorted for a
   character or numeric vector). `NULL` (default) uses the cluster
   assignments carried by a `net_clustering`, `net_mmm` or
-  `netobject_group`; a `group` given overrides them. Panels are titled
-  `"Cluster <label>"`, whatever the grouping.
+  `netobject_group`; a `group` given overrides them. Each panel is
+  titled with its group label; a label made only of digits reads
+  `"Cluster <label>"`.
 
 - scale:
 
@@ -104,7 +105,10 @@ distribution_plot(
   points (`trim = 50`). The second number ends each sequence earlier
   before the proportions are taken: a count keeps its first that many
   observed states, a fraction its first share of them
-  (`trim = c(0.9, 0.9)`); no sequence is removed.
+  (`trim = c(0.9, 0.9)`); no sequence is removed. The states it cuts
+  become missing: with `na = TRUE` they are drawn in the missing band,
+  with `na = FALSE` they are left out, so a time point left with no
+  state is empty.
 
 - trim_clusterwise:
 
@@ -117,10 +121,14 @@ distribution_plot(
 
   Colours for the state bands: an unnamed vector, one colour per state
   in sorted state order, or a named vector such as
-  `c(plan = "#0072B2")`, where only the named states change and the rest
-  keep the Okabe-Ito defaults. Names this plot does not draw are dropped
-  with a message, so one palette can serve several figures. `NULL`
-  (default) uses the palette stored on `x` with
+  `c(plan = "#0072B2")`, which sets the colours of the states it names.
+  The states it does not name are dealt the Okabe-Ito colours afresh, in
+  sorted state order, skipping any colour given to a named state, so
+  they can differ from their default colours; name every state whose
+  colour must stay fixed. Okabe-Ito has nine colours; beyond nine states
+  they repeat. Names this plot does not draw are dropped with a message,
+  so one palette can serve several figures. `NULL` (default) uses the
+  palette stored on `x` with
   [`set_state_colors()`](https://pak.dynasite.org/Nestimate/reference/set_state_colors.md),
   or the Okabe-Ito palette.
 

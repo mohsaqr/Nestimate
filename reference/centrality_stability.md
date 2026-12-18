@@ -97,10 +97,15 @@ plot(x, ...)
 - drop_prop:
 
   The proportions of cases to drop, each strictly between 0 and 1.
-  Default `seq(0.1, 0.9, by = 0.1)`. A proportion that would leave fewer
-  than 2 cases is skipped and counts as not reaching `threshold`. The
-  CS-coefficient is the largest proportion that meets `certainty`, in
-  whatever order they are given.
+  Default `seq(0.1, 0.9, by = 0.1)`. Each draw keeps `n - floor(n * p)`
+  of the `n` cases. A proportion that would leave fewer than 2 cases is
+  skipped and counts as not reaching `threshold`. Without `actor`, a
+  proportion that drops no case (`n * p < 1`) is run on the full data,
+  where every correlation is 1, so it always passes: with 6 sequences,
+  `drop_prop = 0.1` drops none and gives a CS-coefficient of at least
+  0.1. Choose proportions with `n * p >= 1`. The CS-coefficient is the
+  largest proportion that meets `certainty`, in whatever order they are
+  given.
 
 - threshold:
 
@@ -179,16 +184,18 @@ plot(x, ...)
 A `net_stability` object. [`print()`](https://rdrr.io/r/base/print.html)
 shows the CS-coefficient of each measure;
 [`summary()`](https://rdrr.io/r/base/summary.html) returns one row per
-measure and drop proportion, with the mean and SD of the correlations
-(over the draws where it is defined) and `prop_above`, the share of all
-draws that reach `threshold`;
-[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the mean
-correlation against the proportion dropped, one line per measure with a
-band of one SD and a dashed line at `threshold`, and returns the ggplot
-invisibly. For a `netobject_group` or `mcml`, the result is a
-`net_stability_group`, a named list of `net_stability` objects, one per
-network, whose [`print()`](https://rdrr.io/r/base/print.html) shows the
-CS-coefficients as a networks-by-measures table and whose
+measure and drop proportion, with the columns `measure`, `drop_prop`,
+`mean_cor` and `sd_cor` (the mean and SD of the correlations over the
+draws where it is defined) and `prop_above` (the share of all draws that
+reach `threshold`);
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws
+`mean_cor` against the proportion dropped, one line per measure with a
+band of one SD (cut at 1 above) and a dashed line at `threshold`, and
+returns the ggplot invisibly. For a `netobject_group` or `mcml`, the
+result is a `net_stability_group`, a named list of `net_stability`
+objects, one per network, whose
+[`print()`](https://rdrr.io/r/base/print.html) shows the CS-coefficients
+as a networks-by-measures table and whose
 [`summary()`](https://rdrr.io/r/base/summary.html) stacks the
 per-network summaries with a leading `group` column. The
 [`print()`](https://rdrr.io/r/base/print.html) methods return their

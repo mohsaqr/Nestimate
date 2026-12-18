@@ -6,6 +6,13 @@ estimates an n-gram transition network analysis model from windows of
 once, so a pair inside a sequence is counted up to `n_gram - 1` times,
 as `tna::build_model(type = "n-gram")` counts it.
 
+Windows run over every position of the row, missing cells included, so a
+pair near the end of a sequence that is followed by missing cells is
+counted more often than the same pair at the end of a full row: with
+`n_gram = 3`, the row `A, B, C` gives `B -> C` a count of 1, and the row
+`A, B, C, NA, NA` a count of 2 (the windows `A B C` and `B C NA`), as in
+tna.
+
 The weights are raw counts; add `scaling = "normalize"` for row
 probabilities. With `n_gram = 2` the network equals
 [`build_ftna()`](https://pak.dynasite.org/Nestimate/reference/build_ftna.md).
@@ -142,25 +149,34 @@ build_ngram(
   for the transition methods (tna's rule, so with no zero cell the
   smallest weight becomes 0) and over the non-zero weights, into (0,
   1\], for the other methods, `"max"` divides by the largest absolute
-  weight, `"rank"` replaces the non-zero weights by their ranks, and
+  weight, `"rank"` replaces the non-zero weights by their ranks (1 for
+  the smallest; tied weights share the average of their ranks), and
   `"normalize"` makes each row's absolute weights sum to 1; an
   undirected network whose matrix it makes asymmetric becomes directed,
   so both of a pair's values are kept as edges. Zero weights stay zero
-  under every option. Combine them as in `c("rank", "minmax")`. Default
-  `NULL` (none).
+  under every option. `"minmax"` and `"rank"` read the signed weight, so
+  on a network with negative edges (`cor`, `pcor`, `glasso`, `ising`,
+  `mgm`) every weight comes out positive and the most negative edge gets
+  the lowest value: a partial correlation of -0.10 among positive ones
+  becomes a small positive weight. `"max"` and `"normalize"` keep the
+  signs. Combine them as in `c("rank", "minmax")`. Default `NULL`
+  (none).
 
 - threshold:
 
-  Weights whose absolute value is below this are set to zero. Default
-  `0` (none).
+  Weights whose absolute value is below this are set to zero. The
+  comparison is made after `scaling`, on the scaled weights: with
+  `scaling = "max"` and `threshold = 0.5`, every edge under half the
+  largest weight is removed. Default `0` (none).
 
 - labels:
 
   New display labels for the nodes, applied after estimation: a
   two-column data frame (`name`, `label`), a named character vector
-  `c(name = "label")` or a named list. It rewrites the node labels and
-  the weight matrix's dimnames; nodes not listed keep their names.
-  Default `NULL`.
+  `c(name = "label")` or a named list. It rewrites `nodes$label`, the
+  weight matrix's dimnames, the states in `data` and the names of
+  `initial`; `nodes$name` keeps the original names, and nodes not listed
+  keep their names everywhere. Default `NULL`.
 
 - params:
 

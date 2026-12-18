@@ -135,15 +135,37 @@ net
 # the first 30% of each session set apart, the rest in two phases
 with_start <- mark_phases(human_long, actor = "session_id",
                           time = "order_in_session", burn_in = 0.3)
-table(with_start$phase)
-#> 
-#>       1       2 burn-in 
-#>    3658    3872    3266 
+head(with_start)
+#>   message_id   project   session_id  timestamp session_date      code
+#> 1       3439 Project_7 0086cabebd15 1772661600   2026-03-05   Specify
+#> 2       3439 Project_7 0086cabebd15 1772661600   2026-03-05   Command
+#> 3       3439 Project_7 0086cabebd15 1772661600   2026-03-05   Specify
+#> 4       3440 Project_7 0086cabebd15 1772661600   2026-03-05 Interrupt
+#> 5       3442 Project_7 0086cabebd15 1772661600   2026-03-05    Verify
+#> 6       3444 Project_7 0086cabebd15 1772661600   2026-03-05   Specify
+#>         cluster code_order order_in_session   phase
+#> 1     Directive          1                1 burn-in
+#> 2     Directive          2                2 burn-in
+#> 3     Directive          3                3 burn-in
+#> 4 Metacognitive          1                4 burn-in
+#> 5    Evaluative          1                7       1
+#> 6     Directive          1               10       1
 
 # calendar weeks
 weekly <- mark_phases(human_long, time = "session_date", period = "week")
-table(weekly$phase)
-#> 
-#> 2026-02-02 2026-02-09 2026-02-16 2026-02-23 2026-03-02 
-#>       1427       2335       2611       2326       2097 
+head(weekly)
+#>   message_id   project   session_id  timestamp session_date      code
+#> 1       3439 Project_7 0086cabebd15 1772661600   2026-03-05   Specify
+#> 2       3439 Project_7 0086cabebd15 1772661600   2026-03-05   Command
+#> 3       3439 Project_7 0086cabebd15 1772661600   2026-03-05   Specify
+#> 4       3440 Project_7 0086cabebd15 1772661600   2026-03-05 Interrupt
+#> 5       3442 Project_7 0086cabebd15 1772661600   2026-03-05    Verify
+#> 6       3444 Project_7 0086cabebd15 1772661600   2026-03-05   Specify
+#>         cluster code_order order_in_session      phase
+#> 1     Directive          1                1 2026-03-02
+#> 2     Directive          2                2 2026-03-02
+#> 3     Directive          3                3 2026-03-02
+#> 4 Metacognitive          1                4 2026-03-02
+#> 5    Evaluative          1                7 2026-03-02
+#> 6     Directive          1               10 2026-03-02
 ```

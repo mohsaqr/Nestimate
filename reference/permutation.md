@@ -352,11 +352,21 @@ input invisibly. The `net_permutation`'s fields:
   over the actors' arrangements can give: one over their number, or
   `1 / (iter + 1)` when larger. The reported p-values are Monte Carlo
   estimates, so with few arrangements one can fall below it by chance.
+  Last, `effective_actors`, Kish's effective number of actors weighted
+  by transitions, \\(\sum_a T_a)^2 / \sum_a T_a^2\\ with \\T_a\\ the
+  transitions of actor \\a\\ in both networks: the number of equally
+  sized actors the sample is worth.
 
 - clustering_edges:
 
   Only with `actor`: one row per edge of the edge table, with `from`,
   `to`, `icc`, `null_sd_actor`, `null_sd_sequence` and `deff`.
+
+- equal_actors:
+
+  Only with `equal_actors` other than `"none"`: a list of `contrast`
+  (`"mean"` or `"max"`), `n_actors` (the actors each group is drawn down
+  to) and `subsets` (the number of subsets, 200).
 
 - centralities:
 

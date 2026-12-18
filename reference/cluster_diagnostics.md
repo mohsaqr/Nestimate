@@ -132,7 +132,14 @@ clustering's own views. The object's fields:
   Data frame with one row per cluster; its columns depend on the family.
   Distance: `cluster`, `size`, `pct`, `mean_within_dist`, `sil_mean`.
   Mixture: `cluster`, `size`, `pct`, `mix_pct`, `avepp`,
-  `class_err_pct`. `pct`, `mix_pct` and `class_err_pct` are in percent.
+  `class_err_pct`. `pct` is the cluster's size as a percentage of all
+  sequences; `mean_within_dist` the mean dissimilarity between pairs of
+  its members (0 for a one-member cluster, which has no pairs);
+  `sil_mean` the mean silhouette width of its members; `mix_pct` its
+  mixing proportion in percent; `avepp` the mean posterior probability
+  of the cluster over the sequences assigned to it; `class_err_pct` the
+  mean of one minus the largest posterior over those sequences, in
+  percent.
 
 - overall:
 
@@ -149,7 +156,14 @@ clustering's own views. The object's fields:
 
   The settings of the fit. Distance: `method`, `dissimilarity`,
   `weighted`, `lambda`, `medoids`, `covariates`. Mixture: `states`,
-  `n_states`, `iterations`, `converged`, `covariates`.
+  `n_states`, `iterations`, `converged`, `covariates`. In both,
+  `covariates` lists the design columns of the covariate logit, not the
+  covariate names: a factor covariate `grp` with levels `w`, `x`, `y`,
+  `z` gives `"grpx"`, `"grpy"`, `"grpz"`. It is `NULL` without
+  covariates and after a chi-square analysis (`estimator = "chisq"`),
+  which fits no logit. The covariate names are in the `variable` column
+  of `source$covariates$profiles$categorical` and
+  `source$covariates$profiles$numeric`.
 
 - source:
 

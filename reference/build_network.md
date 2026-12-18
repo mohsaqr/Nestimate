@@ -103,10 +103,19 @@ print(x, ...)
   | `"ising"` | Ising model | see [`build_ising()`](https://pak.dynasite.org/Nestimate/reference/build_ising.md) for details |
   | `"mgm"` | mixed graphical model (MGM) | see [`build_mgm()`](https://pak.dynasite.org/Nestimate/reference/build_mgm.md) for details |
 
-  The other names
+  These aliases also work, and are resolved to the method on the right
+  before the estimator registry is read: `"tna"` and `"transition"`
+  (`"relative"`); `"ftna"` and `"counts"` (`"frequency"`); `"atna"`
+  (`"attention"`); `"cna"`, `"wcna"` and `"co-occurrence"`
+  (`"co_occurrence"`); `"n-gram"` and `"n_gram"` (`"ngram"`);
+  `"wtna_transition"` (`"wtna"`); `"corr"` and `"correlation"`
+  (`"cor"`); `"partial"` (`"pcor"`); `"ebicglasso"` and `"regularized"`
+  (`"glasso"`); `"isingfit"` (`"ising"`); `"mixed"` and
+  `"mixed_graphical"` (`"mgm"`). The names are matched exactly, case
+  included.
   [`list_estimators()`](https://pak.dynasite.org/Nestimate/reference/list_estimators.md)
-  shows (`"tna"`, `"ftna"`, `"atna"`, `"cna"`, ...) also work, and an
-  estimator added with
+  shows the registered names, not the aliases, and an estimator added
+  with
   [`register_estimator()`](https://pak.dynasite.org/Nestimate/reference/register_estimator.md)
   is called by its name. Required, except for a fitted clustering, whose
   own method is used.
@@ -137,12 +146,18 @@ print(x, ...)
   for the transition methods (tna's rule, so with no zero cell the
   smallest weight becomes 0) and over the non-zero weights, into (0,
   1\], for the other methods, `"max"` divides by the largest absolute
-  weight, `"rank"` replaces the non-zero weights by their ranks, and
+  weight, `"rank"` replaces the non-zero weights by their ranks (1 for
+  the smallest; tied weights share the average of their ranks), and
   `"normalize"` makes each row's absolute weights sum to 1; an
   undirected network whose matrix it makes asymmetric becomes directed,
   so both of a pair's values are kept as edges. Zero weights stay zero
-  under every option. Combine them as in `c("rank", "minmax")`. Default
-  `NULL` (none).
+  under every option. `"minmax"` and `"rank"` read the signed weight, so
+  on a network with negative edges (`cor`, `pcor`, `glasso`, `ising`,
+  `mgm`) every weight comes out positive and the most negative edge gets
+  the lowest value: a partial correlation of -0.10 among positive ones
+  becomes a small positive weight. `"max"` and `"normalize"` keep the
+  signs. Combine them as in `c("rank", "minmax")`. Default `NULL`
+  (none).
 
 - scaling_scope:
 
@@ -164,16 +179,19 @@ print(x, ...)
 
 - threshold:
 
-  Weights whose absolute value is below this are set to zero. Default
-  `0` (none).
+  Weights whose absolute value is below this are set to zero. The
+  comparison is made after `scaling`, on the scaled weights: with
+  `scaling = "max"` and `threshold = 0.5`, every edge under half the
+  largest weight is removed. Default `0` (none).
 
 - labels:
 
   New display labels for the nodes, applied after estimation: a
   two-column data frame (`name`, `label`), a named character vector
-  `c(name = "label")` or a named list. It rewrites the node labels and
-  the weight matrix's dimnames; nodes not listed keep their names.
-  Default `NULL`.
+  `c(name = "label")` or a named list. It rewrites `nodes$label`, the
+  weight matrix's dimnames, the states in `data` and the names of
+  `initial`; `nodes$name` keeps the original names, and nodes not listed
+  keep their names everywhere. Default `NULL`.
 
 - inherit:
 
@@ -284,19 +302,26 @@ and
 the weights and initial-state probabilities, and
 [`cograph::splot()`](https://sonsoles.me/cograph/reference/splot.html)
 draws it. [`summary()`](https://rdrr.io/r/base/summary.html) returns the
-descriptive metrics, one row per metric (a `netobject_group` gives one
-row per metric and group, with a `group` column). The
+descriptive metrics as a data frame with one row per metric and the
+columns `metric` and `value` (a `netobject_group` gives one row per
+metric and group, with a `group` column). The
 [`print()`](https://rdrr.io/r/base/print.html) methods return their
 input invisibly. The `netobject`'s fields:
 
 - data:
 
-  The state columns of the cleaned input data, as a data frame.
+  The cleaned input the network was estimated from. For the sequence and
+  one-hot methods, a data frame of the state (or code) columns. For
+  `cor`, `pcor`, `glasso` and `ising`, a numeric matrix of the variables
+  over the complete rows; for `mgm`, a data frame of the modelled
+  variables.
 
 - metadata:
 
   Data frame of the non-state columns of the cleaned input (and, for
-  long input, the per-sequence metadata), or NULL.
+  long input, the per-sequence metadata), or NULL. The association
+  methods (`cor`, `pcor`, `glasso`, `ising`, `mgm`) keep no metadata:
+  their non-variable columns are dropped.
 
 - event_metadata:
 
@@ -314,7 +339,9 @@ input invisibly. The `netobject`'s fields:
 
 - nodes:
 
-  Data frame with columns `id`, `label`, `name`, `x`, `y`.
+  Data frame with columns `id` (the node's row and column in `weights`),
+  `label` (the name drawn, changed by `labels`) and `name` (the original
+  state or variable name).
 
 - edges:
 
@@ -382,7 +409,10 @@ input invisibly. The `netobject`'s fields:
 
 - meta:
 
-  List with `source`, `layout`, and `tna` metadata (cograph-compatible).
+  List with `source`, `layout` and `tna` metadata (cograph-compatible)
+  and `splot`, the drawing defaults
+  [`cograph::splot()`](https://sonsoles.me/cograph/reference/splot.html)
+  reads.
 
 - node_groups:
 

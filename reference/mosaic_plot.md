@@ -325,8 +325,12 @@ mosaic_plot(
 
   For a data frame with `fill = "y"`: fill colours, either an unnamed
   vector in level order (at least one per level) or a named lookup such
-  as `c(plan = "#0072B2")` that overrides only the levels named. Default
-  `NULL`, the Okabe-Ito palette, recycled.
+  as `c(plan = "#0072B2")` that sets the colours of the levels it names.
+  The levels it does not name are dealt the Okabe-Ito colours afresh, in
+  level order, skipping any colour given to a named level, so they can
+  differ from their default colours; name every level whose colour must
+  stay fixed. Default `NULL`, the Okabe-Ito palette, recycled past its
+  nine colours.
 
 - show_labels, label_size:
 
@@ -376,16 +380,15 @@ pairs: a windowed or one-hot co-occurrence network,
 `"wtna_cooccurrence"` and
 [`cooccurrence()`](https://pak.dynasite.org/Nestimate/reference/cooccurrence.md).
 
-A `netobject_group` must hold sequence networks: the group method counts
-whatever its networks' data hold, so a group of association networks is
-drawn without an error, each distinct numeric value counted as a state.
-An `mcml` is counted the same way as a network, layer by layer; a
-cluster with a single state has no table to draw: when it holds
-self-transitions it is left out of the per-cluster figure with a
-warning, and when it holds no transition at all the call stops with an
-error. When a row or column of the table is empty, its cells have no
-asymptotic residual and are drawn at 0; the other cells keep theirs. The
-geometry and the asymptotic residuals follow
+A `netobject_group` must hold sequence networks: a group of association
+networks (`cor`, `pcor`, `glasso`, `ising`, `mgm`) raises an error of
+class `nestimate_bad_input`. An `mcml` is counted the same way as a
+network, layer by layer; a cluster with a single state has no table to
+draw: when it holds self-transitions it is left out of the per-cluster
+figure with a warning, and when it holds no transition at all the call
+stops with an error. When a row or column of the table is empty, its
+cells have no asymptotic residual and are drawn at 0; the other cells
+keep theirs. The geometry and the asymptotic residuals follow
 [`tna::plot_mosaic()`](https://sonsoles.me/tna/reference/plot_mosaic.html);
 the function has its own name so the two packages can be attached
 together.

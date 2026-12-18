@@ -12,12 +12,13 @@ row per cell.
 The p-value tests the null hypothesis that the two variables are
 independent; with large samples almost any departure is significant, so
 read Cramer's V for the size of the association. The label follows
-Cohen's (1988) thresholds for the table's degrees of freedom,
-`min(rows, columns) - 1`: 0.10 / 0.30 / 0.50 for small / medium / large
-at 1, 0.07 / 0.21 / 0.35 at 2, 0.06 / 0.17 / 0.29 at 3, and 0.05 / 0.15
-/ 0.25 above (Cohen's w divided by the square root of the degrees of
-freedom); a V below the small threshold is labelled `"negligible"`. The
-residuals are
+Cohen's (1988) thresholds for \\k - 1\\, where \\k\\ is the smaller of
+the numbers of rows and columns of the table after the categories below
+`min_count` are dropped (this is not the test's `df`, which is \\(rows -
+1)(columns - 1)\\): 0.10 / 0.30 / 0.50 for small / medium / large at 1,
+0.07 / 0.21 / 0.35 at 2, 0.06 / 0.17 / 0.29 at 3, and 0.05 / 0.15 / 0.25
+above (Cohen's w divided by the square root of \\k - 1\\); a V below the
+small threshold is labelled `"negligible"`. The residuals are
 [`chisq.test()`](https://rdrr.io/r/stats/chisq.test.html)'s standardised
 residuals, roughly standard normal under independence, so one beyond
 about +-2 marks a cell that holds more (or fewer) rows than independence
@@ -191,13 +192,15 @@ mosaic on the active device, with new styling if given, and returns the
 
 - stats:
 
-  A one-row data frame: `test`, `statistic`, `df`, `df2`, `p_value`,
-  `cramers_v`, `effect_size`, `n`, `clusters`, `design_effect` and
-  `icc`, rounded (`statistic` and `cramers_v` to 3 decimals, `p_value`
-  to 4 significant digits). `statistic` and `df` are `NA` for Fisher's
-  test. `df2` (the denominator degrees of freedom of the Rao-Scott F),
-  `clusters`, `design_effect` and `icc` are `NA` where the test has
-  none.
+  A one-row data frame: `test`, `statistic`, `df`, `p_value`,
+  `cramers_v`, `effect_size` and `n`, rounded (`statistic` and
+  `cramers_v` to 3 decimals, `p_value` to 4 significant digits).
+  `statistic` and `df` are `NA` for Fisher's test. With `nested = TRUE`
+  the table also has `df2` after `df` (the denominator degrees of
+  freedom of the Rao-Scott F, rounded to 1 decimal, `NA` where the test
+  has none) and `clusters`, `design_effect` and `icc` (rounded to 3
+  decimals) after `n`, and `df` is rounded to 3 decimals; without it
+  these four columns are absent.
 
 - test:
 
@@ -205,7 +208,7 @@ mosaic on the active device, with new styling if given, and returns the
 
 - actor:
 
-  The `actor` column names, or `NULL`.
+  With `nested = TRUE` only: the `actor` column names.
 
 - cramers_v, effect_size:
 

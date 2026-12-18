@@ -26,9 +26,11 @@ panel per cluster (see the section *Multichannel view of an mcml*). That
 figure is drawn with ggplot2 and takes only `type`, `trim`,
 `state_colors`, `na_color`, `main`, `time_label` (or `xlab`) and the
 mcml options (`normalize`, `na`, `panel`, `expand`, `combine`, `rest`,
-`rest_label`); any other argument given with an `mcml` is ignored with a
-warning of class `nestimate_ignored_argument`. Every other figure is
-drawn with base graphics.
+`rest_label`); `na_color` colours the missing band of the distribution
+view only, and the heatmap and index views of an `mcml` ignore it. Any
+other argument given with an `mcml` is ignored with a warning of class
+`nestimate_ignored_argument`. Every other figure is drawn with base
+graphics.
 
 The plot describes the sequences; it does not model them. The row order
 of a heatmap comes from `sort` and is a display choice, so blocks of
@@ -252,13 +254,19 @@ print(x, ...)
 
 - period_unit:
 
-  With a date `periods` column (a `Date`, a `POSIXct` or text in the
-  form `"2026-03-05"`), the length of one block: `"day"` (default),
-  `"week"` (weeks starting on Monday, labelled by their Monday) or
-  `"month"` (labelled by their first day). Every week or month from the
-  first to the last is a block, so one in which nobody acted is an empty
-  block. `"week"` or `"month"` with a `periods` column that is not a
-  date raises an error of class `nestimate_bad_input`.
+  The length of one block: `"day"` (default), `"week"` (weeks starting
+  on Monday, labelled by their Monday) or `"month"` (labelled by their
+  first day). `"day"` uses the `periods` column as it is: a `Date`
+  column gives one block per calendar day from the first to the last,
+  but a `POSIXct` column gives one block per distinct date-time and a
+  text column one block per distinct value, with no empty blocks for
+  days nobody acted; convert such a column with
+  [`as.Date()`](https://rdrr.io/r/base/as.Date.html) for calendar days.
+  `"week"` and `"month"` read a `Date`, a `POSIXct` or text in the form
+  `"2026-03-05"`, and every week or month from the first to the last is
+  a block, so one in which nobody acted is an empty block. `"week"` or
+  `"month"` with a `periods` column that is not a date raises an error
+  of class `nestimate_bad_input`.
 
 - fill:
 
@@ -433,11 +441,18 @@ print(x, ...)
 
   Colours for the fill keys, in one of two forms: *unnamed*, one colour
   per state in level order (states are ordered as `sort(unique(...))`);
-  or *named*, a lookup where only the keys you name are overridden and
-  every other key keeps its default (Okabe-Ito). Names this figure does
-  not draw are dropped with a message naming them, so one project-wide
-  palette can be handed to every plot and each takes the keys that apply
-  to it. Default `NULL` uses the palette attached to `x` with
+  or *named*, a lookup that sets the colours of the keys it names. The
+  keys it does not name are dealt the Okabe-Ito colours afresh, in
+  sorted key order, skipping any colour given to a named key, so they
+  can differ from their default colours: with the states Active, Average
+  and Disengaged, `c(Active = "red")` gives Average and Disengaged
+  `"#E69F00"` and `"#56B4E9"`, the default colours of Active and
+  Average. Name every key whose colour must stay fixed. Okabe-Ito has
+  nine colours; beyond nine keys they repeat, so give a colour per key
+  to keep many states apart. Names this figure does not draw are dropped
+  with a message naming them, so one project-wide palette can be handed
+  to every plot and each takes the keys that apply to it. Default `NULL`
+  uses the palette attached to `x` with
   [`set_state_colors()`](https://pak.dynasite.org/Nestimate/reference/set_state_colors.md),
   if any; a palette given here wins for this figure.
 

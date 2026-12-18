@@ -73,7 +73,7 @@ the independent ones pooled.)"><meta property="og:image" content="https://pak.dy
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -95,6 +95,7 @@ the independent ones pooled.)"><meta property="og:image" content="https://pak.dy
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -237,10 +238,11 @@ the states and the network.</p></dd>
 <dd><p>Frequency networks only: what the counts are a rate of.
 <code>"sequences"</code> (default) gives moves per sequence; <code>"transitions"</code> moves
 per move observed (each edge's share of all moves); <code>"actors"</code> moves per
-actor (needs <code>actor</code>); or a numeric vector <code>c(x, y)</code> of exposures. With
-<code>actor</code>, the per-actor exposure is the actor's number of sequences (or
-moves, or 1). The rate ratios depend on this choice: it decides the
-question being asked.</p></dd>
+actor (needs <code>actor</code>); or a numeric vector <code>c(x, y)</code> of two positive
+exposures, which cannot be combined with <code>actor</code>. With <code>actor</code>, the
+per-actor exposure is the actor's number of sequences (or moves, or 1).
+The rate ratios depend on this choice: it decides the question being
+asked.</p></dd>
 
 
 <dt id="arg-prior">prior<a class="anchor" aria-label="anchor" href="#arg-prior"></a></dt>
@@ -376,31 +378,80 @@ frequency networks, of the log rate ratio), so every consumer of a
 <dd><p>Frequency only: the posterior
 median rate ratio and its interval.</p></dd>
 
-<dt>p_difference, p_values, p_bayes, effect_size</dt>
-<dd><p>Probability of
-direction, the two-sided Bayesian p-equivalent \(2(1 - p_d)\) (not a
-p-value), and the posterior mean over its posterior sd.</p></dd>
+<dt>p_difference</dt>
+<dd><p>The probability of direction \(p_d\): the
+posterior share of the difference on its more probable side of no
+difference (of 0 for relative networks, of 1 for the rate ratio), so
+it lies between 0.5 and 1.</p></dd>
+
+<dt>p_values, p_bayes</dt>
+<dd><p>The same matrix: the two-sided Bayesian
+p-equivalent \(2(1 - p_d)\). It is not a p-value.</p></dd>
+
+<dt>effect_size</dt>
+<dd><p>The posterior mean of the difference (frequency: of
+the log rate ratio) over its posterior SD; 0 where that SD is 0.</p></dd>
 
 <dt>prob_x, prob_y</dt>
 <dd><p>Relative: posterior mean transition probabilities
 (with <code>actor</code>, of the average actor). Frequency: posterior mean rates.</p></dd>
 
+<dt>rare</dt>
+<dd><p>Frequency only: logical matrix, <code>TRUE</code> where either group
+has fewer than <code>min_count</code> moves on the edge.</p></dd>
+
+<dt>exposure</dt>
+<dd><p>Frequency only: a list of <code>type</code> (<code>"sequences"</code>,
+<code>"transitions"</code>, <code>"actors"</code> or <code>"numeric"</code>) and the exposures <code>x</code> and
+<code>y</code> the rates are per.</p></dd>
+
 <dt>volume</dt>
-<dd><p>Frequency only: one row per state with the volume ratio
-and its interval.</p></dd>
+<dd><p>Frequency only: one row per state, with <code>moves_x</code> and
+<code>moves_y</code> (observed moves out of the state), <code>rate_x</code> and <code>rate_y</code>
+(posterior mean rates of leaving it), <code>ratio</code>, <code>ratio_lower</code> and
+<code>ratio_upper</code> (posterior median volume ratio <code>x / y</code> and its interval),
+<code>p_difference</code> and <code>sig</code> (flagged by the rules of the edges, without
+<code>min_count</code>). With <code>actor</code> it adds <code>kappa_x</code> and <code>kappa_y</code> (the
+posterior mode of the shape of the actors' rates around the group
+rate; <code>NA</code> for a state fitted as independent) and <code>dispersion_x</code> and
+<code>dispersion_y</code> (the Pearson dispersion ratio of the actors' moves out
+of the state against their exposures; near 1 when every actor moves
+at the group rate, above 1 when the actors differ).</p></dd>
 
 <dt>sig</dt>
 <dd><p>Logical matrix of flagged edges.</p></dd>
 
 <dt>summary</dt>
-<dd><p>One row per edge observed in either network.</p></dd>
+<dd><p>One row per edge with at least one move in either
+network. Relative networks: <code>from</code>, <code>to</code>, <code>weight_x</code> and <code>weight_y</code>
+(<code>prob_x</code>, <code>prob_y</code>), <code>count_x</code> and <code>count_y</code> (observed moves), <code>diff</code>,
+<code>effect_size</code>, <code>ci_lower</code>, <code>ci_upper</code>, <code>ci_width</code>, <code>p_difference</code>,
+<code>p_value</code> (the p-equivalent \(2(1 - p_d)\), not a p-value) and
+<code>sig</code>. Frequency networks: <code>from</code>, <code>to</code>, <code>weight_x</code> and <code>weight_y</code>
+(posterior mean rates), <code>count_x</code>, <code>count_y</code>, <code>ratio</code>, <code>ratio_lower</code>
+and <code>ratio_upper</code> (rate ratio), <code>rate_diff</code>, <code>rate_diff_lower</code> and
+<code>rate_diff_upper</code> (posterior median of rate <code>x</code> minus rate <code>y</code>, with
+its interval), <code>volume_ratio</code> (the source state's volume ratio),
+<code>choice_ratio</code>, <code>choice_lower</code>, <code>choice_upper</code> and <code>choice_p_value</code>
+(the choice part of the rate ratio), <code>diff</code>, <code>ci_lower</code> and
+<code>ci_upper</code> (log rate ratio), <code>effect_size</code>, <code>p_difference</code>, <code>p_value</code>,
+<code>rare</code> and <code>sig</code>.</p></dd>
 
-<dt>hierarchical, actor, n_actors, icc, kappa, fallback, pooled</dt>
-<dd><p>With
-<code>actor</code>: <code>TRUE</code>, the actor column, the numbers of actors, the ICC per
-state and group (relative), the shape per state and group (frequency),
-the states fitted as independent instead (too few actors), and the
+<dt>hierarchical, actor, n_actors, fallback, pooled</dt>
+<dd><p><code>hierarchical</code>
+is <code>TRUE</code> with <code>actor</code>, <code>FALSE</code> without. With <code>actor</code>: the actor
+column, the numbers of actors in <code>x</code> and <code>y</code>, the states fitted as
+independent instead (fewer than <code>min_actors</code> actors), and the
 independent comparison of the same networks, for reference.</p></dd>
+
+<dt>icc</dt>
+<dd><p>With <code>actor</code>: one row per state. Relative networks:
+<code>state</code>, <code>actors_x</code> and <code>actors_y</code> (actors leaving the state),
+<code>icc_x</code>, <code>icc_x_lower</code>, <code>icc_x_upper</code> (posterior median ICC of <code>x</code>
+and its interval), the same for <code>y</code>, and <code>pooled_x</code>, <code>pooled_y</code>
+(<code>TRUE</code> where the state was fitted as independent, its ICC then
+<code>NA</code>). Frequency networks: <code>state</code>, <code>icc_x</code> and <code>icc_y</code>, the
+posterior median ICC of the choice part.</p></dd>
 
 <dt>actor_networks</dt>
 <dd><p>With <code>actor</code>, relative: each actor's own

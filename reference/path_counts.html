@@ -17,7 +17,7 @@ build_mogen() or build_hon() is fitted to them."><meta property="og:image" conte
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -39,6 +39,7 @@ build_mogen() or build_hon() is fitted to them."><meta property="og:image" conte
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -88,7 +89,8 @@ point, a <code>tna</code> model or a <code>netobject</code> built from sequences
 frame needs position columns named as a numbered run (<code>T1</code>, <code>T2</code>, ...);
 any other frame, a one-hot or association network and a 0/1 matrix
 raise an error of class <code>nestimate_bad_input</code>. A missing value ends a
-run of observed states, and no path spans it.</p></dd>
+run of observed states, and no path spans it. An empty string is read
+as a state, not as missing; convert empty strings to <code>NA</code> first.</p></dd>
 
 
 <dt id="arg-k">k<a class="anchor" aria-label="anchor" href="#arg-k"></a></dt>
@@ -105,10 +107,12 @@ every path.</p></dd>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A data frame with one row per distinct path, sorted by <code>count</code>
-(descending), with columns <code>path</code> (the k states in arrow notation, such
-as <code>"A -&gt; B"</code>), <code>count</code> and <code>proportion</code> (the path's share of all paths
-counted, rounded to 4 decimal places). When no trajectory holds <code>k</code>
-consecutive observed states, the data frame has no rows.</p>
+(descending, ties in alphabetical order of <code>path</code>), with columns <code>path</code>
+(the k states in arrow notation, such as <code>"A -&gt; B"</code>), <code>count</code> and
+<code>proportion</code> (the path's count divided by the number of paths of <code>k</code>
+states counted over all trajectories, rounded to 4 decimal places).
+When no trajectory holds <code>k</code> consecutive observed states, the data
+frame has the same three columns and no rows.</p>
     </div>
 
     <div class="section level2">

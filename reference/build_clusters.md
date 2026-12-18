@@ -256,17 +256,20 @@ print(x, ...)
 A `net_clustering` object.
 [`print()`](https://rdrr.io/r/base/print.html) shows the method,
 dissimilarity and average silhouette width, then one row per cluster
-with its size (count and percentage), mean within-cluster distance and,
-for PAM, its medoid; after a covariate analysis it adds a line naming
-the covariates. [`summary()`](https://rdrr.io/r/base/summary.html)
-prints the method, dissimilarity and average silhouette width and a
-per-cluster table of sizes and mean within-cluster distances, followed
-by the covariate analysis when there is one, and returns a per-cluster
-table, or the covariate table after a covariate analysis (see the
-methods' return value below).
-[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the
-silhouette widths, a map of the distances, the distance matrix or the
-covariate effects.
+with its size (count and percentage), mean within-cluster distance (the
+mean dissimilarity between pairs of its members, in the units of
+`dissimilarity`; 0 for a one-member cluster, which has no pairs, so a 0
+does not mean a tight cluster) and, for PAM, its medoid (the row number
+of its central sequence); after a covariate analysis it adds a line
+naming the covariates.
+[`summary()`](https://rdrr.io/r/base/summary.html) prints the method,
+dissimilarity and average silhouette width and a per-cluster table of
+sizes and mean within-cluster distances, followed by the covariate
+analysis when there is one, and returns a per-cluster table, or the
+covariate table after a covariate analysis (see the methods' return
+value below). [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
+draws the silhouette widths, a map of the distances, the distance matrix
+or the covariate effects.
 [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
 turns the clustering into one network per cluster (a `netobject_group`),
 and

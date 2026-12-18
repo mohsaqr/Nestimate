@@ -41,8 +41,8 @@ build_mgm(
 - actor:
 
   The id column naming whose observation each row is (a person). With
-  `level`, the decomposition groups by it; without, it is set aside, not
-  modelled. Default `NULL`.
+  `level`, the decomposition groups by it; without, it is left out of
+  the variables and dropped, not modelled. Default `NULL`.
 
 - level:
 
@@ -65,8 +65,9 @@ build_mgm(
 
 - metadata_cols:
 
-  Columns to keep as the network's metadata (covariates), never read as
-  variables. Default `NULL`.
+  Columns left out of the variables. Association networks keep no
+  metadata, so these columns are dropped: the network's `metadata` is
+  `NULL`. Default `NULL`.
 
 - group:
 
@@ -80,26 +81,36 @@ build_mgm(
   for the transition methods (tna's rule, so with no zero cell the
   smallest weight becomes 0) and over the non-zero weights, into (0,
   1\], for the other methods, `"max"` divides by the largest absolute
-  weight, `"rank"` replaces the non-zero weights by their ranks, and
+  weight, `"rank"` replaces the non-zero weights by their ranks (1 for
+  the smallest; tied weights share the average of their ranks), and
   `"normalize"` makes each row's absolute weights sum to 1; an
   undirected network whose matrix it makes asymmetric becomes directed,
   so both of a pair's values are kept as edges. Zero weights stay zero
-  under every option. Combine them as in `c("rank", "minmax")`. Default
-  `NULL` (none).
+  under every option. `"minmax"` and `"rank"` read the signed weight, so
+  on a network with negative edges (`cor`, `pcor`, `glasso`, `ising`,
+  `mgm`) every weight comes out positive and the most negative edge gets
+  the lowest value: a partial correlation of -0.10 among positive ones
+  becomes a small positive weight. `"max"` and `"normalize"` keep the
+  signs. Combine them as in `c("rank", "minmax")`. Default `NULL`
+  (none).
 
 - threshold:
 
-  Weights whose absolute value is below this are set to zero (default
-  `0`); or `"LW"` or `"none"`, mgm's rule for thresholding the
-  coefficients (mgm's default is `"LW"`).
+  Either a number or mgm's rule for thresholding the regression
+  coefficients, `"LW"` or `"none"`. A number (default `0`) sets weights
+  whose absolute value is below it to zero after the fit, and leaves
+  mgm's `"LW"` rule in force, so the default fit equals
+  `threshold = "LW"`. `"none"` turns that rule off; a string threshold
+  applies no numeric cut.
 
 - labels:
 
   New display labels for the nodes, applied after estimation: a
   two-column data frame (`name`, `label`), a named character vector
-  `c(name = "label")` or a named list. It rewrites the node labels and
-  the weight matrix's dimnames; nodes not listed keep their names.
-  Default `NULL`.
+  `c(name = "label")` or a named list. It rewrites `nodes$label`, the
+  weight matrix's dimnames, the states in `data` and the names of
+  `initial`; `nodes$name` keeps the original names, and nodes not listed
+  keep their names everywhere. Default `NULL`.
 
 - params:
 

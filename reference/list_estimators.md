@@ -4,10 +4,10 @@
 [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
 can call by name: the fifteen built-ins and any added with
 [`register_estimator()`](https://pak.dynasite.org/Nestimate/reference/register_estimator.md).
-Aliases such as `"tna"` or `"ebicglasso"` are not listed; the
-*Estimators* section of
+Aliases such as `"tna"` or `"ebicglasso"` are not listed; the `method`
+argument of
 [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
-gives them.
+gives them with the method each resolves to.
 
 ## Usage
 

@@ -68,9 +68,10 @@ simplicial_features(
   The complex construction passed to
   [`build_simplicial()`](https://pak.dynasite.org/Nestimate/reference/build_simplicial.md):
   `"clique"` (default), `"pathway"`, `"vr"` or its alias `"rips"`.
-  `"pathway"` needs networks of class `netobject` or `tna`, from which a
-  higher-order network is built; a matrix, a bare `cograph_network` or
-  an `mcml` (whose cluster layers are matrices) raises an error.
+  `"pathway"` needs a `netobject` or `tna`, from which a higher-order
+  network is built, or a `net_hon`, `net_hypa` or `net_mogen`; a matrix,
+  a bare `cograph_network` or an `mcml` (whose cluster layers are
+  matrices) raises an error.
 
 ## Value
 

@@ -60,14 +60,18 @@ The smallest feasible \\\varepsilon\\ is found by binary search over the
 candidate costs (every pairwise \\L\_\infty\\ distance and every
 diagonal projection), checking each with a Kuhn bipartite matching.
 
-Essential classes are matched one-to-one within each dimension by their
-sorted births. A class is essential when it never dies: death `Inf` in a
-Vietoris-Rips filtration, or death 0 with a positive birth in a clique
-filtration, as in
+A class is essential when it never dies: death `Inf` in a Vietoris-Rips
+filtration, or death 0 with a positive birth in a clique filtration, as
+in
 [`persistence_landscape()`](https://pak.dynasite.org/Nestimate/reference/persistence_landscape.md).
-A `(0, 0)` pair is a finite point of length zero. When the two diagrams
-have different numbers of essential classes in a dimension, the distance
-for that dimension is `Inf`.
+A `(0, 0)` pair is a finite point of length zero. Essential classes are
+matched one-to-one within each dimension by their sorted births, and the
+value for a dimension is the larger of the bottleneck distance between
+the finite pairs and the largest difference in birth between paired
+essential classes. Two clique diagrams whose only pairs are the
+essential `(0.6, 0)` and `(0.4, 0)` are therefore 0.2 apart. When the
+two diagrams have different numbers of essential classes in a dimension,
+the distance for that dimension is `Inf`.
 
 ## References
 

@@ -39,7 +39,7 @@ cut-off; bootstrap_network() gives the uncertainty of each edge."><meta property
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -61,6 +61,7 @@ cut-off; bootstrap_network() gives the uncertainty of each edge."><meta property
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -158,7 +159,8 @@ cut-off; <code><a href="bootstrap_network.html">bootstrap_network()</a></code> g
 <dl><dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
 <dd><p>The network: a <code>netobject</code> or a <code>netobject_group</code>. A <code>tna</code> model or
 a <code>group_tna</code> (package tna) is first rebuilt as a network from its own
-sequences (see <code><a href="as_netobject.html">as_netobject()</a></code>). Another class raises an error. A network
+sequences, and a bare <code>cograph_network</code> is converted (see
+<code><a href="as_netobject.html">as_netobject()</a></code>). Another class raises an error. A network
 whose pruning is active raises an error of class <code>nestimate_bad_input</code>;
 after <code><a href="net_deprune.html">net_deprune()</a></code> it can be pruned again with other settings, which
 replaces its pruning record.</p></dd>
@@ -212,7 +214,9 @@ table and edge count updated to them, and the <code>"pruning"</code> attribute
 described above. <code><a href="net_pruning_details.html">net_pruning_details()</a></code> reads the record,
 <code><a href="net_deprune.html">net_deprune()</a></code> and <code><a href="net_reprune.html">net_reprune()</a></code> switch between the original and
 the pruned weights. For a <code>netobject_group</code>, each network is pruned
-and carries its own record.</p>
+and carries its own record. A converted <code>tna</code> model or bare
+<code>cograph_network</code> comes back as a <code>netobject</code>, and a <code>group_tna</code> as a
+<code>netobject_group</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="methods">Methods<a class="anchor" aria-label="anchor" href="#methods"></a></h2>
@@ -224,8 +228,10 @@ and carries its own record.</p>
 
 <dt><code>"lowest"</code></dt>
 <dd><p>Removes positive edges with weight at most the
-<code>lowest</code> quantile of the positive weights (self-loops included in
-the quantile; each pair counted once on an undirected network).</p></dd>
+<code>lowest</code> quantile of the positive weights, computed by
+<code><a href="https://rdrr.io/r/stats/quantile.html" class="external-link">stats::quantile()</a></code> with its default interpolation (type 7);
+self-loops are included in the quantile and each pair is counted once
+on an undirected network.</p></dd>
 
 <dt><code>"disparity"</code></dt>
 <dd><p>Keeps the backbone found by the disparity filter

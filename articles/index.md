@@ -36,6 +36,12 @@
 
 ### Comparing groups and periods
 
+- [Comparing two phases of a
+  process](https://pak.dynasite.org/Nestimate/articles/comparing-phases.md):
+
+  How does a process change from its early to its late phase? Networks,
+  states, sequences and patterns, with the same units in both phases.
+
 - [Comparing networks with
   compare_networks()](https://pak.dynasite.org/Nestimate/articles/compare-networks.md):
 

@@ -103,10 +103,10 @@ plot(x, ...)
 
 - seed:
 
-  A seed passed to [`set.seed()`](https://rdrr.io/r/base/Random.html)
-  once, before both bootstraps run, so the comparison can be repeated;
-  the session's random-number stream then continues from it. Default
-  `NULL` uses the current stream.
+  A number set once, before both bootstraps run, so the comparison can
+  be repeated. The session's own random stream is left as it was when
+  the call returns. Default `NULL` draws from the current stream, which
+  then moves on.
 
 - labels:
 
@@ -131,7 +131,7 @@ plot(x, ...)
 ## Value
 
 A `net_vertex_comparison` object. Printing it shows the two networks'
-sizes and the first network's number of replicates, then the summary
+sizes and the number of replicates of each bootstrap, then the summary
 table with significance stars;
 [`summary()`](https://rdrr.io/r/base/summary.html) returns that table as
 a data frame with one row per statistic and the columns `statistic`, the

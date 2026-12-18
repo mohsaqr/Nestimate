@@ -1,5 +1,98 @@
 # Changelog
 
+## Nestimate 1.4.3
+
+- The help pages were checked against the code and corrected. Statements
+  the code contradicted were fixed. Among them:
+  - [`boot_glasso()`](https://pak.dynasite.org/Nestimate/reference/boot_glasso.md)
+    drops the drawn share of rows (it said it kept it);
+  - [`predict_links()`](https://pak.dynasite.org/Nestimate/reference/predict_links.md)
+    scores are weight products under the default `weighted = TRUE`;
+  - [`build_wtna()`](https://pak.dynasite.org/Nestimate/reference/build_wtna.md)
+    edges count pairs of rows;
+  - [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
+    needs no `values` for a factor with more than two levels;
+  - [`centrality_stability()`](https://pak.dynasite.org/Nestimate/reference/centrality_stability.md)
+    runs a drop proportion that drops no sequence on the full data;
+  - [`markov_order_test()`](https://pak.dynasite.org/Nestimate/reference/markov_order_test.md)’s
+    example used 19 permutations, too few to select any order.
+    Undocumented columns and fields were added, and every index of
+    [`sequence_metrics()`](https://pak.dynasite.org/Nestimate/reference/sequence_metrics.md)
+    now has its formula, denominator and a worked example. No result
+    changes.
+- [`bayes_sensitivity()`](https://pak.dynasite.org/Nestimate/reference/bayes_sensitivity.md)
+  reruns a frequency comparison fitted with a numeric `exposure` (it
+  stopped with an error), also when `exposure` itself is varied.
+- [`path_counts()`](https://pak.dynasite.org/Nestimate/reference/path_counts.md)
+  keeps its `path`, `count` and `proportion` columns when no trajectory
+  holds `k` states.
+- [`build_mogen()`](https://pak.dynasite.org/Nestimate/reference/build_mogen.md)
+  refuses empty-string states with a classed error
+  (`nestimate_bad_input`) where it stopped with “NAs are not allowed in
+  subscripted assignments”.
+- New
+  [`coef_table()`](https://pak.dynasite.org/Nestimate/reference/coef_table.md)
+  gives the coefficients of a transition regression (plain or mixed), of
+  the covariate model of
+  [`build_clusters()`](https://pak.dynasite.org/Nestimate/reference/build_clusters.md)
+  and
+  [`build_mmm()`](https://pak.dynasite.org/Nestimate/reference/build_mmm.md),
+  of an
+  [`outcome_model()`](https://pak.dynasite.org/Nestimate/reference/outcome_model.md)
+  or of a
+  [`build_mlvar()`](https://pak.dynasite.org/Nestimate/reference/build_mlvar.md)
+  fit (its lagged effects), with standard errors, Wald intervals, odds
+  ratios, p-values (optionally adjusted) and significance stars, by
+  origin state or cluster. `print(x, html = TRUE)` opens it as a page;
+  in an R Markdown or Quarto document it is set as a ruled table, as
+  latents sets its tables (HTML, booktabs in LaTeX, Markdown elsewhere);
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the
+  estimates with their intervals. It is an addition:
+  [`effects_table()`](https://pak.dynasite.org/Nestimate/reference/effects_table.md),
+  [`coefs()`](https://pak.dynasite.org/Nestimate/reference/coefs.md) and
+  every existing result are unchanged.
+- The readers of a transition regression now read a mixed fit
+  (`transition_regression(mixed = TRUE)`), which before only
+  [`summary()`](https://rdrr.io/r/base/summary.html) and
+  [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
+  did.
+  [`predicted_network()`](https://pak.dynasite.org/Nestimate/reference/predicted_network.md),
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) and
+  [`transition_curve()`](https://pak.dynasite.org/Nestimate/reference/transition_curve.md)
+  give the network of a typical actor and unit (random effects at zero),
+  with intervals from draws of the fixed effects.
+  [`transition_cv()`](https://pak.dynasite.org/Nestimate/reference/transition_cv.md)
+  refits the mixed model on each training fold and predicts a held-out
+  actor by averaging over 1,000 draws of its random intercepts.
+  [`simulate()`](https://rdrr.io/r/stats/simulate.html) draws new random
+  intercepts for every copy, actor and unit.
+  [`coef()`](https://rdrr.io/r/stats/coef.html) gives the fixed effects
+  and [`nobs()`](https://rdrr.io/r/stats/nobs.html) the number of
+  transitions. [`logLik()`](https://rdrr.io/r/stats/logLik.html) stops
+  with a message: the likelihood of the mixed fit is that of a Poisson
+  surrogate, not on the scale of the multinomial.
+- The bars of the
+  [`sequence_compare()`](https://pak.dynasite.org/Nestimate/reference/sequence_compare.md)
+  pyramid now end at their value on the axis. The bars start at the edge
+  of the gap that holds the p-values, and the axis counted from its
+  middle.
+- [`compare_networks()`](https://pak.dynasite.org/Nestimate/reference/compare_networks.md)
+  plots and tables write a p-value below 0.001 as `p < 0.001`, not as
+  0.000.
+- [`plot()`](https://rdrr.io/r/graphics/plot.default.html) of an
+  [`entropy_trajectory()`](https://pak.dynasite.org/Nestimate/reference/entropy_trajectory.md)
+  gives the yellow of the palette to a group only when no other colour
+  is left.
+- [`plot()`](https://rdrr.io/r/graphics/plot.default.html) of a
+  [`bayes_compare()`](https://pak.dynasite.org/Nestimate/reference/bayes_compare.md)
+  result labels each edge with its difference to three decimals (it was
+  rounded to two first, so 0.076 was written .080) and leaves room for
+  the labels of the loops.
+- [`print()`](https://rdrr.io/r/base/print.html) of
+  `permutation(actor = )` says what a missing ICC needs: actors with two
+  or more sequences in one network, and transition shares that vary. It
+  named only the second.
+
 ## Nestimate 1.4.2
 
 - Diffusion centrality is always scaled to 0-1, as in tna. The

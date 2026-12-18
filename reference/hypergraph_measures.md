@@ -108,7 +108,10 @@ node-level first:
 
   For a hypergraph whose hyperedges all have size `k`:
   `m / choose(n, k)`. For mixed sizes: `sum(|e|) / (n * m)`, the mean
-  fraction of nodes per hyperedge.
+  fraction of nodes per hyperedge. The two definitions are on different
+  scales: two triangles on 6 nodes give 2 / 20 = 0.1, and adding one
+  pair gives 8 / 18 = 0.44. Compare densities only between hypergraphs
+  that are both uniform of the same size or both mixed.
 
 - `avg_edge_size`:
 

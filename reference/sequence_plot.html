@@ -18,7 +18,9 @@ a macro Summary panel and one panel per cluster (see the section
 Multichannel view of an mcml). That figure is drawn with ggplot2 and
 takes only type, trim, state_colors, na_color, main,
 time_label (or xlab) and the mcml options (normalize, na,
-panel, expand, combine, rest, rest_label); any other argument
+panel, expand, combine, rest, rest_label); na_color colours
+the missing band of the distribution view only, and the heatmap and index
+views of an mcml ignore it. Any other argument
 given with an mcml is ignored with a warning of class
 nestimate_ignored_argument. Every other figure is drawn with base
 graphics.
@@ -45,7 +47,9 @@ a macro Summary panel and one panel per cluster (see the section
 Multichannel view of an mcml). That figure is drawn with ggplot2 and
 takes only type, trim, state_colors, na_color, main,
 time_label (or xlab) and the mcml options (normalize, na,
-panel, expand, combine, rest, rest_label); any other argument
+panel, expand, combine, rest, rest_label); na_color colours
+the missing band of the distribution view only, and the heatmap and index
+views of an mcml ignore it. Any other argument
 given with an mcml is ignored with a warning of class
 nestimate_ignored_argument. Every other figure is drawn with base
 graphics.
@@ -61,7 +65,7 @@ what is drawn, never the data."><meta property="og:image" content="https://pak.d
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -83,6 +87,7 @@ what is drawn, never the data."><meta property="og:image" content="https://pak.d
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -126,7 +131,9 @@ a macro <code>Summary</code> panel and one panel per cluster (see the section
 <em>Multichannel view of an mcml</em>). That figure is drawn with ggplot2 and
 takes only <code>type</code>, <code>trim</code>, <code>state_colors</code>, <code>na_color</code>, <code>main</code>,
 <code>time_label</code> (or <code>xlab</code>) and the mcml options (<code>normalize</code>, <code>na</code>,
-<code>panel</code>, <code>expand</code>, <code>combine</code>, <code>rest</code>, <code>rest_label</code>); any other argument
+<code>panel</code>, <code>expand</code>, <code>combine</code>, <code>rest</code>, <code>rest_label</code>); <code>na_color</code> colours
+the missing band of the distribution view only, and the heatmap and index
+views of an <code>mcml</code> ignore it. Any other argument
 given with an <code>mcml</code> is ignored with a warning of class
 <code>nestimate_ignored_argument</code>. Every other figure is drawn with base
 graphics.</p>
@@ -326,10 +333,15 @@ sequences as they are.</p></dd>
 
 
 <dt id="arg-period-unit">period_unit<a class="anchor" aria-label="anchor" href="#arg-period-unit"></a></dt>
-<dd><p>With a date <code>periods</code> column (a <code>Date</code>, a <code>POSIXct</code> or
-text in the form <code>"2026-03-05"</code>), the length of one block: <code>"day"</code>
-(default), <code>"week"</code> (weeks starting on Monday, labelled by their
-Monday) or <code>"month"</code> (labelled by their first day). Every week or month
+<dd><p>The length of one block: <code>"day"</code> (default), <code>"week"</code>
+(weeks starting on Monday, labelled by their Monday) or <code>"month"</code>
+(labelled by their first day). <code>"day"</code> uses the <code>periods</code> column as it
+is: a <code>Date</code> column gives one block per calendar day from the first to
+the last, but a <code>POSIXct</code> column gives one block per distinct
+date-time and a text column one block per distinct value, with no
+empty blocks for days nobody acted; convert such a column with
+<code><a href="https://rdrr.io/r/base/as.Date.html" class="external-link">as.Date()</a></code> for calendar days. <code>"week"</code> and <code>"month"</code> read a <code>Date</code>, a
+<code>POSIXct</code> or text in the form <code>"2026-03-05"</code>, and every week or month
 from the first to the last is a block, so one in which nobody acted is
 an empty block. <code>"week"</code> or <code>"month"</code> with a <code>periods</code> column that is
 not a date raises an error of class <code>nestimate_bad_input</code>.</p></dd>
@@ -503,8 +515,15 @@ Default <code>NULL</code> (no separators).</p></dd>
 <dt id="arg-state-colors">state_colors<a class="anchor" aria-label="anchor" href="#arg-state-colors"></a></dt>
 <dd><p>Colours for the fill keys, in one of two forms:
 <em>unnamed</em>, one colour per state in level order (states are ordered as
-<code>sort(unique(...))</code>); or <em>named</em>, a lookup where only the keys you name
-are overridden and every other key keeps its default (Okabe-Ito).
+<code>sort(unique(...))</code>); or <em>named</em>, a lookup that sets the colours of the
+keys it names. The keys it does not name are dealt the Okabe-Ito
+colours afresh, in sorted key order, skipping any colour given to a
+named key, so they can differ from their default colours: with the
+states Active, Average and Disengaged, <code>c(Active = "red")</code> gives
+Average and Disengaged <code>"#E69F00"</code> and <code>"#56B4E9"</code>, the default colours
+of Active and Average. Name every key whose colour must stay fixed.
+Okabe-Ito has nine colours; beyond nine keys they repeat, so give a
+colour per key to keep many states apart.
 Names this figure does not draw are dropped with a message naming
 them, so one project-wide palette can be handed to every plot and each
 takes the keys that apply to it. Default <code>NULL</code> uses the palette

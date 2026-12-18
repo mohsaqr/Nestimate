@@ -31,7 +31,7 @@ the plot() method."><meta property="og:image" content="https://pak.dynasite.org/
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -53,6 +53,7 @@ the plot() method."><meta property="og:image" content="https://pak.dynasite.org/
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -153,8 +154,12 @@ does not carry raises an error of class
 shows whole numbers without decimals, exact zeros as <code>0</code>, other values
 with <code>digits</code> decimals and p-values and probabilities of direction with
 three decimals, and returns the table invisibly. The tables:</p><ul><li><p><code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code>: one row per pair, with <code>pair</code>, <code>network_a</code>, <code>network_b</code>,
-<code>n_cells</code> (cells compared), <code>n_differing</code> (cells whose weights differ),
-<code>share_higher_a</code>, <code>share_higher_b</code>, <code>mean_abs_diff</code>, <code>max_abs_diff</code>,
+<code>n_cells</code> (cells compared, the diagonal and the cells that are 0 in
+both networks included), <code>n_differing</code> (cells whose absolute difference
+exceeds <code>sqrt(.Machine$double.eps)</code>), <code>share_higher_a</code> and
+<code>share_higher_b</code> (the shares of the <code>n_cells</code> cells in which <code>a</code>, or
+<code>b</code>, is higher by more than that tolerance), <code>mean_abs_diff</code>,
+<code>max_abs_diff</code>,
 <code>pearson</code>, <code>spearman</code>, <code>cosine</code>, <code>jaccard</code>, <code>top_edge</code> (the cell with
 the largest absolute difference) and <code>top_edge_higher</code>; with the
 permutation or Bayesian test, also <code>n_sig_edges</code>, and with the

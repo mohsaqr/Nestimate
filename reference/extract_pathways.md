@@ -40,7 +40,10 @@ extract_pathways(
 
 - action:
 
-  The name of the column holding each event's state.
+  The name of the column holding each event's state. A missing value is
+  kept as an event: it is written `NA` in `path`, counts in `length`,
+  and gives `NA` in `opens` or `closes` when it opens or closes a
+  pathway.
 
 - group:
 

@@ -637,14 +637,25 @@ state
   [`print(`*`<net_transition_regression>`*`)`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
   [`summary(`*`<net_transition_regression>`*`)`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
   [`plot(`*`<net_transition_regression>`*`)`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
+  [`plot(`*`<net_transition_mixed>`*`)`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
   : Transition regression
-- [`logLik(`*`<net_transition_regression>`*`)`](https://pak.dynasite.org/Nestimate/reference/logLik.net_transition_regression.md)
+- [`coef(`*`<net_transition_mixed>`*`)`](https://pak.dynasite.org/Nestimate/reference/logLik.net_transition_regression.md)
+  [`nobs(`*`<net_transition_mixed>`*`)`](https://pak.dynasite.org/Nestimate/reference/logLik.net_transition_regression.md)
+  [`logLik(`*`<net_transition_mixed>`*`)`](https://pak.dynasite.org/Nestimate/reference/logLik.net_transition_regression.md)
+  [`logLik(`*`<net_transition_regression>`*`)`](https://pak.dynasite.org/Nestimate/reference/logLik.net_transition_regression.md)
   [`nobs(`*`<net_transition_regression>`*`)`](https://pak.dynasite.org/Nestimate/reference/logLik.net_transition_regression.md)
   [`coef(`*`<net_transition_regression>`*`)`](https://pak.dynasite.org/Nestimate/reference/logLik.net_transition_regression.md)
   : Likelihood and coefficients of a transition regression
 - [`transition_cv()`](https://pak.dynasite.org/Nestimate/reference/transition_cv.md)
   : Compare transition regressions on held-out actors
+- [`coef_table()`](https://pak.dynasite.org/Nestimate/reference/coef_table.md)
+  [`print(`*`<net_coef_table>`*`)`](https://pak.dynasite.org/Nestimate/reference/coef_table.md)
+  [`knit_print(`*`<net_coef_table>`*`)`](https://pak.dynasite.org/Nestimate/reference/coef_table.md)
+  [`plot(`*`<net_coef_table>`*`)`](https://pak.dynasite.org/Nestimate/reference/coef_table.md)
+  : Coefficient table of a transition regression or a cluster covariate
+  model
 - [`simulate(`*`<net_transition_regression>`*`)`](https://pak.dynasite.org/Nestimate/reference/simulate.net_transition_regression.md)
+  [`simulate(`*`<net_transition_mixed>`*`)`](https://pak.dynasite.org/Nestimate/reference/simulate.net_transition_regression.md)
   : Simulate sequences from a transition regression
 - [`transition_data()`](https://pak.dynasite.org/Nestimate/reference/transition_data.md)
   : Transitions of a sequence network, one row per transition

@@ -41,7 +41,8 @@ plot(x, type = c("summary", "edges"), title = NULL, run = NULL, ...)
 
 - seed:
 
-  An integer: every run uses the same random draws. Default `1`.
+  An integer set before every run, the original refit included, so all
+  runs use the same random draws. Default `1`.
 
 - object:
 
@@ -83,14 +84,22 @@ A `net_bayes_sensitivity` object, a list with
 
 - runs:
 
-  One row per run: its name (`run`), the setting changed and its value,
-  the number of edges flagged, and how many of the edges flagged under
-  the original settings are retained or removed, and how many are added.
+  One row per run: `run` (its name), `setting` and `value` (the setting
+  changed and its value; `"original"` for the first run), `flagged`
+  (edges flagged in the run), `retained` (edges flagged under the
+  original settings and flagged again in the same direction), `removed`
+  (edges flagged under the original settings that are no longer flagged,
+  or flagged in the other direction), `added` (edges flagged in the run
+  but not under the original settings), `original` (`TRUE` for the first
+  run) and `original_value` (the value the setting had in the original
+  comparison).
 
 - edges:
 
-  One row per edge flagged in any run: in how many runs it is flagged,
-  and whether it is flagged in all of them (`robust`).
+  One row per edge flagged in any run: `edge`, `flagged_original`
+  (flagged under the original settings), `runs_flagged` (in how many
+  runs it is flagged), `runs` (the number of runs) and `robust` (flagged
+  in every run).
 
 - decisions:
 
@@ -118,25 +127,31 @@ edges, as a grid).
 
 Each setting named in `...` is changed on its own, with every other
 setting kept as in the original comparison. The original comparison is
-run again with the same `seed`, so all runs share the same random draws
-and differ only in the setting.
+refitted with `seed`, as is every run, so all runs share the same random
+draws and differ only in the setting. That refit (the `"original"` run)
+can differ from `x` in its Monte Carlo parts when `x` was fitted with
+another seed or none; the comparisons are made against the refit.
 
 Settings that can be varied, as named in the comparison function:
 
 - Both:
 
-  `prior`, `ci`, `ratio_threshold`, `draws`, and `actor` (give `NA` for
-  a comparison that treats every sequence or unit as independent).
+  `prior`, `ci`, `draws`, and `actor` (give `NA` for a comparison that
+  treats every sequence or unit as independent).
 
 - [`bayes_compare()`](https://pak.dynasite.org/Nestimate/reference/bayes_compare.md):
 
   `mean_threshold`, `bound_threshold` (relative networks);
-  `ratio_bound`, `min_count`, `exposure` (frequency networks);
-  `min_actors`, `prior_icc`, `prior_spread` (with `actor`).
+  `ratio_threshold`, `ratio_bound`, `min_count`, `exposure` (frequency
+  networks); `min_actors`, `prior_icc`, `prior_spread` (when the
+  original comparison was fitted with `actor`).
 
 - [`bayes_cooccurrence()`](https://pak.dynasite.org/Nestimate/reference/bayes_cooccurrence.md):
 
-  `min_pair`, `min_size`, `min_units`, `size`.
+  `ratio_threshold`, `min_pair`, `min_size`, `min_units`, `size`.
+
+Any other name raises an error of class `nestimate_bad_input` that lists
+the settings the comparison accepts.
 
 ## References
 

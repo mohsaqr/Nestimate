@@ -25,8 +25,11 @@ Koehler &amp;amp; Wilson, 1986): the intraclass correlation \(\rho\) solves
 \(X^2 = (K - 1) \sum_u (1 - n_u / N)(1 + (n_u - 1)\rho)\), truncated
 to \([0, 1]\), and the design effect is
 \(\sum_u n_u (1 + (n_u - 1)\rho) / N\), where \(n_u\) are the
-actors' departures from the state and \(N\) their sum (\(X^2\) over
-its degrees of freedom when the actors are of equal size). When the
+actors' departures from the state, \(N\) their sum and \(K\) the
+number of destinations reached from the state; actors that never leave
+the state and destinations never reached from it are left out of the
+table (\(X^2\) over its degrees of freedom when the actors are of
+equal size). When the
 actors are alike the estimate is 1 or close to it, and nothing changes.
 The scaled counts keep the observed proportions but carry less evidence,
 so the intervals reflect the effective number of transitions. Against the
@@ -66,8 +69,11 @@ Koehler &amp;amp; Wilson, 1986): the intraclass correlation \(\rho\) solves
 \(X^2 = (K - 1) \sum_u (1 - n_u / N)(1 + (n_u - 1)\rho)\), truncated
 to \([0, 1]\), and the design effect is
 \(\sum_u n_u (1 + (n_u - 1)\rho) / N\), where \(n_u\) are the
-actors' departures from the state and \(N\) their sum (\(X^2\) over
-its degrees of freedom when the actors are of equal size). When the
+actors' departures from the state, \(N\) their sum and \(K\) the
+number of destinations reached from the state; actors that never leave
+the state and destinations never reached from it are left out of the
+table (\(X^2\) over its degrees of freedom when the actors are of
+equal size). When the
 actors are alike the estimate is 1 or close to it, and nothing changes.
 The scaled counts keep the observed proportions but carry less evidence,
 so the intervals reflect the effective number of transitions. Against the
@@ -89,7 +95,7 @@ certainty() is the same function under its earlier name."><meta property="og:ima
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -111,6 +117,7 @@ certainty() is the same function under its earlier name."><meta property="og:ima
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -162,8 +169,11 @@ Koehler &amp; Wilson, 1986): the intraclass correlation \(\rho\) solves
 \(X^2 = (K - 1) \sum_u (1 - n_u / N)(1 + (n_u - 1)\rho)\), truncated
 to \([0, 1]\), and the design effect is
 \(\sum_u n_u (1 + (n_u - 1)\rho) / N\), where \(n_u\) are the
-actors' departures from the state and \(N\) their sum (\(X^2\) over
-its degrees of freedom when the actors are of equal size). When the
+actors' departures from the state, \(N\) their sum and \(K\) the
+number of destinations reached from the state; actors that never leave
+the state and destinations never reached from it are left out of the
+table (\(X^2\) over its degrees of freedom when the actors are of
+equal size). When the
 actors are alike the estimate is 1 or close to it, and nothing changes.
 The scaled counts keep the observed proportions but carry less evidence,
 so the intervals reflect the effective number of transitions. Against the
@@ -264,7 +274,8 @@ weights. Ignored for <code>"stability"</code>.</p></dd>
 <dt id="arg-actor">actor<a class="anchor" aria-label="anchor" href="#arg-actor"></a></dt>
 <dd><p>The column identifying the actor each sequence belongs to
 (for example <code>"Actor"</code> or <code>"Group"</code>), looked up in the network's
-metadata and then in its sequence data. Default <code>NULL</code>: every transition
+metadata and then in its sequence data. One column only; nested levels
+(several columns) are not accepted. Default <code>NULL</code>: every transition
 treated as independent. Naming the column that identifies the sequences
 nests the transitions in sequences.</p></dd>
 
@@ -288,7 +299,9 @@ Default <code>3</code>.</p></dd>
 non-zero edge as described under Value; <code>"states"</code>, with <code>actor</code>, one row
 per state: <code>state</code>, <code>transitions</code>, <code>units</code> (actors leaving the state),
 <code>icc</code> (the moment estimate of the intraclass correlation; 0 when the
-actors are alike), <code>design_effect</code>, <code>effective_transitions</code>
+actors are alike, <code>NA</code> for a state that is not nested),
+<code>design_effect</code> (1 for a state that is not nested),
+<code>effective_transitions</code>
 (<code>transitions / design_effect</code>) and <code>nested</code> (<code>FALSE</code> where fewer than
 <code>min_actors</code> actors leave the state, which is then treated as
 independent).</p></dd>

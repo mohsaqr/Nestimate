@@ -163,9 +163,9 @@ plot(
 - rope:
 
   The half-width of a region of practical equivalence on the difference
-  scale, for the Bayesian test. It adds `bayes_p_rope` and a
-  `bayes_decision` of `"different"`, `"equivalent"` or `"undecided"` to
-  the edge table. Default `NULL` (none).
+  scale, for the Bayesian test. It adds `bayes_p_rope` and
+  `bayes_decision` to the edge table (see *Details*). Default `NULL`
+  (none).
 
 - seed:
 
@@ -293,15 +293,20 @@ per call. The object's fields:
 
 - `edges`: one row per pair and cell: `pair`, `network_a`, `network_b`,
   `from`, `to`, `weight_a`, `weight_b`, `diff`, `abs_diff`, `rel_diff`,
-  `ratio`, `log_ratio`, `rank_a`, `rank_b`, `rank_diff`,
-  `percentile_diff`, `status` (`both`, `only_a`, `only_b` or `neither`),
-  `higher` (the name of the higher network, or `equal`), and the
-  inference columns;
+  `ratio`, `log_ratio`, `rank_a`, `rank_b` (the cell's rank among the
+  pair's cells in its own network, 1 for the smallest weight, ties
+  averaged), `rank_diff` (`rank_a - rank_b`), `percentile_diff` (the
+  cell's empirical percentile among the cells of `a` minus that in `b`),
+  `status` (`both`, `only_a`, `only_b` or `neither`, a weight counting
+  as absent when its absolute value is at most
+  `sqrt(.Machine$double.eps)`), `higher` (the name of the higher
+  network, or `equal`), and the inference columns;
 
 - `nodes`: one row per pair, node and measure: `pair`, `network_a`,
   `network_b`, `node`, `measure`, `value_a`, `value_b`, `diff`,
-  `abs_diff`, `rank_a`, `rank_b`, `higher`, and the inference columns;
-  `NULL` without `measures`;
+  `abs_diff`, `rank_a`, `rank_b` (the node's rank on the measure among
+  the nodes of its network, 1 for the smallest value, ties averaged),
+  `higher`, and the inference columns; `NULL` without `measures`;
 
 - `global`: one row per pair and metric (22 descriptive metrics in five
   categories, and the inference rows): `pair`, `network_a`, `network_b`,
@@ -356,9 +361,18 @@ and `"Design effect (M)"`. `"bayes"` runs
 per pair (prior `0.5`, `iter` draws) and adds to the edge table
 `bayes_diff` (posterior mean difference), `bayes_ci_lower`,
 `bayes_ci_upper`, `bayes_pd` (probability of direction), `bayes_p`
-(`2 * (1 - pd)`) and `bayes_sig`; with `rope`, also `bayes_p_rope` (a
-normal approximation from the posterior mean and SD) and
-`bayes_decision`. `"bootstrap"` runs the vertex bootstrap of
+(`2 * (1 - pd)`) and `bayes_sig`, the credibility flag of
+[`bayes_compare()`](https://pak.dynasite.org/Nestimate/reference/bayes_compare.md)
+at its default thresholds (for relative networks: the interval excludes
+0, the absolute posterior mean difference exceeds 0.01 and the bound
+nearest 0 exceeds 0.001 in absolute value; for frequency networks its
+rate-ratio rules). With `rope`, also `bayes_p_rope`, the posterior
+probability that the difference lies inside between `-rope` and `rope`,
+from a normal distribution with the posterior mean and SD of the
+difference, and `bayes_decision`, read from the credible interval:
+`"different"` when it lies wholly outside the region, `"equivalent"`
+when it lies wholly inside, `"undecided"` otherwise. `"bootstrap"` runs
+the vertex bootstrap of
 [`vertex_compare()`](https://pak.dynasite.org/Nestimate/reference/vertex_compare.md)
 per pair and adds structural rows (density, mean weight, centralization
 and, for directed networks, reciprocity) to the global table, with

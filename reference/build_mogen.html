@@ -39,7 +39,7 @@ path_dependence() shows which contexts carry the extra information."><meta prope
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -61,6 +61,7 @@ path_dependence() shows which contexts carry the extra information."><meta prope
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -142,7 +143,9 @@ run of observed states, so each run is its own trajectory, and
 trajectories with fewer than two states are dropped; with none left,
 <code>build_mogen()</code> stops. A one-hot network, an association network
 (<code>cor</code>, <code>pcor</code>, <code>glasso</code>, <code>ising</code>, <code>mgm</code>), a <code>netobject_group</code> and a
-0/1 matrix raise an error of class <code>nestimate_bad_input</code>.</p></dd>
+0/1 matrix raise an error of class <code>nestimate_bad_input</code>. An empty
+string is not read as missing: data holding one raise an error of class
+<code>nestimate_bad_input</code>, so convert empty strings to <code>NA</code> first.</p></dd>
 
 
 <dt id="arg-max-order">max_order<a class="anchor" aria-label="anchor" href="#arg-max-order"></a></dt>
@@ -167,12 +170,19 @@ criterion.</p></dd>
 
 
 <dt id="arg-dof">dof<a class="anchor" aria-label="anchor" href="#arg-dof"></a></dt>
-<dd><p>How the parameters of each layer are counted. <code>"paths"</code>
-(default) counts every transition of the paths of length k that the
-observed first-order topology allows, as Scholtes (2017, Eq. 7) and
-pathpy do. <code>"observed"</code> counts only the transitions seen in the data
-(the rule before Nestimate 0.9.28); that count can fall as the order
-rises, and it under-penalises high orders on sparse data.</p></dd>
+<dd><p>How the parameters of each layer are counted. A layer's
+degrees of freedom are its free transition probabilities: for each
+context, the number of next states it may move to minus one, since a
+context's probabilities sum to 1. <code>"paths"</code> (default) takes the next
+states the observed first-order transitions allow after every context
+of k states those transitions allow, as Scholtes (2017, Eq. 7) and
+pathpy do.
+<code>"observed"</code> takes only the next states seen in the data after each
+observed context (the rule before Nestimate 0.9.28); that count can
+fall as the order rises, and it under-penalises high orders on sparse
+data. Order 0 has one fewer degree of freedom than there are states
+under both rules. With three states that all follow one another, order
+1 has 3 x (3 - 1) = 6.</p></dd>
 
 
 <dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
@@ -266,7 +276,10 @@ notation.</p></dd>
 
 <dt>nodes</dt>
 <dd><p>Data frame (<code>id</code>, <code>label</code>, <code>name</code>) of the nodes of the
-selected order (the states at order 0).</p></dd>
+selected order (the states at order 0). At order 1 and above,
+<code>label</code> and <code>name</code> are the k states joined by the internal
+separator <code>"\x01"</code>, as in the dimnames of <code>weights</code>;
+<code><a href="mogen_transitions.html">mogen_transitions()</a></code> gives the paths in arrow notation.</p></dd>
 
 <dt>edges</dt>
 <dd><p>The <code>cograph_network</code> edge data frame, with integer

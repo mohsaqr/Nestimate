@@ -168,25 +168,34 @@ build_atna(
   for the transition methods (tna's rule, so with no zero cell the
   smallest weight becomes 0) and over the non-zero weights, into (0,
   1\], for the other methods, `"max"` divides by the largest absolute
-  weight, `"rank"` replaces the non-zero weights by their ranks, and
+  weight, `"rank"` replaces the non-zero weights by their ranks (1 for
+  the smallest; tied weights share the average of their ranks), and
   `"normalize"` makes each row's absolute weights sum to 1; an
   undirected network whose matrix it makes asymmetric becomes directed,
   so both of a pair's values are kept as edges. Zero weights stay zero
-  under every option. Combine them as in `c("rank", "minmax")`. Default
-  `NULL` (none).
+  under every option. `"minmax"` and `"rank"` read the signed weight, so
+  on a network with negative edges (`cor`, `pcor`, `glasso`, `ising`,
+  `mgm`) every weight comes out positive and the most negative edge gets
+  the lowest value: a partial correlation of -0.10 among positive ones
+  becomes a small positive weight. `"max"` and `"normalize"` keep the
+  signs. Combine them as in `c("rank", "minmax")`. Default `NULL`
+  (none).
 
 - threshold:
 
-  Weights whose absolute value is below this are set to zero. Default
-  `0` (none).
+  Weights whose absolute value is below this are set to zero. The
+  comparison is made after `scaling`, on the scaled weights: with
+  `scaling = "max"` and `threshold = 0.5`, every edge under half the
+  largest weight is removed. Default `0` (none).
 
 - labels:
 
   New display labels for the nodes, applied after estimation: a
   two-column data frame (`name`, `label`), a named character vector
-  `c(name = "label")` or a named list. It rewrites the node labels and
-  the weight matrix's dimnames; nodes not listed keep their names.
-  Default `NULL`.
+  `c(name = "label")` or a named list. It rewrites `nodes$label`, the
+  weight matrix's dimnames, the states in `data` and the names of
+  `initial`; `nodes$name` keeps the original names, and nodes not listed
+  keep their names everywhere. Default `NULL`.
 
 - params:
 

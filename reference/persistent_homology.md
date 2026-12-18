@@ -116,7 +116,9 @@ plot(x, combined = TRUE, ...)
 
 A `persistent_homology` object.
 [`print()`](https://rdrr.io/r/base/print.html) shows the threshold
-range, the number of features per dimension and the three longest-lived;
+range, the number of features per dimension, with in brackets how many
+of them are essential (never die; printed as "persistent"), and the
+three longest-lived;
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the Betti
 curve and the persistence diagram;
 [`bottleneck_distance()`](https://pak.dynasite.org/Nestimate/reference/bottleneck_distance.md)

@@ -25,7 +25,7 @@ documented na_method = &quot;pairwise&quot; policy, not pairwise deletion."><met
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -47,6 +47,7 @@ documented na_method = &quot;pairwise&quot; policy, not pairwise deletion."><met
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -114,7 +115,7 @@ one column per variable, continuous or categorical.</p></dd>
 <dt id="arg-actor">actor<a class="anchor" aria-label="anchor" href="#arg-actor"></a></dt>
 <dd><p>The id column naming whose observation each row is (a
 person). With <code>level</code>, the decomposition groups by it; without, it is
-set aside, not modelled. Default <code>NULL</code>.</p></dd>
+left out of the variables and dropped, not modelled. Default <code>NULL</code>.</p></dd>
 
 
 <dt id="arg-level">level<a class="anchor" aria-label="anchor" href="#arg-level"></a></dt>
@@ -135,8 +136,9 @@ select it, <code>"OR"</code> when either does.</p></dd>
 
 
 <dt id="arg-metadata-cols">metadata_cols<a class="anchor" aria-label="anchor" href="#arg-metadata-cols"></a></dt>
-<dd><p>Columns to keep as the network's metadata
-(covariates), never read as variables. Default <code>NULL</code>.</p></dd>
+<dd><p>Columns left out of the variables. Association
+networks keep no metadata, so these columns are dropped: the network's
+<code>metadata</code> is <code>NULL</code>. Default <code>NULL</code>.</p></dd>
 
 
 <dt id="arg-group">group<a class="anchor" aria-label="anchor" href="#arg-group"></a></dt>
@@ -150,26 +152,35 @@ order given: <code>"minmax"</code> rescales the weights to run from 0 to 1, over
 every cell for the transition methods (tna's rule, so with no zero cell
 the smallest weight becomes 0) and over the non-zero weights, into
 (0, 1], for the other methods, <code>"max"</code> divides by the largest absolute
-weight, <code>"rank"</code> replaces the non-zero weights by their ranks, and
+weight, <code>"rank"</code> replaces the non-zero weights by their ranks (1 for
+the smallest; tied weights share the average of their ranks), and
 <code>"normalize"</code> makes each row's absolute weights sum to 1; an undirected
 network whose matrix it makes asymmetric becomes directed, so both of
 a pair's values are kept as edges. Zero weights stay zero under every
-option. Combine them as in <code>c("rank", "minmax")</code>. Default <code>NULL</code>
-(none).</p></dd>
+option. <code>"minmax"</code> and <code>"rank"</code> read the signed weight, so on a network
+with negative edges (<code>cor</code>, <code>pcor</code>, <code>glasso</code>, <code>ising</code>, <code>mgm</code>) every
+weight comes out positive and the most negative edge gets the lowest
+value: a partial correlation of -0.10 among positive ones becomes a
+small positive weight. <code>"max"</code> and <code>"normalize"</code> keep the signs.
+Combine them as in <code>c("rank", "minmax")</code>. Default <code>NULL</code> (none).</p></dd>
 
 
 <dt id="arg-threshold">threshold<a class="anchor" aria-label="anchor" href="#arg-threshold"></a></dt>
-<dd><p>Weights whose absolute value is below this are set to
-zero (default <code>0</code>); or <code>"LW"</code> or <code>"none"</code>, mgm's rule for thresholding
-the coefficients (mgm's default is <code>"LW"</code>).</p></dd>
+<dd><p>Either a number or mgm's rule for thresholding the
+regression coefficients, <code>"LW"</code> or <code>"none"</code>. A number (default <code>0</code>)
+sets weights whose absolute value is below it to zero after the fit,
+and leaves mgm's <code>"LW"</code> rule in force, so the default fit equals
+<code>threshold = "LW"</code>. <code>"none"</code> turns that rule off; a string threshold
+applies no numeric cut.</p></dd>
 
 
 <dt id="arg-labels">labels<a class="anchor" aria-label="anchor" href="#arg-labels"></a></dt>
 <dd><p>New display labels for the nodes, applied after estimation:
 a two-column data frame (<code>name</code>, <code>label</code>), a named character vector
-<code>c(name = "label")</code> or a named list. It rewrites the node labels and the
-weight matrix's dimnames; nodes not listed keep their names. Default
-<code>NULL</code>.</p></dd>
+<code>c(name = "label")</code> or a named list. It rewrites <code>nodes$label</code>, the
+weight matrix's dimnames, the states in <code>data</code> and the names of
+<code>initial</code>; <code>nodes$name</code> keeps the original names, and nodes not listed
+keep their names everywhere. Default <code>NULL</code>.</p></dd>
 
 
 <dt id="arg-params">params<a class="anchor" aria-label="anchor" href="#arg-params"></a></dt>

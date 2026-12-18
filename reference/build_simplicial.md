@@ -10,9 +10,15 @@ larger groups of nodes. Three constructions are available through
   edges reach `threshold` becomes a simplex, the standard bridge from a
   graph to algebraic topology.
 
-- **Pathway complex** (`"pathway"`): the states on each higher-order
-  pathway of a `net_hon`, `net_hypa` or `net_mogen` (or of one built
-  from a `tna` model or `netobject`) become a simplex.
+- **Pathway complex** (`"pathway"`): each pathway of a `net_hon`,
+  `net_hypa` or `net_mogen` (or of one built from a `tna` model or
+  `netobject`) contributes the set of its distinct states as a simplex,
+  so `A -> B -> A` gives the edge between A and B, and a pathway with
+  fewer than two distinct states (`A -> A`) gives none. The pathways are
+  the edges from higher-order nodes of a `net_hon`, the observed
+  anomalous paths of a `net_hypa`, and every transition of a `net_mogen`
+  at its selected order, which are plain transitions when that order is
+  1.
 
 - **Vietoris-Rips complex** (`"vr"`, alias `"rips"`): the input is a
   non-negative distance matrix, every group of nodes whose pairwise

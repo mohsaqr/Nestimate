@@ -93,7 +93,12 @@ pattern_outcome(
 
   The columns ranking the patterns for selection, applied in order:
   `"chisq"` (default), `"p_value"`, `"support"`, `"n_sequences"`,
-  `"occurrences"`, `"proportion"`, `"lift"` and `"length"`.
+  `"occurrences"`, `"proportion"`, `"lift"` and `"length"`. `"chisq"`
+  and `"p_value"` are the selection statistic of step 2 and its p-value
+  (one degree of freedom); this p-value is not the `p_value` column of
+  the result, which is the Wald p-value of the fitted model. The other
+  columns are those of
+  [`sequence_patterns()`](https://pak.dynasite.org/Nestimate/reference/sequence_patterns.md).
 
 - desc:
 
@@ -168,8 +173,9 @@ pattern (`support_<value>`); `chisq` (the selection statistic);
 Raises the warning `nestimate_missing_outcome` when it drops sequences
 with a missing outcome, covariate or group. A selected pattern collinear
 with the other terms keeps its descriptive columns but gets `NA`
-estimates, intervals, p-value and odds ratios, with a warning. Warnings
-from the model fit (such as separation) are passed on unchanged.
+estimates, intervals, p-value and odds ratios, with a warning of class
+`nestimate_aliased_pattern`. Warnings from the model fit (such as
+separation) are passed on unchanged.
 
 ## Details
 

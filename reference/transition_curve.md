@@ -35,10 +35,11 @@ plot(
 
 - x:
 
-  A `net_transition_regression`. For the
-  [`print()`](https://rdrr.io/r/base/print.html) and
-  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods: a
-  `net_transition_curve`, or its
+  A `net_transition_regression`, or a `net_transition_mixed`, whose
+  intervals come from draws of its fixed effects (no refitting; `cores`
+  is not used). For the [`print()`](https://rdrr.io/r/base/print.html)
+  and [`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods:
+  a `net_transition_curve`, or its
   [`summary()`](https://rdrr.io/r/base/summary.html) for
   [`print()`](https://rdrr.io/r/base/print.html).
 

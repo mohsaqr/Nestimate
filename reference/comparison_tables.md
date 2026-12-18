@@ -87,9 +87,12 @@ decimals and p-values and probabilities of direction with three
 decimals, and returns the table invisibly. The tables:
 
 - [`summary()`](https://rdrr.io/r/base/summary.html): one row per pair,
-  with `pair`, `network_a`, `network_b`, `n_cells` (cells compared),
-  `n_differing` (cells whose weights differ), `share_higher_a`,
-  `share_higher_b`, `mean_abs_diff`, `max_abs_diff`, `pearson`,
+  with `pair`, `network_a`, `network_b`, `n_cells` (cells compared, the
+  diagonal and the cells that are 0 in both networks included),
+  `n_differing` (cells whose absolute difference exceeds
+  `sqrt(.Machine$double.eps)`), `share_higher_a` and `share_higher_b`
+  (the shares of the `n_cells` cells in which `a`, or `b`, is higher by
+  more than that tolerance), `mean_abs_diff`, `max_abs_diff`, `pearson`,
   `spearman`, `cosine`, `jaccard`, `top_edge` (the cell with the largest
   absolute difference) and `top_edge_higher`; with the permutation or
   Bayesian test, also `n_sig_edges`, and with the permutation test

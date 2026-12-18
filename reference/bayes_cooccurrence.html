@@ -37,7 +37,7 @@ cannot contain a pair and are left out."><meta property="og:image" content="http
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -59,6 +59,7 @@ cannot contain a pair and are left out."><meta property="og:image" content="http
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -197,8 +198,8 @@ Default <code>20</code>.</p></dd>
 
 
 <dt id="arg-draws">draws<a class="anchor" aria-label="anchor" href="#arg-draws"></a></dt>
-<dd><p>Posterior (or, with <code>actor</code>, bootstrap) draws. Default
-<code>4000</code>.</p></dd>
+<dd><p>Posterior (or, with <code>actor</code>, bootstrap) draws, at least
+100. Default <code>4000</code>.</p></dd>
 
 
 <dt id="arg-ci">ci<a class="anchor" aria-label="anchor" href="#arg-ci"></a></dt>
@@ -246,25 +247,50 @@ shows its prevalence ratio (first group / second) under its name.</p></dd>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A <code>net_bayes_cooc</code> object, a list with</p><dl><dt>results</dt>
-<dd><p>One row per pair: units with both in each group
-(<code>both_x</code>, <code>both_y</code>), the share of units with both (<code>share_x</code>,
-<code>share_y</code>), the size-adjusted lifts (<code>lift_x</code>, <code>lift_y</code>), the lift
-ratio with its interval (<code>ratio</code>, <code>ratio_lower</code>, <code>ratio_upper</code>), the
-probability of direction, <code>consistent</code> (the ratio points the same way
-within every size with enough data), <code>rare</code> and <code>sig</code>.</p></dd>
+<dd><p>One row per pair of states <code>a</code>, <code>b</code>: <code>both_x</code> and
+<code>both_y</code> (units with both), <code>share_x</code> and <code>share_y</code> (the share of units
+with both), <code>lift_x</code> and <code>lift_y</code> (the size-adjusted lifts, posterior
+medians; with <code>actor</code>, medians over the bootstrap draws), <code>ratio</code>,
+<code>ratio_lower</code> and <code>ratio_upper</code> (the median lift ratio <code>x / y</code> and its
+interval), <code>p_difference</code> (the probability of direction: the share of
+draws on the more probable side of a ratio of 1), <code>n_sizes</code> (the size
+groups with enough data, below), <code>consistent</code>, <code>rare</code> (fewer than
+<code>min_pair</code> units with both in either group) and <code>sig</code>. A size group
+has enough data when each group holds at least 2 units of that size
+and at least 5 of them contain the pair; <code>consistent</code> is <code>TRUE</code> when
+at least 2 size groups have enough data and the crude lift ratio of
+every one of them lies on the same side of 1 as <code>ratio</code>, and <code>FALSE</code>
+otherwise. With <code>actor</code>, also <code>pooled_lower</code>, <code>pooled_upper</code> and
+<code>width_ratio</code> (see <em>Details</em>).</p></dd>
 
 <dt>prevalence</dt>
-<dd><p>One row per state: its share of units in each group,
-their ratio and interval.</p></dd>
+<dd><p>One row per state: <code>share_x</code> and <code>share_y</code> (its
+observed share of units in each group), <code>ratio</code>, <code>ratio_lower</code> and
+<code>ratio_upper</code> (the posterior median share ratio <code>x / y</code> and its
+interval; with <code>actor</code>, over the bootstrap draws) and <code>sig</code> (the
+interval excludes 1 and the ratio is beyond <code>ratio_threshold</code>).</p></dd>
 
-<dt>ratio, ratio_lower, ratio_upper, sig, diff</dt>
-<dd><p>Symmetric state x
-state matrices of the same, with <code>diff</code> the log lift ratio.</p></dd>
+<dt>ratio, ratio_lower, ratio_upper, sig, diff, p_values</dt>
+<dd><p>Symmetric
+state x state matrices of the same, with <code>diff</code> the log lift ratio and
+<code>p_values</code> the two-sided p-equivalent <code>2 * (1 - p_difference)</code>, which
+is not a p-value.</p></dd>
 
-<dt>groups, n_units, n_dropped, sizes, settings</dt>
-<dd><p>The two group labels,
-units per group, units left out for being too small, the sizes used,
-and the settings.</p></dd>
+<dt>groups, n_units, n_dropped, sizes, size_range, settings</dt>
+<dd><p>The two
+group labels, units per group, units left out for being too small, the
+labels of the size groups used (<code>"3"</code> or <code>"13-20"</code>), the smallest and
+largest unit size kept, and the settings.</p></dd>
+
+<dt>actor, n_actors</dt>
+<dd><p>The <code>actor</code> column and the actors per group
+(<code>NULL</code> without <code>actor</code>).</p></dd>
+
+<dt>units, args</dt>
+<dd><p>The parsed units (a units x states presence matrix
+<code>P</code>, the group indicator <code>g</code>, the size group <code>size</code> and the actor
+<code>cluster</code>) and the call's arguments, which <code><a href="bayes_sensitivity.html">bayes_sensitivity()</a></code>
+reruns.</p></dd>
 
 
 </dl><p><code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> summarises it, <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> returns <code>results</code>, <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> draws the

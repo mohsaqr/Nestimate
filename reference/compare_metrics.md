@@ -75,7 +75,7 @@ plot(x, type = c("anova", "box", "bar"), ncol = 3L, ...)
   The numeric metrics to compare, by name, or `"all"`. Default `NULL`,
   which takes `dominant_proportion`, `transition_rate`,
   `mean_spell_duration`, `longitudinal_entropy` and `complexity_index`,
-  and without `period` also `valid_n`, the length.
+  and without `period` also `valid_n`, the number of observed positions.
 
 - actor:
 
@@ -140,7 +140,10 @@ plot(x, type = c("anova", "box", "bar"), ncol = 3L, ...)
 
 An object of class `net_metric_comparison`. It holds the tables below,
 as `x$tests`, `x$means` and so on; `summary(x, table = )` returns one as
-a plain data frame:
+a plain data frame. Beside them it keeps the settings `metrics` (the
+metrics compared), `group`, `period`, `actor` and `adjust`, and `steps`,
+the mean number of observed positions per sequence in each period
+(`NULL` without `period`). The tables:
 
 - `"tests"`:
 
@@ -223,10 +226,12 @@ for the period effect and the interaction. `p_adj` corrects each effect
 for the number of metrics tested. The pairwise table compares two groups
 with Welch's t test and two periods with the paired t test, with Holm's
 correction within each metric; with both factors the groups are compared
-within each period and the periods within each group. `hedges_g` divides
-the difference by the pooled standard deviation of the two sets of
-values, for periods too, so that it is comparable between the two
-designs.
+within each period and the periods within each group. `hedges_g` is
+`(mean_b - mean_a) / s_pooled` times the small-sample correction
+`1 - 3 / (4 * (n_a + n_b) - 9)`, with the same sign as `difference`;
+`s_pooled` is the pooled standard deviation of the two sets of values,
+for periods too (the pairing is ignored), so that it is comparable
+between the two designs.
 
 Clusters found from the sequences themselves differ by construction, so
 their F and p describe the clusters and are not evidence that they

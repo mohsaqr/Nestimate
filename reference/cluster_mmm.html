@@ -23,7 +23,7 @@ before trusting it."><meta property="og:image" content="https://pak.dynasite.org
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -45,6 +45,7 @@ before trusting it."><meta property="og:image" content="https://pak.dynasite.org
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -142,8 +143,10 @@ default <code>1e-6</code>.</p></dd>
 
 
 <dt id="arg-smooth">smooth<a class="anchor" aria-label="anchor" href="#arg-smooth"></a></dt>
-<dd><p>A pseudo-count added to every transition count before the
-matrices are estimated, so a transition unseen in a subgroup gets a small
+<dd><p>A pseudo-count added to every (posterior-weighted)
+transition count and every initial-state count of each subgroup before
+its transition matrix and initial-state probabilities are estimated, so
+a transition or first state unseen in a subgroup gets a small
 probability instead of zero. A finite non-negative number; default
 <code>0.01</code>.</p></dd>
 
@@ -165,8 +168,11 @@ the model is set by <code>covariate_effect</code>. Default <code>NULL</code>.</p
 <dt id="arg-covariate-effect">covariate_effect<a class="anchor" aria-label="anchor" href="#arg-covariate-effect"></a></dt>
 <dd><p>How <code>covariates</code> enter the model. <code>"em"</code>
 (default) makes the mixing proportions depend on them during EM, so they
-shape the subgroups found and add <code>(k - 1) * p</code> parameters for <code>p</code>
-covariate columns; rows with a missing covariate are dropped first, with
+shape the subgroups found and add <code>(k - 1) * p</code> parameters, where <code>p</code>
+counts the columns of the covariates' design matrix (a numeric
+covariate counts 1, a factor with L levels counts L - 1, and a
+collinear column or unused level counts 0); rows with a missing
+covariate are dropped first, with
 a warning. <code>"posthoc"</code> fits a plain mixture on every sequence and relates
 the covariates to the subgroups only afterwards, with a multinomial logit,
 so neither their values nor their missingness change the subgroups.

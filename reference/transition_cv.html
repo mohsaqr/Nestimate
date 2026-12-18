@@ -13,7 +13,7 @@ within actors: AIC() and BIC() assume independent transitions."><meta property="
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -35,6 +35,7 @@ within actors: AIC() and BIC() assume independent transitions."><meta property="
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -76,7 +77,7 @@ within actors: <code><a href="https://rdrr.io/r/stats/AIC.html" class="external-
 
 
 <dl><dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>Two or more <code>net_transition_regression</code> fits of the same
+<dd><p>Two or more <code>net_transition_regression</code> or <code>net_transition_mixed</code> fits of the same
 transitions with the same <code>actor</code>, named or not. The first is the
 reference of the differences.</p></dd>
 
@@ -109,7 +110,9 @@ the first model) and <code>excludes_zero</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The actors (the resampling unit of the fit) are split into <code>folds</code> groups.
+    <p>The actors (the resampling unit of the fit) are assigned at random to
+<code>folds</code> groups of nearly equal size, one assignment shared by every model;
+call <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code> first to reproduce it.
 For each group every model is refitted on the other groups, with the
 estimator of each origin state as chosen on the full data, and predicts the
 destination of every transition of the left-out actors. The log loss of a
@@ -120,6 +123,17 @@ state has predicted probability zero, which is raised to <code>epsilon</code>.</
 percentile interval from resampling actors (their held-out losses, without
 refitting), so it reflects how consistently one model predicts better across
 actors. The interval treats the fold assignment as fixed.</p>
+<p>A mixed fit (<code>transition_regression(mixed = TRUE)</code>) is refitted on each
+training fold. A held-out actor is new to it, so its random intercepts are
+unknown: each destination's probability is averaged over 1,000 draws of
+them from their fitted normal distribution, not set at zero. The draws are
+shared by the mixed models compared, so two equal models differ by exactly
+zero. Its <code>parameters</code> count the fixed effects and the standard deviations.
+An origin state the refit has no model for (no covariate varies among its
+departures) predicts the training proportions. A categorical value that the
+training departures from an origin state never had predicts nothing (zero),
+and a coefficient a training fold cannot estimate (aliased covariates) is
+set to zero, with a warning of class <code>nestimate_rank_deficient</code>.</p>
 <p>Raises <code>nestimate_bad_input</code> when fewer than two fits are given,
 when a fit is not a transition regression, or when the fits do not share
 their transitions and actor.</p>

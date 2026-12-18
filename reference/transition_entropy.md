@@ -132,16 +132,22 @@ A `net_transition_entropy` object, or for a `netobject_group` a
 stationary entropy and redundancy, raw and normalised, and for a group
 the entropy rate of each group.
 [`summary()`](https://rdrr.io/r/base/summary.html) returns a data frame.
-With `table = "states"` (default), one row per state (`state`, the
-stationary probability, raw and normalised branching entropy, the
-state's additive contribution \\\pi_i H(P\_{i\cdot})\\ to the entropy
-rate and that contribution as a percentage of it), sorted by
-contribution, largest first; for a group, with a `group` column first.
-With `table = "chain"`, one row per chain-level quantity (entropy rate,
-stationary entropy, redundancy and the ceiling, raw and normalised, with
-the unit); for a group, one row per group (`group`, `n_states`, the raw
-and normalised entropy rate and stationary entropy, `redundancy` and
-`unit`). For a group,
+With `table = "states"` (default), one row per state, sorted by
+contribution, largest first, with the columns `state`, `stationary`
+(\\\pi_i\\), `row_entropy` and `row_entropy_norm` (the branching
+entropy, raw and divided by \\\log_b n\\), `contribution` (\\\pi_i
+H(P\_{i\cdot})\\, the state's additive share of the entropy rate, in
+`base` units) and `contribution_pct` (`contribution` as a percentage of
+the entropy rate; the column sums to 100, or is 0 throughout when the
+entropy rate is 0); for a group, with a `group` column first. With
+`table = "chain"`, four rows (entropy rate, stationary entropy,
+redundancy and the ceiling \\\log_b n\\) with the columns `quantity`,
+`raw`, `normalised` and `unit`; `normalised` is the value divided by the
+ceiling, except for the redundancy, whose `normalised` value is the
+relative redundancy (see `redundancy_norm`), and the ceiling, which
+is 1. For a group, `table = "chain"` gives one row per group (`group`,
+`n_states`, `entropy_rate`, `entropy_rate_norm`, `stationary_entropy`,
+`stationary_entropy_norm`, `redundancy` and `unit`). For a group,
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the bar
 chart below in one panel per group.
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) returns a

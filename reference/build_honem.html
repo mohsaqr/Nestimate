@@ -29,7 +29,7 @@ kept dimensions reproduce; a plot of two of them shows less than that."><meta pr
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -51,6 +51,7 @@ kept dimensions reproduce; a plot of two of them shows less than that."><meta pr
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -158,7 +159,9 @@ The object's fields:</p><dl><dt>embeddings</dt>
 the node names as row names and columns <code>dim_1</code>, <code>dim_2</code>, ...</p></dd>
 
 <dt>nodes</dt>
-<dd><p>Character vector of node names.</p></dd>
+<dd><p>Character vector of node names, or <code>NULL</code> when the
+input matrix has no row names (<code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> then names the nodes
+<code>n1</code>, <code>n2</code>, ... and <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> draws no labels).</p></dd>
 
 <dt>singular_values</dt>
 <dd><p>The <code>dim</code> leading singular values.</p></dd>

@@ -15,7 +15,7 @@ that come and go depend on the choice and deserve a more careful reading."><meta
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -37,6 +37,7 @@ that come and go depend on the choice and deserve a more careful reading."><meta
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -99,7 +100,8 @@ networks, or a grouped network with two groups) or of
 
 
 <dt id="arg-seed">seed<a class="anchor" aria-label="anchor" href="#arg-seed"></a></dt>
-<dd><p>An integer: every run uses the same random draws. Default <code>1</code>.</p></dd>
+<dd><p>An integer set before every run, the original refit
+included, so all runs use the same random draws. Default <code>1</code>.</p></dd>
 
 
 <dt id="arg-object">object<a class="anchor" aria-label="anchor" href="#arg-object"></a></dt>
@@ -133,14 +135,21 @@ of every edge flagged in any run against every run.</p></dd>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A <code>net_bayes_sensitivity</code> object, a list with</p><dl><dt>runs</dt>
-<dd><p>One row per run: its name (<code>run</code>), the setting changed and
-its value, the number of edges flagged, and how many of the edges
-flagged under the original settings are retained or removed, and how
-many are added.</p></dd>
+<dd><p>One row per run: <code>run</code> (its name), <code>setting</code> and <code>value</code>
+(the setting changed and its value; <code>"original"</code> for the first run),
+<code>flagged</code> (edges flagged in the run), <code>retained</code> (edges flagged under
+the original settings and flagged again in the same direction),
+<code>removed</code> (edges flagged under the original settings that are no
+longer flagged, or flagged in the other direction), <code>added</code> (edges
+flagged in the run but not under the original settings), <code>original</code>
+(<code>TRUE</code> for the first run) and <code>original_value</code> (the value the setting
+had in the original comparison).</p></dd>
 
 <dt>edges</dt>
-<dd><p>One row per edge flagged in any run: in how many runs it
-is flagged, and whether it is flagged in all of them (<code>robust</code>).</p></dd>
+<dd><p>One row per edge flagged in any run: <code>edge</code>,
+<code>flagged_original</code> (flagged under the original settings),
+<code>runs_flagged</code> (in how many runs it is flagged), <code>runs</code> (the number of
+runs) and <code>robust</code> (flagged in every run).</p></dd>
 
 <dt>decisions</dt>
 <dd><p>Edges x runs: <code>1</code> flagged higher in the first group,
@@ -161,24 +170,28 @@ removes or adds (<code>type = "edges"</code>: which edges, as a grid).</p>
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Each setting named in <code>...</code> is changed on its own, with every other
 setting kept as in the original comparison. The original comparison is
-run again with the same <code>seed</code>, so all runs share the same random draws
-and differ only in the setting.</p>
+refitted with <code>seed</code>, as is every run, so all runs share the same random
+draws and differ only in the setting. That refit (the <code>"original"</code> run)
+can differ from <code>x</code> in its Monte Carlo parts when <code>x</code> was fitted with
+another seed or none; the comparisons are made against the refit.</p>
 <p>Settings that can be varied, as named in the comparison function:</p><dl><dt>Both</dt>
-<dd><p><code>prior</code>, <code>ci</code>, <code>ratio_threshold</code>, <code>draws</code>, and <code>actor</code> (give
-<code>NA</code> for a comparison that treats every sequence or unit as
-independent).</p></dd>
+<dd><p><code>prior</code>, <code>ci</code>, <code>draws</code>, and <code>actor</code> (give <code>NA</code> for a
+comparison that treats every sequence or unit as independent).</p></dd>
 
 <dt><code><a href="bayes_compare.html">bayes_compare()</a></code></dt>
 <dd><p><code>mean_threshold</code>, <code>bound_threshold</code> (relative
-networks); <code>ratio_bound</code>, <code>min_count</code>, <code>exposure</code> (frequency
-networks); <code>min_actors</code>, <code>prior_icc</code>, <code>prior_spread</code> (with <code>actor</code>).</p></dd>
+networks); <code>ratio_threshold</code>, <code>ratio_bound</code>, <code>min_count</code>, <code>exposure</code>
+(frequency networks); <code>min_actors</code>, <code>prior_icc</code>, <code>prior_spread</code> (when
+the original comparison was fitted with <code>actor</code>).</p></dd>
 
 <dt><code><a href="bayes_cooccurrence.html">bayes_cooccurrence()</a></code></dt>
-<dd><p><code>min_pair</code>, <code>min_size</code>, <code>min_units</code>,
-<code>size</code>.</p></dd>
+<dd><p><code>ratio_threshold</code>, <code>min_pair</code>,
+<code>min_size</code>, <code>min_units</code>, <code>size</code>.</p></dd>
 
 
-</dl></div>
+</dl><p>Any other name raises an error of class <code>nestimate_bad_input</code> that lists
+the settings the comparison accepts.</p>
+    </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
     <p>Johnston, L. &amp; Jendoubi, T. (2026). How Delivery Mode Reshapes Resource

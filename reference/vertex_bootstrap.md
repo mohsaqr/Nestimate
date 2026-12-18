@@ -105,10 +105,9 @@ plot(x, bins = 30, ...)
 
 - seed:
 
-  A seed passed to [`set.seed()`](https://rdrr.io/r/base/Random.html)
-  before resampling, so the run can be repeated; the session's
-  random-number stream then continues from it. Default `NULL` uses the
-  current stream.
+  A number that makes the resamples reproducible. The session's own
+  random stream is left as it was when the call returns. Default `NULL`
+  draws from the current stream, which then moves on.
 
 - digits:
 

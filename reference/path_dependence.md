@@ -44,12 +44,16 @@ plot(x, top = 15L, title = NULL, ...)
 
   The sequences: a wide data frame or matrix (one row per sequence, one
   column per time step), or a `netobject` built from sequences, whose
-  stored data are read. A data frame needs position columns named as a
-  numbered run (`T1`, `T2`, ...); any other frame, a one-hot network and
-  an association network raise an error of class `nestimate_bad_input`,
-  and a network without its data stops `path_dependence()`. Paths that
-  touch a missing cell are left out. A `tna` model (package tna) or a
-  bare `cograph_network` gives the sequences it carries. For the
+  stored data are read. A data frame must hold only position columns
+  named as a numbered run (`T1`, `T2`, ...), with no other column beside
+  them; for a frame with an id or covariate column, build the network
+  with
+  [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
+  first and pass it. Any other frame, a one-hot network and an
+  association network raise an error of class `nestimate_bad_input`, and
+  a network without its data stops `path_dependence()`. Paths that touch
+  a missing cell are left out. A `tna` model (package tna) or a bare
+  `cograph_network` gives the sequences it carries. For the
   [`print()`](https://rdrr.io/r/base/print.html) methods: a
   `net_path_dependence` object or its
   [`summary()`](https://rdrr.io/r/base/summary.html); for the
@@ -66,10 +70,11 @@ plot(x, top = 15L, title = NULL, ...)
 
 - min_count:
 
-  The number of times a context must be observed to be reported, a whole
-  number of at least 1. Default `5`. Contexts seen less often give noisy
-  KL estimates; when no context reaches `min_count`, `path_dependence()`
-  stops with an error of class `nestimate_bad_input`.
+  The number of times a context must be observed to be reported, a
+  number of at least 1; a non-integer value is truncated. Default `5`.
+  Contexts seen less often give noisy KL estimates; when no context
+  reaches `min_count`, `path_dependence()` stops with an error of class
+  `nestimate_bad_input`.
 
 - base:
 
@@ -115,11 +120,13 @@ A `net_path_dependence` object.
 [`print()`](https://rdrr.io/r/base/print.html) shows the chain-level
 summaries and the `top` contexts by KL;
 [`summary()`](https://rdrr.io/r/base/summary.html) returns a
-`summary.net_path_dependence` holding the full sorted table, which
-prints every context and the chain-level summaries;
+`summary.net_path_dependence`, a list with `contexts` (the full table,
+sorted by KL), `chain`, `order`, `base`, `min_count` and `n_states` (the
+number of states), whose [`print()`](https://rdrr.io/r/base/print.html)
+method prints every context and the chain-level summaries;
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) returns a
 ggplot lollipop chart of each context's KL, highest first, with point
-size proportional to the context's count and the contexts whose modal
+size increasing with the context's count and the contexts whose modal
 next state flips coloured and labelled with the change. The
 [`print()`](https://rdrr.io/r/base/print.html) methods return their
 input invisibly. The object's fields:
@@ -127,19 +134,26 @@ input invisibly. The object's fields:
 - contexts:
 
   Data frame with one row per context, sorted by KL (descending), with
-  columns `context` (such as `"A -> B"`), `n` (its count), `H_order1`
-  (entropy of \\P_1(\cdot \mid s_k)\\), `H_orderk` (entropy of
-  \\P_k(\cdot \mid c)\\), `H_drop` (`H_order1 - H_orderk`), `KL`
-  (\\D\_{KL}(P_k \\ P_1)\\), `top_o1` (the most likely next state under
-  order 1), `top_ok` (the most likely next state under order k) and
-  `flips` (whether the two differ).
+  columns `context` (such as `"A -> B"`), `n` (the number of times the
+  context is followed by an observed next state, the denominator of
+  \\P_k\\; an occurrence at the end of a sequence or before a missing
+  cell is not counted), `H_order1` (entropy of \\P_1(\cdot \mid s_k)\\),
+  `H_orderk` (entropy of \\P_k(\cdot \mid c)\\), `H_drop`
+  (`H_order1 - H_orderk`), `KL` (\\D\_{KL}(P_k \\ P_1)\\), `top_o1` (the
+  most likely next state under order 1), `top_ok` (the most likely next
+  state under order k) and `flips` (whether the two differ). On a tie
+  for the most likely next state, `top_o1` and `top_ok` take the first
+  of the tied states in alphabetical order, so a tie alone can make
+  `flips` `TRUE`; check the probabilities before reading a flip.
 
 - chain:
 
-  List of chain-level summaries: `KL_weighted` (the count-weighted mean
-  KL over contexts), `H_drop_weighted` (the count-weighted mean entropy
-  drop), `n_contexts` and `n_flips` (the number of contexts whose most
-  likely next state changes).
+  List of chain-level summaries: `KL_weighted` (the mean KL over the
+  reported contexts, those seen at least `min_count` times, each
+  weighted by its `n`; a context with infinite KL is left out),
+  `H_drop_weighted` (the mean `H_drop` over the same contexts with the
+  same weights), `n_contexts` and `n_flips` (the number of contexts
+  whose most likely next state changes).
 
 - order:
 
@@ -175,9 +189,10 @@ computes:
   expected extra surprise of predicting with the first-order model when
   the order-k distribution holds.
 
-A negative `H_drop` means the order-k context spreads its probability
-over more outcomes than the last state alone does, which can be
-small-sample noise or uncertainty the context adds; inspect `n`.
+A negative `H_drop` means the next state is less predictable (higher
+entropy) after the order-k context than after the last state alone,
+which can be small-sample noise or uncertainty the context adds; inspect
+`n`.
 
 ## References
 

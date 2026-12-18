@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -29,6 +29,7 @@
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -52,6 +53,40 @@
       <small>Source: <a href="https://github.com/mohsaqr/Nestimate/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.4.3" id="nestimate-143">Nestimate 1.4.3<a class="anchor" aria-label="anchor" href="#nestimate-143"></a></h2>
+<ul><li>The help pages were checked against the code and corrected. Statements the code contradicted were fixed. Among them:
+<ul><li>
+<code><a href="../reference/boot_glasso.html">boot_glasso()</a></code> drops the drawn share of rows (it said it kept it);</li>
+<li>
+<code><a href="../reference/predict_links.html">predict_links()</a></code> scores are weight products under the default <code>weighted = TRUE</code>;</li>
+<li>
+<code><a href="../reference/build_wtna.html">build_wtna()</a></code> edges count pairs of rows;</li>
+<li>
+<code><a href="../reference/transition_effects.html">transition_effects()</a></code> needs no <code>values</code> for a factor with more than two levels;</li>
+<li>
+<code><a href="../reference/centrality_stability.html">centrality_stability()</a></code> runs a drop proportion that drops no sequence on the full data;</li>
+<li>
+<code><a href="../reference/markov_order_test.html">markov_order_test()</a></code>’s example used 19 permutations, too few to select any order. Undocumented columns and fields were added, and every index of <code><a href="../reference/sequence_metrics.html">sequence_metrics()</a></code> now has its formula, denominator and a worked example. No result changes.</li>
+</ul></li>
+<li>
+<code><a href="../reference/bayes_sensitivity.html">bayes_sensitivity()</a></code> reruns a frequency comparison fitted with a numeric <code>exposure</code> (it stopped with an error), also when <code>exposure</code> itself is varied.</li>
+<li>
+<code><a href="../reference/path_counts.html">path_counts()</a></code> keeps its <code>path</code>, <code>count</code> and <code>proportion</code> columns when no trajectory holds <code>k</code> states.</li>
+<li>
+<code><a href="../reference/build_mogen.html">build_mogen()</a></code> refuses empty-string states with a classed error (<code>nestimate_bad_input</code>) where it stopped with “NAs are not allowed in subscripted assignments”.</li>
+<li>New <code><a href="../reference/coef_table.html">coef_table()</a></code> gives the coefficients of a transition regression (plain or mixed), of the covariate model of <code><a href="../reference/build_clusters.html">build_clusters()</a></code> and <code><a href="../reference/build_mmm.html">build_mmm()</a></code>, of an <code><a href="../reference/outcome_model.html">outcome_model()</a></code> or of a <code><a href="../reference/build_mlvar.html">build_mlvar()</a></code> fit (its lagged effects), with standard errors, Wald intervals, odds ratios, p-values (optionally adjusted) and significance stars, by origin state or cluster. <code>print(x, html = TRUE)</code> opens it as a page; in an R Markdown or Quarto document it is set as a ruled table, as latents sets its tables (HTML, booktabs in LaTeX, Markdown elsewhere); <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> draws the estimates with their intervals. It is an addition: <code><a href="../reference/effects_table.html">effects_table()</a></code>, <code><a href="../reference/coefs.html">coefs()</a></code> and every existing result are unchanged.</li>
+<li>The readers of a transition regression now read a mixed fit (<code>transition_regression(mixed = TRUE)</code>), which before only <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> and <code><a href="../reference/transition_effects.html">transition_effects()</a></code> did. <code><a href="../reference/predicted_network.html">predicted_network()</a></code>, <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> and <code><a href="../reference/transition_curve.html">transition_curve()</a></code> give the network of a typical actor and unit (random effects at zero), with intervals from draws of the fixed effects. <code><a href="../reference/transition_cv.html">transition_cv()</a></code> refits the mixed model on each training fold and predicts a held-out actor by averaging over 1,000 draws of its random intercepts. <code><a href="https://rdrr.io/r/stats/simulate.html" class="external-link">simulate()</a></code> draws new random intercepts for every copy, actor and unit. <code><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef()</a></code> gives the fixed effects and <code><a href="https://rdrr.io/r/stats/nobs.html" class="external-link">nobs()</a></code> the number of transitions. <code><a href="https://rdrr.io/r/stats/logLik.html" class="external-link">logLik()</a></code> stops with a message: the likelihood of the mixed fit is that of a Poisson surrogate, not on the scale of the multinomial.</li>
+<li>The bars of the <code><a href="../reference/sequence_compare.html">sequence_compare()</a></code> pyramid now end at their value on the axis. The bars start at the edge of the gap that holds the p-values, and the axis counted from its middle.</li>
+<li>
+<code><a href="../reference/compare_networks.html">compare_networks()</a></code> plots and tables write a p-value below 0.001 as <code>p &lt; 0.001</code>, not as 0.000.</li>
+<li>
+<code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> of an <code><a href="../reference/entropy_trajectory.html">entropy_trajectory()</a></code> gives the yellow of the palette to a group only when no other colour is left.</li>
+<li>
+<code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> of a <code><a href="../reference/bayes_compare.html">bayes_compare()</a></code> result labels each edge with its difference to three decimals (it was rounded to two first, so 0.076 was written .080) and leaves room for the labels of the loops.</li>
+<li>
+<code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> of <code>permutation(actor = )</code> says what a missing ICC needs: actors with two or more sequences in one network, and transition shares that vary. It named only the second.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.4.2" id="nestimate-142">Nestimate 1.4.2<a class="anchor" aria-label="anchor" href="#nestimate-142"></a></h2>
 <ul><li>Diffusion centrality is always scaled to 0-1, as in tna. The <code>normalize_diffusion</code> argument of <code><a href="../reference/net_centrality.html">net_centrality()</a></code> and <code><a href="../reference/centrality_stability.html">centrality_stability()</a></code> is removed, and giving it stops with an error; the arguments after it move one place forward, which matters only for calls that give them by position. Default values are unchanged.</li>

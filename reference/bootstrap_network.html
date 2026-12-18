@@ -61,7 +61,7 @@ use permutation()."><meta property="og:image" content="https://pak.dynasite.org/
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -83,6 +83,7 @@ use permutation()."><meta property="og:image" content="https://pak.dynasite.org/
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -359,13 +360,30 @@ bootstrap settings.</p></dd>
 and the number of actors resampled (at the outermost level); <code>NULL</code>
 without <code>actor</code>.</p></dd>
 
+<dt>equal_actors</dt>
+<dd><p>Only with <code>equal_actors = "mean"</code>: a list holding
+<code>n_actors</code>, the number of actors drawn in every replicate of every
+group.</p></dd>
+
+<dt>latency_cap</dt>
+<dd><p>Only for a latency network: <code>"resolved"</code> when the
+cap was resolved again in every resample, <code>"held"</code> when it kept its
+value.</p></dd>
+
+<dt>meta</dt>
+<dd><p>The drawing defaults for <code><a href="https://sonsoles.me/cograph/reference/splot.html" class="external-link">cograph::splot()</a></code>: the source
+network's state colours and, for a latency network, its edge-width
+rule.</p></dd>
+
 <dt>clustering</dt>
-<dd><p>Only with <code>actor</code>: a one-row data frame of
+<dd><p>Only with <code>actor</code>, and not with <code>equal_actors</code>
+(which draws no sequence-level reference): a one-row data frame of
 <code>n_sequences</code>, <code>n_actors</code>, <code>icc</code>, <code>icc_ci_lower</code>, <code>icc_ci_upper</code> and
 <code>deff_edges</code>.</p></dd>
 
 <dt>clustering_edges</dt>
-<dd><p>Only with <code>actor</code>: one row per edge of
+<dd><p>Only with <code>actor</code>, as <code>clustering</code>: one row
+per edge of
 <code>summary</code>, with <code>from</code>, <code>to</code>, <code>icc</code>, <code>sd_actor</code>, <code>sd_sequence</code> and
 <code>deff</code>.</p></dd>
 

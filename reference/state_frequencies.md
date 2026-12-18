@@ -2,7 +2,8 @@
 
 `state_frequencies()` counts how often each state occurs across all
 trajectories, and returns one row per state, most frequent first.
-Missing values are not counted.
+Missing values (`NA`) are not counted; an empty string is counted as a
+state, so convert empty strings to `NA` first.
 
 ## Usage
 
@@ -24,8 +25,10 @@ state_frequencies(data)
 ## Value
 
 A data frame with one row per distinct state, sorted by `count`
-(descending), with columns `state`, `count` and `proportion` (the
-state's share of all observed states, rounded to 4 decimal places).
+(descending, ties in alphabetical order of `state`), with columns
+`state`, `count` and `proportion` (the state's count divided by the
+number of non-missing state observations over all trajectories, rounded
+to 4 decimal places).
 
 ## Examples
 

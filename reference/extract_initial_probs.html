@@ -6,24 +6,26 @@ inits or initial_probabilities, a tna-family object that stores
 them as initial, initial_probs or inits (models from the tna
 package store inits), or an mcml (one vector per layer).
 Of the build_network() methods, the transition methods (&quot;relative&quot;,
-&quot;frequency&quot;, &quot;attention&quot;, &quot;ngram&quot;, &quot;gap&quot; and &quot;reverse&quot;) store
-initial probabilities, as do wtna() transition networks. For
-co-occurrence and association networks, and for a model that keeps them
-under another name, the function returns a uniform distribution over the
-states of the weight matrix, with a warning: those values are a
-placeholder, not an estimate."><meta property="og:description" content="extract_initial_probs() returns the initial-state probabilities of a
+&quot;frequency&quot;, &quot;attention&quot;, &quot;ngram&quot;, &quot;gap&quot; and &quot;reverse&quot;) and
+&quot;latency&quot; store initial probabilities, as do wtna() transition
+networks. For co-occurrence and association networks, and for a model
+that keeps them under another name, the function returns a uniform
+distribution over the states of the weight matrix, with a warning of
+class nestimate_uniform_initial: those values are a placeholder, not
+an estimate."><meta property="og:description" content="extract_initial_probs() returns the initial-state probabilities of a
 network: the share of sequences that start in each state. It reads a
 netobject (or any list) that stores them as initial, initial_probs,
 inits or initial_probabilities, a tna-family object that stores
 them as initial, initial_probs or inits (models from the tna
 package store inits), or an mcml (one vector per layer).
 Of the build_network() methods, the transition methods (&quot;relative&quot;,
-&quot;frequency&quot;, &quot;attention&quot;, &quot;ngram&quot;, &quot;gap&quot; and &quot;reverse&quot;) store
-initial probabilities, as do wtna() transition networks. For
-co-occurrence and association networks, and for a model that keeps them
-under another name, the function returns a uniform distribution over the
-states of the weight matrix, with a warning: those values are a
-placeholder, not an estimate."><meta property="og:image" content="https://pak.dynasite.org/Nestimate/logo.svg"></head><body>
+&quot;frequency&quot;, &quot;attention&quot;, &quot;ngram&quot;, &quot;gap&quot; and &quot;reverse&quot;) and
+&quot;latency&quot; store initial probabilities, as do wtna() transition
+networks. For co-occurrence and association networks, and for a model
+that keeps them under another name, the function returns a uniform
+distribution over the states of the weight matrix, with a warning of
+class nestimate_uniform_initial: those values are a placeholder, not
+an estimate."><meta property="og:image" content="https://pak.dynasite.org/Nestimate/logo.svg"></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -31,7 +33,7 @@ placeholder, not an estimate."><meta property="og:image" content="https://pak.dy
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -53,6 +55,7 @@ placeholder, not an estimate."><meta property="og:image" content="https://pak.dy
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -85,12 +88,13 @@ network: the share of sequences that start in each state. It reads a
 them as <code>initial</code>, <code>initial_probs</code> or <code>inits</code> (models from the tna
 package store <code>inits</code>), or an <code>mcml</code> (one vector per layer).</p>
 <p>Of the <code><a href="build_network.html">build_network()</a></code> methods, the transition methods (<code>"relative"</code>,
-<code>"frequency"</code>, <code>"attention"</code>, <code>"ngram"</code>, <code>"gap"</code> and <code>"reverse"</code>) store
-initial probabilities, as do <code><a href="wtna.html">wtna()</a></code> transition networks. For
-co-occurrence and association networks, and for a model that keeps them
-under another name, the function returns a uniform distribution over the
-states of the weight matrix, with a warning: those values are a
-placeholder, not an estimate.</p>
+<code>"frequency"</code>, <code>"attention"</code>, <code>"ngram"</code>, <code>"gap"</code> and <code>"reverse"</code>) and
+<code>"latency"</code> store initial probabilities, as do <code><a href="wtna.html">wtna()</a></code> transition
+networks. For co-occurrence and association networks, and for a model
+that keeps them under another name, the function returns a uniform
+distribution over the states of the weight matrix, with a warning of
+class <code>nestimate_uniform_initial</code>: those values are a placeholder, not
+an estimate.</p>
     </div>
 
     <div class="section level2">

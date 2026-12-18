@@ -149,16 +149,20 @@ list holding one `net_mpt` per group.
 matrix and the stationary distribution.
 [`summary()`](https://rdrr.io/r/base/summary.html) returns a data frame
 with one row per state: `state`, `return_time` (mean recurrence time),
-`stationary` (\\\pi_i\\), `mean_out` (the mean number of steps from the
-state to the others) and `mean_in` (the mean number of steps from the
-others to the state), rounded to 2 decimals (`stationary` to 4); with
-`table = "pairs"`, one row per ordered pair of states, the diagonal
-included (`from`, `to`, `passage_time`).
+`stationary` (\\\pi_i\\), `mean_out` (the unweighted mean of the passage
+times from the state to the other states of the result) and `mean_in`
+(the unweighted mean of the passage times from the other states of the
+result to the state), rounded to 2 decimals (`stationary` to 4); with
+`states`, the means run over the kept states only, and a mean is `Inf`
+when any of its times is `Inf`. With `table = "pairs"`, one row per
+ordered pair of states, the diagonal included (`from`, `to`,
+`passage_time`), not rounded.
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) returns a
 `ggplot` heatmap of the matrix, rows the starting state and columns the
-target; for a `net_mpt_group`, one panel per group on a shared colour
-scale. The [`print()`](https://rdrr.io/r/base/print.html) methods return
-their input invisibly. A `net_mpt` holds:
+target, an infinite time drawn as a grey tile labelled `Inf`; for a
+`net_mpt_group`, one panel per group on a shared colour scale. The
+[`print()`](https://rdrr.io/r/base/print.html) methods return their
+input invisibly. A `net_mpt` holds:
 
 - matrix:
 
@@ -197,19 +201,20 @@ eigenvector of \\P\\ for eigenvalue 1, scaled to sum to 1. The
 fundamental matrix exists for every irreducible chain (an ergodic chain
 in Kemeny and Snell's terms), periodic ones included.
 
-A chain that is not irreducible (for example one with an absorbing
-state, or with several closed classes) has no fundamental matrix. Its
-times are the expected hitting times: the time from \\i\\ to \\j\\ is
-`Inf` when the chain started in \\i\\ may never reach \\j\\, and
-otherwise the minimal non-negative solution of \\m_i = 1 + \sum\_{k \ne
-j} P\_{ik} m_k\\ (Norris, 1997). Times into the states outside a closed
-class are therefore `Inf` from inside it, and times into the closed
-class are finite from every state that cannot avoid it. The diagonal is
-the mean return time, `Inf` for a transient state. On an irreducible
-chain both routes give the same matrix. Nestimate 1.0.9 and earlier
-raised the zero stationary probabilities to machine precision instead,
-giving times near \\10^{15}\\ with a warning, and stopped with an error
-for a chain with several closed classes.
+For a chain that is not irreducible (for example one with an absorbing
+state, or with several closed classes), \\\pi\\ is zero on some states
+or not unique, so the formula above does not apply. Its times are the
+expected hitting times: the time from \\i\\ to \\j\\ is `Inf` when the
+chain started in \\i\\ may never reach \\j\\, and otherwise the minimal
+non-negative solution of \\m_i = 1 + \sum\_{k \ne j} P\_{ik} m_k\\
+(Norris, 1997). Times into the states outside a closed class are
+therefore `Inf` from inside it, and times into the closed class are
+finite from every state that cannot avoid it. The diagonal is the mean
+return time, `Inf` for a transient state. On an irreducible chain both
+routes give the same matrix. Nestimate 1.0.9 and earlier raised the zero
+stationary probabilities to machine precision instead, giving times near
+\\10^{15}\\ with a warning, and stopped with an error for a chain with
+several closed classes.
 
 ## References
 

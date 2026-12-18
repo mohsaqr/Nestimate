@@ -80,7 +80,7 @@ net_prune(
 
   The network: a `netobject` or a `netobject_group`. A `tna` model or a
   `group_tna` (package tna) is first rebuilt as a network from its own
-  sequences (see
+  sequences, and a bare `cograph_network` is converted (see
   [`as_netobject()`](https://pak.dynasite.org/Nestimate/reference/as_netobject.md)).
   Another class raises an error. A network whose pruning is active
   raises an error of class `nestimate_bad_input`; after
@@ -144,7 +144,9 @@ reads the record,
 and
 [`net_reprune()`](https://pak.dynasite.org/Nestimate/reference/net_reprune.md)
 switch between the original and the pruned weights. For a
-`netobject_group`, each network is pruned and carries its own record.
+`netobject_group`, each network is pruned and carries its own record. A
+converted `tna` model or bare `cograph_network` comes back as a
+`netobject`, and a `group_tna` as a `netobject_group`.
 
 ## Methods
 
@@ -155,8 +157,10 @@ switch between the original and the pruned weights. For a
 - `"lowest"`:
 
   Removes positive edges with weight at most the `lowest` quantile of
-  the positive weights (self-loops included in the quantile; each pair
-  counted once on an undirected network).
+  the positive weights, computed by
+  [`stats::quantile()`](https://rdrr.io/r/stats/quantile.html) with its
+  default interpolation (type 7); self-loops are included in the
+  quantile and each pair is counted once on an undirected network.
 
 - `"disparity"`:
 

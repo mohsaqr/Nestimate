@@ -17,11 +17,14 @@ It is a diagnostic to run before trusting
 [`passage_time()`](https://pak.dynasite.org/Nestimate/reference/passage_time.md)
 or
 [`markov_stability()`](https://pak.dynasite.org/Nestimate/reference/markov_stability.md).
-Both assume a regular chain (irreducible and aperiodic), whose
-stationary distribution is unique; `is_regular` says whether that holds.
-The structure follows the estimated matrix: a transition never observed
-in the data counts as impossible, so a chain estimated from few
-sequences can look reducible because a rare move was not seen.
+They give finite passage times between all states only for an
+irreducible chain (`is_irreducible`), periodic ones included; in any
+other chain the times into states that are not reached with certainty
+are `Inf`. The stationary distribution is unique only when the chain has
+one closed class (`recurrent_classes`). The structure follows the
+estimated matrix: a transition never observed in the data counts as
+impossible, so a chain estimated from few sequences can look reducible
+because a rare move was not seen.
 
 ## Usage
 
@@ -127,11 +130,11 @@ chain-level properties (for a group, one block per network);
 `summary_chain_structure` data frame with one row per state, carrying
 the chain-level flags as attributes that its
 [`print()`](https://rdrr.io/r/base/print.html) method shows above the
-table; for a `chain_structure_group`, a plain data frame with one row
-per group and state.
-[`plot()`](https://rdrr.io/r/graphics/plot.default.html) returns a
-`ggplot` heatmap of the hitting probabilities (see *Plot colours*). The
-[`print()`](https://rdrr.io/r/base/print.html) methods return their
+table (with `table = "absorption"`, a plain data frame); for a
+`chain_structure_group`, a plain data frame with one row per group and
+state. [`plot()`](https://rdrr.io/r/graphics/plot.default.html) returns
+a `ggplot` heatmap of the hitting probabilities (see *Plot colours*).
+The [`print()`](https://rdrr.io/r/base/print.html) methods return their
 input invisibly.
 
 The fields of a `chain_structure`:

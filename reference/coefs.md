@@ -28,9 +28,14 @@ coefs(x, ...)
 
 - x:
 
-  A fitted model; only a `net_mlvar` from
-  [`build_mlvar()`](https://pak.dynasite.org/Nestimate/reference/build_mlvar.md)
-  has a method, and any other object raises an error.
+  A `net_mlvar` from
+  [`build_mlvar()`](https://pak.dynasite.org/Nestimate/reference/build_mlvar.md).
+  A `net_gimme` from
+  [`build_gimme()`](https://pak.dynasite.org/Nestimate/reference/build_gimme.md)
+  has a method too, which returns idiographic's table of per-person
+  coefficients (see
+  [`build_gimme()`](https://pak.dynasite.org/Nestimate/reference/build_gimme.md)).
+  Any other object raises an error of class `nestimate_bad_input`.
 
 - ...:
 

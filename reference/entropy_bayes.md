@@ -83,9 +83,11 @@ plot(x, top = 25, title = "Bayesian edge entropy contributions", ...)
   cannot be recovered, raises an error of class `nestimate_bad_input`; a
   matrix of probabilities raises an error, and so does a network of one
   state or with no observed transition (class `nestimate_bad_input`). A
-  `netobject_group`, or a `group_tna` (read as the networks it converts
-  to), gives one result per group. For the
-  [`print()`](https://rdrr.io/r/base/print.html) and
+  network built with `actor_weight` raises an error of class
+  `nestimate_unsupported_setting`: the posterior rests on the pooled
+  counts, not on reweighted ones. A `netobject_group`, or a `group_tna`
+  (read as the networks it converts to), gives one result per group. For
+  the [`print()`](https://rdrr.io/r/base/print.html) and
   [`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods: an
   `entropy_bayes()` result;
   [`print()`](https://rdrr.io/r/base/print.html) also takes a group
@@ -109,8 +111,9 @@ plot(x, top = 25, title = "Bayesian edge entropy contributions", ...)
 
   The credibility threshold, a proportion in \\\[0, 1)\\: an edge is
   credible when the lower limit of the credible interval of its *share*
-  of the entropy rate exceeds it. Default `0.01`: the edge credibly
-  accounts for at least 1% of the entropy rate.
+  of the entropy rate (`share_lower`) is greater than it. Default
+  `0.01`: the edge credibly accounts for more than 1% of the entropy
+  rate.
 
 - base:
 
@@ -178,9 +181,11 @@ forest plot below in one panel per group.
 `ggplot` forest plot of the edges with the largest posterior mean
 contributions: the mean and credible interval of each, credible edges in
 Okabe-Ito blue and unstable ones in grey, with a dashed line at
-`min_share` of the posterior mean entropy rate, the stability criterion.
-The [`print()`](https://rdrr.io/r/base/print.html) methods return their
-input invisibly. The object's fields:
+`min_share` times the posterior mean entropy rate. The colour follows
+`credible`, which is decided on the share of each draw; the line shows
+the same threshold on the contribution scale, so it is a guide, not the
+rule. The [`print()`](https://rdrr.io/r/base/print.html) methods return
+their input invisibly. The object's fields:
 
 - summary:
 
@@ -190,17 +195,22 @@ input invisibly. The object's fields:
 
 - states:
 
-  Data frame, one row per state: the posterior mean, sd and credible
-  interval of its branching entropy, and the posterior mean and credible
-  interval of its stationary probability.
+  Data frame, one row per state: `state`; `row_entropy`,
+  `row_entropy_sd`, `row_entropy_lower` and `row_entropy_upper` (the
+  posterior mean, sd and credible interval of its branching entropy);
+  and `stationary`, `stationary_lower` and `stationary_upper` (the
+  posterior mean and credible interval of its stationary probability).
 
 - edges:
 
-  Data frame, one row per observed transition (`from`, `to`, `count`),
-  sorted by contribution, largest first: the posterior mean, sd and
-  credible interval of its contribution (in `base` units), the posterior
-  mean and credible interval of its share of the entropy rate (a
-  proportion), and the `credible` flag.
+  Data frame, one row per observed transition, sorted by `contribution`,
+  largest first: `from`, `to`, `count` (the observed count);
+  `contribution`, `sd`, `ci_lower` and `ci_upper` (the posterior mean,
+  sd and credible interval of \\\pi_i P\_{ij} \log_b(1/P\_{ij})\\, in
+  `base` units); `share`, `share_lower` and `share_upper` (the posterior
+  mean and credible interval of the contribution divided by the entropy
+  rate of the same draw, a proportion); and `credible`
+  (`share_lower > min_share`).
 
 - network:
 
@@ -235,6 +245,11 @@ interval excludes zero" would flag every edge as credible. The share
 criterion is used instead: an edge is stable when it credibly carries at
 least `min_share` of \\h(P)\\. An unobserved transition (count 0) gets
 prior mass only; it is left out of the edge table and of both networks.
+Its prior mass still enters the entropy rate of each draw, which is the
+denominator of `share`, so the shares of the reported edges sum to less
+than 1, and to less still the sparser the counts. On the first 300
+events of `group_regulation_long` (49 observed transitions,
+`prior = 0.5`) the posterior mean shares sum to about 0.90.
 
 The posterior mean entropy rate differs from the plug-in estimate of
 [`transition_entropy()`](https://pak.dynasite.org/Nestimate/reference/transition_entropy.md)

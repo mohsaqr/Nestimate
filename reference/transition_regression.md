@@ -44,6 +44,9 @@ summary(object, ...)
 
 # S3 method for class 'net_transition_regression'
 plot(x, term = NULL, value = NULL, ...)
+
+# S3 method for class 'net_transition_mixed'
+plot(x, term = NULL, value = NULL, ...)
 ```
 
 ## Arguments
@@ -77,7 +80,10 @@ plot(x, term = NULL, value = NULL, ...)
   and
   [`transition_curve()`](https://pak.dynasite.org/Nestimate/reference/transition_curve.md)
   resample, such as the student when each student holds several
-  sequences. `NULL` resamples sequences. The fit itself does not use it.
+  sequences. `NULL` resamples sequences. Without `within_between` and
+  `mixed`, the fit itself does not use it; with `within_between` it
+  defines the actor means, and with `mixed = TRUE` it carries the outer
+  random intercept.
 
 - estimator:
 
@@ -162,16 +168,20 @@ plot(x, term = NULL, value = NULL, ...)
 
 An object of class `net_transition_regression`: a list with `fits` (one
 fitted model per current state), `transitions` (the table that was
-fitted), `covariates`, `actor`, `estimator` (per state), `converged`
-(per state) and `call`, so that `update(fit, covariates = ...)` refits
-with one argument changed.
-[`summary()`](https://rdrr.io/r/base/summary.html) returns a data frame
-with one row per current state: `from`, `transitions`, `targets` (next
-states reached), `parameters`, `deviance` (as the fitting function
-reports it, so for a penalized state it includes the penalty;
-[`logLik()`](https://rdrr.io/r/stats/logLik.html) is unpenalized),
-`estimator`, `converged`. [`print()`](https://rdrr.io/r/base/print.html)
-returns `x` invisibly;
+fitted), `covariates`, `actor` (`"sequence"` when `NULL` was given),
+`estimator` (per state, the setting the bootstraps refit with: under
+`"auto"`, `"penalized"` for a state that was refitted penalized and
+`"auto"` otherwise; under another estimator, its name), `converged` (per
+state) and `call`, so that `update(fit, covariates = ...)` refits with
+one argument changed. [`summary()`](https://rdrr.io/r/base/summary.html)
+returns a data frame with one row per current state: `from`,
+`transitions`, `targets` (next states reached), `parameters`, `deviance`
+(as the fitting function reports it, so for a penalized state it
+includes the penalty; [`logLik()`](https://rdrr.io/r/stats/logLik.html)
+is unpenalized), `estimator` (the estimator that produced the fit:
+`"multinom"`, `"penalized"`, `"firth"`, or `"none"` for a state never
+left or left to a single next state), `converged`.
+[`print()`](https://rdrr.io/r/base/print.html) returns `x` invisibly;
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the
 predicted network(s) with cograph and returns `x` invisibly.
 
@@ -218,7 +228,11 @@ absorbs whatever varies only inside a sequence, so a covariate of the
 position within a sequence belongs in the default fit, and every
 sequence must belong to one actor and one unit.
 
-The result has class `net_transition_mixed`. Its
+The result has class `net_transition_mixed`: a list with `fits` (one fit
+per origin state), `transitions` (the table that was fitted),
+`covariates` (after any `within_between` split), `actor`, `unit`
+(`"sequence"` when `NULL` was given), `converged` (per origin state),
+`within_between` and `call`; it has no `estimator`. Its
 [`summary()`](https://rdrr.io/r/base/summary.html) has one row per
 origin state: `from`, `transitions`, `units` (units with a departure
 from the state), `converged`, `warnings` (raised while fitting),
@@ -233,8 +247,22 @@ effects, which are valid when the random effects are specified correctly
 and are usually narrower than the actor bootstrap. A level of a
 categorical covariate that never occurs among the departures of an
 origin state has no estimate there, and its contrasts are unavailable.
-The other functions of a transition regression do not read a mixed fit
-yet. A missing glmmTMB raises `nestimate_missing_package`.
+[`predicted_network()`](https://pak.dynasite.org/Nestimate/reference/predicted_network.md),
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) and
+[`transition_curve()`](https://pak.dynasite.org/Nestimate/reference/transition_curve.md)
+read a mixed fit the same way: random effects at zero, intervals from
+draws of the fixed effects.
+[`transition_cv()`](https://pak.dynasite.org/Nestimate/reference/transition_cv.md)
+refits it on each training fold and predicts a held-out actor by
+averaging over the random effects, because that actor's own are unknown.
+[`simulate()`](https://rdrr.io/r/stats/simulate.html) draws new random
+intercepts for every copy, actor and unit.
+[`coef()`](https://rdrr.io/r/stats/coef.html) gives the fixed effects
+and [`nobs()`](https://rdrr.io/r/stats/nobs.html) the number of
+transitions; [`logLik()`](https://rdrr.io/r/stats/logLik.html) raises
+`nestimate_bad_input`, because the Poisson surrogate's likelihood is not
+on the scale of the multinomial likelihood of a fit without random
+effects. A missing glmmTMB raises `nestimate_missing_package`.
 
 ## References
 

@@ -35,15 +35,16 @@ build_ising(
 
   The binary variables: a data frame with one row per observation and
   one column per variable, holding only 0 and 1. Non-numeric columns and
-  a column named `rid` are set aside; columns with non-syntactic names,
+  a column named `rid` are left out of the variables and dropped (the
+  network keeps no metadata); columns with non-syntactic names,
   all-missing and constant columns, and rows with a missing value are
   dropped, each with a message; fewer than 2 variables or 3 complete
   rows, or any value other than 0 and 1, raise an error.
 
 - actor:
 
-  An id column naming whose observation each row is; it is set aside,
-  not modelled. Default `NULL`.
+  An id column naming whose observation each row is; it is left out of
+  the variables and dropped, not modelled. Default `NULL`.
 
 - ...:
 
@@ -66,8 +67,9 @@ build_ising(
 
 - metadata_cols:
 
-  Columns to keep as the network's metadata (covariates), never read as
-  variables. Default `NULL`.
+  Columns left out of the variables. Association networks keep no
+  metadata, so these columns are dropped: the network's `metadata` is
+  `NULL`. Default `NULL`.
 
 - group:
 
@@ -81,25 +83,34 @@ build_ising(
   for the transition methods (tna's rule, so with no zero cell the
   smallest weight becomes 0) and over the non-zero weights, into (0,
   1\], for the other methods, `"max"` divides by the largest absolute
-  weight, `"rank"` replaces the non-zero weights by their ranks, and
+  weight, `"rank"` replaces the non-zero weights by their ranks (1 for
+  the smallest; tied weights share the average of their ranks), and
   `"normalize"` makes each row's absolute weights sum to 1; an
   undirected network whose matrix it makes asymmetric becomes directed,
   so both of a pair's values are kept as edges. Zero weights stay zero
-  under every option. Combine them as in `c("rank", "minmax")`. Default
-  `NULL` (none).
+  under every option. `"minmax"` and `"rank"` read the signed weight, so
+  on a network with negative edges (`cor`, `pcor`, `glasso`, `ising`,
+  `mgm`) every weight comes out positive and the most negative edge gets
+  the lowest value: a partial correlation of -0.10 among positive ones
+  becomes a small positive weight. `"max"` and `"normalize"` keep the
+  signs. Combine them as in `c("rank", "minmax")`. Default `NULL`
+  (none).
 
 - threshold:
 
-  Weights whose absolute value is below this are set to zero. Default
-  `0` (none).
+  Weights whose absolute value is below this are set to zero. The
+  comparison is made after `scaling`, on the scaled weights: with
+  `scaling = "max"` and `threshold = 0.5`, every edge under half the
+  largest weight is removed. Default `0` (none).
 
 - labels:
 
   New display labels for the nodes, applied after estimation: a
   two-column data frame (`name`, `label`), a named character vector
-  `c(name = "label")` or a named list. It rewrites the node labels and
-  the weight matrix's dimnames; nodes not listed keep their names.
-  Default `NULL`.
+  `c(name = "label")` or a named list. It rewrites `nodes$label`, the
+  weight matrix's dimnames, the states in `data` and the names of
+  `initial`; `nodes$name` keeps the original names, and nodes not listed
+  keep their names everywhere. Default `NULL`.
 
 - params:
 

@@ -41,9 +41,11 @@ print(x, digits = 2L, ...)
 
 ## Value
 
-A data frame with one row per compared contrast: `compared` (transitions
-in both), `correlation` of the differences, `same_sign` (share of
-differences with the same sign), `excludes_zero_a`, `excludes_zero_b`,
+A data frame with one row per compared contrast: `compared` (the
+transitions present in both tables with a finite difference and an
+available interval in both; every other measure is computed on these),
+`correlation` of the differences, `same_sign` (share of differences with
+the same sign), `excludes_zero_a`, `excludes_zero_b`,
 `excludes_zero_both`, `opposite` (transitions whose intervals exclude
 zero in both with opposite signs), `same_verdict` (share with the same
 verdict on whether the interval excludes zero), and `max_limit_diff`,

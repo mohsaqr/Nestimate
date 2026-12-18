@@ -121,10 +121,11 @@ summary(object, ...)
   Frequency networks only: what the counts are a rate of. `"sequences"`
   (default) gives moves per sequence; `"transitions"` moves per move
   observed (each edge's share of all moves); `"actors"` moves per actor
-  (needs `actor`); or a numeric vector `c(x, y)` of exposures. With
-  `actor`, the per-actor exposure is the actor's number of sequences (or
-  moves, or 1). The rate ratios depend on this choice: it decides the
-  question being asked.
+  (needs `actor`); or a numeric vector `c(x, y)` of two positive
+  exposures, which cannot be combined with `actor`. With `actor`, the
+  per-actor exposure is the actor's number of sequences (or moves, or
+  1). The rate ratios depend on this choice: it decides the question
+  being asked.
 
 - prior:
 
@@ -273,20 +274,52 @@ result, so it is accepted wherever a `net_permutation` is. Its fields:
 
   Frequency only: the posterior median rate ratio and its interval.
 
-- p_difference, p_values, p_bayes, effect_size:
+- p_difference:
 
-  Probability of direction, the two-sided Bayesian p-equivalent \\2(1 -
-  p_d)\\ (not a p-value), and the posterior mean over its posterior sd.
+  The probability of direction \\p_d\\: the posterior share of the
+  difference on its more probable side of no difference (of 0 for
+  relative networks, of 1 for the rate ratio), so it lies between 0.5
+  and 1.
+
+- p_values, p_bayes:
+
+  The same matrix: the two-sided Bayesian p-equivalent \\2(1 - p_d)\\.
+  It is not a p-value.
+
+- effect_size:
+
+  The posterior mean of the difference (frequency: of the log rate
+  ratio) over its posterior SD; 0 where that SD is 0.
 
 - prob_x, prob_y:
 
   Relative: posterior mean transition probabilities (with `actor`, of
   the average actor). Frequency: posterior mean rates.
 
+- rare:
+
+  Frequency only: logical matrix, `TRUE` where either group has fewer
+  than `min_count` moves on the edge.
+
+- exposure:
+
+  Frequency only: a list of `type` (`"sequences"`, `"transitions"`,
+  `"actors"` or `"numeric"`) and the exposures `x` and `y` the rates are
+  per.
+
 - volume:
 
-  Frequency only: one row per state with the volume ratio and its
-  interval.
+  Frequency only: one row per state, with `moves_x` and `moves_y`
+  (observed moves out of the state), `rate_x` and `rate_y` (posterior
+  mean rates of leaving it), `ratio`, `ratio_lower` and `ratio_upper`
+  (posterior median volume ratio `x / y` and its interval),
+  `p_difference` and `sig` (flagged by the rules of the edges, without
+  `min_count`). With `actor` it adds `kappa_x` and `kappa_y` (the
+  posterior mode of the shape of the actors' rates around the group
+  rate; `NA` for a state fitted as independent) and `dispersion_x` and
+  `dispersion_y` (the Pearson dispersion ratio of the actors' moves out
+  of the state against their exposures; near 1 when every actor moves at
+  the group rate, above 1 when the actors differ).
 
 - sig:
 
@@ -294,15 +327,37 @@ result, so it is accepted wherever a `net_permutation` is. Its fields:
 
 - summary:
 
-  One row per edge observed in either network.
+  One row per edge with at least one move in either network. Relative
+  networks: `from`, `to`, `weight_x` and `weight_y` (`prob_x`,
+  `prob_y`), `count_x` and `count_y` (observed moves), `diff`,
+  `effect_size`, `ci_lower`, `ci_upper`, `ci_width`, `p_difference`,
+  `p_value` (the p-equivalent \\2(1 - p_d)\\, not a p-value) and `sig`.
+  Frequency networks: `from`, `to`, `weight_x` and `weight_y` (posterior
+  mean rates), `count_x`, `count_y`, `ratio`, `ratio_lower` and
+  `ratio_upper` (rate ratio), `rate_diff`, `rate_diff_lower` and
+  `rate_diff_upper` (posterior median of rate `x` minus rate `y`, with
+  its interval), `volume_ratio` (the source state's volume ratio),
+  `choice_ratio`, `choice_lower`, `choice_upper` and `choice_p_value`
+  (the choice part of the rate ratio), `diff`, `ci_lower` and `ci_upper`
+  (log rate ratio), `effect_size`, `p_difference`, `p_value`, `rare` and
+  `sig`.
 
-- hierarchical, actor, n_actors, icc, kappa, fallback, pooled:
+- hierarchical, actor, n_actors, fallback, pooled:
 
-  With `actor`: `TRUE`, the actor column, the numbers of actors, the ICC
-  per state and group (relative), the shape per state and group
-  (frequency), the states fitted as independent instead (too few
-  actors), and the independent comparison of the same networks, for
-  reference.
+  `hierarchical` is `TRUE` with `actor`, `FALSE` without. With `actor`:
+  the actor column, the numbers of actors in `x` and `y`, the states
+  fitted as independent instead (fewer than `min_actors` actors), and
+  the independent comparison of the same networks, for reference.
+
+- icc:
+
+  With `actor`: one row per state. Relative networks: `state`,
+  `actors_x` and `actors_y` (actors leaving the state), `icc_x`,
+  `icc_x_lower`, `icc_x_upper` (posterior median ICC of `x` and its
+  interval), the same for `y`, and `pooled_x`, `pooled_y` (`TRUE` where
+  the state was fitted as independent, its ICC then `NA`). Frequency
+  networks: `state`, `icc_x` and `icc_y`, the posterior median ICC of
+  the choice part.
 
 - actor_networks:
 

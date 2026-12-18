@@ -98,7 +98,11 @@ on two dimensions. The object's fields:
 
 - nodes:
 
-  Character vector of node names.
+  Character vector of node names, or `NULL` when the input matrix has no
+  row names ([`summary()`](https://rdrr.io/r/base/summary.html) then
+  names the nodes `n1`, `n2`, ... and
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws no
+  labels).
 
 - singular_values:
 

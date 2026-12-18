@@ -340,10 +340,10 @@ summary(tested)
     ##  High vs Low      High       Low      81          78           0.51
     ##  share_higher_b mean_abs_diff max_abs_diff pearson spearman cosine jaccard
     ##            0.46          0.03         0.21    0.92     0.92   0.95    0.75
-    ##              top_edge top_edge_higher n_sig_edges n_sig_nodes m_stat   m_p
-    ##  discuss -> consensus            High          42          16   2.61 0.001
-    ##  s_stat   s_p
-    ##    0.21 0.001
+    ##              top_edge top_edge_higher n_sig_edges n_sig_nodes m_stat    m_p
+    ##  discuss -> consensus            High          42          16   2.61 <0.001
+    ##  s_stat    s_p
+    ##    0.21 <0.001
 
 42 of the 78 transitions and 16 of the 27 node measures differ at the 5%
 level, and both global statistics are significant (M = 2.61, S = 0.21, p
@@ -387,10 +387,10 @@ summary(centralities)
     ##  High vs Low      High       Low      81          78           0.51
     ##  share_higher_b mean_abs_diff max_abs_diff pearson spearman cosine jaccard
     ##            0.46          0.03         0.21    0.92     0.92   0.95    0.75
-    ##              top_edge top_edge_higher n_sig_edges n_sig_nodes m_stat   m_p
-    ##  discuss -> consensus            High          42          55   2.61 0.001
-    ##  s_stat   s_p
-    ##    0.21 0.001
+    ##              top_edge top_edge_higher n_sig_edges n_sig_nodes m_stat    m_p
+    ##  discuss -> consensus            High          42          55   2.61 <0.001
+    ##  s_stat    s_p
+    ##    0.21 <0.001
 
 55 of the 81 node measures (nine states, nine measures) differ at the 5%
 level: all nine closeness values, eight each for
@@ -414,12 +414,12 @@ node_differences(centralities, measure = "Betweenness")
     ##  High vs Low      High       Low       plan Betweenness      11       8    3
     ##  High vs Low      High       Low  synthesis Betweenness       7       0    7
     ##  abs_diff rank_a rank_b higher perm_effect perm_p perm_sig   sig    evidence
-    ##         3      4      6    Low       -6.14  0.001     TRUE  TRUE permutation
+    ##         3      4      6    Low       -6.14 <0.001     TRUE  TRUE permutation
     ##         0      2      2  equal           0  1.000    FALSE FALSE permutation
-    ##         5      9      9   High        6.65  0.001     TRUE  TRUE permutation
+    ##         5      9      9   High        6.65 <0.001     TRUE  TRUE permutation
     ##         3      2   4.50    Low       -0.93  0.289    FALSE FALSE permutation
     ##         2      8      8   High        1.81  0.224    FALSE FALSE permutation
-    ##         2      5   4.50   High       13.80  0.001     TRUE  TRUE permutation
+    ##         2      5   4.50   High       13.80 <0.001     TRUE  TRUE permutation
     ##         0      2      2  equal          NA  1.000    FALSE FALSE permutation
     ##         3      7      7   High        0.81  0.373    FALSE FALSE permutation
     ##         7      6      2   High       22.36  0.003     TRUE  TRUE permutation
@@ -447,14 +447,14 @@ node_differences(centralities, measure = "BetweennessRSP")
     ##  High vs Low      High       Low  synthesis BetweennessRSP       7       1    6
     ##  abs_diff rank_a rank_b higher perm_effect perm_p perm_sig   sig    evidence
     ##         0      1   1.50  equal          NA  1.000    FALSE FALSE permutation
-    ##        13      4      4   High        7.25  0.001     TRUE  TRUE permutation
-    ##        33      9      9   High       11.25  0.001     TRUE  TRUE permutation
+    ##        13      4      4   High        7.25 <0.001     TRUE  TRUE permutation
+    ##        33      9      9   High       11.25 <0.001     TRUE  TRUE permutation
     ##         5      5      5   High        2.61  0.019     TRUE  TRUE permutation
-    ##        18      7      7   High        8.46  0.001     TRUE  TRUE permutation
-    ##        22      6      6   High        9.90  0.001     TRUE  TRUE permutation
+    ##        18      7      7   High        8.46 <0.001     TRUE  TRUE permutation
+    ##        22      6      6   High        9.90 <0.001     TRUE  TRUE permutation
     ##         4      3      3   High        2.61  0.029     TRUE  TRUE permutation
-    ##        14      8      8   High        5.53  0.001     TRUE  TRUE permutation
-    ##         6      2   1.50   High        4.35  0.001     TRUE  TRUE permutation
+    ##        14      8      8   High        5.53 <0.001     TRUE  TRUE permutation
+    ##         6      2   1.50   High        4.35 <0.001     TRUE  TRUE permutation
 
 Counting near-shortest routes as well, every state except `adapt` lies
 on more routes in High, and all eight differences are significant;
@@ -477,14 +477,14 @@ node_differences(centralities, measure = "Closeness", digits = 3)
     ##  High vs Low      High       Low  synthesis Closeness   0.027   0.023  0.004
     ##  abs_diff rank_a rank_b higher perm_effect perm_p perm_sig  sig    evidence
     ##     0.002      4      6   High       2.781  0.006     TRUE TRUE permutation
-    ##     0.003      6      7   High       4.453  0.001     TRUE TRUE permutation
-    ##     0.006      9      9   High       7.135  0.001     TRUE TRUE permutation
+    ##     0.003      6      7   High       4.453 <0.001     TRUE TRUE permutation
+    ##     0.006      9      9   High       7.135 <0.001     TRUE TRUE permutation
     ##     0.001      1      3    Low      -2.289  0.023     TRUE TRUE permutation
-    ##     0.009      8      4   High      11.986  0.001     TRUE TRUE permutation
-    ##     0.004      3      2   High       6.708  0.001     TRUE TRUE permutation
-    ##     0.003      2      1   High       5.684  0.001     TRUE TRUE permutation
-    ##     0.002      7      8   High       3.614  0.001     TRUE TRUE permutation
-    ##     0.004      5      5   High       4.940  0.001     TRUE TRUE permutation
+    ##     0.009      8      4   High      11.986 <0.001     TRUE TRUE permutation
+    ##     0.004      3      2   High       6.708 <0.001     TRUE TRUE permutation
+    ##     0.003      2      1   High       5.684 <0.001     TRUE TRUE permutation
+    ##     0.002      7      8   High       3.614 <0.001     TRUE TRUE permutation
+    ##     0.004      5      5   High       4.940 <0.001     TRUE TRUE permutation
 
 Closeness is higher in High for every state except `coregulate`.
 
@@ -743,45 +743,45 @@ subset(edge_differences(equivalence), bayes_decision == "different")
     ##      0.06     0.51  0.33     -0.06  30.50     49    -18.50           -0.22
     ##      0.12     0.71  5.98      0.11  59.50     24     35.50            0.44
     ##  status higher bayes_diff bayes_ci_lower bayes_ci_upper bayes_pd bayes_p
-    ##    both   High       0.04           0.02           0.05    1.000   0.000
-    ##    both   High       0.09           0.04           0.13    1.000   0.000
-    ##    both    Low      -0.08          -0.11          -0.05    1.000   0.000
-    ##    both   High       0.10           0.08           0.12    1.000   0.000
-    ##    both    Low      -0.07          -0.09          -0.04    1.000   0.000
-    ##    both    Low      -0.07          -0.11          -0.03    1.000   0.000
-    ##    both   High       0.06           0.02           0.09    1.000   0.000
-    ##    both    Low      -0.10          -0.11          -0.08    1.000   0.000
-    ##    both   High       0.21           0.18           0.24    1.000   0.000
-    ##    both    Low      -0.05          -0.08          -0.03    1.000   0.000
-    ##    both    Low      -0.07          -0.09          -0.05    1.000   0.000
-    ##    both   High       0.04           0.02           0.07    1.000   0.000
-    ##    both   High       0.07           0.05           0.09    1.000   0.000
-    ##    both    Low      -0.09          -0.11          -0.07    1.000   0.000
-    ##    both    Low      -0.16          -0.22          -0.10    1.000   0.000
-    ##    both   High       0.19           0.11           0.26    1.000   0.000
-    ##    both    Low      -0.05          -0.08          -0.02    1.000   0.000
+    ##    both   High       0.04           0.02           0.05    1.000  <0.001
+    ##    both   High       0.09           0.04           0.13    1.000  <0.001
+    ##    both    Low      -0.08          -0.11          -0.05    1.000  <0.001
+    ##    both   High       0.10           0.08           0.12    1.000  <0.001
+    ##    both    Low      -0.07          -0.09          -0.04    1.000  <0.001
+    ##    both    Low      -0.07          -0.11          -0.03    1.000  <0.001
+    ##    both   High       0.06           0.02           0.09    1.000  <0.001
+    ##    both    Low      -0.10          -0.11          -0.08    1.000  <0.001
+    ##    both   High       0.21           0.18           0.24    1.000  <0.001
+    ##    both    Low      -0.05          -0.08          -0.03    1.000  <0.001
+    ##    both    Low      -0.07          -0.09          -0.05    1.000  <0.001
+    ##    both   High       0.04           0.02           0.07    1.000  <0.001
+    ##    both   High       0.07           0.05           0.09    1.000  <0.001
+    ##    both    Low      -0.09          -0.11          -0.07    1.000  <0.001
+    ##    both    Low      -0.16          -0.22          -0.10    1.000  <0.001
+    ##    both   High       0.19           0.11           0.26    1.000  <0.001
+    ##    both    Low      -0.05          -0.08          -0.02    1.000  <0.001
     ##    both    Low      -0.06          -0.09          -0.02    0.998   0.004
-    ##    both   High       0.12           0.08           0.16    1.000   0.000
+    ##    both   High       0.12           0.08           0.16    1.000  <0.001
     ##  bayes_sig bayes_p_rope bayes_decision  sig evidence
     ##       TRUE        0.010      different TRUE    bayes
     ##       TRUE        0.002      different TRUE    bayes
-    ##       TRUE        0.000      different TRUE    bayes
-    ##       TRUE        0.000      different TRUE    bayes
-    ##       TRUE        0.000      different TRUE    bayes
+    ##       TRUE       <0.001      different TRUE    bayes
+    ##       TRUE       <0.001      different TRUE    bayes
+    ##       TRUE       <0.001      different TRUE    bayes
     ##       TRUE        0.006      different TRUE    bayes
     ##       TRUE        0.015      different TRUE    bayes
-    ##       TRUE        0.000      different TRUE    bayes
-    ##       TRUE        0.000      different TRUE    bayes
+    ##       TRUE       <0.001      different TRUE    bayes
+    ##       TRUE       <0.001      different TRUE    bayes
     ##       TRUE        0.005      different TRUE    bayes
-    ##       TRUE        0.000      different TRUE    bayes
+    ##       TRUE       <0.001      different TRUE    bayes
     ##       TRUE        0.017      different TRUE    bayes
-    ##       TRUE        0.000      different TRUE    bayes
-    ##       TRUE        0.000      different TRUE    bayes
-    ##       TRUE        0.000      different TRUE    bayes
-    ##       TRUE        0.000      different TRUE    bayes
+    ##       TRUE       <0.001      different TRUE    bayes
+    ##       TRUE       <0.001      different TRUE    bayes
+    ##       TRUE       <0.001      different TRUE    bayes
+    ##       TRUE       <0.001      different TRUE    bayes
     ##       TRUE        0.018      different TRUE    bayes
     ##       TRUE        0.018      different TRUE    bayes
-    ##       TRUE        0.000      different TRUE    bayes
+    ##       TRUE       <0.001      different TRUE    bayes
 
 19 transitions are different, 22 practically equivalent and 40
 undecided. The different ones include the largest differences of the
@@ -906,8 +906,8 @@ subset(global_differences(nested, digits = 3),
     ##  High vs Low      High       Low                   Nesting
     ##  High vs Low      High       Low                   Nesting
     ##                         metric         key  value perm_p perm_sig
-    ##  M (total absolute difference)      perm_M  2.612  0.001     TRUE
-    ##                   S (max edge)      perm_S  0.210  0.001     TRUE
+    ##  M (total absolute difference)      perm_M  2.612 <0.001     TRUE
+    ##                   S (max edge)      perm_S  0.210 <0.001     TRUE
     ##                            ICC         icc -0.002     NA       NA
     ##          Design effect (edges)  deff_edges  1.027     NA       NA
     ##              Design effect (M) deff_global  1.201     NA       NA

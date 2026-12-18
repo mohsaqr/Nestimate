@@ -11,13 +11,14 @@ layer).
 Of the
 [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
 methods, the transition methods (`"relative"`, `"frequency"`,
-`"attention"`, `"ngram"`, `"gap"` and `"reverse"`) store initial
-probabilities, as do
+`"attention"`, `"ngram"`, `"gap"` and `"reverse"`) and `"latency"` store
+initial probabilities, as do
 [`wtna()`](https://pak.dynasite.org/Nestimate/reference/wtna.md)
 transition networks. For co-occurrence and association networks, and for
 a model that keeps them under another name, the function returns a
 uniform distribution over the states of the weight matrix, with a
-warning: those values are a placeholder, not an estimate.
+warning of class `nestimate_uniform_initial`: those values are a
+placeholder, not an estimate.
 
 ## Usage
 

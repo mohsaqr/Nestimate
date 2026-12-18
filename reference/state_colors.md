@@ -34,8 +34,9 @@ state_colors(x, ...)
   A `netobject`, `netobject_group`, `mcml` or `htna`. A `tna` model or a
   `group_tna` (package tna) is first rebuilt as a network from its own
   sequences (see
-  [`as_netobject()`](https://pak.dynasite.org/Nestimate/reference/as_netobject.md)).
-  Any other object raises an error.
+  [`as_netobject()`](https://pak.dynasite.org/Nestimate/reference/as_netobject.md)),
+  and a bare `cograph_network` is converted the same way. Any other
+  object raises an error.
 
 - ...:
 
@@ -46,8 +47,9 @@ state_colors(x, ...)
 A data frame with one row per colour key the object carries (for a
 `netobject_group`, the states of all its networks): `state` (the key),
 `color` (the colour it draws with) and `source` (`"set"` when the
-palette named it, `"default"` when it fell back to Okabe-Ito). For an
-`mcml`, the cluster names follow the states.
+object's own palette names it, `"default"` otherwise: an Okabe-Ito
+colour, or the colour carried from the network the object was derived
+from). For an `mcml`, the cluster names follow the states.
 
 ## See also
 

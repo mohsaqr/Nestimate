@@ -7,9 +7,15 @@ larger groups of nodes. Three constructions are available through type:
 Clique complex (&quot;clique&quot;): every clique of the network
 whose edges reach threshold becomes a simplex, the standard bridge
 from a graph to algebraic topology.
-Pathway complex (&quot;pathway&quot;): the states on each
-higher-order pathway of a net_hon, net_hypa or net_mogen (or of
-one built from a tna model or netobject) become a simplex.
+Pathway complex (&quot;pathway&quot;): each pathway of a
+net_hon, net_hypa or net_mogen (or of one built from a tna
+model or netobject) contributes the set of its distinct states as a
+simplex, so A -&amp;gt; B -&amp;gt; A gives the edge between A and B, and a pathway with
+fewer than two distinct states (A -&amp;gt; A) gives none. The pathways
+are the edges from higher-order nodes of a net_hon, the observed
+anomalous paths of a net_hypa, and every transition of a
+net_mogen at its selected order, which are plain transitions when
+that order is 1.
 Vietoris-Rips complex (&quot;vr&quot;, alias &quot;rips&quot;): the input
 is a non-negative distance matrix, every group of nodes whose pairwise
 distances are all at most max_scale becomes a simplex, and each
@@ -33,9 +39,15 @@ larger groups of nodes. Three constructions are available through type:
 Clique complex (&quot;clique&quot;): every clique of the network
 whose edges reach threshold becomes a simplex, the standard bridge
 from a graph to algebraic topology.
-Pathway complex (&quot;pathway&quot;): the states on each
-higher-order pathway of a net_hon, net_hypa or net_mogen (or of
-one built from a tna model or netobject) become a simplex.
+Pathway complex (&quot;pathway&quot;): each pathway of a
+net_hon, net_hypa or net_mogen (or of one built from a tna
+model or netobject) contributes the set of its distinct states as a
+simplex, so A -&amp;gt; B -&amp;gt; A gives the edge between A and B, and a pathway with
+fewer than two distinct states (A -&amp;gt; A) gives none. The pathways
+are the edges from higher-order nodes of a net_hon, the observed
+anomalous paths of a net_hypa, and every transition of a
+net_mogen at its selected order, which are plain transitions when
+that order is 1.
 Vietoris-Rips complex (&quot;vr&quot;, alias &quot;rips&quot;): the input
 is a non-negative distance matrix, every group of nodes whose pairwise
 distances are all at most max_scale becomes a simplex, and each
@@ -59,7 +71,7 @@ in the complex."><meta property="og:image" content="https://pak.dynasite.org/Nes
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -81,6 +93,7 @@ in the complex."><meta property="og:image" content="https://pak.dynasite.org/Nes
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -113,9 +126,15 @@ larger groups of nodes. Three constructions are available through <code>type</co
 <ul><li><p><strong>Clique complex</strong> (<code>"clique"</code>): every clique of the network
 whose edges reach <code>threshold</code> becomes a simplex, the standard bridge
 from a graph to algebraic topology.</p></li>
-<li><p><strong>Pathway complex</strong> (<code>"pathway"</code>): the states on each
-higher-order pathway of a <code>net_hon</code>, <code>net_hypa</code> or <code>net_mogen</code> (or of
-one built from a <code>tna</code> model or <code>netobject</code>) become a simplex.</p></li>
+<li><p><strong>Pathway complex</strong> (<code>"pathway"</code>): each pathway of a
+<code>net_hon</code>, <code>net_hypa</code> or <code>net_mogen</code> (or of one built from a <code>tna</code>
+model or <code>netobject</code>) contributes the set of its distinct states as a
+simplex, so <code>A -&gt; B -&gt; A</code> gives the edge between A and B, and a pathway with
+fewer than two distinct states (<code>A -&gt; A</code>) gives none. The pathways
+are the edges from higher-order nodes of a <code>net_hon</code>, the observed
+anomalous paths of a <code>net_hypa</code>, and every transition of a
+<code>net_mogen</code> at its selected order, which are plain transitions when
+that order is 1.</p></li>
 <li><p><strong>Vietoris-Rips complex</strong> (<code>"vr"</code>, alias <code>"rips"</code>): the input
 is a non-negative distance matrix, every group of nodes whose pairwise
 distances are all at most <code>max_scale</code> becomes a simplex, and each

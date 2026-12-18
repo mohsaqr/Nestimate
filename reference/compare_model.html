@@ -47,7 +47,7 @@ and a plot() that draws one view per call."><meta property="og:image" content="h
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -69,6 +69,7 @@ and a plot() that draws one view per call."><meta property="og:image" content="h
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -322,14 +323,22 @@ by node.</p></dd>
 
 <dt>edge_metrics</dt>
 <dd><p>A data frame with one row per cell (<code>source</code>,
-<code>target</code>, self-loops included): the two weights and their raw,
-absolute, squared, relative and rank differences, percentile
-difference, ratio (<code>similarity_strength_index</code>), relative change
-(<code>difference_index</code>), log ratio of 1 + weight
-(<code>logarithmic_ratio</code>, <code>NA</code> where a weight is -1 or below),
-standardised weights and their ratio. A ratio is <code>NA</code> where its
-denominator is zero, and the standardised weights are <code>NA</code> when a
-matrix is constant.</p></dd>
+<code>target</code>, self-loops included). With <code>x</code> and <code>y</code> the two scaled
+weights of the cell: <code>weight_x</code>, <code>weight_y</code>; <code>raw_difference</code>
+(<code>x - y</code>); <code>absolute_difference</code> (<code>|x - y|</code>); <code>squared_difference</code>;
+<code>relative_difference</code> (<code>|x - y| / (x + y)</code>); <code>similarity_strength_index</code>
+(<code>x / y</code>); <code>difference_index</code> (<code>(x - y) / y</code>); <code>rank_difference</code>
+(<code>|rank(x) - rank(y)|</code>, each cell ranked among all cells of its own
+matrix, ties averaged); <code>percentile_difference</code> (the absolute
+difference of the cell's empirical percentiles in the two matrices);
+<code>logarithmic_ratio</code> (<code>log(1 + x) - log(1 + y)</code>, <code>NA</code> where a weight
+is -1 or below); <code>standardized_weight_x</code>, <code>standardized_weight_y</code>
+(each weight minus its matrix's mean, divided by its standard
+deviation); and <code>standardized_score_inflation</code> (their ratio). The
+rank and percentile differences are absolute, unlike <code>rank_diff</code>
+and <code>percentile_diff</code> of <code><a href="compare_networks.html">compare_networks()</a></code>, which are signed. A
+ratio is <code>NA</code> where its denominator is zero, and the standardised
+weights are <code>NA</code> when a matrix is constant.</p></dd>
 
 <dt>summary_metrics</dt>
 <dd><p>A data frame of the 22 agreement measures, with

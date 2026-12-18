@@ -62,7 +62,9 @@ plot(x, type = c("ic", "likelihood"), ...)
   two states are dropped; with none left, `build_mogen()` stops. A
   one-hot network, an association network (`cor`, `pcor`, `glasso`,
   `ising`, `mgm`), a `netobject_group` and a 0/1 matrix raise an error
-  of class `nestimate_bad_input`.
+  of class `nestimate_bad_input`. An empty string is not read as
+  missing: data holding one raise an error of class
+  `nestimate_bad_input`, so convert empty strings to `NA` first.
 
 - max_order:
 
@@ -86,12 +88,18 @@ plot(x, type = c("ic", "likelihood"), ...)
 
 - dof:
 
-  How the parameters of each layer are counted. `"paths"` (default)
-  counts every transition of the paths of length k that the observed
-  first-order topology allows, as Scholtes (2017, Eq. 7) and pathpy do.
-  `"observed"` counts only the transitions seen in the data (the rule
-  before Nestimate 0.9.28); that count can fall as the order rises, and
-  it under-penalises high orders on sparse data.
+  How the parameters of each layer are counted. A layer's degrees of
+  freedom are its free transition probabilities: for each context, the
+  number of next states it may move to minus one, since a context's
+  probabilities sum to 1. `"paths"` (default) takes the next states the
+  observed first-order transitions allow after every context of k states
+  those transitions allow, as Scholtes (2017, Eq. 7) and pathpy do.
+  `"observed"` takes only the next states seen in the data after each
+  observed context (the rule before Nestimate 0.9.28); that count can
+  fall as the order rises, and it under-penalises high orders on sparse
+  data. Order 0 has one fewer degree of freedom than there are states
+  under both rules. With three states that all follow one another, order
+  1 has 3 x (3 - 1) = 6.
 
 - x:
 
@@ -209,7 +217,11 @@ the same as character strings. The object's fields:
 - nodes:
 
   Data frame (`id`, `label`, `name`) of the nodes of the selected order
-  (the states at order 0).
+  (the states at order 0). At order 1 and above, `label` and `name` are
+  the k states joined by the internal separator `"\x01"`, as in the
+  dimnames of `weights`;
+  [`mogen_transitions()`](https://pak.dynasite.org/Nestimate/reference/mogen_transitions.md)
+  gives the paths in arrow notation.
 
 - edges:
 

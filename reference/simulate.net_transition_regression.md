@@ -13,6 +13,9 @@ simulation studies.
 ``` r
 # S3 method for class 'net_transition_regression'
 simulate(object, nsim = 1, seed = NULL, ...)
+
+# S3 method for class 'net_transition_mixed'
+simulate(object, nsim = 1, seed = NULL, ...)
 ```
 
 ## Arguments
@@ -20,7 +23,18 @@ simulate(object, nsim = 1, seed = NULL, ...)
 - object:
 
   A `net_transition_regression` from
-  [`transition_regression()`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md).
+  [`transition_regression()`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md),
+  or a `net_transition_mixed` (`mixed = TRUE`). For a mixed fit every
+  copy draws new random intercepts for every actor, unit and next state
+  from their fitted normal distributions (as
+  [`simulate()`](https://rdrr.io/r/stats/simulate.html) does for an lme4
+  model by default), so the copies vary between actors as the model
+  says. A covariate split by `within_between` is split for the state a
+  simulated sequence is in: its between part is the actor's mean over
+  its departures from that state, and a sequence stops in a state its
+  actor never left in the data. The table must have the `position`
+  column of
+  [`transition_data()`](https://pak.dynasite.org/Nestimate/reference/transition_data.md).
 
 - nsim:
 

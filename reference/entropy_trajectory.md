@@ -74,9 +74,11 @@ plot(
 
 - actor:
 
-  The column identifying sequences: transitions are formed only between
-  consecutive events of the same actor (within the same group). Default
-  `NULL`, which reads the data as one sequence.
+  The column of an event log identifying sequences: transitions are
+  formed only between consecutive events of the same actor (within the
+  same group). Default `NULL`, which reads the log as one sequence.
+  Ignored for sequence input (`action = NULL`), where each sequence is
+  its own actor.
 
 - time:
 
@@ -84,7 +86,8 @@ plot(
   places the windows on a time axis. Default `NULL`, which keeps the row
   order and uses the row number of the event that ends each transition
   as the axis. The column must be numeric, a `Date` or a `POSIXct`; a
-  character timestamp fails, so parse it first.
+  character timestamp fails, so parse it first. Ignored for sequence
+  input (`action = NULL`), where the position is the time.
 
 - group:
 
@@ -200,6 +203,13 @@ drawn one panel each. The object's fields:
 
   The settings used.
 
+- time_col:
+
+  The name of the time column: `time` as given for an event log (`NULL`
+  when the row order was used), and `"time"`, the position, for sequence
+  input. [`plot()`](https://rdrr.io/r/graphics/plot.default.html) labels
+  its axis with it.
+
 - states:
 
   The states of the whole log.
@@ -232,8 +242,9 @@ stationary stretches.
 The transitions of all actors are pooled in time order within each group
 (ties broken by actor, then by input order). A window shorter than
 `window` at the end of a stream is dropped; a group whose stream is
-shorter than `window` gets one window covering all of it, with a
-warning. Fewer than two transitions in all raise an error.
+shorter than `window` gets one window covering all of it, with a warning
+of class `nestimate_short_stream`. Fewer than two transitions in all
+raise an error of class `nestimate_bad_input`.
 
 The band of [`plot()`](https://rdrr.io/r/graphics/plot.default.html) is
 a bootstrap over actors (Davison & Hinkley, 1997): each resample draws a

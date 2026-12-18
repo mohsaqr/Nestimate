@@ -27,7 +27,7 @@ permutation()."><meta property="og:image" content="https://pak.dynasite.org/Nest
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -49,6 +49,7 @@ permutation()."><meta property="og:image" content="https://pak.dynasite.org/Nest
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -150,10 +151,19 @@ times): name another <code>method</code>, or the error has class
 
 
 <dt id="arg-method">method<a class="anchor" aria-label="anchor" href="#arg-method"></a></dt>
-<dd><p>The estimator. Each has its own page with its arguments:</p><table class="table table"><tr><td><em>Sequences and event logs</em></td><td></td><td></td></tr><tr><td><code>"relative"</code></td><td>transition network analysis (TNA)</td><td>see <code><a href="build_tna.html">build_tna()</a></code> for details</td></tr><tr><td><code>"frequency"</code></td><td>frequency transition network analysis (FTNA)</td><td>see <code><a href="build_ftna.html">build_ftna()</a></code> for details</td></tr><tr><td><code>"attention"</code></td><td>attention transition network analysis (ATNA)</td><td>see <code><a href="build_atna.html">build_atna()</a></code> for details</td></tr><tr><td><code>"co_occurrence"</code></td><td>co-occurrence network analysis (CNA)</td><td>see <code><a href="build_cna.html">build_cna()</a></code> for details</td></tr><tr><td><code>"ngram"</code></td><td>n-gram transition network analysis</td><td>see <code><a href="build_ngram.html">build_ngram()</a></code> for details</td></tr><tr><td><code>"gap"</code></td><td>gap transition network analysis</td><td>see <code><a href="build_gap.html">build_gap()</a></code> for details</td></tr><tr><td><code>"reverse"</code></td><td>reverse (reply) transition network analysis</td><td>see <code><a href="build_reverse.html">build_reverse()</a></code> for details</td></tr><tr><td><em>Message logs</em></td><td></td><td></td></tr><tr><td><code>"latency"</code></td><td>latency network analysis</td><td>see <code><a href="build_latency.html">build_latency()</a></code> for details</td></tr><tr><td><em>One-hot codes</em></td><td></td><td></td></tr><tr><td><code>"wtna"</code></td><td>window transition network analysis (WTNA)</td><td>see <code><a href="build_wtna.html">build_wtna()</a></code> for details</td></tr><tr><td><code>"wtna_cooccurrence"</code></td><td>window co-occurrence network analysis</td><td>see <code><a href="wtna.html">wtna()</a></code> for details</td></tr><tr><td><em>Numeric variables</em></td><td></td><td></td></tr><tr><td><code>"cor"</code></td><td>correlation network</td><td>see <code><a href="build_cor.html">build_cor()</a></code> for details</td></tr><tr><td><code>"pcor"</code></td><td>partial correlation network</td><td>see <code><a href="build_pcor.html">build_pcor()</a></code> for details</td></tr><tr><td><code>"glasso"</code></td><td>EBIC graphical lasso network</td><td>see <code><a href="build_glasso.html">build_glasso()</a></code> for details</td></tr><tr><td><code>"ising"</code></td><td>Ising model</td><td>see <code><a href="build_ising.html">build_ising()</a></code> for details</td></tr><tr><td><code>"mgm"</code></td><td>mixed graphical model (MGM)</td><td>see <code><a href="build_mgm.html">build_mgm()</a></code> for details</td></tr></table><p>The other names <code><a href="list_estimators.html">list_estimators()</a></code> shows (<code>"tna"</code>, <code>"ftna"</code>,
-<code>"atna"</code>, <code>"cna"</code>, ...) also work, and an estimator added with
-<code><a href="register_estimator.html">register_estimator()</a></code> is called by its name. Required, except for a
-fitted clustering, whose own method is used.</p></dd>
+<dd><p>The estimator. Each has its own page with its arguments:</p><table class="table table"><tr><td><em>Sequences and event logs</em></td><td></td><td></td></tr><tr><td><code>"relative"</code></td><td>transition network analysis (TNA)</td><td>see <code><a href="build_tna.html">build_tna()</a></code> for details</td></tr><tr><td><code>"frequency"</code></td><td>frequency transition network analysis (FTNA)</td><td>see <code><a href="build_ftna.html">build_ftna()</a></code> for details</td></tr><tr><td><code>"attention"</code></td><td>attention transition network analysis (ATNA)</td><td>see <code><a href="build_atna.html">build_atna()</a></code> for details</td></tr><tr><td><code>"co_occurrence"</code></td><td>co-occurrence network analysis (CNA)</td><td>see <code><a href="build_cna.html">build_cna()</a></code> for details</td></tr><tr><td><code>"ngram"</code></td><td>n-gram transition network analysis</td><td>see <code><a href="build_ngram.html">build_ngram()</a></code> for details</td></tr><tr><td><code>"gap"</code></td><td>gap transition network analysis</td><td>see <code><a href="build_gap.html">build_gap()</a></code> for details</td></tr><tr><td><code>"reverse"</code></td><td>reverse (reply) transition network analysis</td><td>see <code><a href="build_reverse.html">build_reverse()</a></code> for details</td></tr><tr><td><em>Message logs</em></td><td></td><td></td></tr><tr><td><code>"latency"</code></td><td>latency network analysis</td><td>see <code><a href="build_latency.html">build_latency()</a></code> for details</td></tr><tr><td><em>One-hot codes</em></td><td></td><td></td></tr><tr><td><code>"wtna"</code></td><td>window transition network analysis (WTNA)</td><td>see <code><a href="build_wtna.html">build_wtna()</a></code> for details</td></tr><tr><td><code>"wtna_cooccurrence"</code></td><td>window co-occurrence network analysis</td><td>see <code><a href="wtna.html">wtna()</a></code> for details</td></tr><tr><td><em>Numeric variables</em></td><td></td><td></td></tr><tr><td><code>"cor"</code></td><td>correlation network</td><td>see <code><a href="build_cor.html">build_cor()</a></code> for details</td></tr><tr><td><code>"pcor"</code></td><td>partial correlation network</td><td>see <code><a href="build_pcor.html">build_pcor()</a></code> for details</td></tr><tr><td><code>"glasso"</code></td><td>EBIC graphical lasso network</td><td>see <code><a href="build_glasso.html">build_glasso()</a></code> for details</td></tr><tr><td><code>"ising"</code></td><td>Ising model</td><td>see <code><a href="build_ising.html">build_ising()</a></code> for details</td></tr><tr><td><code>"mgm"</code></td><td>mixed graphical model (MGM)</td><td>see <code><a href="build_mgm.html">build_mgm()</a></code> for details</td></tr></table><p>These aliases also work, and are resolved to the method on the right
+before the estimator registry is read: <code>"tna"</code> and <code>"transition"</code>
+(<code>"relative"</code>); <code>"ftna"</code> and <code>"counts"</code> (<code>"frequency"</code>); <code>"atna"</code>
+(<code>"attention"</code>); <code>"cna"</code>, <code>"wcna"</code> and <code>"co-occurrence"</code>
+(<code>"co_occurrence"</code>); <code>"n-gram"</code> and <code>"n_gram"</code> (<code>"ngram"</code>);
+<code>"wtna_transition"</code> (<code>"wtna"</code>); <code>"corr"</code> and <code>"correlation"</code>
+(<code>"cor"</code>); <code>"partial"</code> (<code>"pcor"</code>); <code>"ebicglasso"</code> and <code>"regularized"</code>
+(<code>"glasso"</code>); <code>"isingfit"</code> (<code>"ising"</code>); <code>"mixed"</code> and
+<code>"mixed_graphical"</code> (<code>"mgm"</code>). The names are matched exactly, case
+included. <code><a href="list_estimators.html">list_estimators()</a></code> shows the registered names, not the
+aliases, and an estimator added with <code><a href="register_estimator.html">register_estimator()</a></code> is called
+by its name. Required, except for a fitted clustering, whose own method
+is used.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -175,12 +185,17 @@ order given: <code>"minmax"</code> rescales the weights to run from 0 to 1, over
 every cell for the transition methods (tna's rule, so with no zero cell
 the smallest weight becomes 0) and over the non-zero weights, into
 (0, 1], for the other methods, <code>"max"</code> divides by the largest absolute
-weight, <code>"rank"</code> replaces the non-zero weights by their ranks, and
+weight, <code>"rank"</code> replaces the non-zero weights by their ranks (1 for
+the smallest; tied weights share the average of their ranks), and
 <code>"normalize"</code> makes each row's absolute weights sum to 1; an undirected
 network whose matrix it makes asymmetric becomes directed, so both of
 a pair's values are kept as edges. Zero weights stay zero under every
-option. Combine them as in <code>c("rank", "minmax")</code>. Default <code>NULL</code>
-(none).</p></dd>
+option. <code>"minmax"</code> and <code>"rank"</code> read the signed weight, so on a network
+with negative edges (<code>cor</code>, <code>pcor</code>, <code>glasso</code>, <code>ising</code>, <code>mgm</code>) every
+weight comes out positive and the most negative edge gets the lowest
+value: a partial correlation of -0.10 among positive ones becomes a
+small positive weight. <code>"max"</code> and <code>"normalize"</code> keep the signs.
+Combine them as in <code>c("rank", "minmax")</code>. Default <code>NULL</code> (none).</p></dd>
 
 
 <dt id="arg-scaling-scope">scaling_scope<a class="anchor" aria-label="anchor" href="#arg-scaling-scope"></a></dt>
@@ -201,15 +216,18 @@ available for latency networks.</p></dd>
 
 <dt id="arg-threshold">threshold<a class="anchor" aria-label="anchor" href="#arg-threshold"></a></dt>
 <dd><p>Weights whose absolute value is below this are set to
-zero. Default <code>0</code> (none).</p></dd>
+zero. The comparison is made after <code>scaling</code>, on the scaled weights:
+with <code>scaling = "max"</code> and <code>threshold = 0.5</code>, every edge under half the
+largest weight is removed. Default <code>0</code> (none).</p></dd>
 
 
 <dt id="arg-labels">labels<a class="anchor" aria-label="anchor" href="#arg-labels"></a></dt>
 <dd><p>New display labels for the nodes, applied after estimation:
 a two-column data frame (<code>name</code>, <code>label</code>), a named character vector
-<code>c(name = "label")</code> or a named list. It rewrites the node labels and the
-weight matrix's dimnames; nodes not listed keep their names. Default
-<code>NULL</code>.</p></dd>
+<code>c(name = "label")</code> or a named list. It rewrites <code>nodes$label</code>, the
+weight matrix's dimnames, the states in <code>data</code> and the names of
+<code>initial</code>; <code>nodes$name</code> keeps the original names, and nodes not listed
+keep their names everywhere. Default <code>NULL</code>.</p></dd>
 
 
 <dt id="arg-inherit">inherit<a class="anchor" aria-label="anchor" href="#arg-inherit"></a></dt>
@@ -299,15 +317,22 @@ frame. A subset is a plain data frame.</p></dd>
 for an overview; <code><a href="extract_edges.html">extract_edges()</a></code> gives one row per edge, <code><a href="extract_transition_matrix.html">extract_transition_matrix()</a></code>
 and <code><a href="extract_initial_probs.html">extract_initial_probs()</a></code> the weights and initial-state
 probabilities, and <code><a href="https://sonsoles.me/cograph/reference/splot.html" class="external-link">cograph::splot()</a></code> draws it. <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> returns the
-descriptive metrics, one row per metric (a <code>netobject_group</code> gives one
-row per metric and group, with a <code>group</code> column). The <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> methods
+descriptive metrics as a data frame with one row per metric and the
+columns <code>metric</code> and <code>value</code> (a <code>netobject_group</code> gives one row per
+metric and group, with a <code>group</code> column). The <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> methods
 return their input invisibly.
 The <code>netobject</code>'s fields:</p><dl><dt>data</dt>
-<dd><p>The state columns of the cleaned input data, as a data frame.</p></dd>
+<dd><p>The cleaned input the network was estimated from. For the
+sequence and one-hot methods, a data frame of the state (or code)
+columns. For <code>cor</code>, <code>pcor</code>, <code>glasso</code> and <code>ising</code>, a numeric matrix
+of the variables over the complete rows; for <code>mgm</code>, a data frame of
+the modelled variables.</p></dd>
 
 <dt>metadata</dt>
 <dd><p>Data frame of the non-state columns of the cleaned input
-(and, for long input, the per-sequence metadata), or NULL.</p></dd>
+(and, for long input, the per-sequence metadata), or NULL. The
+association methods (<code>cor</code>, <code>pcor</code>, <code>glasso</code>, <code>ising</code>, <code>mgm</code>) keep no
+metadata: their non-variable columns are dropped.</p></dd>
 
 <dt>event_metadata</dt>
 <dd><p>For an event log, the other columns of every event
@@ -319,8 +344,9 @@ values mostly occur once (ids, free text) are left out.</p></dd>
 <dd><p>The estimated network weight matrix.</p></dd>
 
 <dt>nodes</dt>
-<dd><p>Data frame with columns <code>id</code>, <code>label</code>, <code>name</code>,
-<code>x</code>, <code>y</code>.</p></dd>
+<dd><p>Data frame with columns <code>id</code> (the node's row and
+column in <code>weights</code>), <code>label</code> (the name drawn, changed by
+<code>labels</code>) and <code>name</code> (the original state or variable name).</p></dd>
 
 <dt>edges</dt>
 <dd><p>Data frame of non-zero edges with integer <code>from</code>/<code>to</code>
@@ -373,8 +399,9 @@ a decomposition, the category count of each variable.</p></dd>
 <code>format</code>, <code>window_size</code>, <code>mode</code>) used for this build.</p></dd>
 
 <dt>meta</dt>
-<dd><p>List with <code>source</code>, <code>layout</code>, and <code>tna</code> metadata
-(cograph-compatible).</p></dd>
+<dd><p>List with <code>source</code>, <code>layout</code> and <code>tna</code>
+metadata (cograph-compatible) and <code>splot</code>, the drawing defaults
+<code><a href="https://sonsoles.me/cograph/reference/splot.html" class="external-link">cograph::splot()</a></code> reads.</p></dd>
 
 <dt>node_groups</dt>
 <dd><p>Node groupings data frame, or NULL.</p></dd>

@@ -19,7 +19,9 @@ predicted_network(x, term = NULL, value = NULL)
 
 - x:
 
-  A `net_transition_regression`.
+  A `net_transition_regression`, or a `net_transition_mixed`
+  (`transition_regression(mixed = TRUE)`), whose network is that of a
+  typical actor and unit (random effects at zero).
 
 - term:
 
@@ -33,8 +35,8 @@ predicted_network(x, term = NULL, value = NULL)
   value gives one network. Several, or none, give a `netobject_group`
   with one network per value; without values, a numeric covariate is set
   to its 25th and 75th percentile over the transitions the model is
-  fitted on (named `p25` and `p75`), a two-level factor to its two
-  levels. Named values name the networks.
+  fitted on (named `p25` and `p75`), and a factor to each of its levels,
+  one network per level. Named values name the networks.
 
 ## Value
 

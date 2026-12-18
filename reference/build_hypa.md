@@ -200,7 +200,8 @@ The object's fields:
 
 - weights:
 
-  The cograph weight matrix of the lowest-order graph.
+  The same matrix as `adjacency` (the observed path counts of the
+  lowest-order graph), under the `cograph_network` field name.
 
 - xi:
 

@@ -19,7 +19,7 @@ units with replacement, refits the model and recomputes the difference."><meta p
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -41,6 +41,7 @@ units with replacement, refits the model and recomputes the difference."><meta p
     <li><a class="dropdown-item" href="../articles/mcml-descriptives.html">Plotting MCML descriptives</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Comparing</h6></li>
+    <li><a class="dropdown-item" href="../articles/comparing-phases.html">Comparing two phases of a process</a></li>
     <li><a class="dropdown-item" href="../articles/compare-networks.html">Comparing networks with compare_networks()</a></li>
     <li><a class="dropdown-item" href="../articles/compare-metrics.html">Comparing sequence metrics with compare_metrics()</a></li>
     <li><a class="dropdown-item" href="../articles/sequence-comparison.html">Comparing Sequences Between Groups: Early vs Late Human-AI Interactions</a></li>
@@ -137,8 +138,10 @@ methods: a table from <code>transition_effects()</code>, or its <code><a href="h
 
 
 <dt id="arg-term">term<a class="anchor" aria-label="anchor" href="#arg-term"></a></dt>
-<dd><p>Character. The covariate whose effect is reported; the other
-covariates keep their observed values. For the <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code>, <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> and
+<dd><p>Character or <code>NULL</code>. The covariate whose effect is reported;
+the other covariates keep their observed values. <code>NULL</code> (default)
+reports every covariate of the model, each against its own reference
+value. For the <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code>, <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> and
 <code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code> methods: <code>NULL</code> (default) for every covariate of the
 table, or the covariate(s) whose contrasts are drawn or listed, so that a table
 computed for several covariates gives one covariate's change network or
@@ -150,9 +153,11 @@ bars per call. A name absent from the table raises <code>nestimate_bad_input</co
 comparison. Numbers for a numeric covariate, levels for a factor. By
 default a numeric covariate is compared at its 75th against its 25th
 percentile over the transitions the model is fitted on (the interquartile
-contrast; labelled <code>p75</code> and <code>p25</code>), and a two-level factor at its second
-against its first level; a factor with more levels needs <code>values</code>. The
-model is fitted once, so any two values can be read without refitting.
+contrast; labelled <code>p75</code> and <code>p25</code>), and a factor level by level against
+its first level, one contrast per other level (with levels <code>A</code>, <code>B</code> and
+<code>C</code>: <code>B</code> against <code>A</code> and <code>C</code> against <code>A</code>). <code>values</code> is accepted only
+with a single <code>term</code>. The model is fitted once, so any two values can
+be read without refitting.
 Names given to the values label the table and the plots.</p></dd>
 
 
@@ -174,7 +179,11 @@ Gentleman &amp; Huber 2010). Default <code>0.05</code>.</p></dd>
 <dt id="arg-adjust">adjust<a class="anchor" aria-label="anchor" href="#arg-adjust"></a></dt>
 <dd><p>Whether, and how, the table adjusts for the number of
 transitions tested. <code>FALSE</code> (default): the interval only. <code>TRUE</code>: adds
-<code>p</code>, the two-sided bootstrap p-value, and <code>p_adjusted</code>, Storey's adaptive
+<code>p</code>, the two-sided bootstrap p-value, and <code>p_adjusted</code>. Of the <code>B</code>
+usable draws of the difference, let <code>n_le</code> be those at or below 0 and
+<code>n_ge</code> those at or above 0; <code>p</code> is
+<code>min(1, 2 * min(n_le + 1, n_ge + 1) / (B + 1))</code>, and 1 when every draw
+is 0. <code>p_adjusted</code> is Storey's adaptive
 false discovery rate over the tested transitions of a contrast, whose
 values are never larger than Benjamini-Hochberg's (when the upper tail is
 empty, the adjustment uses Benjamini-Hochberg). A type may be named
