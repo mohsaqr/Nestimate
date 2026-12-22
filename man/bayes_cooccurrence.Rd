@@ -94,7 +94,7 @@ Default \code{20}.}
 as in \code{\link[=set_state_colors]{set_state_colors()}}. Default \code{NULL}: the package's default state
 colours (Okabe-Ito, dealt in alphabetical order of the states), the
 colours the same states have in a network built from the same data.
-Nodes are filled with them; a state whose prevalence differs credibly
+Nodes are filled with them; a state whose prevalence ratio is flagged
 shows its prevalence ratio (first group / second) under its name.}
 }
 \value{
@@ -145,7 +145,7 @@ in the same unit (a message, a day, a session) between two groups, beyond
 what chance predicts from how common each state is. For each pair it
 returns the lift in each group (1 = the two appear together as often as
 chance predicts), the ratio of the two lifts with a credible interval, and
-whether the pair is credibly different. How common each state is, the
+whether the pair is flagged. How common each state is, the
 node-level difference, is reported separately.
 
 The comparison adjusts for unit size: a unit with more events contains

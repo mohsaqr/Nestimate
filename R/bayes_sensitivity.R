@@ -222,7 +222,7 @@ print.net_bayes_sensitivity <- function(x, ...) {
   unit <- if (identical(x$comparison, "co-occurrence")) "pairs" else "edges"
   cat(sprintf("Sensitivity Analysis, Bayesian %s comparison: %d runs, one setting changed per run\n",
               x$comparison, nrow(r)))
-  cat(sprintf("  Credibly different %s, original settings: %d  |  In every run: %d  |  In some runs only: %d\n\n",
+  cat(sprintf("  Flagged %s, original settings: %d  |  In every run: %d  |  In some runs only: %d\n\n",
               unit, r$flagged[1L], sum(e$robust), sum(!e$robust)))
   show <- r[-1L, , drop = FALSE]
   show <- data.frame(run = show$run, original = show$original_value, flagged = show$flagged,
@@ -368,7 +368,7 @@ plot.net_bayes_sensitivity <- function(x, type = c("summary", "edges"), title = 
     ggplot2::scale_x_continuous(limits = c(-lim, lim), labels = function(v) abs(v)) +
     ggplot2::labs(
       x = sprintf("Number of %s", unit), y = NULL, title = title,
-      caption = sprintf("Original settings: %s (n = %d %s credibly different).",
+      caption = sprintf("Original settings: %s (n = %d %s flagged).",
                         paste(unique(paste0(from$label, " = ", from$value)), collapse = ", "),
                         x$runs$flagged[1L], unit)) +
     ggplot2::theme_minimal(base_size = 11) +

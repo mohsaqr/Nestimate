@@ -1,3 +1,13 @@
+# Nestimate 1.4.4
+
+- New `check_model()` assesses every edge of a relative or frequency network with bootstrapping, Bayesian certainty and permutation, and classifies an edge as stable when more than half of the methods support it. `summary()` gives one row per edge; `plot()` draws the comparison as a network or a heatmap, or the edges supported by chosen methods.
+- New `permutation_edges()` tests each edge against the order of the states, by shuffling the states within each sequence. It warns that it is not a stability test by itself.
+- `bootstrap_network()` and `bayes_certainty()` accept `consistency_range = "adaptive"`, which narrows the range as the number of transitions `N` grows: its lower multiplier is `0.51 + 0.44 * N / (N + 4400)`. The default stays `c(0.75, 1.25)`; when it is wider than the adaptive range, `bootstrap_network()` says so in a message.
+- `bayes_compare()`: `weight_x` and `weight_y` of the edge table are now the observed weights, as in `permutation()` and `bayes_certainty()`, so a transition that is never observed has weight 0. The posterior means they held are in the new columns `mean_x` and `mean_y`. `diff` is still the posterior mean of the difference. No posterior, interval or flagged edge changes.
+- `bayes_compare(actor = )`: the columns `pooled_x` and `pooled_y` of the ICC table are now `nested_x` and `nested_y`, with the values reversed (`TRUE` = fitted as nested), and the elements `hierarchical` and `pooled` of the result are now `nested` and `independent`. Code that reads the old names must be updated; results saved earlier still print and rerun.
+- The printed output and plots of `bayes_compare()`, `bayes_cooccurrence()` and `bayes_sensitivity()` say "flagged" where they said "credibly different", because a flag needs the thresholds as well as the interval.
+- The vignette on Bayesian inference is revised by Laura J. Johnston.
+
 # Nestimate 1.4.3
 
 - The help pages were checked against the code and corrected. Statements the code contradicted were fixed. Among them:

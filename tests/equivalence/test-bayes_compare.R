@@ -19,7 +19,9 @@ rs_posterior <- function(counts_x, counts_y, prior) {
   alpha_y <- counts_y + prior
   mean_x <- alpha_x / rowSums(alpha_x)
   mean_y <- alpha_y / rowSums(alpha_y)
-  rs_edge_table(count_x = counts_x, count_y = counts_y, weight_x = mean_x, weight_y = mean_y, diff = mean_x - mean_y)
+  rs_edge_table(count_x = counts_x, count_y = counts_y,
+                weight_x = counts_x / pmax(rowSums(counts_x), 1), weight_y = counts_y / pmax(rowSums(counts_y), 1),
+                mean_x = mean_x, mean_y = mean_y, diff = mean_x - mean_y)
 }
 
 configs <- list(list(states = 3L, n = 30L, length = 5L, prior = 0.5, seed = 11L),
@@ -104,7 +106,7 @@ test_that("posterior means and p_difference equal a gtools::rdirichlet() simulat
                      covers = c("bayes_compare()", "summary.net_bayes()"),
                      quantity = sprintf("p_difference, %d draws, reference seed %d, gtools", draws, seed),
                      tolerance = 4 * sqrt(2 * 0.25 / draws), key = c("from", "to"))
-    expect_reference(summary(found), rs_edge_table(weight_x = mean_x, weight_y = mean_y, diff = mean_x - mean_y),
+    expect_reference(summary(found), rs_edge_table(mean_x = mean_x, mean_y = mean_y, diff = mean_x - mean_y),
                      reference = "gtools", covers = c("bayes_compare()", "summary.net_bayes()"),
                      quantity = sprintf("posterior means, reference seed %d, gtools", seed),
                      tolerance = 2 * 4 * sd_max * sqrt(2 / draws), key = c("from", "to"),

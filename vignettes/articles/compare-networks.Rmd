@@ -286,8 +286,8 @@ function of single transition probabilities, so it draws whole transition
 matrices from the Dirichlet posterior of each network, with the Jeffreys
 prior added to the counts, and recomputes edge betweenness on every one of
 10,000 draws. `diff` is the posterior mean difference in the number of
-shortest paths, with its 95% credible interval; an edge is credibly
-different when the interval excludes zero.
+shortest paths, with its 95% credible interval; an edge is flagged
+when the interval excludes zero.
 
 ```{r edge-betweenness-bayes}
 routes_posterior <- bayes_compare(edge_betweenness, seed = 1)
@@ -295,14 +295,14 @@ routes_posterior
 head(summary(routes_posterior), 8)
 ```
 
-2 of the 78 edges are credibly different: `discuss` to `consensus` carries
+2 of the 78 edges are flagged: `discuss` to `consensus` carries
 2.9 more shortest paths in High (95% interval 1 to 4), and `coregulate` to
 `consensus` carries one path in Low and almost none in High. Betweenness
 counts whole paths, so its posterior intervals run between whole numbers
 and are wide. `discuss` to `adapt`, which carries 7.1 paths in Low and none
 in High on average, has an interval from −9 to 0: every draw has it lower
 in High (`p_difference` = 1), but the interval reaches zero, so it is not
-credibly different. The permutation test found 10 edges, the Bayesian
+flagged. The permutation test found 10 edges, the Bayesian
 comparison 2; the two answer the question in different ways, by
 reassigning whole sequences and by drawing transition probabilities
 independently.
@@ -361,7 +361,7 @@ to `adapt`.
 ### `bayes_compare()`
 
 `bayes_compare()` runs the same model on its own, with 10,000 posterior
-draws by default. An edge is credibly different when its 95% interval
+draws by default. An edge is flagged when its 95% interval
 excludes zero, its posterior mean difference exceeds 0.01 in absolute
 value, and the interval bound nearest zero exceeds 0.001.
 
@@ -374,7 +374,7 @@ The table gives each transition's weight and count in both networks, the
 posterior mean difference, an effect size (the difference divided by its
 posterior standard deviation), the credible interval and the probability
 that the difference has the sign of its mean (`p_difference`). 38
-transitions are credibly different. `adapt` to `coregulate` occurs 11
+transitions are flagged. `adapt` to `coregulate` occurs 11
 times in Low and never in High; its interval, [−0.049, −0.008], excludes
 zero.
 
@@ -382,7 +382,7 @@ zero.
 plot(posterior)
 ```
 
-The plot draws the credibly different transitions as a difference
+The plot draws the flagged transitions as a difference
 network, blue where High is higher and red where Low is higher, each edge
 labelled with its posterior mean difference and credible interval.
 

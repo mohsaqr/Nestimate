@@ -198,10 +198,13 @@ at the group rate, above 1 when the actors differ).}
 \item{sig}{Logical matrix of flagged edges.}
 \item{summary}{One row per edge with at least one move in either
 network. Relative networks: \code{from}, \code{to}, \code{weight_x} and \code{weight_y}
-(\code{prob_x}, \code{prob_y}), \code{count_x} and \code{count_y} (observed moves), \code{diff},
-\code{effect_size}, \code{ci_lower}, \code{ci_upper}, \code{ci_width}, \code{p_difference},
+(observed transition probabilities), \code{mean_x} and \code{mean_y} (posterior
+means, \code{prob_x}, \code{prob_y}), \code{count_x} and \code{count_y} (observed moves),
+\code{diff} (the posterior mean of the difference, that is \code{mean_x - mean_y}
+and not \code{weight_x - weight_y}), \code{effect_size}, \code{ci_lower}, \code{ci_upper}, \code{ci_width}, \code{p_difference},
 \code{p_value} (the p-equivalent \eqn{2(1 - p_d)}, not a p-value) and
 \code{sig}. Frequency networks: \code{from}, \code{to}, \code{weight_x} and \code{weight_y}
+(observed moves per unit of exposure), \code{mean_x} and \code{mean_y}
 (posterior mean rates), \code{count_x}, \code{count_y}, \code{ratio}, \code{ratio_lower}
 and \code{ratio_upper} (rate ratio), \code{rate_diff}, \code{rate_diff_lower} and
 \code{rate_diff_upper} (posterior median of rate \code{x} minus rate \code{y}, with
@@ -210,7 +213,7 @@ its interval), \code{volume_ratio} (the source state's volume ratio),
 (the choice part of the rate ratio), \code{diff}, \code{ci_lower} and
 \code{ci_upper} (log rate ratio), \code{effect_size}, \code{p_difference}, \code{p_value},
 \code{rare} and \code{sig}.}
-\item{hierarchical, actor, n_actors, fallback, pooled}{\code{hierarchical}
+\item{nested, actor, n_actors, fallback, independent}{\code{nested}
 is \code{TRUE} with \code{actor}, \code{FALSE} without. With \code{actor}: the actor
 column, the numbers of actors in \code{x} and \code{y}, the states fitted as
 independent instead (fewer than \code{min_actors} actors), and the
@@ -218,8 +221,8 @@ independent comparison of the same networks, for reference.}
 \item{icc}{With \code{actor}: one row per state. Relative networks:
 \code{state}, \code{actors_x} and \code{actors_y} (actors leaving the state),
 \code{icc_x}, \code{icc_x_lower}, \code{icc_x_upper} (posterior median ICC of \code{x}
-and its interval), the same for \code{y}, and \code{pooled_x}, \code{pooled_y}
-(\code{TRUE} where the state was fitted as independent, its ICC then
+and its interval), the same for \code{y}, and \code{nested_x}, \code{nested_y}
+(\code{FALSE} where the state was fitted as independent, its ICC then
 \code{NA}). Frequency networks: \code{state}, \code{icc_x} and \code{icc_y}, the
 posterior median ICC of the choice part.}
 \item{actor_networks}{With \code{actor}, relative: each actor's own
@@ -239,7 +242,7 @@ with cograph installed, it draws the difference network with
 interval, blue (\verb{#4A6FE3}) where \code{x} is higher and red (\verb{#D33F6A}) where
 \code{y} is (\code{edge_positive_color} and \code{edge_negative_color} change them),
 with the nodes in the states' own colours (\code{\link[=state_colors]{state_colors()}}). For
-frequency networks, a state whose volume differs credibly shows its
+frequency networks, a state whose volume ratio is flagged shows its
 volume ratio (\code{x / y}) under its name. It
 returns the \code{cograph_network} invisibly; without cograph, it returns
 a \code{ggplot} chord diagram in which colour gives the direction of the
@@ -327,8 +330,8 @@ destinations.
 A state whose fit did not converge, or whose weighted draws are too few
 (effective sample size below \code{draws / 10}, or below 10), is named in a
 \code{nestimate_no_converge} warning. A state with fewer than
-\code{min_actors} actors that leave it in a group falls back to the pooled model
-for that state; \verb{$fallback} lists them.
+\code{min_actors} actors that leave it in a group is fitted as independent;
+\verb{$fallback} lists them.
 
 For a \code{netobject_group}, every pair of groups is compared. For two
 \code{net_edge_betweenness} objects (source method \code{"relative"} only), full

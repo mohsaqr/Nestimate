@@ -62,7 +62,8 @@ weight; \code{"threshold"} takes the posterior mass below \code{edge_threshold}.
 
 \item{consistency_range}{For \code{inference = "stability"}: the two
 multiplicative bounds of the band around each weight, positive numbers
-in either order. Default \code{c(0.75, 1.25)}.}
+in either order. Default \code{c(0.75, 1.25)}. \code{"adaptive"} sets the band
+from the data, as in \code{\link[=bootstrap_network]{bootstrap_network()}}.}
 
 \item{edge_threshold}{For \code{inference = "threshold"}: the weight an edge
 must exceed. Default \code{NULL}: the 10th percentile of the non-zero

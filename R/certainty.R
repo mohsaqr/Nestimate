@@ -93,7 +93,8 @@
 #'   weight; `"threshold"` takes the posterior mass below `edge_threshold`.
 #' @param consistency_range For `inference = "stability"`: the two
 #'   multiplicative bounds of the band around each weight, positive numbers
-#'   in either order. Default `c(0.75, 1.25)`.
+#'   in either order. Default `c(0.75, 1.25)`. `"adaptive"` sets the band
+#'   from the data, as in [bootstrap_network()].
 #' @param edge_threshold For `inference = "threshold"`: the weight an edge
 #'   must exceed. Default `NULL`: the 10th percentile of the non-zero
 #'   weights. Ignored for `"stability"`.
@@ -195,8 +196,10 @@ bayes_certainty <- function(x,
     inherits(x, "netobject"),
     is.numeric(prior), length(prior) == 1, prior > 0,
     is.numeric(ci_level), length(ci_level) == 1, ci_level > 0, ci_level < 1,
-    is.numeric(consistency_range), length(consistency_range) == 2,
-    all(consistency_range > 0)
+    "`consistency_range` must be two positive numbers or \"adaptive\"" =
+      identical(consistency_range, "adaptive") ||
+      (is.numeric(consistency_range) && length(consistency_range) == 2 &&
+         all(consistency_range > 0))
   )
   if (!is.null(actor) && (!is.character(actor) || length(actor) != 1L || is.na(actor))) {
     stop(errorCondition("`actor` must be NULL or a single column name.",
@@ -220,6 +223,8 @@ bayes_certainty <- function(x,
       class = "nestimate_bad_input", call = NULL))
   }
   x$frequency_matrix <- .network_transition_counts(x, "bayes_certainty()")
+  consistency_range <- .resolve_consistency_range(
+    consistency_range, x, "bayes_certainty()")
   if (!is.null(x$scaling) && !identical(x$scaling, "none")) {
     stop(errorCondition(
       paste0(

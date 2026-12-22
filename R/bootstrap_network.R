@@ -162,7 +162,14 @@
 #'   multipliers of the original weight that bound the consistency range.
 #'   Default `c(0.75, 1.25)`. For a negative weight the bounds are swapped,
 #'   so the range still runs from the lower to the upper value. Not used by
-#'   `"threshold"`.
+#'   `"threshold"`. `"adaptive"` (relative and frequency networks) sets the
+#'   range from the number of transitions `N`: the lower multiplier is
+#'   `0.51 + 0.44 * N / (N + 4400)` and the upper one mirrors it around 1.
+#'   The range narrows as the data grow, quickly at first, from 0.51-1.49
+#'   for very few transitions towards 0.95-1.05 (0.59-1.41 at 1,000,
+#'   0.74-1.26 at 5,000, 0.87-1.13 at 20,000). When a numeric
+#'   range is wider than the adaptive one, a message of class
+#'   `nestimate_adaptive_recommended` recommends `"adaptive"`.
 #' @param edge_threshold For `inference = "threshold"`: the absolute weight
 #'   a replicate must reach. Default `NULL`, the 10th percentile of the
 #'   non-zero absolute original weights. Not used by `"stability"`.
@@ -403,22 +410,28 @@ bootstrap_network <- function(x,
     }
     # the experimental note of a latency bootstrap is said once for the group
     said <- FALSE
+    # so is the recommendation of the adaptive consistency range
+    advised <- FALSE
+    advise_once <- function(m) {
+      if (advised) invokeRestart("muffleMessage")
+      advised <<- TRUE
+    }
     results <- withCallingHandlers(lapply(x, one_group),
                                    nestimate_experimental = function(m) {
       if (said) invokeRestart("muffleMessage")
       said <<- TRUE
-    })
+    }, nestimate_adaptive_recommended = advise_once)
     if (direct) {
       draws <- if (joint) .finish_draws_jointly(results, unclass(x)) else
         results
-      results <- Map(function(net, d) {
+      results <- withCallingHandlers(Map(function(net, d) {
         .bootstrap_assemble(net, d, iter = iter, ci_level = ci_level,
                             inference = inference,
                             consistency_range = consistency_range,
                             edge_threshold = edge_threshold,
                             boundary = boundary, ci_method = ci_method,
                             actor = actor)
-      }, x, draws)
+      }, x, draws), nestimate_adaptive_recommended = advise_once)
       if (!is.null(size)) {
         results <- lapply(results, function(r) {
           r$equal_actors <- list(n_actors = size)
@@ -702,6 +715,13 @@ bootstrap_network <- function(x,
                                 consistency_range, edge_threshold, boundary,
                                 ci_method, actor) {
   method <- .resolve_method_alias(x$method)
+  # "adaptive" becomes its two multipliers here, where every path ends; a
+  # numeric range wider than the adaptive one is said to be so
+  consistency_range <- .resolve_consistency_range(
+    consistency_range, x, "bootstrap_network()")
+  if (identical(inference, "stability")) {
+    .recommend_adaptive_range(consistency_range, x, "bootstrap_network()")
+  }
   # a row-wise scaling can make an undirected network directed; networks
   # built without the new settings keep the estimator's flag, as before
   directed <- get_estimator(method)$directed ||
@@ -841,7 +861,9 @@ bootstrap_network <- function(x,
     is.numeric(iter), length(iter) == 1, iter >= 2,
     is.numeric(ci_level), length(ci_level) == 1, ci_level > 0, ci_level < 1,
     is.character(inference), length(inference) == 1,
-    is.numeric(consistency_range), length(consistency_range) == 2
+    "`consistency_range` must be two numbers or \"adaptive\"" =
+      identical(consistency_range, "adaptive") ||
+      (is.numeric(consistency_range) && length(consistency_range) == 2)
   )
   invisible(NULL)
 }

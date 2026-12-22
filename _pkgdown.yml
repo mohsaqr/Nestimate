@@ -99,6 +99,8 @@ reference:
     desc: Statistical inference for network estimation
     contents:
       - bootstrap_network
+      - check_model
+      - permutation_edges
       - vertex_bootstrap
       - vertex_compare
       - boot_glasso

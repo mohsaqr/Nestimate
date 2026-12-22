@@ -332,7 +332,7 @@ plot(posterior)
 ```
 
 `diff` is the posterior mean of the difference, and `p_difference` the
-probability that it has the sign of its mean. An edge is credibly different
+probability that it has the sign of its mean. An edge is flagged
 when its 95% interval excludes zero and passes two small thresholds on the size
 of the difference; the plot draws these edges only. Six transitions qualify.
 The metacognitive self-transition is 0.12 higher late, with an interval from

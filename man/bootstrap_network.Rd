@@ -77,7 +77,14 @@ weight is below \code{edge_threshold}.}
 multipliers of the original weight that bound the consistency range.
 Default \code{c(0.75, 1.25)}. For a negative weight the bounds are swapped,
 so the range still runs from the lower to the upper value. Not used by
-\code{"threshold"}.}
+\code{"threshold"}. \code{"adaptive"} (relative and frequency networks) sets the
+range from the number of transitions \code{N}: the lower multiplier is
+\code{0.51 + 0.44 * N / (N + 4400)} and the upper one mirrors it around 1.
+The range narrows as the data grow, quickly at first, from 0.51-1.49
+for very few transitions towards 0.95-1.05 (0.59-1.41 at 1,000,
+0.74-1.26 at 5,000, 0.87-1.13 at 20,000). When a numeric
+range is wider than the adaptive one, a message of class
+\code{nestimate_adaptive_recommended} recommends \code{"adaptive"}.}
 
 \item{edge_threshold}{For \code{inference = "threshold"}: the absolute weight
 a replicate must reach. Default \code{NULL}, the 10th percentile of the

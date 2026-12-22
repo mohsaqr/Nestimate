@@ -26,3 +26,5 @@ Saqr, M., López-Pernas, S., & Misiejuk, K. (2026). *Nested sequences and the pe
 Saqr, M., López-Pernas, S., & Misiejuk, K. (2026). *Comparing networks with compare_networks()*. Nestimate. <https://doi.org/10.5281/zenodo.24528516> · [HTML](compare-networks.html) · [PDF](../pdf/compare-networks.pdf)
 
 Saqr, M., López-Pernas, S., & Misiejuk, K. (2026). *Stability of engagement: States, landscapes and students*. Nestimate. <https://doi.org/10.5281/zenodo.24528520> · [HTML](stability-landscapes.html) · [PDF](../pdf/stability-landscapes.pdf)
+
+Johnston, L. J., Jendoubi, T., López-Pernas, S., & Saqr, M. (2026). *Bayesian inference for transition networks*. Nestimate. <https://doi.org/10.5281/zenodo.25537089> · [HTML](bayesian-inference.html) · [PDF](../pdf/bayesian-inference.pdf)

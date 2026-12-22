@@ -105,8 +105,8 @@
 #' A state whose fit did not converge, or whose weighted draws are too few
 #' (effective sample size below `draws / 10`, or below 10), is named in a
 #' `nestimate_no_converge` warning. A state with fewer than
-#' `min_actors` actors that leave it in a group falls back to the pooled model
-#' for that state; `$fallback` lists them.
+#' `min_actors` actors that leave it in a group is fitted as independent;
+#' `$fallback` lists them.
 #'
 #' For a `netobject_group`, every pair of groups is compared. For two
 #' `net_edge_betweenness` objects (source method `"relative"` only), full
@@ -223,10 +223,13 @@
 #'   \item{sig}{Logical matrix of flagged edges.}
 #'   \item{summary}{One row per edge with at least one move in either
 #'     network. Relative networks: `from`, `to`, `weight_x` and `weight_y`
-#'     (`prob_x`, `prob_y`), `count_x` and `count_y` (observed moves), `diff`,
-#'     `effect_size`, `ci_lower`, `ci_upper`, `ci_width`, `p_difference`,
+#'     (observed transition probabilities), `mean_x` and `mean_y` (posterior
+#'     means, `prob_x`, `prob_y`), `count_x` and `count_y` (observed moves),
+#'     `diff` (the posterior mean of the difference, that is `mean_x - mean_y`
+#'     and not `weight_x - weight_y`), `effect_size`, `ci_lower`, `ci_upper`, `ci_width`, `p_difference`,
 #'     `p_value` (the p-equivalent \eqn{2(1 - p_d)}, not a p-value) and
 #'     `sig`. Frequency networks: `from`, `to`, `weight_x` and `weight_y`
+#'     (observed moves per unit of exposure), `mean_x` and `mean_y`
 #'     (posterior mean rates), `count_x`, `count_y`, `ratio`, `ratio_lower`
 #'     and `ratio_upper` (rate ratio), `rate_diff`, `rate_diff_lower` and
 #'     `rate_diff_upper` (posterior median of rate `x` minus rate `y`, with
@@ -235,7 +238,7 @@
 #'     (the choice part of the rate ratio), `diff`, `ci_lower` and
 #'     `ci_upper` (log rate ratio), `effect_size`, `p_difference`, `p_value`,
 #'     `rare` and `sig`.}
-#'   \item{hierarchical, actor, n_actors, fallback, pooled}{`hierarchical`
+#'   \item{nested, actor, n_actors, fallback, independent}{`nested`
 #'     is `TRUE` with `actor`, `FALSE` without. With `actor`: the actor
 #'     column, the numbers of actors in `x` and `y`, the states fitted as
 #'     independent instead (fewer than `min_actors` actors), and the
@@ -243,8 +246,8 @@
 #'   \item{icc}{With `actor`: one row per state. Relative networks:
 #'     `state`, `actors_x` and `actors_y` (actors leaving the state),
 #'     `icc_x`, `icc_x_lower`, `icc_x_upper` (posterior median ICC of `x`
-#'     and its interval), the same for `y`, and `pooled_x`, `pooled_y`
-#'     (`TRUE` where the state was fitted as independent, its ICC then
+#'     and its interval), the same for `y`, and `nested_x`, `nested_y`
+#'     (`FALSE` where the state was fitted as independent, its ICC then
 #'     `NA`). Frequency networks: `state`, `icc_x` and `icc_y`, the
 #'     posterior median ICC of the choice part.}
 #'   \item{actor_networks}{With `actor`, relative: each actor's own
@@ -531,7 +534,7 @@ bayes_compare <- function(x, y = NULL,
     sig             = sig,
     summary         = summary_df,
     method          = method_x,
-    hierarchical    = FALSE,
+    nested          = FALSE,
     iter            = draws,
     alpha           = 1 - ci,
     paired          = FALSE,
@@ -764,13 +767,22 @@ bayes_compare <- function(x, y = NULL,
 }
 
 
+#' Observed transition probabilities of a count matrix: each row divided by
+#' its total, 0 for a row with no transitions.
+#' @noRd
+.bc_observed <- function(counts) {
+  tot <- rowSums(counts)
+  counts / ifelse(tot > 0, tot, 1)
+}
+
 #' Build long-format summary for net_bayes
 #'
 #' Columns are a superset of \code{summary.net_permutation}: it carries
 #' \code{from, to, weight_x, weight_y, diff, effect_size, p_value, sig}
-#' (the permutation columns, so a net_bayes summary is a drop-in) plus the
-#' Bayesian extras \code{count_x, count_y, ci_lower, ci_upper, ci_width,
-#' p_difference}.
+#' (the permutation columns, so a net_bayes summary is a drop-in; the weights
+#' are the observed transition probabilities, as in permutation()) plus the
+#' Bayesian extras \code{mean_x, mean_y, count_x, count_y, ci_lower,
+#' ci_upper, ci_width, p_difference}.
 #' @noRd
 .build_bayes_summary <- function(diff_mat, ci_lower, ci_upper,
                                  prob_x, prob_y, count_x, count_y,
@@ -779,8 +791,10 @@ bayes_compare <- function(x, y = NULL,
   dt <- data.table::data.table(
     from        = rep(nodes, each = n),
     to          = rep(nodes, times = n),
-    weight_x    = as.vector(t(prob_x)),
-    weight_y    = as.vector(t(prob_y)),
+    weight_x    = as.vector(t(.bc_observed(count_x))),
+    weight_y    = as.vector(t(.bc_observed(count_y))),
+    mean_x      = as.vector(t(prob_x)),
+    mean_y      = as.vector(t(prob_y)),
     count_x     = as.vector(t(count_x)),
     count_y     = as.vector(t(count_y)),
     diff        = as.vector(t(diff_mat)),
@@ -830,7 +844,7 @@ bayes_compare <- function(x, y = NULL,
 #'   interval, blue (`#4A6FE3`) where `x` is higher and red (`#D33F6A`) where
 #'   `y` is (`edge_positive_color` and `edge_negative_color` change them),
 #'   with the nodes in the states' own colours ([state_colors()]). For
-#'   frequency networks, a state whose volume differs credibly shows its
+#'   frequency networks, a state whose volume ratio is flagged shows its
 #'   volume ratio (`x / y`) under its name. It
 #'   returns the `cograph_network` invisibly; without cograph, it returns
 #'   a `ggplot` chord diagram in which colour gives the direction of the
@@ -851,7 +865,7 @@ print.net_bayes <- function(x, ...) {
   } else {
     sprintf("Network (method: %s)", x$method)
   }
-  hier <- isTRUE(x$hierarchical)
+  hier <- .bc_is_nested(x)
   model <- if (rate) {
     if (hier) "Bayesian Rate Comparison, nested in actors"
     else "Bayesian Rate Comparison (Gamma-Poisson)"
@@ -892,17 +906,17 @@ print.net_bayes <- function(x, ...) {
   }
   n_sig <- sum(x$summary$sig)
   n_total <- nrow(x$summary)
-  cat(sprintf("  Nodes: %d  |  Edges compared: %d  |  Credibly different: %d",
+  cat(sprintf("  Nodes: %d  |  Edges compared: %d  |  Flagged: %d",
               x$x$n_nodes, n_total, n_sig))
   if (rate) cat(sprintf("  |  Rare (below minimum count): %d", sum(x$summary$rare)))
   cat("\n")
   if (rate) {
-    cat(sprintf("  States with a credible volume difference: %d of %d\n",
+    cat(sprintf("  States flagged for volume: %d of %d\n",
                 sum(x$volume$sig, na.rm = TRUE), nrow(x$volume)))
   }
-  if (hier && !is.null(x$pooled)) {
-    cat(sprintf("  Without nesting (every sequence independent): %d credibly different\n",
-                sum(x$pooled$summary$sig)))
+  if (hier && !is.null(.bc_independent(x))) {
+    cat(sprintf("  Without nesting (every sequence independent): %d flagged\n",
+                sum(.bc_independent(x)$summary$sig)))
   }
   invisible(x)
 }
@@ -969,7 +983,7 @@ plot.net_bayes <- function(x, type = c("network", "split"),
     }
     if (nrow(edge_pos) == 0L) {
       stop(errorCondition(paste0("No edges to plot",
-           if (significant_only) " (none credibly different; try significant_only = FALSE)"
+           if (significant_only) " (none flagged; try significant_only = FALSE)"
            else "", "."),
         class = "nestimate_bad_input", call = NULL))
     }
@@ -992,7 +1006,7 @@ plot.net_bayes <- function(x, type = c("network", "split"),
       }
       if (is.null(args[["title"]])) {
         args[["title"]] <- title %||%
-          if (isTRUE(x$hierarchical)) paste0("Rate ratio (x / y), nested in ", x$actor) else "Rate ratio (x / y)"
+          if (.bc_is_nested(x)) paste0("Rate ratio (x / y), nested in ", x$actor) else "Rate ratio (x / y)"
       }
       obj <- x
       obj$diff <- x$diff; obj$diff_sig <- x$diff_sig
@@ -1020,7 +1034,7 @@ plot.net_bayes <- function(x, type = c("network", "split"),
     if (is.null(args[["edge_ci_scale"]])) args[["edge_ci_scale"]] <- 1.0
     if (is.null(args[["edge_ci_style"]])) args[["edge_ci_style"]] <- 1
     if (is.null(args[["title"]])) {
-      args[["title"]] <- title %||% if (isTRUE(x$hierarchical)) {
+      args[["title"]] <- title %||% if (.bc_is_nested(x)) {
         paste0("Bayesian network difference, nested in ", x$actor)
       } else {
         "Bayesian network difference"
@@ -1033,7 +1047,7 @@ plot.net_bayes <- function(x, type = c("network", "split"),
   if (significant_only) ed <- ed[ed$sig, , drop = FALSE]
   if (nrow(ed) == 0L) {
     stop(errorCondition(paste0("No edges to plot",
-         if (significant_only) " (none credibly different; try significant_only = FALSE)"
+         if (significant_only) " (none flagged; try significant_only = FALSE)"
          else "", "."),
       class = "nestimate_bad_input", call = NULL))
   }
@@ -1053,11 +1067,11 @@ print.net_bayes_group <- function(x, ...) {
   first <- x[[1L]]
   model <- if (inherits(first, "net_bayes_rate")) "Bayesian Rate Comparison" else
     "Bayesian Dirichlet-Multinomial Comparison"
-  if (isTRUE(first$hierarchical)) model <- paste0(model, ", nested in ", first$actor)
+  if (.bc_is_nested(first)) model <- paste0(model, ", nested in ", first$actor)
   cat("Grouped", model, "\n")
   cat("Comparisons:", paste(names(x), collapse = ", "), "\n")
   for (nm in names(x)) {
-    cat(sprintf("  %s: %d of %d edges credibly different\n", nm,
+    cat(sprintf("  %s: %d of %d edges flagged\n", nm,
                 sum(x[[nm]]$summary$sig), nrow(x[[nm]]$summary)))
   }
   cat("Use summary() for combined edge-level results.\n")
@@ -1181,7 +1195,7 @@ summary.net_bayes_group <- function(object, ...) {
 
 #' Node labels for a node-level difference (volume, prevalence)
 #'
-#' A state whose ratio is credibly different shows the ratio under its name;
+#' A state whose ratio is flagged shows the ratio under its name;
 #' the others their name. `table` has columns `state`, `ratio` and `sig`.
 #' @noRd
 .bc_node_labels <- function(nodes, table) {
@@ -1248,6 +1262,15 @@ summary.net_bayes_group <- function(object, ...) {
 }
 
 # ---- Shared pieces of the rate and hierarchical comparisons ----
+
+#' Whether a result was fitted nested in actors, and its independent
+#' comparison; results saved before the rename carry `hierarchical` and
+#' `pooled` instead.
+#' @noRd
+.bc_is_nested <- function(x) isTRUE(x$nested %||% x$hierarchical)
+
+#' @noRd
+.bc_independent <- function(x) x$independent %||% x$pooled
 
 #' Per-sequence transition counts of a network, and their sum by actor
 #'
@@ -1607,7 +1630,7 @@ MASS_ginv <- function(X, tol = sqrt(.Machine$double.eps)) {
 .bc_warn_no_converge <- function(nodes, not_converged, part, group) {
   if (!any(not_converged)) return(invisible(FALSE))
   warning(warningCondition(sprintf(
-    "The hierarchical %s model of %s did not converge, or its posterior could not be sampled reliably, for %s; the intervals of these states are unreliable.",
+    "The nested %s model of %s did not converge, or its posterior could not be sampled reliably, for %s; the intervals of these states are unreliable.",
     part, group, paste(nodes[not_converged], collapse = ", ")),
     class = "nestimate_no_converge", call = NULL))
   invisible(TRUE)
@@ -1677,13 +1700,13 @@ MASS_ginv <- function(X, tol = sqrt(.Machine$double.eps)) {
     data.frame(state = nodes[r], actors_x = chx$actors[r], actors_y = chy$actors[r],
                icc_x = qx[2L], icc_x_lower = qx[1L], icc_x_upper = qx[3L],
                icc_y = qy[2L], icc_y_lower = qy[1L], icc_y_upper = qy[3L],
-               pooled_x = chx$fallback[r], pooled_y = chy$fallback[r],
+               nested_x = !chx$fallback[r], nested_y = !chy$fallback[r],
                stringsAsFactors = FALSE)
   }))
 
-  pooled <- do.call(bayes_compare, c(list(x = x, y = y, actor = NULL),
-                                     s[c("prior", "draws", "ci", "mean_threshold",
-                                         "bound_threshold")]))
+  independent <- do.call(bayes_compare, c(list(x = x, y = y, actor = NULL),
+                                          s[c("prior", "draws", "ci", "mean_threshold",
+                                              "bound_threshold")]))
 
   result <- list(
     x = x, y = y,
@@ -1693,13 +1716,13 @@ MASS_ginv <- function(X, tol = sqrt(.Machine$double.eps)) {
     p_difference = pd, p_bayes = p_bayes,
     prob_x = prob_x, prob_y = prob_y, sig = sig,
     summary = summary_df,
-    method = "relative", hierarchical = TRUE,
+    method = "relative", nested = TRUE,
     actor = actor, n_actors = c(x = nrow(ux$units), y = nrow(uy$units)),
     icc = icc_tab,
     fallback = list(x = nodes[chx$fallback], y = nodes[chy$fallback]),
     actor_networks = list(x = .bc_actor_networks(ux$units, chx, nodes, s$prior),
                           y = .bc_actor_networks(uy$units, chy, nodes, s$prior)),
-    pooled = pooled,
+    independent = independent,
     iter = s$draws, alpha = 1 - s$ci, paired = FALSE, adjust = "none",
     prior = s$prior, draws = s$draws, ci = s$ci,
     mean_threshold = s$mean_threshold, bound_threshold = s$bound_threshold,
@@ -1839,7 +1862,8 @@ MASS_ginv <- function(X, tol = sqrt(.Machine$double.eps)) {
   vol_row <- match(from, nodes)
   summary_df <- data.frame(
     from = from, to = to,
-    weight_x = as.vector(t(prob_x))[support], weight_y = as.vector(t(prob_y))[support],
+    weight_x = cx[support] / sum(ex$x), weight_y = cy[support] / sum(ex$y),
+    mean_x = as.vector(t(prob_x))[support], mean_y = as.vector(t(prob_y))[support],
     count_x = cx[support], count_y = cy[support],
     ratio = exp(sR$med), ratio_lower = exp(sR$lo), ratio_upper = exp(sR$hi),
     rate_diff = sD$med, rate_diff_lower = sD$lo, rate_diff_upper = sD$hi,
@@ -1852,10 +1876,10 @@ MASS_ginv <- function(X, tol = sqrt(.Machine$double.eps)) {
     stringsAsFactors = FALSE)
   rownames(summary_df) <- NULL
 
-  pooled <- NULL
+  independent <- NULL
   if (hier) {
     pex <- if (identical(ex$type, "actors")) "sequences" else ex$type
-    pooled <- do.call(bayes_compare, c(list(x = x, y = y, actor = NULL, exposure = pex),
+    independent <- do.call(bayes_compare, c(list(x = x, y = y, actor = NULL, exposure = pex),
                                        s[c("prior", "draws", "ci", "ratio_threshold",
                                            "ratio_bound", "min_count")]))
   }
@@ -1870,10 +1894,10 @@ MASS_ginv <- function(X, tol = sqrt(.Machine$double.eps)) {
     prob_x = prob_x, prob_y = prob_y, sig = sig, rare = rare,
     volume = volume, summary = summary_df,
     exposure = list(type = ex$type, x = ex$x, y = ex$y),
-    method = "frequency", hierarchical = hier,
+    method = "frequency", nested = hier,
     actor = actor,
     n_actors = if (hier) c(x = nrow(ux$units), y = nrow(uy$units)) else NULL,
-    icc = icc_tab, fallback = fallback, pooled = pooled,
+    icc = icc_tab, fallback = fallback, independent = independent,
     iter = draws, alpha = 1 - s$ci, paired = FALSE, adjust = "none",
     prior = s$prior, draws = draws, ci = s$ci,
     ratio_threshold = s$ratio_threshold, ratio_bound = s$ratio_bound,

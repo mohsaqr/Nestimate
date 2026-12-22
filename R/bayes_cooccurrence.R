@@ -31,7 +31,7 @@
 #' what chance predicts from how common each state is. For each pair it
 #' returns the lift in each group (1 = the two appear together as often as
 #' chance predicts), the ratio of the two lifts with a credible interval, and
-#' whether the pair is credibly different. How common each state is, the
+#' whether the pair is flagged. How common each state is, the
 #' node-level difference, is reported separately.
 #'
 #' The comparison adjusts for unit size: a unit with more events contains
@@ -495,14 +495,14 @@ print.net_bayes_cooc <- function(x, ...) {
     cat(sprintf("  Interval width, nested / independent (pairs not rare): median %.2f\n",
                 stats::median(r$width_ratio[!r$rare], na.rm = TRUE)))
   }
-  cat(sprintf("  Pairs: %d  |  Rare (fewer than %d units with both): %d  |  Credibly different: %d (consistent across sizes: %d)\n",
+  cat(sprintf("  Pairs: %d  |  Rare (fewer than %d units with both): %d  |  Flagged: %d (consistent across sizes: %d)\n",
               nrow(r), as.integer(s$min_pair), sum(r$rare), sum(r$sig), sum(r$sig & r$consistent)))
-  cat(sprintf("  States with a credible difference in prevalence: %d of %d\n",
+  cat(sprintf("  States flagged for prevalence: %d of %d\n",
               sum(x$prevalence$sig), nrow(x$prevalence)))
   f <- r[r$sig, , drop = FALSE]
   if (nrow(f)) {
     f <- f[order(-abs(log(f$ratio))), , drop = FALSE]
-    cat("\n  Credibly different pairs (lift ratio = lift x / lift y):\n")
+    cat("\n  Flagged pairs (lift ratio = lift x / lift y):\n")
     print(data.frame(pair = paste(f$a, "-", f$b), both = paste(f$both_x, "/", f$both_y),
                      lift_x = round(f$lift_x, 2), lift_y = round(f$lift_y, 2),
                      ratio = sprintf("%.2f [%.2f, %.2f]", f$ratio, f$ratio_lower, f$ratio_upper),
@@ -529,7 +529,7 @@ summary.net_bayes_cooc <- function(object, what = c("pairs", "prevalence"), ...)
 #'   as in [set_state_colors()]. Default `NULL`: the package's default state
 #'   colours (Okabe-Ito, dealt in alphabetical order of the states), the
 #'   colours the same states have in a network built from the same data.
-#'   Nodes are filled with them; a state whose prevalence differs credibly
+#'   Nodes are filled with them; a state whose prevalence ratio is flagged
 #'   shows its prevalence ratio (first group / second) under its name.
 #' @export
 plot.net_bayes_cooc <- function(x, significant_only = TRUE, title = NULL,
@@ -539,7 +539,7 @@ plot.net_bayes_cooc <- function(x, significant_only = TRUE, title = NULL,
   pos <- which(W != 0 & upper.tri(W), arr.ind = TRUE)
   if (nrow(pos) == 0L) {
     stop(errorCondition(paste0("No pairs to plot",
-         if (significant_only) " (none credibly different; try significant_only = FALSE)" else "", "."),
+         if (significant_only) " (none flagged; try significant_only = FALSE)" else "", "."),
       class = "nestimate_bad_input", call = NULL))
   }
   if (requireNamespace("cograph", quietly = TRUE)) {
@@ -652,7 +652,7 @@ print.net_bayes_cooc_pair <- function(x, ...) {
   print(p, row.names = FALSE)
   r <- x$result
   cat(sprintf("\nLift ratio, adjusted for unit size: %.2f [%.2f, %.2f]%s\n", r$ratio, r$ratio_lower, r$ratio_upper,
-              if (isTRUE(r$sig)) ", credibly different" else ""))
+              if (isTRUE(r$sig)) ", flagged" else ""))
   cat("\n2 x 2 tables by unit size (rows: ", x$a, "; columns: ", x$b, ")\n", sep = "")
   for (nm in names(x$tables)) {
     t <- x$tables[[nm]]

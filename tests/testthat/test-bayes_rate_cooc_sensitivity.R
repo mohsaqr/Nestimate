@@ -77,7 +77,7 @@ test_that("relative networks keep the Dirichlet comparison", {
   n2 <- build_network(s$y, method = "relative")
   b <- bayes_compare(n1, n2, draws = 200, seed = 1)
   expect_false(inherits(b, "net_bayes_rate"))
-  expect_false(isTRUE(b$hierarchical))
+  expect_false(isTRUE(b$nested))
   expect_true(all(c("mean_threshold", "bound_threshold") %in% names(b)))
 })
 
