@@ -1,11 +1,14 @@
 # Bayesian Inference for Transition Networks
 
-A transition network is estimated from a finite number of transitions,
-so each of its edges is uncertain. Nestimate has five functions that
-express that uncertainty as a posterior distribution, following the
-Bayesian differential network analysis of Johnston and Jendoubi (2026).
-Each starts from the counts behind the network, places a conjugate prior
-on them, and reports posterior means with credible intervals.
+A transition network (Saqr et al., 2025) is estimated from a finite
+number of transitions, so each of its edges is uncertain. Nestimate has
+five functions that express that uncertainty as a posterior
+distribution, following the Bayesian differential network analysis of
+Johnston and Jendoubi (2026). Each starts from the counts behind the
+network, places a prior on them, and reports posterior estimates with
+credible intervals. The priors are conjugate, except in the nested
+[`bayes_compare()`](https://pak.dynasite.org/Nestimate/reference/bayes_compare.md),
+whose posterior is sampled by importance resampling.
 [`bayes_certainty()`](https://pak.dynasite.org/Nestimate/reference/bayes_certainty.md)
 has closed forms; the others draw from the posterior. On the data below
 every call takes a few seconds at most.
@@ -18,10 +21,16 @@ every call takes a few seconds at most.
 | Do the flagged differences depend on the prior or the thresholds? | [`bayes_sensitivity()`](https://pak.dynasite.org/Nestimate/reference/bayes_sensitivity.md) |
 | How unpredictable is the process, and which edges account for it? | [`entropy_bayes()`](https://pak.dynasite.org/Nestimate/reference/entropy_bayes.md) |
 
-Every function takes `prior`, the concentration added to every count.
-The default, 0.5, is the Jeffreys prior (Jeffreys, 1946). Every function
-that draws from the posterior takes `seed`, which makes the result
-reproducible and leaves the session’s own random stream as it was.
+Every function except
+[`bayes_sensitivity()`](https://pak.dynasite.org/Nestimate/reference/bayes_sensitivity.md)
+takes `prior`, the pseudo-count the prior adds to the observed counts.
+For transition counts the default, 0.5, is the Jeffreys prior (Jeffreys,
+1946).
+[`bayes_cooccurrence()`](https://pak.dynasite.org/Nestimate/reference/bayes_cooccurrence.md)
+uses it as the prior count of units that contain both states. Every
+function that draws from the posterior takes `seed`, which makes the
+result reproducible and leaves the session’s own random stream as it
+was.
 
 ## Data
 
@@ -59,7 +68,8 @@ posterior is Dirichlet, and each edge probability is marginally Beta
 (Gelman et al., 2013). The posterior mean, standard deviation and
 credible interval therefore have closed forms. An edge is *certain* when
 less than `ci_level` of its posterior mass lies outside a band of 0.75
-to 1.25 times its weight. The result has the layout of
+to 1.25 times its weight, the consistency range (CR in the printed
+result). The result has the layout of
 [`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md),
 so the same printing and plotting apply to it.
 [`certainty()`](https://pak.dynasite.org/Nestimate/reference/bayes_certainty.md)
@@ -86,8 +96,10 @@ edge_certainty
 
 Of the 78 observed edges, 51 are certain. The strongest edges, such as
 cohesion to consensus (0.497, interval 0.473 to 0.521), have intervals
-narrow enough to fall inside the band. The edges that are not certain
-are rare transitions, whose intervals are wide relative to their weight.
+narrow enough to fall inside the band. The 27 edges that are not certain
+are rare transitions, each observed 56 times or fewer, so their
+intervals are wide relative to their weight. Every certain edge is
+observed at least 61 times.
 
 ``` r
 
@@ -110,9 +122,9 @@ head(summary(edge_certainty))
 
 [`summary()`](https://rdrr.io/r/base/summary.html) returns one row per
 edge: the observed `weight`, the posterior `mean` and `sd`, the
-posterior mass outside the band (`p_value`), the decision (`sig`), the
-credible interval (`ci_lower`, `ci_upper`) and the band itself
-(`cr_lower`, `cr_upper`).
+posterior mass outside the band (`p_value`, a posterior probability, not
+a frequentist p-value), the decision (`sig`), the credible interval
+(`ci_lower`, `ci_upper`) and the band itself (`cr_lower`, `cr_upper`).
 
 Without `actor`, every transition counts as independent. When the
 sequences come from students nested in teams, transitions from the same
@@ -184,12 +196,13 @@ network.
 
 [`bayes_compare()`](https://pak.dynasite.org/Nestimate/reference/bayes_compare.md)
 compares two networks edge by edge. For a relative network, the
-transitions out of each state are Dirichlet-Multinomial in each group,
-and the groups are compared on the difference in transition
-probabilities. An edge is flagged when the credible interval of the
-difference excludes zero, its posterior mean exceeds `mean_threshold`
-and the interval bound nearest zero exceeds `bound_threshold`. A grouped
-network compares every pair of its groups.
+transitions out of each state are Dirichlet-Multinomial in each group
+(Strelioff et al., 2007), and the groups are compared on the difference
+in transition probabilities. An edge is flagged when the credible
+interval of the difference excludes zero, the absolute posterior mean
+difference exceeds `mean_threshold` and the interval bound nearest zero
+exceeds `bound_threshold`. A grouped network compares every pair of its
+groups.
 
 ``` r
 
@@ -197,38 +210,43 @@ comparison <- bayes_compare(achievers, draws = 2000, seed = 1)
 comparison
 #> Grouped Bayesian Dirichlet-Multinomial Comparison 
 #> Comparisons: High vs Low 
-#>   High vs Low: 38 of 78 edges credibly different
+#>   High vs Low: 38 of 78 edges flagged
 #> Use summary() for combined edge-level results.
 head(summary(comparison))
-#>    comparison  from         to    weight_x   weight_y count_x count_y
-#> 1 High vs Low adapt   cohesion 0.257731959 0.27516779      37     102
-#> 2 High vs Low adapt  consensus 0.505154639 0.45771812      73     170
-#> 3 High vs Low adapt coregulate 0.003436426 0.03087248       0      11
-#> 4 High vs Low adapt    discuss 0.037800687 0.06845638       5      25
-#> 5 High vs Low adapt    emotion 0.140893471 0.11140940      20      41
-#> 6 High vs Low adapt    monitor 0.030927835 0.03624161       4      13
-#>           diff effect_size    ci_lower    ci_upper   ci_width p_difference
-#> 1 -0.017435826  -0.4144910 -0.09463310  0.06814489 0.16277799       0.6655
-#> 2  0.047436518   0.9678635 -0.04725360  0.14193109 0.18918469       0.8245
-#> 3 -0.027436057  -2.6665615 -0.04923937 -0.00724595 0.04199342       0.9910
-#> 4 -0.030655689  -1.5520123 -0.06704525  0.01056876 0.07761401       0.9385
-#> 5  0.029484075   0.9057146 -0.02937363  0.09712999 0.12650362       0.8200
-#> 6 -0.005313776  -0.3192637 -0.03775199  0.02837639 0.06612838       0.6515
-#>   p_value   sig
-#> 1   0.669 FALSE
-#> 2   0.351 FALSE
-#> 3   0.018  TRUE
-#> 4   0.123 FALSE
-#> 5   0.360 FALSE
-#> 6   0.697 FALSE
+#>    comparison  from         to   weight_x   weight_y      mean_x     mean_y
+#> 1 High vs Low adapt   cohesion 0.26241135 0.27717391 0.257731959 0.27516779
+#> 2 High vs Low adapt  consensus 0.51773050 0.46195652 0.505154639 0.45771812
+#> 3 High vs Low adapt coregulate 0.00000000 0.02989130 0.003436426 0.03087248
+#> 4 High vs Low adapt    discuss 0.03546099 0.06793478 0.037800687 0.06845638
+#> 5 High vs Low adapt    emotion 0.14184397 0.11141304 0.140893471 0.11140940
+#> 6 High vs Low adapt    monitor 0.02836879 0.03532609 0.030927835 0.03624161
+#>   count_x count_y         diff effect_size    ci_lower    ci_upper   ci_width
+#> 1      37     102 -0.017435826  -0.4144910 -0.09463310  0.06814489 0.16277799
+#> 2      73     170  0.047436518   0.9678635 -0.04725360  0.14193109 0.18918469
+#> 3       0      11 -0.027436057  -2.6665615 -0.04923937 -0.00724595 0.04199342
+#> 4       5      25 -0.030655689  -1.5520123 -0.06704525  0.01056876 0.07761401
+#> 5      20      41  0.029484075   0.9057146 -0.02937363  0.09712999 0.12650362
+#> 6       4      13 -0.005313776  -0.3192637 -0.03775199  0.02837639 0.06612838
+#>   p_difference p_value   sig
+#> 1       0.6655   0.669 FALSE
+#> 2       0.8245   0.351 FALSE
+#> 3       0.9910   0.018  TRUE
+#> 4       0.9385   0.123 FALSE
+#> 5       0.8200   0.360 FALSE
+#> 6       0.6515   0.697 FALSE
 ```
 
-38 of the 78 edges differ credibly between high and low achievers.
-`diff` is the High minus Low difference in transition probability;
-`p_difference` is the posterior probability that the difference lies on
-the side of zero its mean is on. Adapt to coregulate is never observed
-among high achievers and 11 times among low achievers; its difference,
--0.027, has an interval from -0.049 to -0.007 and is flagged.
+38 of the 78 edges are flagged as differing between high and low
+achievers. `weight_x` and `weight_y` are the observed transition
+probabilities in each group, and `mean_x` and `mean_y` the posterior
+means. `diff` is the High minus Low difference in transition
+probability, and `effect_size` is that difference divided by its
+posterior standard deviation; `p_difference` is the posterior
+probability that the difference lies on the side of zero its mean is on.
+Adapt to coregulate is never observed among high achievers and 11 times
+among low achievers, so its posterior mean among high achievers is small
+but not zero (0.003). Its difference, -0.027, has an interval from
+-0.049 to -0.007 and is flagged.
 
 ``` r
 
@@ -238,15 +256,16 @@ plot(comparison)
 ![](bayesian-inference_files/figure-html/compare-plot-1.png)
 
 The plot draws the flagged edges of the difference network, coloured by
-the sign of the difference.
+the sign of the difference and labelled with the posterior mean
+difference and its credible interval.
 
 ### Frequency networks
 
 For a frequency network, the count of each transition is Poisson given
 its rate per unit of `exposure`, with a Gamma prior. The groups are
-compared on the rate ratio, which splits exactly into a *volume* ratio
-(how often the source state is left) and a *choice* ratio (where the
-moves go).
+compared on the rate ratio, which in every posterior draw splits exactly
+into a *volume* ratio (how often the source state is left) and a
+*choice* ratio (where the moves go).
 
 ``` r
 
@@ -257,7 +276,7 @@ rates <- bayes_compare(counts, draws = 2000, seed = 1)
 rates
 #> Grouped Bayesian Rate Comparison 
 #> Comparisons: High vs Low 
-#>   High vs Low: 39 of 78 edges credibly different
+#>   High vs Low: 39 of 78 edges flagged
 #> Use summary() for combined edge-level results.
 summary(rates, what = "volume")
 #>    comparison      state moves_x moves_y    rate_x    rate_y     ratio
@@ -280,12 +299,21 @@ summary(rates, what = "volume")
 #> 7   0.7123195   0.8802108        1.000  TRUE
 #> 8   0.8424208   0.9328414        1.000  TRUE
 #> 9   0.6363128   0.8736384        1.000  TRUE
+subset(summary(rates), from == "adapt" & to == "cohesion",
+       c(ratio, volume_ratio, choice_ratio, choice_lower, choice_upper))
+#>       ratio volume_ratio choice_ratio choice_lower choice_upper
+#> 1 0.3651068    0.3873503    0.9474742    0.6680116     1.267375
 ```
 
-39 edges differ in rate. The volume table shows how often each state is
+39 edges are flagged. The volume table shows how often each state is
 left per sequence: high achievers leave adapt at 0.39 times the rate of
 low achievers, and every edge out of adapt carries that ratio before the
-choice of destination is considered.
+choice of destination is considered. Adapt to cohesion is flagged with a
+rate ratio of 0.37, which is the volume ratio, 0.39, times a choice
+ratio of 0.95 (all three are posterior medians). The choice ratio’s
+interval, 0.67 to 1.27, includes 1. High achievers move from adapt to
+cohesion less often because they leave adapt less often, not because
+they choose cohesion less often once they do.
 
 ### Sequences nested in actors
 
@@ -304,7 +332,7 @@ nested <- bayes_compare(achievers, actor = "Group", draws = 2000, seed = 1)
 nested
 #> Grouped Bayesian Dirichlet-Multinomial Comparison, nested in Group 
 #> Comparisons: High vs Low 
-#>   High vs Low: 38 of 78 edges credibly different
+#>   High vs Low: 38 of 78 edges flagged
 #> Use summary() for combined edge-level results.
 summary(nested, what = "icc")
 #>    comparison      state actors_x actors_y        icc_x  icc_x_lower
@@ -317,21 +345,23 @@ summary(nested, what = "icc")
 #> 7 High vs Low    monitor      100      100 0.0031565839 1.034761e-04
 #> 8 High vs Low       plan      100      100 0.0006829734 3.645613e-05
 #> 9 High vs Low  synthesis       98       98 0.0076198774 1.610638e-04
-#>   icc_x_upper        icc_y  icc_y_lower icc_y_upper pooled_x pooled_y
-#> 1 0.066064092 0.0075403230 1.998388e-04 0.043352400    FALSE    FALSE
-#> 2 0.009722264 0.0018774710 7.532301e-05 0.010968290    FALSE    FALSE
-#> 3 0.002417271 0.0006088677 3.120908e-05 0.003223002    FALSE    FALSE
-#> 4 0.009013514 0.0026778139 9.380346e-05 0.011677928    FALSE    FALSE
-#> 5 0.005913017 0.0013648529 7.160924e-05 0.005937223    FALSE    FALSE
-#> 6 0.009580510 0.0016526398 6.866285e-05 0.008187048    FALSE    FALSE
-#> 7 0.017319691 0.0013712006 5.504458e-05 0.008600882    FALSE    FALSE
-#> 8 0.003206846 0.0006049846 2.721918e-05 0.002968269    FALSE    FALSE
-#> 9 0.056866827 0.0173443454 8.194326e-04 0.061586413    FALSE    FALSE
+#>   icc_x_upper        icc_y  icc_y_lower icc_y_upper nested_x nested_y
+#> 1 0.066064092 0.0075403230 1.998388e-04 0.043352400     TRUE     TRUE
+#> 2 0.009722264 0.0018774710 7.532301e-05 0.010968290     TRUE     TRUE
+#> 3 0.002417271 0.0006088677 3.120908e-05 0.003223002     TRUE     TRUE
+#> 4 0.009013514 0.0026778139 9.380346e-05 0.011677928     TRUE     TRUE
+#> 5 0.005913017 0.0013648529 7.160924e-05 0.005937223     TRUE     TRUE
+#> 6 0.009580510 0.0016526398 6.866285e-05 0.008187048     TRUE     TRUE
+#> 7 0.017319691 0.0013712006 5.504458e-05 0.008600882     TRUE     TRUE
+#> 8 0.003206846 0.0006049846 2.721918e-05 0.002968269     TRUE     TRUE
+#> 9 0.056866827 0.0173443454 8.194326e-04 0.061586413     TRUE     TRUE
 ```
 
 The ICCs lie between 0.0005 and 0.02 in both groups: teams differ little
-in how they leave each state, and the nested comparison flags 38 edges,
-as the independent one does. A state whose posterior is represented by
+in how they leave each state, and the nested comparison flags the same
+38 edges as the independent one. `nested_x` and `nested_y` are `FALSE`
+for a state left by fewer than `min_actors` actors in that group, which
+is then fitted as independent. A state whose posterior is represented by
 too few effective draws, or whose fit did not converge, is named in a
 warning, and its intervals are not reliable.
 
@@ -369,11 +399,14 @@ rate ratio side by side for a frequency network.
 compares how often two states appear in the same unit, beyond what their
 prevalence predicts. For each pair it returns the lift in each group (1:
 the pair occurs together as often as chance predicts), the ratio of the
-two lifts with a credible interval, and a decision. A unit with more
-events holds more states, so chance is judged among units of the same
-size and the sizes are combined with the same weights in both groups
-(Fienberg & Holland, 1973; DuMouchel, 1999). Here the unit is a
-student’s sequence.
+two lifts with a credible interval, and a decision. A pair is flagged
+when the interval of its lift ratio excludes 1, the ratio is beyond
+`ratio_threshold`, and at least `min_pair` units in each group contain
+both states. A state’s prevalence ratio is flagged by the same interval
+and threshold. A unit with more events holds more states, so chance is
+judged among units of the same size and the sizes are combined with the
+same weights in both groups (Fienberg & Holland, 1973; DuMouchel, 1999).
+Here the unit is a student’s sequence.
 
 ``` r
 
@@ -383,8 +416,8 @@ together <- bayes_cooccurrence(group_regulation_long, field = "Action",
 together
 #> Bayesian Co-occurrence Comparison: High (x) vs Low (y)
 #>   Units: 1000 vs 1000 (size >= 2; 0 and 0 smaller units excluded)  |  Unit size: events, 2 to 26 (23 size groups)
-#>   Pairs: 36  |  Rare (fewer than 20 units with both): 0  |  Credibly different: 0 (consistent across sizes: 0)
-#>   States with a credible difference in prevalence: 4 of 9
+#>   Pairs: 36  |  Rare (fewer than 20 units with both): 0  |  Flagged: 0 (consistent across sizes: 0)
+#>   States flagged for prevalence: 4 of 9
 summary(together, what = "prevalence")
 #>                 state share_x share_y     ratio ratio_lower ratio_upper   sig
 #> adapt           adapt   0.145   0.330 0.4415458   0.3675385   0.5176628  TRUE
@@ -398,11 +431,13 @@ summary(together, what = "prevalence")
 #> synthesis   synthesis   0.276   0.327 0.8444755   0.7379982   0.9669592  TRUE
 ```
 
-No pair of states differs credibly in how strongly the two go together:
-the lift ratios stay close to 1. The groups differ instead in which
-states occur at all. Adapt appears in 14.5% of high achievers’ sequences
-and 33% of low achievers’ (ratio 0.44), and monitor and synthesis are
-also less common among high achievers, while cohesion is more common.
+No pair of states is flagged: the lift ratios lie between 0.91 and 1.14.
+Four pairs have intervals that exclude 1, such as adapt and discuss
+(0.93, interval 0.89 to 0.98), but none of the four is beyond 1.1. The
+groups differ instead in which states occur at all. Adapt appears in
+14.5% of high achievers’ sequences and 33% of low achievers’ (ratio
+0.44), and monitor and synthesis are also less common among high
+achievers, while cohesion is more common.
 
 ``` r
 
@@ -440,7 +475,7 @@ table of one pair for every unit size.
 | `group` |  | The column giving each unit’s group (two values, constant within a unit), or for 0/1 data a vector with one value per row. |
 | `actor` | `NULL` | The column giving the actor each unit belongs to, when units are nested in actors; the interval then comes from a Bayesian bootstrap over actors (Rubin, 1981). |
 | `size` | `NULL` | The size of a unit: `"events"` (default for long data), `"states"` (distinct states; default for 0/1 data), or a numeric column. |
-| `prior` | `0.5` | Expected co-occurrences added to the “both” cell of every size. |
+| `prior` | `0.5` | Expected co-occurrences added to the “both” cell of every size; the other cells are set so that the prior is centred on independence. |
 | `min_size` | `2` | Units smaller than this are left out. |
 | `min_units` | `30` | Sizes with fewer units than this, in either group, are combined with neighbouring sizes. |
 | `ratio_threshold` | `1.1` | The lift ratio a pair must be beyond to be flagged. |
@@ -453,7 +488,7 @@ table of one pair for every unit size.
 or per state.
 `plot(x, significant_only = TRUE, title = NULL, state_colors = NULL)`
 draws the pairs as a network, with each state’s prevalence ratio under
-its name when it differs credibly.
+its name when it is flagged.
 
 ## Sensitivity to the settings: `bayes_sensitivity()`
 
@@ -469,7 +504,7 @@ sensitivity <- bayes_sensitivity(comparison, prior = c(0.1, 1, 2),
                                  mean_threshold = c(0.005, 0.02))
 sensitivity
 #> Sensitivity Analysis, Bayesian relative comparison: 6 runs, one setting changed per run
-#>   Credibly different edges, original settings: 38  |  In every run: 30  |  In some runs only: 10
+#>   Flagged edges, original settings: 38  |  In every run: 30  |  In some runs only: 10
 #> 
 #>                     run original flagged retained removed added
 #>             prior = 0.1      0.5      38       38       0     0
@@ -494,10 +529,12 @@ sensitivity
 ```
 
 The prior hardly matters: from 0.1 to 2 the flagged set loses at most
-one edge. The threshold on the mean difference matters more. Raising it
-to 0.02 removes seven edges whose difference lies between 0.01 and 0.02,
-and lowering it to 0.005 adds two. Thirty edges are flagged in every
-run.
+one edge. The edge lost at prior 2 is adapt to coregulate, which is
+never observed among high achievers. The threshold on the mean
+difference matters more. Raising it to 0.02 removes seven edges whose
+difference lies between 0.01 and 0.02, and lowering it to 0.005 adds
+two, cohesion to synthesis and emotion to synthesis. Thirty edges are
+flagged in every run.
 
 ``` r
 
@@ -506,7 +543,7 @@ plot(sensitivity)
 
 ![](bayesian-inference_files/figure-html/sensitivity-plot-1.png)
 
-Each bar shows, for one run, the edges flagged only under the original
+Each bar counts, for one run, the edges flagged only under the original
 settings (left) and only under the changed setting (right).
 
 `bayes_sensitivity(x, ..., seed = 1L)`
@@ -526,8 +563,9 @@ the overview or the grid of edges by runs.
 ## Entropy of the process: `entropy_bayes()`
 
 The entropy rate of a Markov chain is the average uncertainty of the
-next state, in bits (Cover & Thomas, 2006). Each edge contributes to it
-in proportion to how often it is taken and how unpredictable its row is.
+next state, in bits (Cover & Thomas, 2006). Each edge contributes how
+often it is taken times its surprisal, -log2 of its transition
+probability.
 [`entropy_bayes()`](https://pak.dynasite.org/Nestimate/reference/entropy_bayes.md)
 draws transition matrices from their Dirichlet posterior and computes
 the entropy rate, the stationary entropy and the redundancy for every
@@ -570,9 +608,10 @@ head(summary(entropy))
 The entropy rate is 2.41 bits per transition, out of a maximum of
 log2(9) = 3.17 for nine equally likely states, with an interval of width
 0.03. The redundancy, 0.37 bits, is how much knowing the current state
-reduces the uncertainty of the next one. Consensus to plan contributes
-the most, 5.5% of the entropy rate; 31 of the 78 edges credibly account
-for more than 1% of it.
+reduces the uncertainty of the next one, the stationary entropy minus
+the entropy rate. Consensus to plan contributes the most, 5.5% of the
+entropy rate; 31 of the 78 edges credibly account for more than 1% of
+it.
 
 ``` r
 
@@ -632,8 +671,24 @@ The resampling counterparts are
 [`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
 for one network and
 [`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md)
-for two. They make no distributional assumption and take longer; when
-the sequences are long and homogeneous the two approaches agree.
+for two. They resample the sequences instead of assuming a distribution
+for the counts, and take longer. On these data, with `seed = 1`,
+[`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
+marks the same 51 edges as stable, and
+[`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md)
+flags 42 edges, including all 38 flagged by
+[`bayes_compare()`](https://pak.dynasite.org/Nestimate/reference/bayes_compare.md).
+Another seed changes either count by an edge or two. Of the other four,
+three differ by less than `mean_threshold` and one has an interval that
+includes 0.
+
+## How to cite this article
+
+Johnston, L. J., Jendoubi, T., López-Pernas, S., & Saqr, M. (2026).
+*Bayesian inference for transition networks*. Nestimate.
+<https://doi.org/10.5281/zenodo.25537089> ·
+[HTML](https://pak.dynasite.org/Nestimate/articles/bayesian-inference.html)
+· [PDF](https://pak.dynasite.org/Nestimate/pdf/bayesian-inference.pdf)
 
 ## References
 
@@ -676,6 +731,18 @@ Rubin, D. B. (1988). Using the SIR algorithm to simulate posterior
 distributions. In J. M. Bernardo, M. H. DeGroot, D. V. Lindley, & A. F.
 M. Smith (Eds.), *Bayesian statistics 3* (pp. 395–402). Oxford
 University Press.
+
+Saqr, M., López-Pernas, S., Törmänen, T., Kaliisa, R., Misiejuk, K., &
+Tikka, S. (2025). Transition network analysis: A novel framework for
+modeling, visualizing, and identifying the temporal patterns of learners
+and learning processes. In *Proceedings of the 15th International
+Learning Analytics and Knowledge Conference* (pp. 351–361). ACM.
+<https://doi.org/10.1145/3706468.3706513>
+
+Strelioff, C. C., Crutchfield, J. P., & Hübler, A. W. (2007). Inferring
+Markov chains: Bayesian estimation, model comparison, entropy rate, and
+out-of-class modeling. *Physical Review E, 76*(1), 011106.
+<https://doi.org/10.1103/PhysRevE.76.011106>
 
 Tierney, L., & Kadane, J. B. (1986). Accurate approximations for
 posterior moments and marginal densities. *Journal of the American

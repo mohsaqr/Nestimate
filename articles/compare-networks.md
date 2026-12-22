@@ -591,8 +591,8 @@ single transition probabilities, so it draws whole transition matrices
 from the Dirichlet posterior of each network, with the Jeffreys prior
 added to the counts, and recomputes edge betweenness on every one of
 10,000 draws. `diff` is the posterior mean difference in the number of
-shortest paths, with its 95% credible interval; an edge is credibly
-different when the interval excludes zero.
+shortest paths, with its 95% credible interval; an edge is flagged when
+the interval excludes zero.
 
 ``` r
 
@@ -602,7 +602,7 @@ routes_posterior
 
     ## Grouped Bayesian Dirichlet-Multinomial Comparison 
     ## Comparisons: High vs Low 
-    ##   High vs Low: 2 of 78 edges credibly different
+    ##   High vs Low: 2 of 78 edges flagged
     ## Use summary() for combined edge-level results.
 
 ``` r
@@ -610,36 +610,45 @@ routes_posterior
 head(summary(routes_posterior), 8)
 ```
 
-    ##    comparison     from         to weight_x weight_y count_x count_y    diff
-    ## 1 High vs Low    adapt   cohesion   1.9321   3.3765      37     102 -1.4444
-    ## 2 High vs Low    adapt  consensus   6.0050   5.9339      73     170  0.0711
-    ## 3 High vs Low    adapt coregulate   0.0000   0.0000       0      11  0.0000
-    ## 4 High vs Low    adapt    discuss   0.0000   0.0166       5      25 -0.0166
-    ## 5 High vs Low    adapt    emotion   0.9406   1.5377      20      41 -0.5971
-    ## 6 High vs Low    adapt    monitor   0.0553   0.0341       4      13  0.0212
-    ## 7 High vs Low    adapt       plan   0.0000   0.0000       2       6  0.0000
-    ## 8 High vs Low cohesion      adapt   0.0000   0.0000       5       0  0.0000
-    ##   effect_size ci_lower ci_upper ci_width p_difference p_value   sig
-    ## 1 -2.00628791       -3        0        3       0.9999  0.0002 FALSE
-    ## 2  0.16049834       -1        1        2       0.8894  0.2212 FALSE
-    ## 3  0.00000000        0        0        0       1.0000  0.0000 FALSE
-    ## 4 -0.09148479        0        0        0       1.0000  0.0000 FALSE
-    ## 5 -0.98620607       -2        1        3       0.9713  0.0574 FALSE
-    ## 6  0.06894516       -1        1        2       0.9472  0.1056 FALSE
-    ## 7  0.00000000        0        0        0       1.0000  0.0000 FALSE
-    ## 8  0.00000000        0        0        0       1.0000  0.0000 FALSE
+    ##    comparison     from         to   weight_x   weight_y mean_x mean_y count_x
+    ## 1 High vs Low    adapt   cohesion 0.26241135 0.27717391 1.9321 3.3765      37
+    ## 2 High vs Low    adapt  consensus 0.51773050 0.46195652 6.0050 5.9339      73
+    ## 3 High vs Low    adapt coregulate 0.00000000 0.02989130 0.0000 0.0000       0
+    ## 4 High vs Low    adapt    discuss 0.03546099 0.06793478 0.0000 0.0166       5
+    ## 5 High vs Low    adapt    emotion 0.14184397 0.11141304 0.9406 1.5377      20
+    ## 6 High vs Low    adapt    monitor 0.02836879 0.03532609 0.0553 0.0341       4
+    ## 7 High vs Low    adapt       plan 0.01418440 0.01630435 0.0000 0.0000       2
+    ## 8 High vs Low cohesion      adapt 0.00533049 0.00000000 0.0000 0.0000       5
+    ##   count_y    diff effect_size ci_lower ci_upper ci_width p_difference p_value
+    ## 1     102 -1.4444 -2.00628791       -3        0        3       0.9999  0.0002
+    ## 2     170  0.0711  0.16049834       -1        1        2       0.8894  0.2212
+    ## 3      11  0.0000  0.00000000        0        0        0       1.0000  0.0000
+    ## 4      25 -0.0166 -0.09148479        0        0        0       1.0000  0.0000
+    ## 5      41 -0.5971 -0.98620607       -2        1        3       0.9713  0.0574
+    ## 6      13  0.0212  0.06894516       -1        1        2       0.9472  0.1056
+    ## 7       6  0.0000  0.00000000        0        0        0       1.0000  0.0000
+    ## 8       0  0.0000  0.00000000        0        0        0       1.0000  0.0000
+    ##     sig
+    ## 1 FALSE
+    ## 2 FALSE
+    ## 3 FALSE
+    ## 4 FALSE
+    ## 5 FALSE
+    ## 6 FALSE
+    ## 7 FALSE
+    ## 8 FALSE
 
-2 of the 78 edges are credibly different: `discuss` to `consensus`
-carries 2.9 more shortest paths in High (95% interval 1 to 4), and
-`coregulate` to `consensus` carries one path in Low and almost none in
-High. Betweenness counts whole paths, so its posterior intervals run
-between whole numbers and are wide. `discuss` to `adapt`, which carries
-7.1 paths in Low and none in High on average, has an interval from −9 to
-0: every draw has it lower in High (`p_difference` = 1), but the
-interval reaches zero, so it is not credibly different. The permutation
-test found 10 edges, the Bayesian comparison 2; the two answer the
-question in different ways, by reassigning whole sequences and by
-drawing transition probabilities independently.
+2 of the 78 edges are flagged: `discuss` to `consensus` carries 2.9 more
+shortest paths in High (95% interval 1 to 4), and `coregulate` to
+`consensus` carries one path in Low and almost none in High. Betweenness
+counts whole paths, so its posterior intervals run between whole numbers
+and are wide. `discuss` to `adapt`, which carries 7.1 paths in Low and
+none in High on average, has an interval from −9 to 0: every draw has it
+lower in High (`p_difference` = 1), but the interval reaches zero, so it
+is not flagged. The permutation test found 10 edges, the Bayesian
+comparison 2; the two answer the question in different ways, by
+reassigning whole sequences and by drawing transition probabilities
+independently.
 
 ``` r
 
@@ -792,9 +801,9 @@ to `adapt`.
 
 [`bayes_compare()`](https://pak.dynasite.org/Nestimate/reference/bayes_compare.md)
 runs the same model on its own, with 10,000 posterior draws by default.
-An edge is credibly different when its 95% interval excludes zero, its
-posterior mean difference exceeds 0.01 in absolute value, and the
-interval bound nearest zero exceeds 0.001.
+An edge is flagged when its 95% interval excludes zero, its posterior
+mean difference exceeds 0.01 in absolute value, and the interval bound
+nearest zero exceeds 0.001.
 
 ``` r
 
@@ -802,41 +811,40 @@ posterior <- bayes_compare(achievers, seed = 1)
 head(summary(posterior), 8)
 ```
 
-    ##    comparison     from         to    weight_x     weight_y count_x count_y
-    ## 1 High vs Low    adapt   cohesion 0.257731959 0.2751677852      37     102
-    ## 2 High vs Low    adapt  consensus 0.505154639 0.4577181208      73     170
-    ## 3 High vs Low    adapt coregulate 0.003436426 0.0308724832       0      11
-    ## 4 High vs Low    adapt    discuss 0.037800687 0.0684563758       5      25
-    ## 5 High vs Low    adapt    emotion 0.140893471 0.1114093960      20      41
-    ## 6 High vs Low    adapt    monitor 0.030927835 0.0362416107       4      13
-    ## 7 High vs Low    adapt       plan 0.017182131 0.0174496644       2       6
-    ## 8 High vs Low cohesion      adapt 0.005835544 0.0006565988       5       0
-    ##            diff effect_size      ci_lower     ci_upper   ci_width p_difference
-    ## 1 -0.0174358265 -0.40367227 -0.0996957548  0.069375472 0.16907123       0.6604
-    ## 2  0.0474365184  0.97130014 -0.0477451105  0.141177354 0.18892246       0.8275
-    ## 3 -0.0274360571 -2.65867974 -0.0485109892 -0.007643052 0.04086794       0.9922
-    ## 4 -0.0306556886 -1.48677598 -0.0686210328  0.012374624 0.08099566       0.9274
-    ## 5  0.0294840748  0.90266790 -0.0306187996  0.096729522 0.12734832       0.8170
-    ## 6 -0.0053137757 -0.30862241 -0.0368038272  0.031956436 0.06876026       0.6535
-    ## 7 -0.0002675338 -0.02069695 -0.0223225137  0.028841680 0.05116419       0.5454
-    ## 8  0.0051789449  1.98117156  0.0008755307  0.011069356 0.01019383       0.9895
-    ##   p_value   sig
-    ## 1  0.6792 FALSE
-    ## 2  0.3450 FALSE
-    ## 3  0.0156  TRUE
-    ## 4  0.1452 FALSE
-    ## 5  0.3660 FALSE
-    ## 6  0.6930 FALSE
-    ## 7  0.9092 FALSE
-    ## 8  0.0210 FALSE
+    ##    comparison     from         to   weight_x   weight_y      mean_x
+    ## 1 High vs Low    adapt   cohesion 0.26241135 0.27717391 0.257731959
+    ## 2 High vs Low    adapt  consensus 0.51773050 0.46195652 0.505154639
+    ## 3 High vs Low    adapt coregulate 0.00000000 0.02989130 0.003436426
+    ## 4 High vs Low    adapt    discuss 0.03546099 0.06793478 0.037800687
+    ## 5 High vs Low    adapt    emotion 0.14184397 0.11141304 0.140893471
+    ## 6 High vs Low    adapt    monitor 0.02836879 0.03532609 0.030927835
+    ## 7 High vs Low    adapt       plan 0.01418440 0.01630435 0.017182131
+    ## 8 High vs Low cohesion      adapt 0.00533049 0.00000000 0.005835544
+    ##         mean_y count_x count_y          diff effect_size      ci_lower
+    ## 1 0.2751677852      37     102 -0.0174358265 -0.40367227 -0.0996957548
+    ## 2 0.4577181208      73     170  0.0474365184  0.97130014 -0.0477451105
+    ## 3 0.0308724832       0      11 -0.0274360571 -2.65867974 -0.0485109892
+    ## 4 0.0684563758       5      25 -0.0306556886 -1.48677598 -0.0686210328
+    ## 5 0.1114093960      20      41  0.0294840748  0.90266790 -0.0306187996
+    ## 6 0.0362416107       4      13 -0.0053137757 -0.30862241 -0.0368038272
+    ## 7 0.0174496644       2       6 -0.0002675338 -0.02069695 -0.0223225137
+    ## 8 0.0006565988       5       0  0.0051789449  1.98117156  0.0008755307
+    ##       ci_upper   ci_width p_difference p_value   sig
+    ## 1  0.069375472 0.16907123       0.6604  0.6792 FALSE
+    ## 2  0.141177354 0.18892246       0.8275  0.3450 FALSE
+    ## 3 -0.007643052 0.04086794       0.9922  0.0156  TRUE
+    ## 4  0.012374624 0.08099566       0.9274  0.1452 FALSE
+    ## 5  0.096729522 0.12734832       0.8170  0.3660 FALSE
+    ## 6  0.031956436 0.06876026       0.6535  0.6930 FALSE
+    ## 7  0.028841680 0.05116419       0.5454  0.9092 FALSE
+    ## 8  0.011069356 0.01019383       0.9895  0.0210 FALSE
 
 The table gives each transition’s weight and count in both networks, the
 posterior mean difference, an effect size (the difference divided by its
 posterior standard deviation), the credible interval and the probability
 that the difference has the sign of its mean (`p_difference`). 38
-transitions are credibly different. `adapt` to `coregulate` occurs 11
-times in Low and never in High; its interval, \[−0.049, −0.008\],
-excludes zero.
+transitions are flagged. `adapt` to `coregulate` occurs 11 times in Low
+and never in High; its interval, \[−0.049, −0.008\], excludes zero.
 
 ``` r
 
@@ -845,9 +853,9 @@ plot(posterior)
 
 ![](compare-networks_files/figure-html/bayes-compare-plot-1.png)
 
-The plot draws the credibly different transitions as a difference
-network, blue where High is higher and red where Low is higher, each
-edge labelled with its posterior mean difference and credible interval.
+The plot draws the flagged transitions as a difference network, blue
+where High is higher and red where Low is higher, each edge labelled
+with its posterior mean difference and credible interval.
 
 ## Bootstrap of the structure
 

@@ -1,5 +1,55 @@
 # Changelog
 
+## Nestimate 1.4.4
+
+- New
+  [`check_model()`](https://pak.dynasite.org/Nestimate/reference/check_model.md)
+  assesses every edge of a relative or frequency network with
+  bootstrapping, Bayesian certainty and permutation, and classifies an
+  edge as stable when more than half of the methods support it.
+  [`summary()`](https://rdrr.io/r/base/summary.html) gives one row per
+  edge; [`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws
+  the comparison as a network or a heatmap, or the edges supported by
+  chosen methods.
+- New
+  [`permutation_edges()`](https://pak.dynasite.org/Nestimate/reference/permutation_edges.md)
+  tests each edge against the order of the states, by shuffling the
+  states within each sequence. It warns that it is not a stability test
+  by itself.
+- [`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
+  and
+  [`bayes_certainty()`](https://pak.dynasite.org/Nestimate/reference/bayes_certainty.md)
+  accept `consistency_range = "adaptive"`, which narrows the range as
+  the number of transitions `N` grows: its lower multiplier is
+  `0.51 + 0.44 * N / (N + 4400)`. The default stays `c(0.75, 1.25)`;
+  when it is wider than the adaptive range,
+  [`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
+  says so in a message.
+- [`bayes_compare()`](https://pak.dynasite.org/Nestimate/reference/bayes_compare.md):
+  `weight_x` and `weight_y` of the edge table are now the observed
+  weights, as in
+  [`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md)
+  and
+  [`bayes_certainty()`](https://pak.dynasite.org/Nestimate/reference/bayes_certainty.md),
+  so a transition that is never observed has weight 0. The posterior
+  means they held are in the new columns `mean_x` and `mean_y`. `diff`
+  is still the posterior mean of the difference. No posterior, interval
+  or flagged edge changes.
+- `bayes_compare(actor = )`: the columns `pooled_x` and `pooled_y` of
+  the ICC table are now `nested_x` and `nested_y`, with the values
+  reversed (`TRUE` = fitted as nested), and the elements `hierarchical`
+  and `pooled` of the result are now `nested` and `independent`. Code
+  that reads the old names must be updated; results saved earlier still
+  print and rerun.
+- The printed output and plots of
+  [`bayes_compare()`](https://pak.dynasite.org/Nestimate/reference/bayes_compare.md),
+  [`bayes_cooccurrence()`](https://pak.dynasite.org/Nestimate/reference/bayes_cooccurrence.md)
+  and
+  [`bayes_sensitivity()`](https://pak.dynasite.org/Nestimate/reference/bayes_sensitivity.md)
+  say “flagged” where they said “credibly different”, because a flag
+  needs the thresholds as well as the interval.
+- The vignette on Bayesian inference is revised by Laura J. Johnston.
+
 ## Nestimate 1.4.3
 
 - The help pages were checked against the code and corrected. Statements

@@ -72,3 +72,9 @@ engagement: States, landscapes and students*. Nestimate.
 <https://doi.org/10.5281/zenodo.24528520> ·
 [HTML](https://pak.dynasite.org/Nestimate/articles/stability-landscapes.md)
 · [PDF](https://pak.dynasite.org/Nestimate/pdf/stability-landscapes.pdf)
+
+Johnston, L. J., Jendoubi, T., López-Pernas, S., & Saqr, M. (2026).
+*Bayesian inference for transition networks*. Nestimate.
+<https://doi.org/10.5281/zenodo.25537089> ·
+[HTML](https://pak.dynasite.org/Nestimate/articles/bayesian-inference.md)
+· [PDF](https://pak.dynasite.org/Nestimate/pdf/bayesian-inference.pdf)

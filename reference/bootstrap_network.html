@@ -61,7 +61,7 @@ use permutation()."><meta property="og:image" content="https://pak.dynasite.org/
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.4</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -227,7 +227,14 @@ weight is below <code>edge_threshold</code>.</p></dd>
 multipliers of the original weight that bound the consistency range.
 Default <code>c(0.75, 1.25)</code>. For a negative weight the bounds are swapped,
 so the range still runs from the lower to the upper value. Not used by
-<code>"threshold"</code>.</p></dd>
+<code>"threshold"</code>. <code>"adaptive"</code> (relative and frequency networks) sets the
+range from the number of transitions <code>N</code>: the lower multiplier is
+<code>0.51 + 0.44 * N / (N + 4400)</code> and the upper one mirrors it around 1.
+The range narrows as the data grow, quickly at first, from 0.51-1.49
+for very few transitions towards 0.95-1.05 (0.59-1.41 at 1,000,
+0.74-1.26 at 5,000, 0.87-1.13 at 20,000). When a numeric
+range is wider than the adaptive one, a message of class
+<code>nestimate_adaptive_recommended</code> recommends <code>"adaptive"</code>.</p></dd>
 
 
 <dt id="arg-edge-threshold">edge_threshold<a class="anchor" aria-label="anchor" href="#arg-edge-threshold"></a></dt>
@@ -580,6 +587,7 @@ assessing rater reliability. <em>Psychological Bulletin</em>, 86(2),
 <span class="r-in"><span>                       actor <span class="op">=</span> <span class="st">"Actor"</span>, action <span class="op">=</span> <span class="st">"Action"</span>, time <span class="op">=</span> <span class="st">"Time"</span>,</span></span>
 <span class="r-in"><span>                       group <span class="op">=</span> <span class="st">"Achiever"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">bootstrap_network</span><span class="op">(</span><span class="va">teams</span>, iter <span class="op">=</span> <span class="fl">20</span>, actor <span class="op">=</span> <span class="st">"Group"</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> bootstrap_network(): with 12,721 transitions the adaptive consistency range is [0.84, 1.16], narrower than the range in use [0.75, 1.25]. `consistency_range = "adaptive"` is recommended for a dataset of this size.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   Edge                    High      Low     </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   --------------------------------------------</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   synthesis→consensus     0.571     0.386   </span>

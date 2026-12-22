@@ -5,8 +5,8 @@ together in the same unit (a message, a day, a session) between two
 groups, beyond what chance predicts from how common each state is. For
 each pair it returns the lift in each group (1 = the two appear together
 as often as chance predicts), the ratio of the two lifts with a credible
-interval, and whether the pair is credibly different. How common each
-state is, the node-level difference, is reported separately.
+interval, and whether the pair is flagged. How common each state is, the
+node-level difference, is reported separately.
 
 The comparison adjusts for unit size: a unit with more events contains
 more states, so any two states are more likely to appear in it together
@@ -158,7 +158,7 @@ plot(x, significant_only = TRUE, title = NULL, state_colors = NULL, ...)
   Default `NULL`: the package's default state colours (Okabe-Ito, dealt
   in alphabetical order of the states), the colours the same states have
   in a network built from the same data. Nodes are filled with them; a
-  state whose prevalence differs credibly shows its prevalence ratio
+  state whose prevalence ratio is flagged shows its prevalence ratio
   (first group / second) under its name.
 
 ## Value
@@ -286,8 +286,8 @@ co <- bayes_cooccurrence(group_regulation_long, field = "Action", by = "Actor",
 co
 #> Bayesian Co-occurrence Comparison: High (x) vs Low (y)
 #>   Units: 1000 vs 1000 (size >= 2; 0 and 0 smaller units excluded)  |  Unit size: events, 2 to 26 (23 size groups)
-#>   Pairs: 36  |  Rare (fewer than 20 units with both): 0  |  Credibly different: 0 (consistent across sizes: 0)
-#>   States with a credible difference in prevalence: 4 of 9
+#>   Pairs: 36  |  Rare (fewer than 20 units with both): 0  |  Flagged: 0 (consistent across sizes: 0)
+#>   States flagged for prevalence: 4 of 9
 # Nested: students in teams
 co_nested <- bayes_cooccurrence(group_regulation_long, field = "Action",
                                 by = "Actor", group = "Achiever",

@@ -128,7 +128,8 @@ summary(object, table = c("edges", "states"), ...)
 
   For `inference = "stability"`: the two multiplicative bounds of the
   band around each weight, positive numbers in either order. Default
-  `c(0.75, 1.25)`.
+  `c(0.75, 1.25)`. `"adaptive"` sets the band from the data, as in
+  [`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md).
 
 - edge_threshold:
 

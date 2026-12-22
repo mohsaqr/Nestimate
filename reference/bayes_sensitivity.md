@@ -175,7 +175,7 @@ sens <- bayes_sensitivity(fit, prior = c(0.1, 1, 2),
                           mean_threshold = c(0.005, 0.02))
 sens
 #> Sensitivity Analysis, Bayesian relative comparison: 6 runs, one setting changed per run
-#>   Credibly different edges, original settings: 38  |  In every run: 30  |  In some runs only: 11
+#>   Flagged edges, original settings: 38  |  In every run: 30  |  In some runs only: 11
 #> 
 #>                     run original flagged retained removed added
 #>             prior = 0.1      0.5      38       38       0     0

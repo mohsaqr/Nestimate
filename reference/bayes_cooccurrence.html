@@ -4,7 +4,7 @@ in the same unit (a message, a day, a session) between two groups, beyond
 what chance predicts from how common each state is. For each pair it
 returns the lift in each group (1 = the two appear together as often as
 chance predicts), the ratio of the two lifts with a credible interval, and
-whether the pair is credibly different. How common each state is, the
+whether the pair is flagged. How common each state is, the
 node-level difference, is reported separately.
 The comparison adjusts for unit size: a unit with more events contains
 more states, so any two states are more likely to appear in it together by
@@ -19,7 +19,7 @@ in the same unit (a message, a day, a session) between two groups, beyond
 what chance predicts from how common each state is. For each pair it
 returns the lift in each group (1 = the two appear together as often as
 chance predicts), the ratio of the two lifts with a credible interval, and
-whether the pair is credibly different. How common each state is, the
+whether the pair is flagged. How common each state is, the
 node-level difference, is reported separately.
 The comparison adjusts for unit size: a unit with more events contains
 more states, so any two states are more likely to appear in it together by
@@ -37,7 +37,7 @@ cannot contain a pair and are left out."><meta property="og:image" content="http
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.4</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -90,7 +90,7 @@ in the same unit (a message, a day, a session) between two groups, beyond
 what chance predicts from how common each state is. For each pair it
 returns the lift in each group (1 = the two appear together as often as
 chance predicts), the ratio of the two lifts with a credible interval, and
-whether the pair is credibly different. How common each state is, the
+whether the pair is flagged. How common each state is, the
 node-level difference, is reported separately.</p>
 <p>The comparison adjusts for unit size: a unit with more events contains
 more states, so any two states are more likely to appear in it together by
@@ -240,7 +240,7 @@ Default <code>20</code>.</p></dd>
 as in <code><a href="set_state_colors.html">set_state_colors()</a></code>. Default <code>NULL</code>: the package's default state
 colours (Okabe-Ito, dealt in alphabetical order of the states), the
 colours the same states have in a network built from the same data.
-Nodes are filled with them; a state whose prevalence differs credibly
+Nodes are filled with them; a state whose prevalence ratio is flagged
 shows its prevalence ratio (first group / second) under its name.</p></dd>
 
 </dl></div>
@@ -353,8 +353,8 @@ Statistics</em>, 9(1), 130-134.</p>
 <span class="r-in"><span><span class="va">co</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Bayesian Co-occurrence Comparison: High (x) vs Low (y)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   Units: 1000 vs 1000 (size &gt;= 2; 0 and 0 smaller units excluded)  |  Unit size: events, 2 to 26 (23 size groups)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   Pairs: 36  |  Rare (fewer than 20 units with both): 0  |  Credibly different: 0 (consistent across sizes: 0)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   States with a credible difference in prevalence: 4 of 9</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Pairs: 36  |  Rare (fewer than 20 units with both): 0  |  Flagged: 0 (consistent across sizes: 0)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   States flagged for prevalence: 4 of 9</span>
 <span class="r-in"><span><span class="co"># Nested: students in teams</span></span></span>
 <span class="r-in"><span><span class="va">co_nested</span> <span class="op">&lt;-</span> <span class="fu">bayes_cooccurrence</span><span class="op">(</span><span class="va">group_regulation_long</span>, field <span class="op">=</span> <span class="st">"Action"</span>,</span></span>
 <span class="r-in"><span>                                by <span class="op">=</span> <span class="st">"Actor"</span>, group <span class="op">=</span> <span class="st">"Achiever"</span>,</span></span>

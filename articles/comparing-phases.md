@@ -565,26 +565,26 @@ posterior <- bayes_compare(net, actor = "session_id", seed = 1)
 summary(posterior)
 ```
 
-         comparison          from            to  weight_x  weight_y count_x count_y        diff
-    1 early vs late     Directive     Directive 0.6402840 0.5663506    1852    1529  0.07393339
-    2 early vs late     Directive    Evaluative 0.1980996 0.2425209     591     651 -0.04442137
-    3 early vs late     Directive Metacognitive 0.1616164 0.1911285     465     478 -0.02951201
-    4 early vs late    Evaluative     Directive 0.4624124 0.4994108     583     773 -0.03699838
-    5 early vs late    Evaluative    Evaluative 0.4273366 0.3652218     565     598  0.06211477
-    6 early vs late    Evaluative Metacognitive 0.1102510 0.1353674     134     206 -0.02511639
-    7 early vs late Metacognitive     Directive 0.4579022 0.4128791     302     335  0.04502312
-    8 early vs late Metacognitive    Evaluative 0.3747161 0.2990582     248     243  0.07565791
-    9 early vs late Metacognitive Metacognitive 0.1673816 0.2880627     122     267 -0.12068103
-      effect_size    ci_lower     ci_upper   ci_width p_difference p_value   sig
-    1    4.922129  0.04462201  0.103559294 0.05893729       1.0000  0.0000  TRUE
-    2   -3.494945 -0.06914049 -0.019516884 0.04962361       0.9998  0.0004  TRUE
-    3   -2.554815 -0.05210333 -0.007131711 0.04497162       0.9946  0.0108  TRUE
-    4   -1.710139 -0.07898925  0.005229487 0.08421874       0.9555  0.0890 FALSE
-    5    2.821399  0.01905288  0.105325986 0.08627310       0.9975  0.0050  TRUE
-    6   -1.810343 -0.05211441  0.002090546 0.05420496       0.9655  0.0690 FALSE
-    7    1.577490 -0.01190868  0.101842316 0.11375099       0.9417  0.1166 FALSE
-    8    2.833737  0.02309722  0.127320965 0.10422375       0.9972  0.0056  TRUE
-    9   -4.926377 -0.16799580 -0.071496910 0.09649889       1.0000  0.0000  TRUE
+         comparison          from            to  weight_x  weight_y    mean_x    mean_y count_x count_y
+    1 early vs late     Directive     Directive 0.6368638 0.5752445 0.6402840 0.5663506    1852    1529
+    2 early vs late     Directive    Evaluative 0.2032325 0.2449210 0.1980996 0.2425209     591     651
+    3 early vs late     Directive Metacognitive 0.1599037 0.1798345 0.1616164 0.1911285     465     478
+    4 early vs late    Evaluative     Directive 0.4547582 0.4901712 0.4624124 0.4994108     583     773
+    5 early vs late    Evaluative    Evaluative 0.4407176 0.3792010 0.4273366 0.3652218     565     598
+    6 early vs late    Evaluative Metacognitive 0.1045242 0.1306278 0.1102510 0.1353674     134     206
+    7 early vs late Metacognitive     Directive 0.4494048 0.3964497 0.4579022 0.4128791     302     335
+    8 early vs late Metacognitive    Evaluative 0.3690476 0.2875740 0.3747161 0.2990582     248     243
+    9 early vs late Metacognitive Metacognitive 0.1815476 0.3159763 0.1673816 0.2880627     122     267
+             diff effect_size    ci_lower     ci_upper   ci_width p_difference p_value   sig
+    1  0.07393339    4.922129  0.04462201  0.103559294 0.05893729       1.0000  0.0000  TRUE
+    2 -0.04442137   -3.494945 -0.06914049 -0.019516884 0.04962361       0.9998  0.0004  TRUE
+    3 -0.02951201   -2.554815 -0.05210333 -0.007131711 0.04497162       0.9946  0.0108  TRUE
+    4 -0.03699838   -1.710139 -0.07898925  0.005229487 0.08421874       0.9555  0.0890 FALSE
+    5  0.06211477    2.821399  0.01905288  0.105325986 0.08627310       0.9975  0.0050  TRUE
+    6 -0.02511639   -1.810343 -0.05211441  0.002090546 0.05420496       0.9655  0.0690 FALSE
+    7  0.04502312    1.577490 -0.01190868  0.101842316 0.11375099       0.9417  0.1166 FALSE
+    8  0.07565791    2.833737  0.02309722  0.127320965 0.10422375       0.9972  0.0056  TRUE
+    9 -0.12068103   -4.926377 -0.16799580 -0.071496910 0.09649889       1.0000  0.0000  TRUE
 
 ``` r
 
@@ -594,12 +594,12 @@ plot(posterior)
 ![](comparing-phases_files/figure-html/bayes-plot-1.png)
 
 `diff` is the posterior mean of the difference, and `p_difference` the
-probability that it has the sign of its mean. An edge is credibly
-different when its 95% interval excludes zero and passes two small
-thresholds on the size of the difference; the plot draws these edges
-only. Six transitions qualify. The metacognitive self-transition is 0.12
-higher late, with an interval from 0.07 to 0.17, and the directive
-self-transition 0.07 higher early, from 0.04 to 0.10.
+probability that it has the sign of its mean. An edge is flagged when
+its 95% interval excludes zero and passes two small thresholds on the
+size of the difference; the plot draws these edges only. Six transitions
+qualify. The metacognitive self-transition is 0.12 higher late, with an
+interval from 0.07 to 0.17, and the directive self-transition 0.07
+higher early, from 0.04 to 0.10.
 
 ### Where the two tests disagree
 
@@ -664,26 +664,26 @@ by_project <- bayes_compare(net, actor = "project", seed = 1)
 summary(by_project)
 ```
 
-         comparison          from            to  weight_x  weight_y count_x count_y          diff
-    1 early vs late     Directive     Directive 0.6258696 0.5876734    1852    1529  0.0381961450
-    2 early vs late     Directive    Evaluative 0.2094259 0.2472259     591     651 -0.0377999661
-    3 early vs late     Directive Metacognitive 0.1647045 0.1651007     465     478 -0.0003961789
-    4 early vs late    Evaluative     Directive 0.4621354 0.4989789     583     773 -0.0368434830
-    5 early vs late    Evaluative    Evaluative 0.4344465 0.3709927     565     598  0.0634537501
-    6 early vs late    Evaluative Metacognitive 0.1034181 0.1300284     134     206 -0.0266102671
-    7 early vs late Metacognitive     Directive 0.4595930 0.4110512     302     335  0.0485417632
-    8 early vs late Metacognitive    Evaluative 0.3859978 0.3040376     248     243  0.0819601069
-    9 early vs late Metacognitive Metacognitive 0.1544093 0.2849112     122     267 -0.1305018700
-      effect_size     ci_lower     ci_upper   ci_width p_difference p_value   sig
-    1  1.51536989 -0.012375902  0.086764330 0.09914023       0.9323  0.1354 FALSE
-    2 -1.78501847 -0.078376582  0.003972203 0.08234878       0.9613  0.0774 FALSE
-    3 -0.02109874 -0.037057535  0.037280835 0.07433837       0.5145  0.9710 FALSE
-    4 -1.38116459 -0.089746577  0.016298498 0.10604507       0.9202  0.1596 FALSE
-    5  2.39679249  0.010823065  0.115706095 0.10488303       0.9893  0.0214  TRUE
-    6 -1.56923921 -0.059563662  0.007156885 0.06672055       0.9410  0.1180 FALSE
-    7  1.07106621 -0.042586010  0.135120583 0.17770659       0.8567  0.2866 FALSE
-    8  1.87499477 -0.006601184  0.166631942 0.17323313       0.9667  0.0666 FALSE
-    9 -3.42195214 -0.203777375 -0.052369146 0.15140823       0.9994  0.0012  TRUE
+         comparison          from            to  weight_x  weight_y    mean_x    mean_y count_x count_y
+    1 early vs late     Directive     Directive 0.6368638 0.5752445 0.6258696 0.5876734    1852    1529
+    2 early vs late     Directive    Evaluative 0.2032325 0.2449210 0.2094259 0.2472259     591     651
+    3 early vs late     Directive Metacognitive 0.1599037 0.1798345 0.1647045 0.1651007     465     478
+    4 early vs late    Evaluative     Directive 0.4547582 0.4901712 0.4621354 0.4989789     583     773
+    5 early vs late    Evaluative    Evaluative 0.4407176 0.3792010 0.4344465 0.3709927     565     598
+    6 early vs late    Evaluative Metacognitive 0.1045242 0.1306278 0.1034181 0.1300284     134     206
+    7 early vs late Metacognitive     Directive 0.4494048 0.3964497 0.4595930 0.4110512     302     335
+    8 early vs late Metacognitive    Evaluative 0.3690476 0.2875740 0.3859978 0.3040376     248     243
+    9 early vs late Metacognitive Metacognitive 0.1815476 0.3159763 0.1544093 0.2849112     122     267
+               diff effect_size     ci_lower     ci_upper   ci_width p_difference p_value   sig
+    1  0.0381961450  1.51536989 -0.012375902  0.086764330 0.09914023       0.9323  0.1354 FALSE
+    2 -0.0377999661 -1.78501847 -0.078376582  0.003972203 0.08234878       0.9613  0.0774 FALSE
+    3 -0.0003961789 -0.02109874 -0.037057535  0.037280835 0.07433837       0.5145  0.9710 FALSE
+    4 -0.0368434830 -1.38116459 -0.089746577  0.016298498 0.10604507       0.9202  0.1596 FALSE
+    5  0.0634537501  2.39679249  0.010823065  0.115706095 0.10488303       0.9893  0.0214  TRUE
+    6 -0.0266102671 -1.56923921 -0.059563662  0.007156885 0.06672055       0.9410  0.1180 FALSE
+    7  0.0485417632  1.07106621 -0.042586010  0.135120583 0.17770659       0.8567  0.2866 FALSE
+    8  0.0819601069  1.87499477 -0.006601184  0.166631942 0.17323313       0.9667  0.0666 FALSE
+    9 -0.1305018700 -3.42195214 -0.203777375 -0.052369146 0.15140823       0.9994  0.0012  TRUE
 
 With 34 units, only two differences are credible: metacognitive actions
 repeat more often late (by 0.13, interval 0.05 to 0.20), and evaluative

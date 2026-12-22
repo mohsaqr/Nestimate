@@ -121,7 +121,15 @@ plot(x, ...)
   For `inference = "stability"`: the two multipliers of the original
   weight that bound the consistency range. Default `c(0.75, 1.25)`. For
   a negative weight the bounds are swapped, so the range still runs from
-  the lower to the upper value. Not used by `"threshold"`.
+  the lower to the upper value. Not used by `"threshold"`. `"adaptive"`
+  (relative and frequency networks) sets the range from the number of
+  transitions `N`: the lower multiplier is
+  `0.51 + 0.44 * N / (N + 4400)` and the upper one mirrors it around 1.
+  The range narrows as the data grow, quickly at first, from 0.51-1.49
+  for very few transitions towards 0.95-1.05 (0.59-1.41 at 1,000,
+  0.74-1.26 at 5,000, 0.87-1.13 at 20,000). When a numeric range is
+  wider than the adaptive one, a message of class
+  `nestimate_adaptive_recommended` recommends `"adaptive"`.
 
 - edge_threshold:
 
@@ -509,6 +517,7 @@ teams <- build_network(group_regulation_long, method = "relative",
                        actor = "Actor", action = "Action", time = "Time",
                        group = "Achiever")
 bootstrap_network(teams, iter = 20, actor = "Group", seed = 1)
+#> bootstrap_network(): with 12,721 transitions the adaptive consistency range is [0.84, 1.16], narrower than the range in use [0.75, 1.25]. `consistency_range = "adaptive"` is recommended for a dataset of this size.
 #>   Edge                    High      Low     
 #>   --------------------------------------------
 #>   synthesis→consensus     0.571     0.386   

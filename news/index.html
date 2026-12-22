@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.4</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -53,6 +53,19 @@
       <small>Source: <a href="https://github.com/mohsaqr/Nestimate/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.4.4" id="nestimate-144">Nestimate 1.4.4<a class="anchor" aria-label="anchor" href="#nestimate-144"></a></h2>
+<ul><li>New <code><a href="../reference/check_model.html">check_model()</a></code> assesses every edge of a relative or frequency network with bootstrapping, Bayesian certainty and permutation, and classifies an edge as stable when more than half of the methods support it. <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> gives one row per edge; <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> draws the comparison as a network or a heatmap, or the edges supported by chosen methods.</li>
+<li>New <code><a href="../reference/permutation_edges.html">permutation_edges()</a></code> tests each edge against the order of the states, by shuffling the states within each sequence. It warns that it is not a stability test by itself.</li>
+<li>
+<code><a href="../reference/bootstrap_network.html">bootstrap_network()</a></code> and <code><a href="../reference/bayes_certainty.html">bayes_certainty()</a></code> accept <code>consistency_range = "adaptive"</code>, which narrows the range as the number of transitions <code>N</code> grows: its lower multiplier is <code>0.51 + 0.44 * N / (N + 4400)</code>. The default stays <code>c(0.75, 1.25)</code>; when it is wider than the adaptive range, <code><a href="../reference/bootstrap_network.html">bootstrap_network()</a></code> says so in a message.</li>
+<li>
+<code><a href="../reference/bayes_compare.html">bayes_compare()</a></code>: <code>weight_x</code> and <code>weight_y</code> of the edge table are now the observed weights, as in <code><a href="../reference/permutation.html">permutation()</a></code> and <code><a href="../reference/bayes_certainty.html">bayes_certainty()</a></code>, so a transition that is never observed has weight 0. The posterior means they held are in the new columns <code>mean_x</code> and <code>mean_y</code>. <code>diff</code> is still the posterior mean of the difference. No posterior, interval or flagged edge changes.</li>
+<li>
+<code>bayes_compare(actor = )</code>: the columns <code>pooled_x</code> and <code>pooled_y</code> of the ICC table are now <code>nested_x</code> and <code>nested_y</code>, with the values reversed (<code>TRUE</code> = fitted as nested), and the elements <code>hierarchical</code> and <code>pooled</code> of the result are now <code>nested</code> and <code>independent</code>. Code that reads the old names must be updated; results saved earlier still print and rerun.</li>
+<li>The printed output and plots of <code><a href="../reference/bayes_compare.html">bayes_compare()</a></code>, <code><a href="../reference/bayes_cooccurrence.html">bayes_cooccurrence()</a></code> and <code><a href="../reference/bayes_sensitivity.html">bayes_sensitivity()</a></code> say “flagged” where they said “credibly different”, because a flag needs the thresholds as well as the interval.</li>
+<li>The vignette on Bayesian inference is revised by Laura J. Johnston.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.4.3" id="nestimate-143">Nestimate 1.4.3<a class="anchor" aria-label="anchor" href="#nestimate-143"></a></h2>
 <ul><li>The help pages were checked against the code and corrected. Statements the code contradicted were fixed. Among them:

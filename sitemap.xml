@@ -73,6 +73,7 @@
 <url><loc>https://pak.dynasite.org/Nestimate/reference/centrality_stability.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/chain_structure.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/chatgpt_srl.html</loc></url>
+<url><loc>https://pak.dynasite.org/Nestimate/reference/check_model.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/clique_expansion.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/cluster_choice.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/cluster_data.html</loc></url>
@@ -152,6 +153,7 @@
 <url><loc>https://pak.dynasite.org/Nestimate/reference/pattern_outcome.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/permutation.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/permutation_diagnostics.html</loc></url>
+<url><loc>https://pak.dynasite.org/Nestimate/reference/permutation_edges.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/persistence_landscape.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/persistent_homology.html</loc></url>
 <url><loc>https://pak.dynasite.org/Nestimate/reference/plot_state_frequencies.html</loc></url>

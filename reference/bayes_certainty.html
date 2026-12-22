@@ -95,7 +95,7 @@ certainty() is the same function under its earlier name."><meta property="og:ima
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.4</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -262,7 +262,8 @@ weight; <code>"threshold"</code> takes the posterior mass below <code>edge_thres
 <dt id="arg-consistency-range">consistency_range<a class="anchor" aria-label="anchor" href="#arg-consistency-range"></a></dt>
 <dd><p>For <code>inference = "stability"</code>: the two
 multiplicative bounds of the band around each weight, positive numbers
-in either order. Default <code>c(0.75, 1.25)</code>.</p></dd>
+in either order. Default <code>c(0.75, 1.25)</code>. <code>"adaptive"</code> sets the band
+from the data, as in <code><a href="bootstrap_network.html">bootstrap_network()</a></code>.</p></dd>
 
 
 <dt id="arg-edge-threshold">edge_threshold<a class="anchor" aria-label="anchor" href="#arg-edge-threshold"></a></dt>

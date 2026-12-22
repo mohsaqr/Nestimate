@@ -281,6 +281,16 @@ Statistical inference for network estimation
   [`plot(`*`<net_bootstrap>`*`)`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
   [`plot(`*`<net_bootstrap_group>`*`)`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
   : Bootstrap a network estimate
+- [`check_model()`](https://pak.dynasite.org/Nestimate/reference/check_model.md)
+  [`print(`*`<net_model_check>`*`)`](https://pak.dynasite.org/Nestimate/reference/check_model.md)
+  [`summary(`*`<net_model_check>`*`)`](https://pak.dynasite.org/Nestimate/reference/check_model.md)
+  [`plot(`*`<net_model_check>`*`)`](https://pak.dynasite.org/Nestimate/reference/check_model.md)
+  : Assess the Stability of Network Edges
+- [`permutation_edges()`](https://pak.dynasite.org/Nestimate/reference/permutation_edges.md)
+  [`print(`*`<net_edge_permutation>`*`)`](https://pak.dynasite.org/Nestimate/reference/permutation_edges.md)
+  [`summary(`*`<net_edge_permutation>`*`)`](https://pak.dynasite.org/Nestimate/reference/permutation_edges.md)
+  [`plot(`*`<net_edge_permutation>`*`)`](https://pak.dynasite.org/Nestimate/reference/permutation_edges.md)
+  : Permutation Test of Edges Against the Order of States
 - [`vertex_bootstrap()`](https://pak.dynasite.org/Nestimate/reference/vertex_bootstrap.md)
   [`print(`*`<net_vertex_bootstrap>`*`)`](https://pak.dynasite.org/Nestimate/reference/vertex_bootstrap.md)
   [`summary(`*`<net_vertex_bootstrap>`*`)`](https://pak.dynasite.org/Nestimate/reference/vertex_bootstrap.md)

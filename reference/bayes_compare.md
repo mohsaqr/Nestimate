@@ -328,33 +328,36 @@ result, so it is accepted wherever a `net_permutation` is. Its fields:
 - summary:
 
   One row per edge with at least one move in either network. Relative
-  networks: `from`, `to`, `weight_x` and `weight_y` (`prob_x`,
-  `prob_y`), `count_x` and `count_y` (observed moves), `diff`,
-  `effect_size`, `ci_lower`, `ci_upper`, `ci_width`, `p_difference`,
-  `p_value` (the p-equivalent \\2(1 - p_d)\\, not a p-value) and `sig`.
-  Frequency networks: `from`, `to`, `weight_x` and `weight_y` (posterior
-  mean rates), `count_x`, `count_y`, `ratio`, `ratio_lower` and
-  `ratio_upper` (rate ratio), `rate_diff`, `rate_diff_lower` and
-  `rate_diff_upper` (posterior median of rate `x` minus rate `y`, with
-  its interval), `volume_ratio` (the source state's volume ratio),
-  `choice_ratio`, `choice_lower`, `choice_upper` and `choice_p_value`
-  (the choice part of the rate ratio), `diff`, `ci_lower` and `ci_upper`
-  (log rate ratio), `effect_size`, `p_difference`, `p_value`, `rare` and
-  `sig`.
+  networks: `from`, `to`, `weight_x` and `weight_y` (observed transition
+  probabilities), `mean_x` and `mean_y` (posterior means, `prob_x`,
+  `prob_y`), `count_x` and `count_y` (observed moves), `diff` (the
+  posterior mean of the difference, that is `mean_x - mean_y` and not
+  `weight_x - weight_y`), `effect_size`, `ci_lower`, `ci_upper`,
+  `ci_width`, `p_difference`, `p_value` (the p-equivalent \\2(1 -
+  p_d)\\, not a p-value) and `sig`. Frequency networks: `from`, `to`,
+  `weight_x` and `weight_y` (observed moves per unit of exposure),
+  `mean_x` and `mean_y` (posterior mean rates), `count_x`, `count_y`,
+  `ratio`, `ratio_lower` and `ratio_upper` (rate ratio), `rate_diff`,
+  `rate_diff_lower` and `rate_diff_upper` (posterior median of rate `x`
+  minus rate `y`, with its interval), `volume_ratio` (the source state's
+  volume ratio), `choice_ratio`, `choice_lower`, `choice_upper` and
+  `choice_p_value` (the choice part of the rate ratio), `diff`,
+  `ci_lower` and `ci_upper` (log rate ratio), `effect_size`,
+  `p_difference`, `p_value`, `rare` and `sig`.
 
-- hierarchical, actor, n_actors, fallback, pooled:
+- nested, actor, n_actors, fallback, independent:
 
-  `hierarchical` is `TRUE` with `actor`, `FALSE` without. With `actor`:
-  the actor column, the numbers of actors in `x` and `y`, the states
-  fitted as independent instead (fewer than `min_actors` actors), and
-  the independent comparison of the same networks, for reference.
+  `nested` is `TRUE` with `actor`, `FALSE` without. With `actor`: the
+  actor column, the numbers of actors in `x` and `y`, the states fitted
+  as independent instead (fewer than `min_actors` actors), and the
+  independent comparison of the same networks, for reference.
 
 - icc:
 
   With `actor`: one row per state. Relative networks: `state`,
   `actors_x` and `actors_y` (actors leaving the state), `icc_x`,
   `icc_x_lower`, `icc_x_upper` (posterior median ICC of `x` and its
-  interval), the same for `y`, and `pooled_x`, `pooled_y` (`TRUE` where
+  interval), the same for `y`, and `nested_x`, `nested_y` (`FALSE` where
   the state was fitted as independent, its ICC then `NA`). Frequency
   networks: `state`, `icc_x` and `icc_y`, the posterior median ICC of
   the choice part.
@@ -384,7 +387,7 @@ each edge labelled with its estimate and credible interval, blue
 (`edge_positive_color` and `edge_negative_color` change them), with the
 nodes in the states' own colours
 ([`state_colors()`](https://pak.dynasite.org/Nestimate/reference/state_colors.md)).
-For frequency networks, a state whose volume differs credibly shows its
+For frequency networks, a state whose volume ratio is flagged shows its
 volume ratio (`x / y`) under its name. It returns the `cograph_network`
 invisibly; without cograph, it returns a `ggplot` chord diagram in which
 colour gives the direction of the difference and width its size. For a
@@ -439,8 +442,8 @@ alone is symmetric and misses the skewed posteriors of the ICC and of
 rarely chosen destinations. A state whose fit did not converge, or whose
 weighted draws are too few (effective sample size below `draws / 10`, or
 below 10), is named in a `nestimate_no_converge` warning. A state with
-fewer than `min_actors` actors that leave it in a group falls back to
-the pooled model for that state; `$fallback` lists them.
+fewer than `min_actors` actors that leave it in a group is fitted as
+independent; `$fallback` lists them.
 
 For a `netobject_group`, every pair of groups is compared. For two
 `net_edge_betweenness` objects (source method `"relative"` only), full
@@ -494,7 +497,7 @@ bayes_compare(n1, n2, draws = 200, seed = 1)
 #> Bayesian Dirichlet-Multinomial Comparison: Transition Network (relative probabilities)
 #>   Prior: Dirichlet(0.50)  |  Draws: 200  |  CI: 95%
 #>   Thresholds: |mean diff| > 0.010, nearest CI bound > 0.001
-#>   Nodes: 3  |  Edges compared: 6  |  Credibly different: 0
+#>   Nodes: 3  |  Edges compared: 6  |  Flagged: 0
 
 # \donttest{
 nets <- build_network(group_regulation_long, method = "tna",
@@ -503,12 +506,12 @@ nets <- build_network(group_regulation_long, method = "tna",
 bayes_compare(nets, seed = 1)                    # independent
 #> Grouped Bayesian Dirichlet-Multinomial Comparison 
 #> Comparisons: High vs Low 
-#>   High vs Low: 38 of 78 edges credibly different
+#>   High vs Low: 38 of 78 edges flagged
 #> Use summary() for combined edge-level results.
 bayes_compare(nets, actor = "Group", seed = 1)   # nested in teams
 #> Grouped Bayesian Dirichlet-Multinomial Comparison, nested in Group 
 #> Comparisons: High vs Low 
-#>   High vs Low: 38 of 78 edges credibly different
+#>   High vs Low: 38 of 78 edges flagged
 #> Use summary() for combined edge-level results.
 # }
 ```
