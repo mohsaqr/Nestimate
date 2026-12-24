@@ -13,7 +13,7 @@ bootstrap as transition_effects()."><meta property="og:image" content="https://p
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.5</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.6</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -112,11 +112,14 @@ of <code>term</code> (from <code><a href="https://rdrr.io/r/base/pretty.html" cl
 
 
 <dt id="arg-iter">iter<a class="anchor" aria-label="anchor" href="#arg-iter"></a></dt>
-<dd><p>Integer of at least two. Number of bootstrap resamples. Default <code>200</code>.</p></dd>
+<dd><p>The number of bootstrap resamples (default 200; at least 2). More
+resamples make the limits of the intervals more stable from run to run. They
+do not make the intervals narrower.</p></dd>
 
 
 <dt id="arg-level">level<a class="anchor" aria-label="anchor" href="#arg-level"></a></dt>
-<dd><p>Numeric. Coverage of the percentile interval. Default <code>0.95</code>.</p></dd>
+<dd><p>The confidence level of the intervals (default 0.95). See
+<em>Intervals</em>.</p></dd>
 
 
 <dt id="arg-cores">cores<a class="anchor" aria-label="anchor" href="#arg-cores"></a></dt>
@@ -200,88 +203,88 @@ the uncertainty is, not a bend at a particular value.</p>
 <span class="r-in"><span><span class="va">curve</span> <span class="op">&lt;-</span> <span class="fu">transition_curve</span><span class="op">(</span><span class="va">fit</span>, term <span class="op">=</span> <span class="st">"progress"</span>, iter <span class="op">=</span> <span class="fl">20</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">curve</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Change along progress from 0.2 to 1</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   78 transitions, 12 with an interval of the change that excludes zero</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   78 transitions, 8 with an interval of the change that excludes zero</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   change [95% interval]; * the interval excludes zero</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>        from         to progress 0.2 progress 1                 change</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>       adapt   cohesion         0.25       0.30   0.05 [-0.05, 0.12]  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     monitor   cohesion         0.04       0.08    0.04 [0.00, 0.06] *</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>       adapt    emotion         0.13       0.10  -0.04 [-0.09, 0.04]  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>    cohesion    emotion         0.10       0.14   0.03 [-0.00, 0.06]  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>    cohesion  consensus         0.51       0.48  -0.03 [-0.08, 0.02]  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>    cohesion    discuss         0.05       0.08    0.03 [0.00, 0.06] *</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   synthesis  consensus         0.45       0.48   0.03 [-0.08, 0.10]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       adapt   cohesion         0.25       0.30   0.05 [-0.09, 0.12]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     monitor   cohesion         0.04       0.08   0.04 [-0.01, 0.06]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       adapt    emotion         0.13       0.10  -0.04 [-0.11, 0.05]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    cohesion    emotion         0.10       0.14   0.03 [-0.01, 0.06]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    cohesion  consensus         0.51       0.48  -0.03 [-0.11, 0.02]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    cohesion    discuss         0.05       0.08   0.03 [-0.01, 0.07]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   synthesis  consensus         0.45       0.48   0.03 [-0.09, 0.12]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       adapt    monitor         0.05       0.02  -0.03 [-0.06, 0.01]  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   consensus       plan         0.41       0.38 -0.02 [-0.05, -0.01] *</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     discuss  consensus         0.33       0.31  -0.02 [-0.05, 0.01]  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>    cohesion   cohesion         0.04       0.01 -0.02 [-0.04, -0.01] *</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   synthesis    emotion         0.06       0.08   0.02 [-0.02, 0.06]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   consensus       plan         0.41       0.38 -0.02 [-0.05, -0.00] *</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     discuss  consensus         0.33       0.31  -0.02 [-0.06, 0.01]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    cohesion   cohesion         0.04       0.01 -0.02 [-0.04, -0.00] *</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   synthesis    emotion         0.06       0.08   0.02 [-0.03, 0.07]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>        plan       plan         0.36       0.39   0.02 [-0.01, 0.04]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  coregulate    monitor         0.10       0.07 -0.02 [-0.05, -0.00] *</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   synthesis      adapt         0.24       0.22  -0.02 [-0.09, 0.06]  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     discuss  synthesis         0.13       0.15   0.02 [-0.00, 0.04]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   synthesis      adapt         0.24       0.22  -0.02 [-0.09, 0.07]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     discuss  synthesis         0.13       0.15   0.02 [-0.01, 0.05]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   consensus    monitor         0.04       0.06    0.02 [0.01, 0.04] *</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>       adapt    discuss         0.05       0.07   0.02 [-0.02, 0.09]  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>       adapt  consensus         0.48       0.46  -0.02 [-0.15, 0.09]  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     discuss    discuss         0.19       0.21    0.02 [0.00, 0.04] *</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  coregulate   cohesion         0.05       0.03 -0.02 [-0.04, -0.00] *</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     emotion   cohesion         0.33       0.31  -0.02 [-0.06, 0.01]  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     monitor    discuss         0.38       0.36  -0.02 [-0.06, 0.04]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       adapt    discuss         0.05       0.07   0.02 [-0.03, 0.09]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       adapt  consensus         0.48       0.46  -0.02 [-0.17, 0.10]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     discuss    discuss         0.19       0.21   0.02 [-0.00, 0.05]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  coregulate   cohesion         0.05       0.03  -0.02 [-0.05, 0.00]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     emotion   cohesion         0.33       0.31  -0.02 [-0.06, 0.02]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     monitor    discuss         0.38       0.36  -0.02 [-0.07, 0.05]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     emotion    emotion         0.07       0.09   0.02 [-0.01, 0.03]  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>        plan  consensus         0.30       0.28  -0.02 [-0.04, 0.01]  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   synthesis   cohesion         0.04       0.02  -0.02 [-0.03, 0.02]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>        plan  consensus         0.30       0.28  -0.02 [-0.05, 0.02]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   synthesis   cohesion         0.04       0.02  -0.02 [-0.04, 0.02]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       adapt       plan         0.01       0.03    0.02 [0.01, 0.04] *</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  coregulate    emotion         0.16       0.18   0.02 [-0.04, 0.04]  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   consensus  consensus         0.09       0.07  -0.02 [-0.04, 0.00]  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   synthesis coregulate         0.05       0.04  -0.01 [-0.04, 0.05]  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     monitor coregulate         0.06       0.05  -0.01 [-0.04, 0.00]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  coregulate    emotion         0.16       0.18   0.02 [-0.05, 0.05]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   consensus  consensus         0.09       0.07  -0.02 [-0.05, 0.00]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   synthesis coregulate         0.05       0.04  -0.01 [-0.04, 0.07]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     monitor coregulate         0.06       0.05  -0.01 [-0.05, 0.00]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     emotion  consensus         0.33       0.31  -0.01 [-0.04, 0.03]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     discuss      adapt         0.08       0.06 -0.01 [-0.03, -0.00] *</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    cohesion coregulate         0.11       0.13   0.01 [-0.01, 0.04]  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  coregulate       plan         0.23       0.25   0.01 [-0.03, 0.05]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  coregulate       plan         0.23       0.25   0.01 [-0.04, 0.05]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   consensus    emotion         0.07       0.08   0.01 [-0.00, 0.02]  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     monitor  consensus         0.16       0.15  -0.01 [-0.05, 0.03]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     monitor  consensus         0.16       0.15  -0.01 [-0.05, 0.04]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     monitor    emotion         0.09       0.10   0.01 [-0.03, 0.02]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    cohesion    monitor         0.04       0.03  -0.01 [-0.02, 0.01]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     monitor  synthesis         0.01       0.02   0.01 [-0.00, 0.03]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    cohesion       plan         0.14       0.13  -0.01 [-0.06, 0.03]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     monitor      adapt         0.02       0.01  -0.01 [-0.02, 0.00]  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     discuss   cohesion         0.05       0.04  -0.01 [-0.02, 0.01]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     discuss   cohesion         0.05       0.04  -0.01 [-0.03, 0.01]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>        plan   cohesion         0.03       0.02  -0.01 [-0.02, 0.00]  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   synthesis    monitor         0.02       0.01  -0.01 [-0.02, 0.00]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   synthesis    monitor         0.02       0.01  -0.01 [-0.03, 0.00]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>        plan    emotion         0.14       0.15   0.01 [-0.02, 0.04]  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     emotion    discuss         0.10       0.11   0.01 [-0.02, 0.02]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     emotion    discuss         0.10       0.11   0.01 [-0.02, 0.03]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  coregulate    discuss         0.27       0.28   0.01 [-0.03, 0.05]  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>       adapt coregulate         0.03       0.02  -0.01 [-0.03, 0.02]  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>        plan    discuss         0.07       0.06  -0.01 [-0.02, 0.01]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       adapt coregulate         0.03       0.02  -0.01 [-0.03, 0.03]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>        plan    discuss         0.07       0.06  -0.01 [-0.02, 0.02]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     discuss    monitor         0.03       0.02  -0.01 [-0.01, 0.01]  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     discuss    emotion         0.10       0.11   0.01 [-0.01, 0.02]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     discuss    emotion         0.10       0.11   0.01 [-0.02, 0.02]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     emotion       plan         0.10       0.10   0.01 [-0.01, 0.02]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     emotion coregulate         0.04       0.03  -0.01 [-0.02, 0.02]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     emotion  synthesis         0.00       0.01    0.01 [0.00, 0.01] *</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     monitor       plan         0.22       0.21  -0.01 [-0.05, 0.04]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     monitor       plan         0.22       0.21  -0.01 [-0.06, 0.06]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  coregulate coregulate         0.02       0.03   0.00 [-0.01, 0.02]  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   synthesis    discuss         0.06       0.07   0.00 [-0.04, 0.06]  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     discuss       plan         0.01       0.01   0.00 [-0.00, 0.01]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   synthesis    discuss         0.06       0.07   0.00 [-0.04, 0.07]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     discuss       plan         0.01       0.01   0.00 [-0.00, 0.02]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>        plan    monitor         0.07       0.08   0.00 [-0.01, 0.02]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   consensus coregulate         0.19       0.19   0.00 [-0.02, 0.03]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   consensus  synthesis         0.01       0.01   0.00 [-0.00, 0.01]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>        plan  synthesis         0.00       0.00 -0.00 [-0.00, -0.00] *</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   consensus   cohesion         0.01       0.02   0.00 [-0.00, 0.01]  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   synthesis       plan         0.07       0.08   0.00 [-0.04, 0.04]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   consensus   cohesion         0.01       0.02   0.00 [-0.00, 0.02]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   synthesis       plan         0.07       0.08   0.00 [-0.04, 0.05]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   consensus    discuss         0.19       0.19  -0.00 [-0.02, 0.01]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   consensus      adapt         0.00       0.01   0.00 [-0.00, 0.00]  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     discuss coregulate         0.08       0.08   0.00 [-0.01, 0.02]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     discuss coregulate         0.08       0.08   0.00 [-0.02, 0.03]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     emotion      adapt         0.00       0.00   0.00 [-0.00, 0.01]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    cohesion      adapt         0.00       0.00  -0.00 [-0.01, 0.00]  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  coregulate      adapt         0.02       0.02  -0.00 [-0.01, 0.01]  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  coregulate  consensus         0.13       0.13   0.00 [-0.03, 0.04]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  coregulate      adapt         0.02       0.02  -0.00 [-0.02, 0.01]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  coregulate  consensus         0.13       0.13   0.00 [-0.04, 0.05]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  coregulate  synthesis         0.02       0.02   0.00 [-0.02, 0.01]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     monitor    monitor         0.02       0.02   0.00 [-0.01, 0.02]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>        plan coregulate         0.02       0.02  -0.00 [-0.01, 0.01]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    cohesion  synthesis         0.00       0.00   0.00 [-0.00, 0.01]  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>        plan      adapt         0.00       0.00   0.00 [-0.00, 0.00]  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     emotion    monitor         0.04       0.04   0.00 [-0.01, 0.01]  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     emotion    monitor         0.04       0.04   0.00 [-0.02, 0.01]  </span>
 <span class="r-in"><span></span></span>
 </code></pre></div>
     </div>

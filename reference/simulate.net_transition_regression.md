@@ -29,11 +29,11 @@ simulate(object, nsim = 1, seed = NULL, ...)
   from their fitted normal distributions (as
   [`simulate()`](https://rdrr.io/r/stats/simulate.html) does for an lme4
   model by default), so the copies vary between actors as the model
-  says. A covariate split by `within_between` is split for the state a
-  simulated sequence is in: its between part is the actor's mean over
-  its departures from that state, and a sequence stops in a state its
-  actor never left in the data. The table must have the `position`
-  column of
+  says. A covariate split by `within_between`, in either fit, is split
+  for the state a simulated sequence is in: its between part is the
+  actor's mean over its departures from that state, and a sequence stops
+  in a state its actor never left in the data. The table must have the
+  `position` column of
   [`transition_data()`](https://pak.dynasite.org/Nestimate/reference/transition_data.md).
 
 - nsim:
@@ -62,7 +62,9 @@ state the draws started from.
 A sequence stops early when it reaches a state the model cannot leave: a
 state that was never left in the data, or a level of a categorical
 covariate that never occurred among the departures from that state. Its
-remaining steps are not returned.
+remaining steps are not returned. Where a sequence of the data has a
+gap, because a state is missing or its transition was left out, the
+simulated sequence starts again from the observed state after the gap.
 
 ## See also
 

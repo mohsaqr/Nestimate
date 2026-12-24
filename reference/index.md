@@ -641,14 +641,14 @@ Relate network and sequence features to an outcome
 Regress the next state on covariates, one multinomial logit per current
 state
 
-- [`summary(`*`<net_transition_mixed>`*`)`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
+- [`transition_regression()`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
+  [`summary(`*`<net_transition_mixed>`*`)`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
   [`print(`*`<net_transition_mixed>`*`)`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
-  [`transition_regression()`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
   [`print(`*`<net_transition_regression>`*`)`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
   [`summary(`*`<net_transition_regression>`*`)`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
   [`plot(`*`<net_transition_regression>`*`)`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
   [`plot(`*`<net_transition_mixed>`*`)`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
-  : Transition regression
+  : Model how the transitions between states differ with covariates
 - [`coef(`*`<net_transition_mixed>`*`)`](https://pak.dynasite.org/Nestimate/reference/logLik.net_transition_regression.md)
   [`nobs(`*`<net_transition_mixed>`*`)`](https://pak.dynasite.org/Nestimate/reference/logLik.net_transition_regression.md)
   [`logLik(`*`<net_transition_mixed>`*`)`](https://pak.dynasite.org/Nestimate/reference/logLik.net_transition_regression.md)
@@ -662,8 +662,8 @@ state
   [`print(`*`<net_coef_table>`*`)`](https://pak.dynasite.org/Nestimate/reference/coef_table.md)
   [`knit_print(`*`<net_coef_table>`*`)`](https://pak.dynasite.org/Nestimate/reference/coef_table.md)
   [`plot(`*`<net_coef_table>`*`)`](https://pak.dynasite.org/Nestimate/reference/coef_table.md)
-  : Coefficient table of a transition regression or a cluster covariate
-  model
+  : Tabulate the coefficients of a regression on transitions, clusters
+  or outcomes
 - [`simulate(`*`<net_transition_regression>`*`)`](https://pak.dynasite.org/Nestimate/reference/simulate.net_transition_regression.md)
   [`simulate(`*`<net_transition_mixed>`*`)`](https://pak.dynasite.org/Nestimate/reference/simulate.net_transition_regression.md)
   : Simulate sequences from a transition regression
@@ -675,9 +675,9 @@ state
   [`print(`*`<summary.net_transition_effects>`*`)`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
   [`plot(`*`<net_transition_effects>`*`)`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
   [`as.data.frame(`*`<net_transition_effects>`*`)`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
-  : Effect of a covariate on every transition
+  : Estimate how much each transition changes with a covariate
 - [`predicted_network()`](https://pak.dynasite.org/Nestimate/reference/predicted_network.md)
-  : Predicted transition network of a transition regression
+  : Predict the transition network at a value of a covariate
 - [`transition_curve()`](https://pak.dynasite.org/Nestimate/reference/transition_curve.md)
   [`print(`*`<net_transition_curve>`*`)`](https://pak.dynasite.org/Nestimate/reference/transition_curve.md)
   [`summary(`*`<net_transition_curve>`*`)`](https://pak.dynasite.org/Nestimate/reference/transition_curve.md)
@@ -686,7 +686,7 @@ state
   : Transition probabilities along a numeric covariate
 - [`effects_agreement()`](https://pak.dynasite.org/Nestimate/reference/effects_agreement.md)
   [`print(`*`<net_effects_agreement>`*`)`](https://pak.dynasite.org/Nestimate/reference/effects_agreement.md)
-  : Agreement of two transition effects tables
+  : Compare two tables of transition effects
 - [`transition_scope()`](https://pak.dynasite.org/Nestimate/reference/transition_scope.md)
   : Transitions inside one unit or across units
 

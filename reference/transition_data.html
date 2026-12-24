@@ -13,7 +13,7 @@ fits, and it is returned so the data the model sees can be inspected."><meta pro
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.5</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.6</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -80,8 +80,12 @@ fits, and it is returned so the data the model sees can be inspected.</p>
 <dd><p>A network built from sequences: a <code>netobject</code> of counts
 (<code><a href="build_ftna.html">build_ftna()</a></code>) or row proportions (<code><a href="build_tna.html">build_tna()</a></code>), a <code>netobject_group</code>
 (<code>build_network(group = )</code>, <code><a href="cluster_network.html">cluster_network()</a></code>) or a <code>net_clustering</code>
-(<code><a href="build_clusters.html">build_clusters()</a></code>). A group or cluster becomes a covariate column named
-after the grouping (<code>attr(net, "group_col")</code>, e.g. <code>"cluster"</code>).</p></dd>
+(<code><a href="build_clusters.html">build_clusters()</a></code>). A model of the tna package is read in the same way:
+<code><a href="https://sonsoles.me/tna/reference/build_model.html" class="external-link">tna::tna()</a></code> and <code><a href="https://sonsoles.me/tna/reference/build_model.html" class="external-link">tna::ftna()</a></code> as a network, <code><a href="https://sonsoles.me/tna/reference/group_model.html" class="external-link">tna::group_model()</a></code> as a
+grouped network. Its covariates are the columns that <code><a href="https://sonsoles.me/tna/reference/prepare_data.html" class="external-link">tna::prepare_data()</a></code>
+kept, so a model built from sequences alone has none. A group or cluster
+becomes a covariate column named after the grouping
+(<code>attr(net, "group_col")</code>, e.g. <code>"cluster"</code>).</p></dd>
 
 
 <dt id="arg-covariate-data">covariate_data<a class="anchor" aria-label="anchor" href="#arg-covariate-data"></a></dt>
@@ -117,7 +121,11 @@ and 3, with <code>progress</code> 1 and 1.5; without missing positions, <code>po
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The network's weights must be the counts or the row proportions of
+    <p>A metadata column named <code>sequence</code>, <code>position</code>, <code>from</code>, <code>to</code> or
+<code>progress</code> is left out, with a warning of class <code>nestimate_column_clash</code>,
+because the table computes a column of that name; rename it to keep it.</p>
+<p>A tna model that keeps no sequences raises an error of class
+<code>nestimate_tna_unrebuilt</code>. The network's weights must be the counts or the row proportions of
 its adjacent transitions; any other weighting (attention, co-occurrence,
 windows, start or end states) raises an error of class
 <code>nestimate_not_transition_counts</code>. A key in <code>by</code> without a row in

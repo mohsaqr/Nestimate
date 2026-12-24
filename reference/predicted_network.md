@@ -1,13 +1,11 @@
-# Predicted transition network of a transition regression
+# Predict the transition network at a value of a covariate
 
-The network a
+`predicted_network()` returns the network that a
 [`transition_regression()`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
-predicts with one covariate set to one value: for every current state,
-the covariate is set to `value` in each transition that leaves the
-state, the other covariates keep their observed values, and the
-predicted probabilities are averaged (g-computation). The result is a
-marginal network: a state's row averages over its observed transitions,
-so sequences with more transitions weigh more.
+expects at a chosen value of a covariate, for example the network of
+students with high achievement. The result is a network like that of
+[`build_tna()`](https://pak.dynasite.org/Nestimate/reference/build_tna.md)
+and can be drawn and inspected in the same way.
 
 ## Usage
 
@@ -19,15 +17,16 @@ predicted_network(x, term = NULL, value = NULL)
 
 - x:
 
-  A `net_transition_regression`, or a `net_transition_mixed`
-  (`transition_regression(mixed = TRUE)`), whose network is that of a
-  typical actor and unit (random effects at zero).
+  A fitted model from
+  [`transition_regression()`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md).
+  With `mixed = TRUE` the network is that of a typical actor and unit,
+  with the random effects at zero.
 
 - term:
 
   Character or `NULL`. The covariate to set. `NULL` averages the fitted
-  probabilities over the data, which for a model without covariates is
-  the TNA network.
+  probabilities over the data, which for a model without covariates
+  fitted by maximum likelihood is the TNA network.
 
 - value:
 
@@ -48,6 +47,23 @@ draws either. A state that is never left, or whose departures never have
 the requested level, has a row of zeros and is listed in
 `params$unavailable_rows`.
 
+## Details
+
+A network built only from the students with high achievement would also
+reflect anything else in which they differ, such as the week of the
+course. The predicted network holds the other covariates of the model at
+the values that were observed for everyone. It changes one covariate and
+leaves the rest as they are. It allows only for covariates that are in
+the model, and it carries no intervals;
+[`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
+gives them.
+
+For each state, the covariate is set to the chosen value in every
+transition that leaves the state, the model predicts the probabilities
+of the next state, and these are averaged over the transitions. This is
+called standardization or g-computation (Robins, 1986). Sequences with
+more transitions weigh more in the average.
+
 ## References
 
 Robins, J. (1986). A new approach to causal inference in mortality
@@ -57,8 +73,10 @@ studies with a sustained exposure period. *Mathematical Modelling*, 7,
 
 ## See also
 
-[`transition_regression()`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md),
+[`transition_regression()`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
+to fit the model;
 [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
+for the differences between two values, with intervals.
 
 ## Examples
 
@@ -66,6 +84,7 @@ studies with a sustained exposure period. *Mathematical Modelling*, 7,
 net <- build_ftna(group_regulation_long, action = "Action", actor = "Actor",
                   time = "Time")
 fit <- transition_regression(net, covariates = "Achiever", actor = "Group")
+# the expected network if every sequence came from a high achiever
 predicted_network(fit, term = "Achiever", value = "High")
 #> Transition Network (relative probabilities) [directed]
 #>   Weights: [0.001, 0.575]  |  mean: 0.115

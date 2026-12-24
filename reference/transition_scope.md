@@ -45,7 +45,9 @@ transition_scope(
 
   Character or `NULL`. The columns that sort the events within a
   sequence: by `time`, ties broken by `order`. `NULL` keeps the row
-  order. A character `time` is read as a UTC date-time.
+  order. A character `time` is read as
+  [`prepare()`](https://pak.dynasite.org/Nestimate/reference/prepare.md)
+  reads it. Events without an actor are left out.
 
 - edges:
 

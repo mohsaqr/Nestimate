@@ -53,13 +53,15 @@ missing for the first model) and `excludes_zero`.
 The actors (the resampling unit of the fit) are assigned at random to
 `folds` groups of nearly equal size, one assignment shared by every
 model; call [`set.seed()`](https://rdrr.io/r/base/Random.html) first to
-reproduce it. For each group every model is refitted on the other
-groups, with the estimator of each origin state as chosen on the full
-data, and predicts the destination of every transition of the left-out
-actors. The log loss of a model is minus the mean log predicted
-probability of the destination that occurred; lower is better. A
-destination a refit never saw from that origin state has predicted
-probability zero, which is raised to `epsilon`.
+reproduce it. For each group every model is refitted on the other groups
+and predicts the destination of every transition of the left-out actors.
+With `estimator = "auto"` the estimator of each origin state is chosen
+again on every training set, so the left-out actors have no part in it.
+The log loss of a model is minus the mean log predicted probability of
+the destination that occurred; lower is better. A destination a refit
+never saw from that origin state has predicted probability zero, and so
+has every destination at a categorical value the refit never saw there.
+A zero is raised to `epsilon`.
 
 The difference in log loss between each model and the first is given
 with a percentile interval from resampling actors (their held-out
@@ -106,8 +108,8 @@ set.seed(1)
 transition_cv(plain, timed, folds = 3, iter = 200)
 #>   model parameters transitions actors log_loss floored  difference        lower
 #> 1 plain         69       25533    200 1.674800       0 0.000000000           NA
-#> 2 timed        138       25533    200 1.676412       0 0.001612257 0.0005904586
+#> 2 timed        138       25533    200 1.676412       0 0.001612257 0.0005904734
 #>         upper excludes_zero
 #> 1          NA            NA
-#> 2 0.002405119          TRUE
+#> 2 0.002405124          TRUE
 ```

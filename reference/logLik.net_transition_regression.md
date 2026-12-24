@@ -58,15 +58,16 @@ have no rows.
 The log-likelihood is the sum, over the transitions, of the log fitted
 probability of the destination that occurred. It is unpenalised under
 every estimator, so models whose origin states use different estimators
-are on one scale. Its `df` counts every estimated coefficient. For an
-origin state fitted with the penalised or the bias-reduced estimator
-that count overstates the model's freedom, so
+are on one scale. Its `df` counts every coefficient the data determine,
+so a covariate that repeats another adds none. For an origin state
+fitted with the penalised or the bias-reduced estimator that count
+overstates the model's freedom, so
 [`AIC()`](https://rdrr.io/r/stats/AIC.html) and
 [`BIC()`](https://rdrr.io/r/stats/AIC.html) are then approximate:
 [`logLik()`](https://rdrr.io/r/stats/logLik.html) warns with class
 `nestimate_penalized_df` and names the states. Transitions of one actor
 are not independent; [`BIC()`](https://rdrr.io/r/stats/AIC.html) uses
-the number of transitions as the sample size, which favours larger
+the number of transitions as the sample size, which favours smaller
 models more than the number of actors would. Compare models whose
 conclusions matter with a method that respects the clustering.
 
@@ -86,10 +87,10 @@ AIC(fit)
 #> [1] 85542.7
 head(coef(fit))
 #>    from         to baseline        term   estimate
-#> 1 adapt  consensus cohesion (Intercept)  0.7203908
-#> 2 adapt coregulate cohesion (Intercept) -2.1545695
-#> 3 adapt    discuss cohesion (Intercept) -1.6301822
+#> 1 adapt  consensus cohesion (Intercept)  0.7203909
+#> 2 adapt coregulate cohesion (Intercept) -2.1545699
+#> 3 adapt    discuss cohesion (Intercept) -1.6301818
 #> 4 adapt    emotion cohesion (Intercept) -0.4892369
-#> 5 adapt    monitor cohesion (Intercept) -1.4369236
-#> 6 adapt       plan cohesion (Intercept) -3.4064310
+#> 5 adapt    monitor cohesion (Intercept) -1.4369237
+#> 6 adapt       plan cohesion (Intercept) -3.4064306
 ```

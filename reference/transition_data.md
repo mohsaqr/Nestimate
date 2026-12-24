@@ -24,7 +24,15 @@ transition_data(net, covariate_data = NULL, by = NULL, session_progress = NULL)
   [`cluster_network()`](https://pak.dynasite.org/Nestimate/reference/cluster_network.md))
   or a `net_clustering`
   ([`build_clusters()`](https://pak.dynasite.org/Nestimate/reference/build_clusters.md)).
-  A group or cluster becomes a covariate column named after the grouping
+  A model of the tna package is read in the same way:
+  [`tna::tna()`](https://sonsoles.me/tna/reference/build_model.html) and
+  [`tna::ftna()`](https://sonsoles.me/tna/reference/build_model.html) as
+  a network,
+  [`tna::group_model()`](https://sonsoles.me/tna/reference/group_model.html)
+  as a grouped network. Its covariates are the columns that
+  [`tna::prepare_data()`](https://sonsoles.me/tna/reference/prepare_data.html)
+  kept, so a model built from sequences alone has none. A group or
+  cluster becomes a covariate column named after the grouping
   (`attr(net, "group_col")`, e.g. `"cluster"`).
 
 - covariate_data:
@@ -60,12 +68,18 @@ example, the sequence `NA, A, B, A` gives two transitions, at positions
 
 ## Details
 
-The network's weights must be the counts or the row proportions of its
-adjacent transitions; any other weighting (attention, co-occurrence,
-windows, start or end states) raises an error of class
-`nestimate_not_transition_counts`. A key in `by` without a row in
-`covariate_data` gives missing covariates and a message; duplicated keys
-(`nestimate_duplicate_key`), missing or absent key columns
+A metadata column named `sequence`, `position`, `from`, `to` or
+`progress` is left out, with a warning of class
+`nestimate_column_clash`, because the table computes a column of that
+name; rename it to keep it.
+
+A tna model that keeps no sequences raises an error of class
+`nestimate_tna_unrebuilt`. The network's weights must be the counts or
+the row proportions of its adjacent transitions; any other weighting
+(attention, co-occurrence, windows, start or end states) raises an error
+of class `nestimate_not_transition_counts`. A key in `by` without a row
+in `covariate_data` gives missing covariates and a message; duplicated
+keys (`nestimate_duplicate_key`), missing or absent key columns
 (`nestimate_bad_key`) and covariate columns already in the metadata
 (`nestimate_column_clash`) are errors. Several grouping columns are
 restored by splitting the group names on `"-"`; a value that contains

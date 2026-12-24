@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.5</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.6</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -53,6 +53,34 @@
       <small>Source: <a href="https://github.com/mohsaqr/Nestimate/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.4.6" id="nestimate-146">Nestimate 1.4.6<a class="anchor" aria-label="anchor" href="#nestimate-146"></a></h2>
+<ul><li>
+<code><a href="../reference/transition_regression.html">transition_regression()</a></code> and <code><a href="../reference/transition_data.html">transition_data()</a></code> accept a model of the tna package directly: <code><a href="https://sonsoles.me/tna/reference/build_model.html" class="external-link">tna::tna()</a></code>, <code><a href="https://sonsoles.me/tna/reference/build_model.html" class="external-link">tna::ftna()</a></code> or <code><a href="https://sonsoles.me/tna/reference/group_model.html" class="external-link">tna::group_model()</a></code>, also with <code>mixed = TRUE</code>. The covariates are the columns that <code><a href="https://sonsoles.me/tna/reference/prepare_data.html" class="external-link">tna::prepare_data()</a></code> kept.</li>
+<li>
+<code><a href="../reference/transition_regression.html">transition_regression()</a></code> fits numeric covariates on their standardized values and reports the coefficients in the original units, so the penalty and the choice made by <code>estimator = "auto"</code> no longer depend on a covariate’s units. <code>standardize = FALSE</code> turns this off. The coefficients of penalized origin states can change.</li>
+<li>
+<code>transition_regression(mixed = TRUE)</code> integrates the intercept of each sequence out instead of estimating it. The standard deviations of the actors were too small before; estimates and intervals of mixed fits change.</li>
+<li>
+<code>estimator = "auto"</code> recognises separated data from the standard errors as well, so a rare value that predicts a next state perfectly no longer passes as a converged fit.</li>
+<li>
+<code><a href="../reference/coef_table.html">coef_table()</a></code> clusters the standard errors by <code>actor</code> whenever <code>actor</code> is given, also when each actor has one sequence, as its help page says. In origin states with a penalty, or without a finite estimate, a clustered error is never reported below the model’s own, because it shrinks towards zero there. Standard errors are missing for a state that a single actor leaves.</li>
+<li>
+<code><a href="../reference/transition_cv.html">transition_cv()</a></code> chooses the estimator again in every training set. It used the choice made on all actors, including those left out.</li>
+<li>
+<code><a href="../reference/transition_effects.html">transition_effects()</a></code> and <code><a href="../reference/transition_curve.html">transition_curve()</a></code> report no interval for an origin state that a single actor leaves, nor for the effect of a covariate that has one value there. They gave intervals of width zero. <code>min_resamples</code> now also applies to the interval of the ratio, and rises and falls are counted from the intervals.</li>
+<li>Covariates named <code>n</code>, <code>.n</code>, <code>counts</code> or <code>X</code>, or with spaces in the name, are read correctly; the first two gave wrong coefficients without a warning.</li>
+<li>Unused factor levels and collinear covariates no longer remove every standard error or count as parameters in <code><a href="https://rdrr.io/r/stats/AIC.html" class="external-link">AIC()</a></code> and <code><a href="https://rdrr.io/r/stats/AIC.html" class="external-link">BIC()</a></code>. Coefficients that cannot be told apart raise a warning (<code>nestimate_rank_deficient</code>) and have no standard error.</li>
+<li>The mixed model uses the first declared level of a factor as the reference, as the plain model does, and decides for each origin state whether actors and units can be told apart. Categorical covariates are always coded against a reference level, also ordered factors.</li>
+<li>
+<code><a href="https://rdrr.io/r/stats/simulate.html" class="external-link">simulate()</a></code> splits <code>within_between</code> covariates for the state the simulated sequence is in, and starts again after a gap in a sequence.</li>
+<li>
+<code><a href="../reference/transition_data.html">transition_data()</a></code> warns when a metadata column has the name of one of its own columns and leaves it out; <code>progress</code> was overwritten silently.</li>
+<li>
+<code><a href="../reference/transition_scope.html">transition_scope()</a></code> reads times as <code><a href="../reference/build_network.html">build_network()</a></code> does and leaves out events without an actor.</li>
+<li>The change network of <code>plot(transition_effects())</code> draws both directions when they are equal. State names with spaces are no longer confused in <code>summary(transition_curve())</code>, <code><a href="../reference/effects_agreement.html">effects_agreement()</a></code> and <code>within_between</code>.</li>
+<li>Models with logical covariates, a single next state, one intercept under <code>estimator = "firth"</code>, or unseen character levels in <code><a href="../reference/transition_cv.html">transition_cv()</a></code> no longer stop with an error.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.4.5" id="nestimate-145">Nestimate 1.4.5<a class="anchor" aria-label="anchor" href="#nestimate-145"></a></h2>
 <ul><li>

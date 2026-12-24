@@ -1,10 +1,12 @@
-# Agreement of two transition effects tables
+# Compare two tables of transition effects
 
-Compares two
+`effects_agreement()` measures how far two
 [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
-tables on the transitions they share: the same contrast from two
-bootstrap seeds, or one covariate coded two ways (e.g. continuous and in
-groups).
+tables lead to the same conclusions about the transitions they share. It
+answers two common questions: whether the results depend on the random
+resamples, by comparing two runs with different seeds, and whether they
+depend on how a covariate is coded, for example as a score or in groups.
+Each row of the result is one contrast.
 
 ## Usage
 
@@ -41,22 +43,64 @@ print(x, digits = 2L, ...)
 
 ## Value
 
-A data frame with one row per compared contrast: `compared` (the
-transitions present in both tables with a finite difference and an
-available interval in both; every other measure is computed on these),
-`correlation` of the differences, `same_sign` (share of differences with
-the same sign), `excludes_zero_a`, `excludes_zero_b`,
-`excludes_zero_both`, `opposite` (transitions whose intervals exclude
-zero in both with opposite signs), `same_verdict` (share with the same
-verdict on whether the interval excludes zero), and `max_limit_diff`,
-`mean_limit_diff` (largest and mean absolute difference of the interval
-limits), of class `net_effects_agreement`.
+A data frame of class `net_effects_agreement` with one row per contrast:
+
+- `term`, `reference`, `comparison`:
+
+  The covariate and its two values, when several contrasts are compared.
+
+- `compared`:
+
+  The number of transitions present in both tables with a difference and
+  an interval in both. All other columns use these.
+
+- `correlation`:
+
+  The correlation between the differences of the two tables, from -1 to
+  1.
+
+- `same_sign`:
+
+  The share of transitions whose differences have the same sign, from 0
+  to 1.
+
+- `excludes_zero_a`, `excludes_zero_b`, `excludes_zero_both`:
+
+  The number of transitions whose interval excludes zero in `a`, in `b`
+  and in both.
+
+- `opposite`:
+
+  The number of transitions whose intervals exclude zero in both tables
+  but in opposite directions. Any value above 0 is a contradiction
+  between the tables.
+
+- `same_verdict`:
+
+  The share of transitions on which the tables agree whether the
+  interval excludes zero, from 0 to 1.
+
+- `max_limit_diff`, `mean_limit_diff`:
+
+  The largest and the mean absolute difference between the limits of the
+  intervals, as probabilities.
+
 [`print()`](https://rdrr.io/r/base/print.html) shows one line per
-measure and one column per contrast, to `digits` decimals.
+measure and one column per contrast, rounded to `digits` decimals.
+
+## Details
+
+Good agreement shows as a correlation and a `same_verdict` close to 1,
+no `opposite` transitions, and small differences between the limits. Two
+runs of one model share their point estimates, so their correlation is 1
+(missing when all differences are equal), and only the measures of the
+intervals are informative. Agreement shows that the results are stable
+against that choice. It does not show that they are correct.
 
 ## See also
 
 [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
+for the tables that are compared.
 
 ## Examples
 
@@ -68,6 +112,7 @@ set.seed(1)
 a <- transition_effects(fit, term = "Achiever", values = c("Low", "High"), iter = 20)
 set.seed(2)
 b <- transition_effects(fit, term = "Achiever", values = c("Low", "High"), iter = 20)
+# two seeds: only the limits of the intervals can differ (20 resamples for speed)
 effects_agreement(a, b)
 #> Agreement of two transition effects tables
 #> 
@@ -75,11 +120,11 @@ effects_agreement(a, b)
 #>  transitions compared           46         
 #>  correlation of the differences 1.00       
 #>  share with the same sign       1.00       
-#>  intervals excluding zero in a  26         
-#>  intervals excluding zero in b  26         
-#>  excluding zero in both         25         
+#>  intervals excluding zero in a  25         
+#>  intervals excluding zero in b  25         
+#>  excluding zero in both         24         
 #>  of those, opposite signs       0          
 #>  share with the same verdict    0.96       
-#>  largest change of a limit      0.02       
+#>  largest change of a limit      0.03       
 #>  mean change of a limit         0.01       
 ```

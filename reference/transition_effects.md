@@ -1,14 +1,10 @@
-# Effect of a covariate on every transition
+# Estimate how much each transition changes with a covariate
 
-The difference and the ratio between the networks a
+`transition_effects()` compares the networks that a
 [`transition_regression()`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
-predicts at two values of one covariate, for every transition, with
-percentile intervals from a cluster bootstrap. The difference is the
-absolute effect on the transition probability, the ratio the relative
-one: unlike the odds ratio of a coefficient, which compares a next state
-with a reference next state, it belongs to the transition itself. Each
-resample draws the model's `actor` units with replacement, refits the
-model and recomputes the difference.
+predicts at two values of a covariate, such as low and high achievement.
+Each row of the result is one transition, with its probability at both
+values, the difference between them, their ratio and 95% intervals.
 
 ## Usage
 
@@ -66,7 +62,9 @@ as.data.frame(
 
 - x:
 
-  A `net_transition_regression`. For the
+  A fitted model from
+  [`transition_regression()`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md),
+  also one with `mixed = TRUE` (see *Mixed models*). For the
   [`print()`](https://rdrr.io/r/base/print.html) and
   [`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods: a
   table from `transition_effects()`, or its
@@ -102,32 +100,34 @@ as.data.frame(
 
 - iter:
 
-  Integer of at least two. Number of bootstrap resamples. Default `200`.
+  The number of bootstrap resamples (default 200; at least 2). More
+  resamples make the limits of the intervals more stable from run to
+  run. They do not make the intervals narrower.
 
 - level:
 
-  Numeric. Coverage of the percentile interval. Default `0.95`.
+  The confidence level of the intervals (default 0.95). See *Intervals*.
 
 - min_probability:
 
   Numeric. Only transitions whose pooled probability (the TNA weight,
-  covariates ignored) is at least this value are tested. The filter does
-  not look at the contrast (independent filtering, Bourgon, Gentleman &
-  Huber 2010). Default `0.05`.
+  covariates ignored) is at least this value are tested (default 0.05).
+  Rare transitions have little data behind them. The choice depends on
+  the overall probability and not on the size of the change, so it does
+  not favour transitions that differ (Bourgon et al., 2010).
 
 - adjust:
 
-  Whether, and how, the table adjusts for the number of transitions
-  tested. `FALSE` (default): the interval only. `TRUE`: adds `p`, the
-  two-sided bootstrap p-value, and `p_adjusted`. Of the `B` usable draws
-  of the difference, let `n_le` be those at or below 0 and `n_ge` those
-  at or above 0; `p` is `min(1, 2 * min(n_le + 1, n_ge + 1) / (B + 1))`,
-  and 1 when every draw is 0. `p_adjusted` is Storey's adaptive false
-  discovery rate over the tested transitions of a contrast, whose values
-  are never larger than Benjamini-Hochberg's (when the upper tail is
-  empty, the adjustment uses Benjamini-Hochberg). A type may be named
-  instead: `"storey"` is the same as `TRUE`, and `"none"` adds the
-  unadjusted `p` only.
+  Whether the table also holds p-values, and whether they are adjusted
+  for the number of transitions tested. The intervals are the same with
+  every choice.
+
+  - `FALSE` (default) gives the intervals only.
+
+  - `"none"` adds the unadjusted p-value `p`.
+
+  - `TRUE` or `"storey"` adds `p` and the adjusted p-value `p_adjusted`.
+    See *P-values*.
 
 - sort:
 
@@ -147,12 +147,12 @@ as.data.frame(
 - min_resamples:
 
   Number between 1 and `iter`. An interval is reported only when at
-  least this many bootstrap draws gave a usable value for the
-  transition; a draw is not usable for an origin state that was absent
-  from the resample or whose refit did not converge. Otherwise the
-  interval is missing, the direction is `"unavailable"`, and a warning
-  of class `nestimate_few_resamples` says how many. Default: half of
-  `iter`.
+  least this many bootstrap draws gave a usable value for the transition
+  (default half of `iter`). A draw is not usable for an origin state
+  that was absent from the resample or whose refit did not converge.
+  With fewer usable draws the interval is missing, the direction is
+  `"unavailable"`, and a warning of class `nestimate_few_resamples` says
+  how many transitions are concerned.
 
 - digits:
 
@@ -248,60 +248,136 @@ as.data.frame(
 
 ## Value
 
-An object of class `net_transition_effects`, a data frame with one row
-per tested transition: `from`, `to`, `term`, `reference`, `comparison`,
-`pooled` (the TNA weight), `prob_reference`, `prob_comparison`
-(predicted probabilities), `difference` (comparison minus reference),
-`lower`, `upper` (percentile interval), `excludes_zero`, `ratio`
-(comparison divided by reference: how many times as likely the
-transition is at the comparison value), `ratio_lower`, `ratio_upper`
-(its percentile interval from the same resamples; a resample whose
-reference probability is 0 has no ratio), `p` and `p_adjusted` (with
-`adjust` `TRUE`, `"none"` or `"storey"`) and `resamples` (draws in which
-the contrast could be computed).
+A data frame of class `net_transition_effects` with one row per tested
+transition of each contrast:
+
+- `from`, `to`:
+
+  The state the transition leaves and the state it enters.
+
+- `term`, `reference`, `comparison`:
+
+  The covariate and the two values that are compared.
+
+- `pooled`:
+
+  The probability of the transition with the covariates ignored, which
+  is its TNA weight.
+
+- `prob_reference`, `prob_comparison`:
+
+  The predicted probabilities at the two values.
+
+- `difference`, `lower`, `upper`:
+
+  The comparison probability minus the reference probability, and its
+  interval. A positive value means that the transition is more likely at
+  the comparison value.
+
+- `excludes_zero`:
+
+  Whether the interval of the difference lies entirely above or below
+  zero.
+
+- `ratio`, `ratio_lower`, `ratio_upper`:
+
+  The comparison probability divided by the reference probability, and
+  its interval from the same resamples. A ratio of 2 means twice as
+  likely. A small difference can have a large ratio when both
+  probabilities are low. It is `NA` when the reference probability is 0.
+
+- `p`, `p_adjusted`:
+
+  The p-values, when `adjust` asks for them.
+
+- `resamples`:
+
+  The number of draws in which the contrast could be calculated.
+
 [`print()`](https://rdrr.io/r/base/print.html) names the covariate and
-its two values once, above the table, gives the number of transitions
-tested and how many intervals exclude zero (also for
-[`head()`](https://rdrr.io/r/utils/head.html) of the table), and rounds
-to `digits` decimals (default `2`), each effect beside its interval,
-p-values to two significant digits.
-[`summary()`](https://rdrr.io/r/base/summary.html) returns the rows
-whose interval of the difference excludes zero (of the covariates in
-`term`, when given), with the same columns, as a data frame of class
-`summary.net_transition_effects`; its print gives the number of
-transitions tested, how many intervals exclude zero, rise and fall, and,
-with adjusted p-values, how many are below `alpha`.
+its values above the table, gives the number of transitions tested and
+how many intervals exclude zero, and rounds to `digits` decimals.
+
+[`summary()`](https://rdrr.io/r/base/summary.html) returns only the
+transitions whose interval excludes zero, with the same columns. Its
+print also counts how many rise and fall and, with adjusted p-values,
+how many are below `alpha`.
+
 [`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html) returns
-every tested transition (of the covariates in `term`, when given) as a
-plain data frame with the same columns and `direction` after
-`excludes_zero`: `"rises"` or `"falls"` when the interval lies above or
-below zero, `"unclear"` when it includes zero, `"unavailable"` without
-an interval. [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
-returns invisibly the drawn edges (network: `from`, `to`,
-`prob_reference`, `prob_comparison`, `difference`, `direction`) or a
-ggplot (bars, dumbbell, terms). Several change networks, up to four, are
-drawn in one row.
+every tested transition as a plain data frame, with a further column
+`direction`: `"rises"` or `"falls"` when the interval lies above or
+below zero, `"unclear"` when it includes zero and `"unavailable"` when
+there is no interval.
+
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) returns
+invisibly the drawn edges for `type = "network"` (`from`, `to`,
+`prob_reference`, `prob_comparison`, `difference`, `direction`), and a
+ggplot for the other types.
 
 ## Details
 
-In the change network, blue solid edges rise from the reference to the
-comparison value and red dashed edges fall, as the key under the network
-says. Each label gives the signed difference in probability, or with
-`label_with = "probabilities"` the two probabilities, reference first;
-it sits beside its edge, away from nodes and other labels where the edge
-leaves room. The transitions of one row are dependent, since their
-probabilities sum to one, so `p_adjusted` is a network-wide benchmark
-rather than an exact error rate.
+A coefficient of the regression compares one next state with a reference
+next state on the log-odds scale, which is hard to read as a change in
+the network. The difference is on the scale of the network itself: 0.10
+means that the transition is ten percentage points more likely at the
+second value. An interval that excludes zero supports a change in that
+direction under the fitted model. An interval that includes zero does
+not show that the transition stays the same, because a small change can
+remain undetected. The effects are associations and do not show that the
+covariate causes the change.
 
-## Mixed fits
+## Intervals
 
-`x` may also be a fit of `transition_regression(mixed = TRUE)`. The
-table has the same columns; the probabilities hold the random effects at
-zero, and the intervals and the p-values come from `iter` draws of the
-fixed effects from their estimated sampling distribution, not from a
-bootstrap. `cores` and `min_resamples` are not used.
+The intervals come from a cluster bootstrap. Each resample draws the
+actors of the model with replacement, together with all their
+transitions, refits the model and calculates the difference and the
+ratio again. Drawing whole actors allows for the likeness of one actor's
+sequences. Without an `actor` in the model, whole sequences are drawn.
+
+The limits are percentiles of the resampled values. With \\B\\ resamples
+and a share \\p\\ left out in each tail, they are the values of rank
+\\(B + 1) p\\ and \\(B + 1)(1 - p)\\, interpolated between neighbours
+(Davison & Hinkley, 1997).
+
+## P-values
+
+The p-value `p` is two-sided and counts how often the resampled
+difference falls on the other side of zero. With \\B\\ usable resamples,
+of which \\n_1\\ are at or below zero and \\n_2\\ at or above it, it is
+\\\min(1, 2 (\min(n_1, n_2) + 1) / (B + 1))\\, or 1 when every resampled
+difference is zero. Its smallest possible value therefore depends on
+`iter`: with 200 resamples it is 0.01.
+
+`p_adjusted` controls the expected share of false findings among the
+transitions of one contrast that are declared significant (the false
+discovery rate) with the method of Storey (2002). It is never larger
+than the adjustment of Benjamini and Hochberg, which is used when no
+p-value lies above 0.5. The probabilities that leave one state sum to
+one, so the tests depend on each other and the adjusted values are
+approximate.
+
+## Mixed models
+
+For a model fitted with `mixed = TRUE`, the probabilities are those of a
+typical actor and unit, with the random effects at zero. The intervals
+and p-values come from `iter` draws of the fixed effects from their
+estimated sampling distribution and not from a bootstrap. `cores` and
+`min_resamples` are not used.
+
+## The change network
+
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the
+transitions that change as a network. Blue solid edges are more likely
+at the comparison value, and red dashed edges are less likely. Each
+label gives the signed difference in probability or, with
+`label_with = "probabilities"`, the two probabilities with the reference
+first. Up to four contrasts are drawn in one row.
 
 ## References
+
+Davison, A. C., & Hinkley, D. V. (1997). *Bootstrap Methods and Their
+Application*. Cambridge University Press.
+[doi:10.1017/CBO9780511802843](https://doi.org/10.1017/CBO9780511802843)
 
 Bourgon, R., Gentleman, R., & Huber, W. (2010). Independent filtering
 increases detection power for high-throughput experiments. *PNAS*,
@@ -314,9 +390,14 @@ Storey, J. D. (2002). A direct approach to false discovery rates.
 
 ## See also
 
-[`transition_regression()`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md),
-[`predicted_network()`](https://pak.dynasite.org/Nestimate/reference/predicted_network.md),
+[`transition_regression()`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
+to fit the model;
+[`predicted_network()`](https://pak.dynasite.org/Nestimate/reference/predicted_network.md)
+for the network at one value;
+[`transition_curve()`](https://pak.dynasite.org/Nestimate/reference/transition_curve.md)
+for the change over many values of a numeric covariate;
 [`effects_agreement()`](https://pak.dynasite.org/Nestimate/reference/effects_agreement.md)
+to compare two tables of effects.
 
 ## Examples
 
@@ -326,52 +407,54 @@ net <- build_ftna(group_regulation_long, action = "Action", actor = "Actor",
 fit <- transition_regression(net, covariates = c("Achiever", "progress"),
                              actor = "Group")
 set.seed(1)
+# 20 resamples for speed; use at least 200 in an analysis
 eff <- transition_effects(fit, term = "Achiever", values = c("Low", "High"),
                           iter = 20)
+# the transitions whose interval excludes zero
 summary(eff)
 #> Transition effects of Achiever: High against Low
-#>   46 transitions tested; 26 intervals exclude zero (10 rise, 16 fall)
+#>   46 transitions tested; 25 intervals exclude zero (10 rise, 15 fall)
 #>   [95% interval]
 #> 
 #>        from         to  Low High           difference              ratio
-#>     discuss  consensus 0.21 0.42    0.21 [0.20, 0.24]  1.98 [1.92, 2.19]
-#>   synthesis  consensus 0.38 0.58    0.19 [0.13, 0.28]  1.50 [1.31, 1.81]
-#>   synthesis      adapt 0.30 0.14 -0.16 [-0.24, -0.11]  0.47 [0.31, 0.60]
-#>   synthesis       plan 0.02 0.14    0.12 [0.07, 0.16] 5.91 [2.98, 13.28]
-#>     discuss      adapt 0.12 0.02 -0.10 [-0.11, -0.09]  0.20 [0.16, 0.22]
-#>   consensus    discuss 0.14 0.23    0.10 [0.08, 0.12]  1.70 [1.54, 1.91]
-#>        plan       plan 0.42 0.33 -0.09 [-0.11, -0.07]  0.79 [0.74, 0.83]
-#>    cohesion  consensus 0.45 0.54    0.09 [0.03, 0.13]  1.19 [1.07, 1.31]
-#>    cohesion coregulate 0.17 0.08 -0.09 [-0.11, -0.06]  0.49 [0.40, 0.59]
-#>  coregulate    discuss 0.31 0.23 -0.07 [-0.09, -0.03]  0.77 [0.71, 0.91]
-#>     discuss  synthesis 0.18 0.11 -0.07 [-0.09, -0.05]  0.60 [0.53, 0.71]
+#>     discuss  consensus 0.21 0.42    0.21 [0.20, 0.24]  1.98 [1.91, 2.20]
+#>   synthesis  consensus 0.38 0.58    0.19 [0.11, 0.30]  1.50 [1.26, 1.87]
+#>   synthesis      adapt 0.30 0.14 -0.16 [-0.26, -0.11]  0.47 [0.26, 0.61]
+#>   synthesis       plan 0.02 0.14    0.12 [0.07, 0.16] 5.91 [2.27, 14.50]
+#>     discuss      adapt 0.12 0.02 -0.10 [-0.11, -0.09]  0.20 [0.16, 0.23]
+#>   consensus    discuss 0.14 0.23    0.10 [0.08, 0.12]  1.70 [1.52, 1.96]
+#>        plan       plan 0.42 0.33 -0.09 [-0.12, -0.07]  0.79 [0.71, 0.84]
+#>    cohesion  consensus 0.45 0.54    0.09 [0.03, 0.14]  1.19 [1.06, 1.33]
+#>    cohesion coregulate 0.17 0.08 -0.09 [-0.12, -0.06]  0.49 [0.40, 0.60]
+#>  coregulate    discuss 0.31 0.23 -0.07 [-0.09, -0.02]  0.77 [0.71, 0.92]
+#>     discuss  synthesis 0.18 0.11 -0.07 [-0.09, -0.05]  0.60 [0.52, 0.72]
 #>   consensus       plan 0.43 0.36 -0.07 [-0.09, -0.05]  0.84 [0.80, 0.89]
-#>        plan    emotion 0.12 0.18    0.07 [0.05, 0.09]  1.58 [1.41, 1.80]
-#>   synthesis    discuss 0.09 0.03 -0.06 [-0.09, -0.02]  0.33 [0.20, 0.67]
-#>  coregulate    emotion 0.15 0.20    0.06 [0.02, 0.09]  1.39 [1.14, 1.73]
-#>     discuss    discuss 0.22 0.17 -0.05 [-0.08, -0.03]  0.76 [0.66, 0.85]
-#>  coregulate       plan 0.22 0.27    0.05 [0.02, 0.10]  1.23 [1.11, 1.52]
-#>  coregulate  consensus 0.16 0.11 -0.05 [-0.08, -0.02]  0.69 [0.54, 0.85]
-#>     emotion    discuss 0.08 0.12    0.04 [0.03, 0.06]  1.57 [1.29, 1.86]
-#>    cohesion    discuss 0.08 0.04 -0.04 [-0.06, -0.03]  0.49 [0.38, 0.61]
+#>        plan    emotion 0.12 0.18    0.07 [0.04, 0.09]  1.58 [1.34, 1.81]
+#>   synthesis    discuss 0.09 0.03 -0.06 [-0.10, -0.02]  0.33 [0.20, 0.79]
+#>  coregulate    emotion 0.15 0.20    0.06 [0.02, 0.10]  1.39 [1.13, 1.79]
+#>     discuss    discuss 0.22 0.17 -0.05 [-0.08, -0.03]  0.76 [0.66, 0.86]
+#>  coregulate       plan 0.22 0.27    0.05 [0.02, 0.11]  1.23 [1.10, 1.67]
+#>  coregulate  consensus 0.16 0.11 -0.05 [-0.08, -0.02]  0.69 [0.52, 0.87]
+#>     emotion    discuss 0.08 0.12    0.04 [0.02, 0.06]  1.57 [1.19, 1.87]
+#>    cohesion    discuss 0.08 0.04 -0.04 [-0.06, -0.03]  0.49 [0.38, 0.62]
 #>   consensus coregulate 0.21 0.17 -0.04 [-0.06, -0.02]  0.83 [0.74, 0.88]
-#>     emotion    emotion 0.09 0.06 -0.03 [-0.05, -0.01]  0.67 [0.52, 0.85]
-#>     discuss coregulate 0.10 0.07 -0.02 [-0.04, -0.01]  0.75 [0.63, 0.88]
-#>     emotion       plan 0.11 0.09 -0.02 [-0.03, -0.00]  0.81 [0.70, 0.99]
-#>   consensus    emotion 0.06 0.08    0.02 [0.01, 0.03]  1.30 [1.18, 1.61]
-#>        plan    discuss 0.07 0.06 -0.01 [-0.02, -0.00]  0.81 [0.72, 0.93]
+#>     emotion    emotion 0.09 0.06 -0.03 [-0.05, -0.01]  0.67 [0.51, 0.91]
+#>     discuss coregulate 0.10 0.07 -0.02 [-0.04, -0.01]  0.75 [0.60, 0.91]
+#>   consensus    emotion 0.06 0.08    0.02 [0.01, 0.03]  1.30 [1.18, 1.62]
+#>        plan    discuss 0.07 0.06 -0.01 [-0.02, -0.00]  0.81 [0.72, 0.94]
 #> 
+# the largest differences, with or without support
 head(eff)
 #> Transition effects of Achiever: High against Low
-#>   46 transitions tested, 26 with an interval that excludes zero; 6 shown
+#>   46 transitions tested, 25 with an interval that excludes zero; 6 shown
 #>   [95% interval]; * the interval of the difference excludes zero
 #> 
 #>       from        to  Low High             difference              ratio
-#>    discuss consensus 0.21 0.42    0.21 [0.20, 0.24] *  1.98 [1.92, 2.19]
-#>  synthesis consensus 0.38 0.58    0.19 [0.13, 0.28] *  1.50 [1.31, 1.81]
-#>  synthesis     adapt 0.30 0.14 -0.16 [-0.24, -0.11] *  0.47 [0.31, 0.60]
-#>  synthesis      plan 0.02 0.14    0.12 [0.07, 0.16] * 5.91 [2.98, 13.28]
-#>    discuss     adapt 0.12 0.02 -0.10 [-0.11, -0.09] *  0.20 [0.16, 0.22]
-#>  consensus   discuss 0.14 0.23    0.10 [0.08, 0.12] *  1.70 [1.54, 1.91]
+#>    discuss consensus 0.21 0.42    0.21 [0.20, 0.24] *  1.98 [1.91, 2.20]
+#>  synthesis consensus 0.38 0.58    0.19 [0.11, 0.30] *  1.50 [1.26, 1.87]
+#>  synthesis     adapt 0.30 0.14 -0.16 [-0.26, -0.11] *  0.47 [0.26, 0.61]
+#>  synthesis      plan 0.02 0.14    0.12 [0.07, 0.16] * 5.91 [2.27, 14.50]
+#>    discuss     adapt 0.12 0.02 -0.10 [-0.11, -0.09] *  0.20 [0.16, 0.23]
+#>  consensus   discuss 0.14 0.23    0.10 [0.08, 0.12] *  1.70 [1.52, 1.96]
 #> 
 ```

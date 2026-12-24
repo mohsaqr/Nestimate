@@ -13,7 +13,7 @@ within actors: AIC() and BIC() assume independent transitions."><meta property="
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.5</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.6</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -113,12 +113,14 @@ the first model) and <code>excludes_zero</code>.</p>
     <p>The actors (the resampling unit of the fit) are assigned at random to
 <code>folds</code> groups of nearly equal size, one assignment shared by every model;
 call <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code> first to reproduce it.
-For each group every model is refitted on the other groups, with the
-estimator of each origin state as chosen on the full data, and predicts the
-destination of every transition of the left-out actors. The log loss of a
+For each group every model is refitted on the other groups and predicts the
+destination of every transition of the left-out actors. With
+<code>estimator = "auto"</code> the estimator of each origin state is chosen again on
+every training set, so the left-out actors have no part in it. The log loss of a
 model is minus the mean log predicted probability of the destination that
 occurred; lower is better. A destination a refit never saw from that origin
-state has predicted probability zero, which is raised to <code>epsilon</code>.</p>
+state has predicted probability zero, and so has every destination at a
+categorical value the refit never saw there. A zero is raised to <code>epsilon</code>.</p>
 <p>The difference in log loss between each model and the first is given with a
 percentile interval from resampling actors (their held-out losses, without
 refitting), so it reflects how consistently one model predicts better across
@@ -159,10 +161,10 @@ structure. <em>Ecography</em>, 40(8), 913-929.</p>
 <span class="r-in"><span><span class="fu">transition_cv</span><span class="op">(</span><span class="va">plain</span>, <span class="va">timed</span>, folds <span class="op">=</span> <span class="fl">3</span>, iter <span class="op">=</span> <span class="fl">200</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   model parameters transitions actors log_loss floored  difference        lower</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1 plain         69       25533    200 1.674800       0 0.000000000           NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2 timed        138       25533    200 1.676412       0 0.001612257 0.0005904586</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2 timed        138       25533    200 1.676412       0 0.001612257 0.0005904734</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         upper excludes_zero</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1          NA            NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2 0.002405119          TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2 0.002405124          TRUE</span>
 <span class="r-in"><span></span></span>
 </code></pre></div>
     </div>

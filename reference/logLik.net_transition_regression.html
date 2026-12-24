@@ -13,7 +13,7 @@ table."><meta property="og:image" content="https://pak.dynasite.org/Nestimate/lo
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.5</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.6</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -114,12 +114,13 @@ origin states with a single destination have no rows.</p>
     <p>The log-likelihood is the sum, over the transitions, of the log fitted
 probability of the destination that occurred. It is unpenalised under every
 estimator, so models whose origin states use different estimators are on
-one scale. Its <code>df</code> counts every estimated coefficient. For an origin state
+one scale. Its <code>df</code> counts every coefficient the data determine, so a
+covariate that repeats another adds none. For an origin state
 fitted with the penalised or the bias-reduced estimator that count
 overstates the model's freedom, so <code><a href="https://rdrr.io/r/stats/AIC.html" class="external-link">AIC()</a></code> and <code><a href="https://rdrr.io/r/stats/AIC.html" class="external-link">BIC()</a></code> are then approximate:
 <code><a href="https://rdrr.io/r/stats/logLik.html" class="external-link">logLik()</a></code> warns with class <code>nestimate_penalized_df</code> and names the states.
 Transitions of one actor are not independent; <code><a href="https://rdrr.io/r/stats/AIC.html" class="external-link">BIC()</a></code> uses the number of
-transitions as the sample size, which favours larger models more than the
+transitions as the sample size, which favours smaller models more than the
 number of actors would. Compare models whose conclusions matter with a
 method that respects the clustering.</p>
     </div>
@@ -139,12 +140,12 @@ method that respects the clustering.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 85542.7</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    from         to baseline        term   estimate</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 adapt  consensus cohesion (Intercept)  0.7203908</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2 adapt coregulate cohesion (Intercept) -2.1545695</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3 adapt    discuss cohesion (Intercept) -1.6301822</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 adapt  consensus cohesion (Intercept)  0.7203909</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2 adapt coregulate cohesion (Intercept) -2.1545699</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3 adapt    discuss cohesion (Intercept) -1.6301818</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 4 adapt    emotion cohesion (Intercept) -0.4892369</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5 adapt    monitor cohesion (Intercept) -1.4369236</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 6 adapt       plan cohesion (Intercept) -3.4064310</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5 adapt    monitor cohesion (Intercept) -1.4369237</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6 adapt       plan cohesion (Intercept) -3.4064306</span>
 <span class="r-in"><span></span></span>
 </code></pre></div>
     </div>

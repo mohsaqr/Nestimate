@@ -27,7 +27,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.5</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.6</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -340,8 +340,8 @@
  Test Debug 0.36 0.22 -0.14 [-0.18, -0.09] 0.62 [0.53, 0.72] 0.002     0.0016
  Test  Code 0.45 0.56    0.11 [0.07, 0.15] 1.24 [1.15, 1.34] 0.002     0.0016
  Read  Code 0.63 0.72    0.09 [0.05, 0.14] 1.14 [1.07, 1.23] 0.002     0.0016
- Read  Plan 0.20 0.16 -0.04 [-0.07, -0.01] 0.79 [0.66, 0.95] 0.018     0.0120
- Read Debug 0.07 0.04 -0.03 [-0.05, -0.01] 0.59 [0.39, 0.90] 0.022     0.0130
+ Read  Plan 0.20 0.16 -0.04 [-0.07, -0.01] 0.79 [0.66, 0.96] 0.018     0.0120
+ Read Debug 0.07 0.04 -0.03 [-0.05, -0.01] 0.59 [0.38, 0.91] 0.022     0.0130
 
 Transition effects of week: p75 (5) against p25 (2)
   17 transitions tested; 6 intervals exclude zero (2 rise, 4 fall); 6 below adjusted p 0.05
@@ -353,7 +353,7 @@ Transition effects of week: p75 (5) against p25 (2)
   Plan Read 0.23 0.08 -0.14 [-0.17, -0.11] 0.37 [0.28, 0.47] 0.002     0.0048
  Debug Code 0.39 0.27 -0.12 [-0.15, -0.09] 0.69 [0.62, 0.76] 0.002     0.0048
  Debug Read 0.13 0.09 -0.04 [-0.06, -0.02] 0.68 [0.56, 0.83] 0.002     0.0048
-  Plan Test 0.07 0.05 -0.03 [-0.05, -0.00] 0.64 [0.43, 0.93] 0.024     0.0480
+  Plan Test 0.07 0.05 -0.03 [-0.05, -0.00] 0.64 [0.43, 0.94] 0.024     0.0480
 
 Transition effects of progress: p75 (0.773) against p25 (0.273)
   17 transitions tested; 6 intervals exclude zero (2 rise, 4 fall); 6 below adjusted p 0.05
@@ -365,7 +365,7 @@ Transition effects of progress: p75 (0.773) against p25 (0.273)
  Test  Plan 0.11 0.07 -0.05 [-0.06, -0.03] 0.59 [0.48, 0.70] 0.002     0.0067
  Read  Plan 0.19 0.15 -0.04 [-0.07, -0.02] 0.78 [0.64, 0.92] 0.004     0.0100
  Test Debug 0.27 0.30    0.03 [0.01, 0.05] 1.11 [1.02, 1.21] 0.016     0.0270
- Code  Read 0.08 0.06 -0.02 [-0.03, -0.01] 0.78 [0.66, 0.93] 0.006     0.0120</code></pre>
+ Code  Read 0.08 0.06 -0.02 [-0.03, -0.00] 0.78 [0.65, 0.93] 0.006     0.0120</code></pre>
 </div>
 </div>
 <p>Skill has the clearest effect on what follows <code>Code</code>. From low to high skill, the probability of moving to <code>Test</code> rises from 0.62 to 0.81 (AME 0.18 [0.15, 0.21]). The probability of moving to <code>Debug</code> falls from 0.24 to 0.09 (AME -0.15 [-0.18, -0.12]). Skilled students test their code more and debug less.</p>
@@ -427,9 +427,9 @@ Transition effects of progress: p75 (0.773) against p25 (0.273)
   [95% interval]
 
   from   to    1    6           difference             ratio
-  Plan Code 0.57 0.86    0.29 [0.21, 0.36] 1.50 [1.35, 1.68]
- Debug Test 0.38 0.66    0.28 [0.22, 0.34] 1.75 [1.54, 2.00]
-  Plan Read 0.30 0.06 -0.24 [-0.29, -0.19] 0.19 [0.13, 0.29]
+  Plan Code 0.57 0.86    0.29 [0.21, 0.36] 1.50 [1.35, 1.69]
+ Debug Test 0.38 0.66    0.28 [0.22, 0.35] 1.75 [1.53, 2.02]
+  Plan Read 0.30 0.06 -0.24 [-0.30, -0.19] 0.19 [0.13, 0.29]
  Debug Code 0.43 0.23 -0.20 [-0.25, -0.14] 0.54 [0.45, 0.64]</code></pre>
 </div>
 </div>
@@ -452,8 +452,8 @@ Transition effects of progress: p75 (0.773) against p25 (0.273)
 
   from   to week 1 week 6                 change
   Plan Code   0.57   0.86    0.29 [0.21, 0.36] *
- Debug Test   0.38   0.66    0.28 [0.22, 0.34] *
-  Plan Read   0.30   0.06 -0.24 [-0.29, -0.19] *
+ Debug Test   0.38   0.66    0.28 [0.22, 0.35] *
+  Plan Read   0.30   0.06 -0.24 [-0.30, -0.19] *
  Debug Code   0.43   0.23 -0.20 [-0.25, -0.14] *
  Debug Read   0.14   0.08 -0.07 [-0.10, -0.03] *</code></pre>
 </div>
@@ -508,10 +508,10 @@ fit       60 31428.81</code></pre>
 <div class="cell-output cell-output-stdout">
 <pre><code>      model parameters transitions actors  log_loss floored  difference
 1 fit_plain         15       15889    120 0.9970741       0  0.00000000
-2       fit         60       15889    120 0.9751928       0 -0.02188137
+2       fit         60       15889    120 0.9751928       0 -0.02188136
         lower       upper excludes_zero
 1          NA          NA            NA
-2 -0.02775712 -0.01570333          TRUE</code></pre>
+2 -0.02775711 -0.01570333          TRUE</code></pre>
 </div>
 </div>
 <p>The log loss falls from 0.997 to 0.975 (difference -0.022 [-0.028, -0.016]). The covariates help to predict what new students will do next.</p>
@@ -524,18 +524,18 @@ fit       60 31428.81</code></pre>
 <span>                                   covariate_data <span class="op">=</span> <span class="va">students</span>, by <span class="op">=</span> <span class="st">"student"</span>, mixed <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">fit_mixed</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>   from transitions units converged warnings   sd_actor    sd_unit  share_actor
-1  Code        5333   720      TRUE        0 0.03186333 0.01860165 0.0003084781
-2 Debug        2362   678      TRUE        0 0.03026058 0.02951161 0.0002781892
-3  Plan        1489   676      TRUE        0 0.03490658 0.03304162 0.0003701103
-4  Read        1671   675      TRUE        0 0.03355087 0.03342707 0.0003419268
-5  Test        5034   720      TRUE        0 0.24012098 0.02432542 0.0172210437
-    share_unit
-1 0.0001051344
-2 0.0002645889
-3 0.0003316189
-4 0.0003394080
-5 0.0001767339</code></pre>
+<pre><code>   from transitions units converged warnings   sd_actor    sd_unit share_actor
+1  Code        5333   720      TRUE        0 0.30746618 0.08367428 0.054129417
+2 Debug        2362   678      TRUE        0 0.08423771 0.08036906 0.004278587
+3  Plan        1489   676      TRUE        0 0.25705359 0.18259426 0.037880299
+4  Read        1671   675      TRUE        0 0.12144551 0.17827308 0.008719670
+5  Test        5034   720      TRUE        0 0.35086458 0.09162777 0.069299415
+   share_unit
+1 0.004008876
+2 0.003894620
+3 0.019113502
+4 0.018789218
+5 0.004726120</code></pre>
 </div>
 </div>
 <p>The effects are computed in the same way and compared with those of the first model.</p>
@@ -555,11 +555,11 @@ fit       60 31428.81</code></pre>
  correlation of the differences 1.00
  share with the same sign       1.00
  intervals excluding zero in a  7
- intervals excluding zero in b  8
+ intervals excluding zero in b  7
  excluding zero in both         7
  of those, opposite signs       0
- share with the same verdict    0.94
- largest change of a limit      0.02
+ share with the same verdict    1.00
+ largest change of a limit      0.01
  mean change of a limit         0.00       </code></pre>
 </div>
 </div>
@@ -692,14 +692,14 @@ fit       60 31428.81</code></pre>
   [95% interval]
 
        from         to  p25  p75           difference              ratio     p
- Disengaged     Active 0.07 0.62    0.55 [0.34, 0.78] 8.57 [4.91, 18.39] 0.004
-     Active     Active 0.22 0.74    0.51 [0.46, 0.57]  3.28 [2.68, 4.37] 0.004
-     Active    Average 0.70 0.23 -0.46 [-0.54, -0.39]  0.33 [0.28, 0.39] 0.004
-    Average     Active 0.12 0.46    0.34 [0.24, 0.45]  3.92 [2.70, 5.77] 0.004
- Disengaged    Average 0.42 0.14 -0.28 [-0.41, -0.15]  0.32 [0.11, 0.63] 0.004
- Disengaged Disengaged 0.51 0.24 -0.26 [-0.45, -0.10]  0.48 [0.16, 0.81] 0.008
+ Disengaged     Active 0.07 0.62    0.55 [0.34, 0.78] 8.57 [4.89, 18.82] 0.004
+     Active     Active 0.22 0.74    0.51 [0.46, 0.57]  3.28 [2.68, 4.39] 0.004
+     Active    Average 0.70 0.23 -0.46 [-0.54, -0.39]  0.33 [0.27, 0.39] 0.004
+    Average     Active 0.12 0.46    0.34 [0.24, 0.45]  3.92 [2.69, 5.87] 0.004
+ Disengaged    Average 0.42 0.14 -0.28 [-0.42, -0.15]  0.32 [0.10, 0.63] 0.004
+ Disengaged Disengaged 0.51 0.24 -0.26 [-0.46, -0.09]  0.48 [0.15, 0.81] 0.008
     Average Disengaged 0.24 0.03 -0.21 [-0.24, -0.17]  0.13 [0.06, 0.23] 0.004
-    Average    Average 0.65 0.51 -0.13 [-0.25, -0.03]  0.79 [0.62, 0.94] 0.008
+    Average    Average 0.65 0.51 -0.13 [-0.25, -0.03]  0.79 [0.62, 0.95] 0.008
  p_adjusted
      0.0053
      0.0053
@@ -751,15 +751,15 @@ fit       60 31428.81</code></pre>
   change [95% interval]; * the interval excludes zero
 
        from         to grade 40 grade 90                 change
- Disengaged     Active     0.02     0.93    0.92 [0.71, 0.99] *
+ Disengaged     Active     0.02     0.93    0.92 [0.70, 0.99] *
      Active     Active     0.09     0.93    0.84 [0.79, 0.89] *
      Active    Average     0.82     0.06 -0.77 [-0.86, -0.65] *
     Average     Active     0.04     0.73    0.69 [0.50, 0.83] *
- Disengaged    Average     0.49     0.02 -0.47 [-0.65, -0.28] *
- Disengaged Disengaged     0.49     0.05 -0.45 [-0.62, -0.23] *
-    Average Disengaged     0.44     0.00 -0.43 [-0.51, -0.35] *
-    Average    Average     0.52     0.26 -0.26 [-0.44, -0.05] *
-     Active Disengaged     0.09     0.01 -0.08 [-0.19, -0.01] *</code></pre>
+ Disengaged    Average     0.49     0.02 -0.47 [-0.66, -0.28] *
+ Disengaged Disengaged     0.49     0.05 -0.45 [-0.63, -0.22] *
+    Average Disengaged     0.44     0.00 -0.43 [-0.52, -0.35] *
+    Average    Average     0.52     0.26 -0.26 [-0.44, -0.04] *
+     Active Disengaged     0.09     0.01 -0.08 [-0.19, -0.00] *</code></pre>
 </div>
 </div>
 <div class="cell" data-original.code="plot(curve_grade, type = &quot;composition&quot;, from = c(&quot;Active&quot;, &quot;Average&quot;, &quot;Disengaged&quot;))">
@@ -784,7 +784,7 @@ fit       60 31428.81</code></pre>
 2      fit_grade         12        1734    131 0.7675796       0 -0.1014854
        lower       upper excludes_zero
 1         NA          NA            NA
-2 -0.1209761 -0.08226897          TRUE</code></pre>
+2 -0.1209761 -0.08226896          TRUE</code></pre>
 </div>
 </div>
 <p>The grade also improves the prediction for new students: the log loss falls from 0.87 to 0.77.</p>
@@ -798,15 +798,15 @@ fit       60 31428.81</code></pre>
 <span>       select <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">term</span>, <span class="va">from</span>, <span class="va">to</span>, <span class="va">true_difference</span>, <span class="va">difference</span>, <span class="va">lower</span>, <span class="va">upper</span>, <span class="va">p_adjusted</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>       term  from    to true_difference  difference       lower       upper
-3  progress  Code  Test      0.09121576  0.08526437  0.06556892  0.10378275
-16 progress  Test  Plan     -0.04113644 -0.04607574 -0.06119471 -0.03021830
-18    skill  Code Debug     -0.11647847 -0.14849655 -0.17740525 -0.11882382
-20    skill  Code  Test      0.15857975  0.18215472  0.15324526  0.20964214
-27    skill  Read  Code      0.08778544  0.09155146  0.04895034  0.13519995
-32    skill  Test Debug     -0.09587116 -0.13526156 -0.17608157 -0.09305607
-40     week Debug  Test      0.18488855  0.17390029  0.13799274  0.21127633
-41     week  Plan  Code      0.18084719  0.17150602  0.12997700  0.21356670
-42     week  Plan  Read     -0.14518356 -0.14362516 -0.17350647 -0.11207508
+3  progress  Code  Test      0.09121576  0.08526435  0.06548172  0.10395254
+16 progress  Test  Plan     -0.04113644 -0.04607573 -0.06194783 -0.03019896
+18    skill  Code Debug     -0.11647847 -0.14849657 -0.17811925 -0.11773760
+20    skill  Code  Test      0.15857975  0.18215471  0.15308419  0.20984475
+27    skill  Read  Code      0.08778544  0.09155147  0.04868948  0.13522673
+32    skill  Test Debug     -0.09587116 -0.13526155 -0.17622276 -0.09288367
+40     week Debug  Test      0.18488855  0.17390028  0.13790733  0.21154720
+41     week  Plan  Code      0.18084719  0.17150617  0.12993463  0.21361630
+42     week  Plan  Read     -0.14518356 -0.14362517 -0.17362985 -0.11185609
     p_adjusted
 3  0.006660007
 16 0.006660007

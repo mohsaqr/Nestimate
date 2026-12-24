@@ -17,7 +17,7 @@ events as build_network() does."><meta property="og:image" content="https://pak.
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.5</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.6</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -108,7 +108,8 @@ unit, such as a message id.</p></dd>
 <dt id="arg-time-order">time, order<a class="anchor" aria-label="anchor" href="#arg-time-order"></a></dt>
 <dd><p>Character or <code>NULL</code>. The columns that sort the events
 within a sequence: by <code>time</code>, ties broken by <code>order</code>. <code>NULL</code> keeps the row
-order. A character <code>time</code> is read as a UTC date-time.</p></dd>
+order. A character <code>time</code> is read as
+<code><a href="prepare.html">prepare()</a></code> reads it. Events without an actor are left out.</p></dd>
 
 
 <dt id="arg-edges">edges<a class="anchor" aria-label="anchor" href="#arg-edges"></a></dt>

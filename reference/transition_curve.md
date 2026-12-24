@@ -55,11 +55,13 @@ plot(
 
 - iter:
 
-  Integer of at least two. Number of bootstrap resamples. Default `200`.
+  The number of bootstrap resamples (default 200; at least 2). More
+  resamples make the limits of the intervals more stable from run to
+  run. They do not make the intervals narrower.
 
 - level:
 
-  Numeric. Coverage of the percentile interval. Default `0.95`.
+  The confidence level of the intervals (default 0.95). See *Intervals*.
 
 - cores:
 
@@ -147,86 +149,86 @@ set.seed(1)
 curve <- transition_curve(fit, term = "progress", iter = 20)
 summary(curve)
 #> Change along progress from 0.2 to 1
-#>   78 transitions, 12 with an interval of the change that excludes zero
+#>   78 transitions, 8 with an interval of the change that excludes zero
 #>   change [95% interval]; * the interval excludes zero
 #> 
 #>        from         to progress 0.2 progress 1                 change
-#>       adapt   cohesion         0.25       0.30   0.05 [-0.05, 0.12]  
-#>     monitor   cohesion         0.04       0.08    0.04 [0.00, 0.06] *
-#>       adapt    emotion         0.13       0.10  -0.04 [-0.09, 0.04]  
-#>    cohesion    emotion         0.10       0.14   0.03 [-0.00, 0.06]  
-#>    cohesion  consensus         0.51       0.48  -0.03 [-0.08, 0.02]  
-#>    cohesion    discuss         0.05       0.08    0.03 [0.00, 0.06] *
-#>   synthesis  consensus         0.45       0.48   0.03 [-0.08, 0.10]  
+#>       adapt   cohesion         0.25       0.30   0.05 [-0.09, 0.12]  
+#>     monitor   cohesion         0.04       0.08   0.04 [-0.01, 0.06]  
+#>       adapt    emotion         0.13       0.10  -0.04 [-0.11, 0.05]  
+#>    cohesion    emotion         0.10       0.14   0.03 [-0.01, 0.06]  
+#>    cohesion  consensus         0.51       0.48  -0.03 [-0.11, 0.02]  
+#>    cohesion    discuss         0.05       0.08   0.03 [-0.01, 0.07]  
+#>   synthesis  consensus         0.45       0.48   0.03 [-0.09, 0.12]  
 #>       adapt    monitor         0.05       0.02  -0.03 [-0.06, 0.01]  
-#>   consensus       plan         0.41       0.38 -0.02 [-0.05, -0.01] *
-#>     discuss  consensus         0.33       0.31  -0.02 [-0.05, 0.01]  
-#>    cohesion   cohesion         0.04       0.01 -0.02 [-0.04, -0.01] *
-#>   synthesis    emotion         0.06       0.08   0.02 [-0.02, 0.06]  
+#>   consensus       plan         0.41       0.38 -0.02 [-0.05, -0.00] *
+#>     discuss  consensus         0.33       0.31  -0.02 [-0.06, 0.01]  
+#>    cohesion   cohesion         0.04       0.01 -0.02 [-0.04, -0.00] *
+#>   synthesis    emotion         0.06       0.08   0.02 [-0.03, 0.07]  
 #>        plan       plan         0.36       0.39   0.02 [-0.01, 0.04]  
 #>  coregulate    monitor         0.10       0.07 -0.02 [-0.05, -0.00] *
-#>   synthesis      adapt         0.24       0.22  -0.02 [-0.09, 0.06]  
-#>     discuss  synthesis         0.13       0.15   0.02 [-0.00, 0.04]  
+#>   synthesis      adapt         0.24       0.22  -0.02 [-0.09, 0.07]  
+#>     discuss  synthesis         0.13       0.15   0.02 [-0.01, 0.05]  
 #>   consensus    monitor         0.04       0.06    0.02 [0.01, 0.04] *
-#>       adapt    discuss         0.05       0.07   0.02 [-0.02, 0.09]  
-#>       adapt  consensus         0.48       0.46  -0.02 [-0.15, 0.09]  
-#>     discuss    discuss         0.19       0.21    0.02 [0.00, 0.04] *
-#>  coregulate   cohesion         0.05       0.03 -0.02 [-0.04, -0.00] *
-#>     emotion   cohesion         0.33       0.31  -0.02 [-0.06, 0.01]  
-#>     monitor    discuss         0.38       0.36  -0.02 [-0.06, 0.04]  
+#>       adapt    discuss         0.05       0.07   0.02 [-0.03, 0.09]  
+#>       adapt  consensus         0.48       0.46  -0.02 [-0.17, 0.10]  
+#>     discuss    discuss         0.19       0.21   0.02 [-0.00, 0.05]  
+#>  coregulate   cohesion         0.05       0.03  -0.02 [-0.05, 0.00]  
+#>     emotion   cohesion         0.33       0.31  -0.02 [-0.06, 0.02]  
+#>     monitor    discuss         0.38       0.36  -0.02 [-0.07, 0.05]  
 #>     emotion    emotion         0.07       0.09   0.02 [-0.01, 0.03]  
-#>        plan  consensus         0.30       0.28  -0.02 [-0.04, 0.01]  
-#>   synthesis   cohesion         0.04       0.02  -0.02 [-0.03, 0.02]  
+#>        plan  consensus         0.30       0.28  -0.02 [-0.05, 0.02]  
+#>   synthesis   cohesion         0.04       0.02  -0.02 [-0.04, 0.02]  
 #>       adapt       plan         0.01       0.03    0.02 [0.01, 0.04] *
-#>  coregulate    emotion         0.16       0.18   0.02 [-0.04, 0.04]  
-#>   consensus  consensus         0.09       0.07  -0.02 [-0.04, 0.00]  
-#>   synthesis coregulate         0.05       0.04  -0.01 [-0.04, 0.05]  
-#>     monitor coregulate         0.06       0.05  -0.01 [-0.04, 0.00]  
+#>  coregulate    emotion         0.16       0.18   0.02 [-0.05, 0.05]  
+#>   consensus  consensus         0.09       0.07  -0.02 [-0.05, 0.00]  
+#>   synthesis coregulate         0.05       0.04  -0.01 [-0.04, 0.07]  
+#>     monitor coregulate         0.06       0.05  -0.01 [-0.05, 0.00]  
 #>     emotion  consensus         0.33       0.31  -0.01 [-0.04, 0.03]  
 #>     discuss      adapt         0.08       0.06 -0.01 [-0.03, -0.00] *
 #>    cohesion coregulate         0.11       0.13   0.01 [-0.01, 0.04]  
-#>  coregulate       plan         0.23       0.25   0.01 [-0.03, 0.05]  
+#>  coregulate       plan         0.23       0.25   0.01 [-0.04, 0.05]  
 #>   consensus    emotion         0.07       0.08   0.01 [-0.00, 0.02]  
-#>     monitor  consensus         0.16       0.15  -0.01 [-0.05, 0.03]  
+#>     monitor  consensus         0.16       0.15  -0.01 [-0.05, 0.04]  
 #>     monitor    emotion         0.09       0.10   0.01 [-0.03, 0.02]  
 #>    cohesion    monitor         0.04       0.03  -0.01 [-0.02, 0.01]  
 #>     monitor  synthesis         0.01       0.02   0.01 [-0.00, 0.03]  
 #>    cohesion       plan         0.14       0.13  -0.01 [-0.06, 0.03]  
 #>     monitor      adapt         0.02       0.01  -0.01 [-0.02, 0.00]  
-#>     discuss   cohesion         0.05       0.04  -0.01 [-0.02, 0.01]  
+#>     discuss   cohesion         0.05       0.04  -0.01 [-0.03, 0.01]  
 #>        plan   cohesion         0.03       0.02  -0.01 [-0.02, 0.00]  
-#>   synthesis    monitor         0.02       0.01  -0.01 [-0.02, 0.00]  
+#>   synthesis    monitor         0.02       0.01  -0.01 [-0.03, 0.00]  
 #>        plan    emotion         0.14       0.15   0.01 [-0.02, 0.04]  
-#>     emotion    discuss         0.10       0.11   0.01 [-0.02, 0.02]  
+#>     emotion    discuss         0.10       0.11   0.01 [-0.02, 0.03]  
 #>  coregulate    discuss         0.27       0.28   0.01 [-0.03, 0.05]  
-#>       adapt coregulate         0.03       0.02  -0.01 [-0.03, 0.02]  
-#>        plan    discuss         0.07       0.06  -0.01 [-0.02, 0.01]  
+#>       adapt coregulate         0.03       0.02  -0.01 [-0.03, 0.03]  
+#>        plan    discuss         0.07       0.06  -0.01 [-0.02, 0.02]  
 #>     discuss    monitor         0.03       0.02  -0.01 [-0.01, 0.01]  
-#>     discuss    emotion         0.10       0.11   0.01 [-0.01, 0.02]  
+#>     discuss    emotion         0.10       0.11   0.01 [-0.02, 0.02]  
 #>     emotion       plan         0.10       0.10   0.01 [-0.01, 0.02]  
 #>     emotion coregulate         0.04       0.03  -0.01 [-0.02, 0.02]  
 #>     emotion  synthesis         0.00       0.01    0.01 [0.00, 0.01] *
-#>     monitor       plan         0.22       0.21  -0.01 [-0.05, 0.04]  
+#>     monitor       plan         0.22       0.21  -0.01 [-0.06, 0.06]  
 #>  coregulate coregulate         0.02       0.03   0.00 [-0.01, 0.02]  
-#>   synthesis    discuss         0.06       0.07   0.00 [-0.04, 0.06]  
-#>     discuss       plan         0.01       0.01   0.00 [-0.00, 0.01]  
+#>   synthesis    discuss         0.06       0.07   0.00 [-0.04, 0.07]  
+#>     discuss       plan         0.01       0.01   0.00 [-0.00, 0.02]  
 #>        plan    monitor         0.07       0.08   0.00 [-0.01, 0.02]  
 #>   consensus coregulate         0.19       0.19   0.00 [-0.02, 0.03]  
 #>   consensus  synthesis         0.01       0.01   0.00 [-0.00, 0.01]  
 #>        plan  synthesis         0.00       0.00 -0.00 [-0.00, -0.00] *
-#>   consensus   cohesion         0.01       0.02   0.00 [-0.00, 0.01]  
-#>   synthesis       plan         0.07       0.08   0.00 [-0.04, 0.04]  
+#>   consensus   cohesion         0.01       0.02   0.00 [-0.00, 0.02]  
+#>   synthesis       plan         0.07       0.08   0.00 [-0.04, 0.05]  
 #>   consensus    discuss         0.19       0.19  -0.00 [-0.02, 0.01]  
 #>   consensus      adapt         0.00       0.01   0.00 [-0.00, 0.00]  
-#>     discuss coregulate         0.08       0.08   0.00 [-0.01, 0.02]  
+#>     discuss coregulate         0.08       0.08   0.00 [-0.02, 0.03]  
 #>     emotion      adapt         0.00       0.00   0.00 [-0.00, 0.01]  
 #>    cohesion      adapt         0.00       0.00  -0.00 [-0.01, 0.00]  
-#>  coregulate      adapt         0.02       0.02  -0.00 [-0.01, 0.01]  
-#>  coregulate  consensus         0.13       0.13   0.00 [-0.03, 0.04]  
+#>  coregulate      adapt         0.02       0.02  -0.00 [-0.02, 0.01]  
+#>  coregulate  consensus         0.13       0.13   0.00 [-0.04, 0.05]  
 #>  coregulate  synthesis         0.02       0.02   0.00 [-0.02, 0.01]  
 #>     monitor    monitor         0.02       0.02   0.00 [-0.01, 0.02]  
 #>        plan coregulate         0.02       0.02  -0.00 [-0.01, 0.01]  
 #>    cohesion  synthesis         0.00       0.00   0.00 [-0.00, 0.01]  
 #>        plan      adapt         0.00       0.00   0.00 [-0.00, 0.00]  
-#>     emotion    monitor         0.04       0.04   0.00 [-0.01, 0.01]  
+#>     emotion    monitor         0.04       0.04   0.00 [-0.02, 0.01]  
 ```

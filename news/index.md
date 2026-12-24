@@ -1,5 +1,81 @@
 # Changelog
 
+## Nestimate 1.4.6
+
+- [`transition_regression()`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
+  and
+  [`transition_data()`](https://pak.dynasite.org/Nestimate/reference/transition_data.md)
+  accept a model of the tna package directly:
+  [`tna::tna()`](https://sonsoles.me/tna/reference/build_model.html),
+  [`tna::ftna()`](https://sonsoles.me/tna/reference/build_model.html) or
+  [`tna::group_model()`](https://sonsoles.me/tna/reference/group_model.html),
+  also with `mixed = TRUE`. The covariates are the columns that
+  [`tna::prepare_data()`](https://sonsoles.me/tna/reference/prepare_data.html)
+  kept.
+- [`transition_regression()`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
+  fits numeric covariates on their standardized values and reports the
+  coefficients in the original units, so the penalty and the choice made
+  by `estimator = "auto"` no longer depend on a covariate’s units.
+  `standardize = FALSE` turns this off. The coefficients of penalized
+  origin states can change.
+- `transition_regression(mixed = TRUE)` integrates the intercept of each
+  sequence out instead of estimating it. The standard deviations of the
+  actors were too small before; estimates and intervals of mixed fits
+  change.
+- `estimator = "auto"` recognises separated data from the standard
+  errors as well, so a rare value that predicts a next state perfectly
+  no longer passes as a converged fit.
+- [`coef_table()`](https://pak.dynasite.org/Nestimate/reference/coef_table.md)
+  clusters the standard errors by `actor` whenever `actor` is given,
+  also when each actor has one sequence, as its help page says. In
+  origin states with a penalty, or without a finite estimate, a
+  clustered error is never reported below the model’s own, because it
+  shrinks towards zero there. Standard errors are missing for a state
+  that a single actor leaves.
+- [`transition_cv()`](https://pak.dynasite.org/Nestimate/reference/transition_cv.md)
+  chooses the estimator again in every training set. It used the choice
+  made on all actors, including those left out.
+- [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
+  and
+  [`transition_curve()`](https://pak.dynasite.org/Nestimate/reference/transition_curve.md)
+  report no interval for an origin state that a single actor leaves, nor
+  for the effect of a covariate that has one value there. They gave
+  intervals of width zero. `min_resamples` now also applies to the
+  interval of the ratio, and rises and falls are counted from the
+  intervals.
+- Covariates named `n`, `.n`, `counts` or `X`, or with spaces in the
+  name, are read correctly; the first two gave wrong coefficients
+  without a warning.
+- Unused factor levels and collinear covariates no longer remove every
+  standard error or count as parameters in
+  [`AIC()`](https://rdrr.io/r/stats/AIC.html) and
+  [`BIC()`](https://rdrr.io/r/stats/AIC.html). Coefficients that cannot
+  be told apart raise a warning (`nestimate_rank_deficient`) and have no
+  standard error.
+- The mixed model uses the first declared level of a factor as the
+  reference, as the plain model does, and decides for each origin state
+  whether actors and units can be told apart. Categorical covariates are
+  always coded against a reference level, also ordered factors.
+- [`simulate()`](https://rdrr.io/r/stats/simulate.html) splits
+  `within_between` covariates for the state the simulated sequence is
+  in, and starts again after a gap in a sequence.
+- [`transition_data()`](https://pak.dynasite.org/Nestimate/reference/transition_data.md)
+  warns when a metadata column has the name of one of its own columns
+  and leaves it out; `progress` was overwritten silently.
+- [`transition_scope()`](https://pak.dynasite.org/Nestimate/reference/transition_scope.md)
+  reads times as
+  [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
+  does and leaves out events without an actor.
+- The change network of `plot(transition_effects())` draws both
+  directions when they are equal. State names with spaces are no longer
+  confused in `summary(transition_curve())`,
+  [`effects_agreement()`](https://pak.dynasite.org/Nestimate/reference/effects_agreement.md)
+  and `within_between`.
+- Models with logical covariates, a single next state, one intercept
+  under `estimator = "firth"`, or unseen character levels in
+  [`transition_cv()`](https://pak.dynasite.org/Nestimate/reference/transition_cv.md)
+  no longer stop with an error.
+
 ## Nestimate 1.4.5
 
 - [`sequence_metrics()`](https://pak.dynasite.org/Nestimate/reference/sequence_metrics.md)
