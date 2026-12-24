@@ -17,7 +17,16 @@ read a coefficient*.
 ## Usage
 
 ``` r
-coef_table(x, intercept = FALSE, level = 0.95, adjust = "none")
+coef_table(
+  x,
+  intercept = FALSE,
+  level = 0.95,
+  adjust = "none",
+  baseline = c("first", "common"),
+  min_count = 0,
+  significant = FALSE,
+  style = c("plain", "bars")
+)
 
 # S3 method for class 'net_coef_table'
 print(x, digits = 2L, html = FALSE, file = NULL, title = NULL, ...)
@@ -67,6 +76,40 @@ plot(x, title = NULL, ...)
   adjusted. Without a correction, about 5% of the coefficients that are
   truly 0 have a star.
 
+- baseline:
+
+  For a transition regression, the next state that the others are
+  compared with in each block. `"first"` (default) takes the first one
+  in the order of the network's states, however rare it is. `"common"`
+  takes the most common next state of each origin state, which gives
+  more precise comparisons when the first one is rare. The model stays
+  the same; only the comparisons change.
+
+- min_count:
+
+  For a transition regression, the number of times a transition must
+  occur for its coefficients to be shown (default 0, all). A coefficient
+  of a transition that occurs a few times can be very large and still
+  have a small p-value. When the baseline itself is rarer than this, the
+  whole block is left out; `baseline = "common"` avoids that.
+
+- significant:
+
+  `TRUE` keeps only the coefficients with a star. Default `FALSE`. The
+  p-values are those of the full table, and a coefficient that is left
+  out is not shown to be 0.
+
+- style:
+
+  The look of the formatted table in an HTML document and of
+  `print(html = TRUE)`. `"plain"` (default) is one ruled table. `"bars"`
+  groups the rows under a heading for each origin state, cluster or
+  outcome, adds a bar for each estimate, blue above 0 and red below, and
+  sets a separate table for each term of a transition regression. The
+  longest bar of each table is its largest estimate, so bars cannot be
+  compared between tables. Printing to the console and other document
+  formats use the plain table.
+
 - digits:
 
   For [`print()`](https://rdrr.io/r/base/print.html): the number of
@@ -106,8 +149,7 @@ columns say which coefficient it is and depend on the model:
 - Transition regression:
 
   `from`, the origin state; `to`, the next state; and `baseline`, the
-  next state it is compared with, which is the first one in the order of
-  the network's states.
+  next state it is compared with, chosen with the argument `baseline`.
 
 - Clusters:
 
@@ -176,9 +218,10 @@ returns the table invisibly and
 
 A model without covariates gives a table without rows, unless
 `intercept = TRUE`. Another object, or a clustering without a covariate
-model, raises an error of class `nestimate_bad_input`, and so does
+model, raises an error of class `nestimate_bad_input`, and so do
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) of a table
-without rows.
+without rows, and `baseline` or `min_count` for a model other than a
+transition regression.
 
 ## How to read a coefficient
 
@@ -317,6 +360,15 @@ coef_table(fit, adjust = "holm")
 #>  p (adjusted)  
 #>        0.0915  
 #>             1  
+
+# against the most common next state, only the coefficients with a star
+coef_table(fit, baseline = "common", min_count = 10, significant = TRUE)
+#> Coefficients of the transition regression on progress
+#>   log odds against the baseline, the most common next state; 95% Wald intervals; * p < 0.05, ** p < 0.01, *** p < 0.001
+#> 
+#> From Disengaged (325 transitions; baseline Disengaged)
+#>  Next state     Term Estimate   SE         95% CI Odds ratio       p   
+#>     Average progress    −1.32 0.42 [−2.15, −0.49]       0.27 0.00186 **
 
 # the estimates with their intervals, one panel per origin state
 plot(coef_table(fit))

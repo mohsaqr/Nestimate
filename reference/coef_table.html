@@ -23,7 +23,7 @@ How to read a coefficient."><meta property="og:image" content="https://pak.dynas
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.7</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -84,7 +84,16 @@ so its sign does not say whether a transition becomes more or less likely; see
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">coef_table</span><span class="op">(</span><span class="va">x</span>, intercept <span class="op">=</span> <span class="cn">FALSE</span>, level <span class="op">=</span> <span class="fl">0.95</span>, adjust <span class="op">=</span> <span class="st">"none"</span><span class="op">)</span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">coef_table</span><span class="op">(</span></span>
+<span>  <span class="va">x</span>,</span>
+<span>  intercept <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  level <span class="op">=</span> <span class="fl">0.95</span>,</span>
+<span>  adjust <span class="op">=</span> <span class="st">"none"</span>,</span>
+<span>  baseline <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"first"</span>, <span class="st">"common"</span><span class="op">)</span>,</span>
+<span>  min_count <span class="op">=</span> <span class="fl">0</span>,</span>
+<span>  significant <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  style <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"plain"</span>, <span class="st">"bars"</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'net_coef_table'</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">x</span>, digits <span class="op">=</span> <span class="fl">2L</span>, html <span class="op">=</span> <span class="cn">FALSE</span>, file <span class="op">=</span> <span class="cn">NULL</span>, title <span class="op">=</span> <span class="cn">NULL</span>, <span class="va">...</span><span class="op">)</span></span>
@@ -127,6 +136,39 @@ intervals are not adjusted. Without a correction, about 5% of the
 coefficients that are truly 0 have a star.</p></dd>
 
 
+<dt id="arg-baseline">baseline<a class="anchor" aria-label="anchor" href="#arg-baseline"></a></dt>
+<dd><p>For a transition regression, the next state that the others are
+compared with in each block. <code>"first"</code> (default) takes the first one in the
+order of the network's states, however rare it is. <code>"common"</code> takes the most
+common next state of each origin state, which gives more precise comparisons
+when the first one is rare. The model stays the same; only the comparisons
+change.</p></dd>
+
+
+<dt id="arg-min-count">min_count<a class="anchor" aria-label="anchor" href="#arg-min-count"></a></dt>
+<dd><p>For a transition regression, the number of times a
+transition must occur for its coefficients to be shown (default 0, all). A
+coefficient of a transition that occurs a few times can be very large and
+still have a small p-value. When the baseline itself is rarer than this, the
+whole block is left out; <code>baseline = "common"</code> avoids that.</p></dd>
+
+
+<dt id="arg-significant">significant<a class="anchor" aria-label="anchor" href="#arg-significant"></a></dt>
+<dd><p><code>TRUE</code> keeps only the coefficients with a star. Default
+<code>FALSE</code>. The p-values are those of the full table, and a coefficient that is
+left out is not shown to be 0.</p></dd>
+
+
+<dt id="arg-style">style<a class="anchor" aria-label="anchor" href="#arg-style"></a></dt>
+<dd><p>The look of the formatted table in an HTML document and of
+<code>print(html = TRUE)</code>. <code>"plain"</code> (default) is one ruled table. <code>"bars"</code> groups
+the rows under a heading for each origin state, cluster or outcome, adds a bar
+for each estimate, blue above 0 and red below, and sets a separate table for
+each term of a transition regression. The longest bar of each table is its
+largest estimate, so bars cannot be compared between tables. Printing to the
+console and other document formats use the plain table.</p></dd>
+
+
 <dt id="arg-digits">digits<a class="anchor" aria-label="anchor" href="#arg-digits"></a></dt>
 <dd><p>For <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>: the number of decimals (default 2). The p-values
 always have three significant digits, and those below 0.001 are shown as
@@ -163,8 +205,8 @@ uses a temporary file.</p></dd>
     <p>A <code>net_coef_table</code>, a data frame with one row per coefficient. The
 first columns say which coefficient it is and depend on the model:</p><dl><dt>Transition regression</dt>
 <dd><p><code>from</code>, the origin state; <code>to</code>, the next
-state; and <code>baseline</code>, the next state it is compared with, which is the
-first one in the order of the network's states.</p></dd>
+state; and <code>baseline</code>, the next state it is compared with, chosen with the
+argument <code>baseline</code>.</p></dd>
 
 <dt>Clusters</dt>
 <dd><p><code>cluster</code>, and <code>reference</code>, the cluster it is compared
@@ -222,7 +264,8 @@ ggplot.</p>
 <p>A model without covariates gives a table without rows, unless
 <code>intercept = TRUE</code>. Another object, or a
 clustering without a covariate model, raises an error of class
-<code>nestimate_bad_input</code>, and so does <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> of a table without rows.</p>
+<code>nestimate_bad_input</code>, and so do <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> of a table without rows, and
+<code>baseline</code> or <code>min_count</code> for a model other than a transition regression.</p>
     </div>
     <div class="section level2">
     <h2 id="how-to-read-a-coefficient">How to read a coefficient<a class="anchor" aria-label="anchor" href="#how-to-read-a-coefficient"></a></h2>
@@ -354,6 +397,15 @@ probability; <code><a href="transition_regression.html">transition_regression()<
 <span class="r-out co"><span class="r-pr">#&gt;</span>  p (adjusted)  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>        0.0915  </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>             1  </span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># against the most common next state, only the coefficients with a star</span></span></span>
+<span class="r-in"><span><span class="fu">coef_table</span><span class="op">(</span><span class="va">fit</span>, baseline <span class="op">=</span> <span class="st">"common"</span>, min_count <span class="op">=</span> <span class="fl">10</span>, significant <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Coefficients of the transition regression on progress</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   log odds against the baseline, the most common next state; 95% Wald intervals; * p &lt; 0.05, ** p &lt; 0.01, *** p &lt; 0.001</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> From Disengaged (325 transitions; baseline Disengaged)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  Next state     Term Estimate   SE         95% CI Odds ratio       p   </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     Average progress    −1.32 0.42 [−2.15, −0.49]       0.27 0.00186 **</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># the estimates with their intervals, one panel per origin state</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="fu">coef_table</span><span class="op">(</span><span class="va">fit</span><span class="op">)</span><span class="op">)</span></span></span>

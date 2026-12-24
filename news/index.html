@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.7</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -53,6 +53,11 @@
       <small>Source: <a href="https://github.com/mohsaqr/Nestimate/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.5.0" id="nestimate-150">Nestimate 1.5.0<a class="anchor" aria-label="anchor" href="#nestimate-150"></a></h2>
+<ul><li>
+<code><a href="../reference/coef_table.html">coef_table()</a></code> gains four options; without them the table is the same as before. For a transition regression, <code>baseline = "common"</code> compares each next state with the most common one instead of the first, and <code>min_count</code> leaves out transitions that occur fewer times than this. <code>significant = TRUE</code> keeps the coefficients with a star. <code>style = "bars"</code> sets the table in an HTML document with a heading per origin state, a bar per estimate and a separate table per covariate.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.4.7" id="nestimate-147">Nestimate 1.4.7<a class="anchor" aria-label="anchor" href="#nestimate-147"></a></h2>
 <ul><li>

@@ -1,5 +1,16 @@
 # Changelog
 
+## Nestimate 1.5.0
+
+- [`coef_table()`](https://pak.dynasite.org/Nestimate/reference/coef_table.md)
+  gains four options; without them the table is the same as before. For
+  a transition regression, `baseline = "common"` compares each next
+  state with the most common one instead of the first, and `min_count`
+  leaves out transitions that occur fewer times than this.
+  `significant = TRUE` keeps the coefficients with a star.
+  `style = "bars"` sets the table in an HTML document with a heading per
+  origin state, a bar per estimate and a separate table per covariate.
+
 ## Nestimate 1.4.7
 
 - [`summary()`](https://rdrr.io/r/base/summary.html) of a
