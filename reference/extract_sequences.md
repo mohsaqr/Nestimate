@@ -7,10 +7,10 @@ reads the output of
 a long event log (with `action` set), a wide data frame or character
 matrix, a `netobject`, `netobject_group` or `cograph_network` built from
 sequences, and a `tna` model; networks and models give back their
-stored, decoded states. The sequence verbs, such as
-[`sequence_metrics()`](https://pak.dynasite.org/Nestimate/reference/sequence_metrics.md)
+stored, decoded states.
+[`sequence_patterns()`](https://pak.dynasite.org/Nestimate/reference/sequence_patterns.md)
 and
-[`sequence_patterns()`](https://pak.dynasite.org/Nestimate/reference/sequence_patterns.md),
+[`pattern_outcome()`](https://pak.dynasite.org/Nestimate/reference/pattern_outcome.md)
 read their input the same way.
 
 Column roles are declared, never guessed: an event log needs `action`,

@@ -36,7 +36,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.4</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.5</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -88,7 +88,7 @@
       <img src="../logo.svg" class="logo" alt=""><h1>Higher-Order Network Analysis with Simplicial Complexes</h1>
       <p class="subtitle">From Transition Networks to Topological Analysis</p>
       <p class="author">Mohammed SaqrSonsoles López-PernasKamila Misiejuk</p>
-      <p class="date">2026-12-22</p>
+      <p class="date">2026-12-24</p>
 
       <small class="dont-index">Source: <a href="https://github.com/mohsaqr/Nestimate/blob/main/vignettes/articles/cograph-tutorial-simplicial.qmd" class="external-link"><code>vignettes/articles/cograph-tutorial-simplicial.qmd</code></a></small>
       <div class="d-none name"><code></code></div>
@@ -157,7 +157,7 @@
 </table></section><section class="level2"><h2 id="data">Data<a class="anchor" aria-label="anchor" href="#data"></a>
 </h2>
 <p><code>human_long</code> holds the coded human turns of 425 human-AI pair-programming (“vibe coding”) sessions, one row per action, coded into nine actions: <code>Command</code>, <code>Correct</code>, <code>Frustrate</code>, <code>Inquire</code>, <code>Interrupt</code>, <code>Refine</code>, <code>Request</code>, <code>Specify</code> and <code>Verify</code>. The network holds one sequence per session, ordered by <code>order_in_session</code>.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;library(Nestimate)&quot;,&quot;library(cograph)&quot;,&quot;net &lt;- build_network(human_long, method = &quot;relative&quot;, action = &quot;code&quot;,&quot;,&quot;                     actor = &quot;session_id&quot;, time = &quot;order_in_session&quot;)&quot;,&quot;net&quot;,&quot;extract_initial_probs(net)&quot;]">
 <div class="sourceCode cell-code" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/mohsaqr/Nestimate" class="external-link">Nestimate</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://sonsoles.me/cograph/" class="external-link">cograph</a></span><span class="op">)</span></span>
@@ -194,7 +194,7 @@
 </div>
 </div>
 <p>Most sessions open with <code>Specify</code> (82%) or <code>Command</code> (13%). The strongest transitions lead back to <code>Specify</code>: from <code>Request</code> (0.62) and from <code>Refine</code> (0.46).</p>
-<div class="cell">
+<div class="cell" data-original.code="splot(net, minimum = 0.05)">
 <div class="sourceCode cell-code" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://sonsoles.me/cograph/reference/splot.html" class="external-link">splot</a></span><span class="op">(</span><span class="va">net</span>, minimum <span class="op">=</span> <span class="fl">0.05</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
@@ -209,7 +209,7 @@
 <section class="level3"><h3 id="multi-order-model">Multi-order model<a class="anchor" aria-label="anchor" href="#multi-order-model"></a>
 </h3>
 <p>The multi-order generative model (MOGen) fits Markov models of order 0 (no memory) up to <code>max_order</code> and compares them with information criteria (Scholtes, 2017). A higher order always fits better; the AIC and the BIC weigh the improvement against the number of parameters, which multiplies by nine with every order.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;mogen &lt;- build_mogen(net, max_order = 4)&quot;,&quot;summary(mogen)&quot;,&quot;plot(mogen)&quot;]">
 <div class="sourceCode cell-code" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">mogen</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/build_mogen.html">build_mogen</a></span><span class="op">(</span><span class="va">net</span>, max_order <span class="op">=</span> <span class="fl">4</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">mogen</span><span class="op">)</span></span></code></pre></div>
@@ -242,7 +242,7 @@ order_4     4     52488   59048 -11365.83 140827.66 571084.48              </cod
 </section><section class="level3"><h3 id="permutation-test-of-the-order">Permutation test of the order<a class="anchor" aria-label="anchor" href="#permutation-test-of-the-order"></a>
 </h3>
 <p><code><a href="../reference/markov_order_test.html">markov_order_test()</a></code> tests at each order <em>k</em> whether order <em>k</em> describes the sequences better than order <em>k</em> − 1. The statistic is a likelihood ratio <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>G</mi><mn>2</mn></msup><annotation encoding="application/x-tex">G^2</annotation></semantics></math>, and its null distribution comes from permuting the next state within each context of the preceding <em>k</em> − 1 states. The permutation is conditional rather than exact, because the overlapping windows of one sequence are not independent (Besag &amp; Mondal, 2013).</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;order_test &lt;- markov_order_test(net, max_order = 3, n_perm = 200, seed = 1)&quot;,&quot;order_test&quot;,&quot;plot(order_test)&quot;]">
 <div class="sourceCode cell-code" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">order_test</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/markov_order_test.html">markov_order_test</a></span><span class="op">(</span><span class="va">net</span>, max_order <span class="op">=</span> <span class="fl">3</span>, n_perm <span class="op">=</span> <span class="fl">200</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">order_test</span></span></code></pre></div>
@@ -276,7 +276,7 @@ order_4     4     52488   59048 -11365.83 140827.66 571084.48              </cod
 </section><section class="level3"><h3 id="second-order-transitions">Second-order transitions<a class="anchor" aria-label="anchor" href="#second-order-transitions"></a>
 </h3>
 <p><code><a href="../reference/mogen_transitions.html">mogen_transitions()</a></code> returns the transitions of one order: the two preceding states (<code>from</code>), the next state (<code>to</code>), the count and the conditional probability.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;second_order &lt;- mogen_transitions(mogen, order = 2)&quot;,&quot;head(second_order, 8)&quot;]">
 <div class="sourceCode cell-code" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">second_order</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/mogen_transitions.html">mogen_transitions</a></span><span class="op">(</span><span class="va">mogen</span>, order <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">second_order</span>, <span class="fl">8</span><span class="op">)</span></span></code></pre></div>
@@ -303,7 +303,7 @@ order_4     4     52488   59048 -11365.83 140827.66 571084.48              </cod
 </div>
 <p>The most frequent context is <code>Specify -&gt; Command</code>, which is followed by <code>Specify</code> with probability 0.39 and by <code>Request</code> with probability 0.27. <code>Command -&gt; Request</code> is followed by <code>Specify</code> with probability 0.76: after a command and a request, the next action is usually a new specification.</p>
 <p><code><a href="https://sonsoles.me/cograph/reference/plot_simplicial.html" class="external-link">plot_simplicial()</a></code> draws the most frequent paths as shaded regions over the states they pass through, the earlier states in blue and the last state in red.</p>
-<div class="cell">
+<div class="cell" data-original.code="plot_simplicial(net, pathways = second_order, max_pathways = 6)">
 <div class="sourceCode cell-code" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://sonsoles.me/cograph/reference/plot_simplicial.html" class="external-link">plot_simplicial</a></span><span class="op">(</span><span class="va">net</span>, pathways <span class="op">=</span> <span class="va">second_order</span>, max_pathways <span class="op">=</span> <span class="fl">6</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
@@ -316,7 +316,7 @@ order_4     4     52488   59048 -11365.83 140827.66 571084.48              </cod
 </section></section><section class="level2"><h2 id="predictability-of-the-next-state">Predictability of the next state<a class="anchor" aria-label="anchor" href="#predictability-of-the-next-state"></a>
 </h2>
 <p><code><a href="../reference/transition_entropy.html">transition_entropy()</a></code> measures how uncertain the next state is (Cover &amp; Thomas, 2006). The entropy of a state’s row of transition probabilities is 0 bits when the next state is certain and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mo>log</mo><mn>2</mn></msub><mn>9</mn><mo>=</mo><mn>3.17</mn></mrow><annotation encoding="application/x-tex">\log_2 9 = 3.17</annotation></semantics></math> bits when all nine are equally likely; the entropy rate weights the rows by how often each state occurs.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;entropy &lt;- transition_entropy(net)&quot;,&quot;entropy&quot;,&quot;plot(entropy)&quot;]">
 <div class="sourceCode cell-code" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">entropy</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/transition_entropy.html">transition_entropy</a></span><span class="op">(</span><span class="va">net</span><span class="op">)</span></span>
 <span><span class="va">entropy</span></span></code></pre></div>
@@ -344,7 +344,7 @@ Normalised: h(P) and H(pi) are raw / log_2(n_states) (0 = deterministic, 1 = uni
 </section><section class="level2"><h2 id="where-the-context-matters-higher-order-networks">Where the context matters: higher-order networks<a class="anchor" aria-label="anchor" href="#where-the-context-matters-higher-order-networks"></a>
 </h2>
 <p>A higher-order network (HON) adds a node for a preceding context whenever that context changes the distribution of the next state (Xu, Wickramarathne, &amp; Chawla, 2016); <code><a href="../reference/build_hon.html">build_hon()</a></code> uses the BuildHON+ algorithm (Saebi et al., 2020). <code>max_order</code> limits the length of the contexts and <code>min_freq</code> the number of times a transition must occur to be kept.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;hon &lt;- build_hon(net, max_order = 3, min_freq = 5)&quot;,&quot;hon&quot;,&quot;pathways(hon, top = 10)&quot;]">
 <div class="sourceCode cell-code" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">hon</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/build_hon.html">build_hon</a></span><span class="op">(</span><span class="va">net</span>, max_order <span class="op">=</span> <span class="fl">3</span>, min_freq <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span>
 <span><span class="va">hon</span></span></code></pre></div>
@@ -373,7 +373,7 @@ Normalised: h(P) and H(pi) are raw / log_2(n_states) (0 = deterministic, 1 = uni
 </div>
 <p>The network has 233 nodes, the 9 actions and 224 contexts of two or three actions, and 819 edges, 738 of them from a context. <code><a href="../reference/pathways.html">pathways()</a></code> lists the higher-order edges by frequency: <code>Specify Command -&gt; Specify</code> reads “after <code>Specify</code> then <code>Command</code>, the next action is <code>Specify</code>”.</p>
 <p><code><a href="../reference/path_counts.html">path_counts()</a></code> counts the paths of <code>k</code> states in the sequences, whether or not they are higher-order.</p>
-<div class="cell">
+<div class="cell" data-original.code="path_counts(net, k = 3, top = 10)">
 <div class="sourceCode cell-code" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/path_counts.html">path_counts</a></span><span class="op">(</span><span class="va">net</span>, k <span class="op">=</span> <span class="fl">3</span>, top <span class="op">=</span> <span class="fl">10</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output cell-output-stdout">
@@ -394,7 +394,7 @@ Normalised: h(P) and H(pi) are raw / log_2(n_states) (0 = deterministic, 1 = uni
 </section><section class="level2"><h2 id="paths-more-or-less-frequent-than-expected-hypa">Paths more or less frequent than expected: HYPA<a class="anchor" aria-label="anchor" href="#paths-more-or-less-frequent-than-expected-hypa"></a>
 </h2>
 <p>HYPA compares the frequency of each path with the frequency expected from the transitions it is made of (LaRock et al., 2020). The expectation comes from a hypergeometric model of the network of paths that keeps how often each shorter path starts and ends a longer one. A path observed more often than expected is over-represented, and one observed less often under-represented.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;hypa &lt;- build_hypa(net)&quot;,&quot;hypa&quot;]">
 <div class="sourceCode cell-code" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">hypa</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/build_hypa.html">build_hypa</a></span><span class="op">(</span><span class="va">net</span><span class="op">)</span></span>
 <span><span class="va">hypa</span></span></code></pre></div>
@@ -408,7 +408,7 @@ Normalised: h(P) and H(pi) are raw / log_2(n_states) (0 = deterministic, 1 = uni
 </div>
 </div>
 <p>Of the 729 paths of three actions, 149 differ from the expectation at the 5% level: 103 are over-represented and 46 under-represented. The p-values are not adjusted for the number of paths (<code>p_adjust = "none"</code>).</p>
-<div class="cell">
+<div class="cell" data-original.code="summary(hypa, type = &quot;over&quot;, order_by = &quot;ratio&quot;, n = 8)">
 <div class="sourceCode cell-code" id="cb27"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">hypa</span>, type <span class="op">=</span> <span class="st">"over"</span>, order_by <span class="op">=</span> <span class="st">"ratio"</span>, n <span class="op">=</span> <span class="fl">8</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output cell-output-stdout">
@@ -431,7 +431,7 @@ Normalised: h(P) and H(pi) are raw / log_2(n_states) (0 = deterministic, 1 = uni
 </div>
 </div>
 <p>Three interruptions in a row occur 29 times against 5.5 expected (ratio 5.3), and <code>Interrupt -&gt; Command -&gt; Interrupt</code> 23 times against 6.3. Interruptions cluster: once a programmer interrupts the assistant, further interruptions follow more often than the single transitions predict.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;plot_simplicial(hypa, anomaly = &quot;over&quot;, max_pathways = 9,&quot;,&quot;                dismantled = TRUE, ncol = 3)&quot;]">
 <div class="sourceCode cell-code" id="cb29"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://sonsoles.me/cograph/reference/plot_simplicial.html" class="external-link">plot_simplicial</a></span><span class="op">(</span><span class="va">hypa</span>, anomaly <span class="op">=</span> <span class="st">"over"</span>, max_pathways <span class="op">=</span> <span class="fl">9</span>,</span>
 <span>                dismantled <span class="op">=</span> <span class="cn">TRUE</span>, ncol <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
@@ -442,7 +442,7 @@ Normalised: h(P) and H(pi) are raw / log_2(n_states) (0 = deterministic, 1 = uni
 </div>
 </div>
 </div>
-<div class="cell">
+<div class="cell" data-original.code="summary(hypa, type = &quot;under&quot;, order_by = &quot;ratio&quot;, n = 8)">
 <div class="sourceCode cell-code" id="cb30"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">hypa</span>, type <span class="op">=</span> <span class="st">"under"</span>, order_by <span class="op">=</span> <span class="st">"ratio"</span>, n <span class="op">=</span> <span class="fl">8</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output cell-output-stdout">
@@ -465,7 +465,7 @@ Normalised: h(P) and H(pi) are raw / log_2(n_states) (0 = deterministic, 1 = uni
 </div>
 </div>
 <p><code>Interrupt -&gt; Interrupt -&gt; Specify</code> never occurs although 5.8 occurrences are expected: after two interruptions, programmers do not return directly to specifying the task.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;plot_simplicial(hypa, anomaly = &quot;under&quot;, max_pathways = 6,&quot;,&quot;                dismantled = TRUE, ncol = 3)&quot;]">
 <div class="sourceCode cell-code" id="cb32"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://sonsoles.me/cograph/reference/plot_simplicial.html" class="external-link">plot_simplicial</a></span><span class="op">(</span><span class="va">hypa</span>, anomaly <span class="op">=</span> <span class="st">"under"</span>, max_pathways <span class="op">=</span> <span class="fl">6</span>,</span>
 <span>                dismantled <span class="op">=</span> <span class="cn">TRUE</span>, ncol <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
@@ -477,7 +477,7 @@ Normalised: h(P) and H(pi) are raw / log_2(n_states) (0 = deterministic, 1 = uni
 </div>
 </div>
 <p>The same analysis of <code>group_regulation_long</code>, the regulation actions of students working in groups (Tikka, López-Pernas, &amp; Saqr, 2025), finds fewer anomalous paths.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;regulation_net &lt;- build_network(group_regulation_long, method = &quot;relative&quot;,&quot;,&quot;                                action = &quot;Action&quot;, actor = &quot;Actor&quot;,&quot;,&quot;                                time = &quot;Time&quot;)&quot;,&quot;build_hypa(regulation_net)&quot;]">
 <div class="sourceCode cell-code" id="cb33"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">regulation_net</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/build_network.html">build_network</a></span><span class="op">(</span><span class="va">group_regulation_long</span>, method <span class="op">=</span> <span class="st">"relative"</span>,</span>
 <span>                                action <span class="op">=</span> <span class="st">"Action"</span>, actor <span class="op">=</span> <span class="st">"Actor"</span>,</span>
@@ -499,7 +499,7 @@ Normalised: h(P) and H(pi) are raw / log_2(n_states) (0 = deterministic, 1 = uni
 <section class="level3"><h3 id="building-the-complex">Building the complex<a class="anchor" aria-label="anchor" href="#building-the-complex"></a>
 </h3>
 <p>The threshold decides which transitions count. At 0.05 every pair of the nine actions is connected and the complex is a single 8-simplex, which describes nothing; at 0.12 the complex keeps the frequent transitions.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;complex &lt;- build_simplicial(net, threshold = 0.12)&quot;,&quot;complex&quot;]">
 <div class="sourceCode cell-code" id="cb35"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">complex</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/build_simplicial.html">build_simplicial</a></span><span class="op">(</span><span class="va">net</span>, threshold <span class="op">=</span> <span class="fl">0.12</span><span class="op">)</span></span>
 <span><span class="va">complex</span></span></code></pre></div>
@@ -513,7 +513,7 @@ Normalised: h(P) and H(pi) are raw / log_2(n_states) (0 = deterministic, 1 = uni
 </div>
 </div>
 <p>The complex has 9 states, 16 edges and 6 filled triangles, and no larger groups. Its Betti numbers count its holes: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>β</mi><mn>0</mn></msub><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\beta_0 = 1</annotation></semantics></math> means it is connected, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>β</mi><mn>1</mn></msub><mo>=</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">\beta_1 = 2</annotation></semantics></math> that it has two loops, cycles of edges that are not filled by triangles. The Euler characteristic, 9 − 16 + 6 = −1, equals <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>β</mi><mn>0</mn></msub><mo>−</mo><msub><mi>β</mi><mn>1</mn></msub></mrow><annotation encoding="application/x-tex">\beta_0 - \beta_1</annotation></semantics></math>.</p>
-<div class="cell">
+<div class="cell" data-original.code="simplicial_degree(complex)">
 <div class="sourceCode cell-code" id="cb37"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/simplicial_degree.html">simplicial_degree</a></span><span class="op">(</span><span class="va">complex</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output cell-output-stdout">
@@ -530,7 +530,7 @@ Normalised: h(P) and H(pi) are raw / log_2(n_states) (0 = deterministic, 1 = uni
 </div>
 </div>
 <p><code><a href="../reference/simplicial_degree.html">simplicial_degree()</a></code> counts, for each state, the simplices of each dimension it belongs to.</p>
-<div class="cell">
+<div class="cell" data-original.code="plot(complex)">
 <div class="sourceCode cell-code" id="cb39"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">complex</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
@@ -544,7 +544,7 @@ Normalised: h(P) and H(pi) are raw / log_2(n_states) (0 = deterministic, 1 = uni
 </section><section class="level3"><h3 id="persistent-homology">Persistent homology<a class="anchor" aria-label="anchor" href="#persistent-homology"></a>
 </h3>
 <p>A complex at one threshold depends on the threshold. Persistent homology builds the complex at a sequence of thresholds, from the strongest edge down, and records when each component and each loop appears and disappears (Edelsbrunner, Letscher, &amp; Zomorodian, 2002). A feature that lasts over a wide range of thresholds does not depend on the choice of one.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;persistence &lt;- persistent_homology(net, n_steps = 25)&quot;,&quot;persistence&quot;,&quot;plot(persistence)&quot;]">
 <div class="sourceCode cell-code" id="cb40"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">persistence</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/persistent_homology.html">persistent_homology</a></span><span class="op">(</span><span class="va">net</span>, n_steps <span class="op">=</span> <span class="fl">25</span><span class="op">)</span></span>
 <span><span class="va">persistence</span></span></code></pre></div>
@@ -570,7 +570,7 @@ Normalised: h(P) and H(pi) are raw / log_2(n_states) (0 = deterministic, 1 = uni
 </section><section class="level3"><h3 id="q-analysis">Q-analysis<a class="anchor" aria-label="anchor" href="#q-analysis"></a>
 </h3>
 <p>Q-analysis describes how the largest simplices are connected to each other (Atkin, 1974). Two simplices are <em>q</em>-connected when they share a face of dimension <em>q</em> or higher: a state for <em>q</em> = 0, an edge for <em>q</em> = 1, a triangle for <em>q</em> = 2.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;q_structure &lt;- q_analysis(complex)&quot;,&quot;q_structure&quot;,&quot;plot(q_structure)&quot;]">
 <div class="sourceCode cell-code" id="cb43"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">q_structure</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/q_analysis.html">q_analysis</a></span><span class="op">(</span><span class="va">complex</span><span class="op">)</span></span>
 <span><span class="va">q_structure</span></span></code></pre></div>
@@ -593,7 +593,7 @@ Normalised: h(P) and H(pi) are raw / log_2(n_states) (0 = deterministic, 1 = uni
 </section><section class="level3"><h3 id="a-complex-from-the-higher-order-paths">A complex from the higher-order paths<a class="anchor" aria-label="anchor" href="#a-complex-from-the-higher-order-paths"></a>
 </h3>
 <p><code>type = "pathway"</code> builds the complex from the paths of the higher-order network instead of the cliques: each frequent path is a simplex of the states it passes through.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;pathway_complex &lt;- build_simplicial(hon, type = &quot;pathway&quot;, max_pathways = 30)&quot;,&quot;pathway_complex&quot;,&quot;plot(pathway_complex)&quot;]">
 <div class="sourceCode cell-code" id="cb46"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">pathway_complex</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/build_simplicial.html">build_simplicial</a></span><span class="op">(</span><span class="va">hon</span>, type <span class="op">=</span> <span class="st">"pathway"</span>, max_pathways <span class="op">=</span> <span class="fl">30</span><span class="op">)</span></span>
 <span><span class="va">pathway_complex</span></span></code></pre></div>
@@ -618,7 +618,7 @@ Normalised: h(P) and H(pi) are raw / log_2(n_states) (0 = deterministic, 1 = uni
 </section><section class="level3"><h3 id="checking-the-computation">Checking the computation<a class="anchor" aria-label="anchor" href="#checking-the-computation"></a>
 </h3>
 <p><code><a href="../reference/verify_simplicial.html">verify_simplicial()</a></code> recomputes the cliques with igraph and checks the Euler-Poincaré relation between the simplex counts and the Betti numbers.</p>
-<div class="cell">
+<div class="cell" data-original.code="verify_simplicial(net, threshold = 0.12)">
 <div class="sourceCode cell-code" id="cb49"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/verify_simplicial.html">verify_simplicial</a></span><span class="op">(</span><span class="va">net</span>, threshold <span class="op">=</span> <span class="fl">0.12</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output cell-output-stdout">

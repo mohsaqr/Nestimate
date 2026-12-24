@@ -36,7 +36,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.4</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.5</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -280,7 +280,7 @@ network on any index, here the number of actions
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/sequence_metrics.html">sequence_metrics</a></span><span class="op">(</span><span class="fu"><a href="../reference/build_network.html">build_network</a></span><span class="op">(</span><span class="va">clusters_hamming</span><span class="op">)</span>, indices <span class="op">=</span> <span class="st">"valid_n"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Sequence metrics by cluster  [1 indices | 3 groups: Cluster 1, Cluster 2, Cluster 3]</span></span>
-<span><span class="co">#&gt;   permutation of the one-way F: 1000 iter (BH), within session</span></span>
+<span><span class="co">#&gt;   permutation of the one-way F: 1000 iter (BH)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  index   group     n   mean  sd    eta_sq F      p        p_adj   </span></span>
 <span><span class="co">#&gt;  valid_n Cluster 1 183  9.58  3.65 0.61   332.83 0.000999 0.000999</span></span>
@@ -453,7 +453,7 @@ that describe them.</p>
 <span>                 indices <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"valid_n"</span>, <span class="st">"transition_rate"</span>,</span>
 <span>                             <span class="st">"longitudinal_entropy"</span>, <span class="st">"dominant_proportion"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Sequence metrics by cluster  [4 indices | 2 groups: Cluster 1, Cluster 2]</span></span>
-<span><span class="co">#&gt;   permutation of the one-way F: 1000 iter (BH), within session</span></span>
+<span><span class="co">#&gt;   permutation of the one-way F: 1000 iter (BH)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  index                group     n   mean  sd    diff   g     g_lo  g_hi  eta_sq</span></span>
 <span><span class="co">#&gt;  valid_n              Cluster 1 170 33.61 30.75 -13.99 -0.61 -0.80 -0.41 0.08  </span></span>

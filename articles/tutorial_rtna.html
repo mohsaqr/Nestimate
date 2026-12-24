@@ -27,7 +27,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.4</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.5</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -144,18 +144,18 @@
 </h2>
 <p>The data describe 120 simulated students learning to program. Each student has six weekly sessions. In a session, the student moves between five activities: <code>Plan</code>, <code>Read</code>, <code>Code</code>, <code>Test</code> and <code>Debug</code>.</p>
 <p>There are two tables. <code>sessions</code> has one row per activity. <code>students</code> has one row per student, with a <code>skill</code> score from 0 to 1.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;library(Nestimate)&quot;,&quot;library(cograph)&quot;,&quot;set.seed(2026)&quot;]">
 <div class="sourceCode cell-code" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/mohsaqr/Nestimate" class="external-link">Nestimate</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://sonsoles.me/cograph/" class="external-link">cograph</a></span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026</span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;sessions &lt;- read.csv(&quot;https://pak.dynasite.org/Nestimate/data/rtna-sessions.csv&quot;)&quot;,&quot;students &lt;- read.csv(&quot;https://pak.dynasite.org/Nestimate/data/rtna-students.csv&quot;)&quot;]">
 <div class="sourceCode cell-code" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sessions</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/utils/read.table.html" class="external-link">read.csv</a></span><span class="op">(</span><span class="st">"https://pak.dynasite.org/Nestimate/data/rtna-sessions.csv"</span><span class="op">)</span></span>
 <span><span class="va">students</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/utils/read.table.html" class="external-link">read.csv</a></span><span class="op">(</span><span class="st">"https://pak.dynasite.org/Nestimate/data/rtna-students.csv"</span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;head(sessions)&quot;,&quot;head(students)&quot;]">
 <div class="sourceCode cell-code" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">sessions</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output cell-output-stdout">
@@ -180,11 +180,11 @@
 </div>
 </div>
 <p>Three covariates influence what a student does next: the student’s skill, the week (1 to 6) and the position in the session. The simulation includes nine effects of these covariates. The table <code>truth</code> lists them. The column <code>true_difference</code> shows how much the probability of a transition changes when the covariate goes from its lower to its upper quartile.</p>
-<div class="cell">
+<div class="cell" data-original.code="truth &lt;- read.csv(&quot;https://pak.dynasite.org/Nestimate/data/rtna-truth.csv&quot;)">
 <div class="sourceCode cell-code" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">truth</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/utils/read.table.html" class="external-link">read.csv</a></span><span class="op">(</span><span class="st">"https://pak.dynasite.org/Nestimate/data/rtna-truth.csv"</span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="cell">
+<div class="cell" data-original.code="subset(truth, built_in)">
 <div class="sourceCode cell-code" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">truth</span>, <span class="va">built_in</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output cell-output-stdout">
@@ -203,7 +203,7 @@
 </section><section class="level2"><h2 id="the-transition-network">The transition network<a class="anchor" aria-label="anchor" href="#the-transition-network"></a>
 </h2>
 <p>The first step is an ordinary transition network. Each session is one sequence, and <code>step</code> gives the order of the activities.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;net &lt;- build_tna(sessions, action = &quot;activity&quot;, actor = &quot;session&quot;, order = &quot;step&quot;)&quot;,&quot;net&quot;]">
 <div class="sourceCode cell-code" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">net</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/build_tna.html">build_tna</a></span><span class="op">(</span><span class="va">sessions</span>, action <span class="op">=</span> <span class="st">"activity"</span>, actor <span class="op">=</span> <span class="st">"session"</span>, order <span class="op">=</span> <span class="st">"step"</span><span class="op">)</span></span>
 <span><span class="va">net</span></span></code></pre></div>
@@ -229,7 +229,7 @@
 </div>
 </div>
 <p>The strongest transitions are from <code>Plan</code> to <code>Code</code> (0.73), from <code>Code</code> to <code>Test</code> (0.72) and from <code>Read</code> to <code>Code</code> (0.68). This network combines all students and all weeks. It cannot show whether skilled students behave differently, or whether behaviour changes over time.</p>
-<div class="cell">
+<div class="cell" data-original.code="plot(net)">
 <div class="sourceCode cell-code" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">net</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
@@ -252,7 +252,7 @@
 <li>
 <code>actor</code> is the unit that the bootstrap resamples. Each student has six sessions, and these resemble each other, so whole students are resampled. If students worked in groups, whole groups would be resampled.</li>
 </ul>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;fit &lt;- transition_regression(net, covariates = c(&quot;skill&quot;, &quot;week&quot;, &quot;progress&quot;), actor = &quot;student&quot;,&quot;,&quot;                             covariate_data = students, by = &quot;student&quot;)&quot;,&quot;fit&quot;]">
 <div class="sourceCode cell-code" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/transition_regression.html">transition_regression</a></span><span class="op">(</span><span class="va">net</span>, covariates <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"skill"</span>, <span class="st">"week"</span>, <span class="st">"progress"</span><span class="op">)</span>, actor <span class="op">=</span> <span class="st">"student"</span>,</span>
 <span>                             covariate_data <span class="op">=</span> <span class="va">students</span>, by <span class="op">=</span> <span class="st">"student"</span><span class="op">)</span></span>
@@ -266,7 +266,7 @@
   summary() gives the fit of every row; transition_effects() and predicted_network() read the model.</code></pre>
 </div>
 </div>
-<div class="cell">
+<div class="cell" data-original.code="summary(fit)">
 <div class="sourceCode cell-code" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output cell-output-stdout">
@@ -282,7 +282,7 @@
 </section><section class="level2"><h2 id="predicted-networks">Predicted networks<a class="anchor" aria-label="anchor" href="#predicted-networks"></a>
 </h2>
 <p>Regression coefficients are hard to read here, because each one compares two possible next activities. It is easier to look at the predicted networks. The plot shows the network of a less skilled student (lower quartile) beside that of a more skilled student (upper quartile).</p>
-<div class="cell">
+<div class="cell" data-original.code="plot(fit, term = &quot;skill&quot;, threshold = 0.05, edge_label_size = 1.4)">
 <div class="sourceCode cell-code" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">fit</span>, term <span class="op">=</span> <span class="st">"skill"</span>, threshold <span class="op">=</span> <span class="fl">0.05</span>, edge_label_size <span class="op">=</span> <span class="fl">1.4</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
@@ -293,7 +293,7 @@
 </div>
 </div>
 <p><code><a href="../reference/predicted_network.html">predicted_network()</a></code> gives the network at any chosen value. At a skill of 0.9, <code>Code</code> leads to <code>Test</code> with a probability of 0.85. In the network of all students, it was 0.72.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;skilled &lt;- predicted_network(fit, term = &quot;skill&quot;, value = 0.9)&quot;,&quot;skilled&quot;]">
 <div class="sourceCode cell-code" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">skilled</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/predicted_network.html">predicted_network</a></span><span class="op">(</span><span class="va">fit</span>, term <span class="op">=</span> <span class="st">"skill"</span>, value <span class="op">=</span> <span class="fl">0.9</span><span class="op">)</span></span>
 <span><span class="va">skilled</span></span></code></pre></div>
@@ -321,12 +321,12 @@
 </h2>
 <p><code><a href="../reference/transition_effects.html">transition_effects()</a></code> measures how much each transition changes when a covariate goes from its lower to its upper quartile. This change is called the average marginal effect (AME). An AME of 0.10 means that the transition becomes 10 percentage points more likely.</p>
 <p>Each AME has a 95% confidence interval from a bootstrap of 1,000 resamples of the students (Davison &amp; Hinkley, 1997). With <code>adjust = TRUE</code>, the p-values are also adjusted for testing many transitions (Storey, 2002).</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;set.seed(2026)&quot;,&quot;eff &lt;- transition_effects(fit, iter = 1000, cores = 8, adjust = TRUE)&quot;]">
 <div class="sourceCode cell-code" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026</span><span class="op">)</span></span>
 <span><span class="va">eff</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/transition_effects.html">transition_effects</a></span><span class="op">(</span><span class="va">fit</span>, iter <span class="op">=</span> <span class="fl">1000</span>, cores <span class="op">=</span> <span class="fl">8</span>, adjust <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="cell">
+<div class="cell" data-original.code="print(summary(eff))">
 <div class="sourceCode cell-code" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">eff</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output cell-output-stdout">
@@ -371,7 +371,7 @@ Transition effects of progress: p75 (0.773) against p25 (0.273)
 <p>Skill has the clearest effect on what follows <code>Code</code>. From low to high skill, the probability of moving to <code>Test</code> rises from 0.62 to 0.81 (AME 0.18 [0.15, 0.21]). The probability of moving to <code>Debug</code> falls from 0.24 to 0.09 (AME -0.15 [-0.18, -0.12]). Skilled students test their code more and debug less.</p>
 <p>The week has its largest effects on what follows <code>Debug</code> and <code>Plan</code>. In later weeks, students move more from <code>Debug</code> to <code>Test</code> and from <code>Plan</code> to <code>Code</code>. Position matters most after <code>Code</code>: late in a session, <code>Code</code> leads to <code>Test</code> more often.</p>
 <p>The change network shows the effects of skill whose interval excludes zero. Blue solid edges become more likely with skill. Red dashed edges become less likely.</p>
-<div class="cell">
+<div class="cell" data-original.code="plot(eff, term = &quot;skill&quot;)">
 <div class="sourceCode cell-code" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">eff</span>, term <span class="op">=</span> <span class="st">"skill"</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
@@ -382,7 +382,7 @@ Transition effects of progress: p75 (0.773) against p25 (0.273)
 </div>
 </div>
 <p>Three other plots are available. The bars show the size of each effect with its interval.</p>
-<div class="cell">
+<div class="cell" data-original.code="plot(eff, type = &quot;bars&quot;, top_n = 10)">
 <div class="sourceCode cell-code" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">eff</span>, type <span class="op">=</span> <span class="st">"bars"</span>, top_n <span class="op">=</span> <span class="fl">10</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
@@ -393,7 +393,7 @@ Transition effects of progress: p75 (0.773) against p25 (0.273)
 </div>
 </div>
 <p>The dumbbell plot shows the probability at low skill and at high skill.</p>
-<div class="cell">
+<div class="cell" data-original.code="plot(eff, term = &quot;skill&quot;, type = &quot;dumbbell&quot;)">
 <div class="sourceCode cell-code" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">eff</span>, term <span class="op">=</span> <span class="st">"skill"</span>, type <span class="op">=</span> <span class="st">"dumbbell"</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
@@ -404,7 +404,7 @@ Transition effects of progress: p75 (0.773) against p25 (0.273)
 </div>
 </div>
 <p>The last plot shows the three covariates side by side.</p>
-<div class="cell">
+<div class="cell" data-original.code="plot(eff, type = &quot;terms&quot;, top_n = 12)">
 <div class="sourceCode cell-code" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">eff</span>, type <span class="op">=</span> <span class="st">"terms"</span>, top_n <span class="op">=</span> <span class="fl">12</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
@@ -416,7 +416,7 @@ Transition effects of progress: p75 (0.773) against p25 (0.273)
 </div>
 <p><code>Code</code> to <code>Test</code> depends on both skill and position. <code>Plan</code> to <code>Code</code> and <code>Debug</code> to <code>Test</code> depend only on the week.</p>
 <p>Other values can be compared with <code>values</code>. This example compares week 6 with week 1.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;set.seed(2026)&quot;,&quot;first_last &lt;- transition_effects(fit, term = &quot;week&quot;, values = c(1, 6), iter = 300, cores = 8)&quot;,&quot;head(summary(first_last), 4)&quot;]">
 <div class="sourceCode cell-code" id="cb27"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026</span><span class="op">)</span></span>
 <span><span class="va">first_last</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/transition_effects.html">transition_effects</a></span><span class="op">(</span><span class="va">fit</span>, term <span class="op">=</span> <span class="st">"week"</span>, values <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">6</span><span class="op">)</span>, iter <span class="op">=</span> <span class="fl">300</span>, cores <span class="op">=</span> <span class="fl">8</span><span class="op">)</span></span>
@@ -437,12 +437,12 @@ Transition effects of progress: p75 (0.773) against p25 (0.273)
 </section><section class="level2"><h2 id="trajectories-along-a-covariate">Trajectories along a covariate<a class="anchor" aria-label="anchor" href="#trajectories-along-a-covariate"></a>
 </h2>
 <p>The previous section compared two values of a covariate. <code><a href="../reference/transition_curve.html">transition_curve()</a></code> shows what happens at every value in between.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;set.seed(2026)&quot;,&quot;curve_week &lt;- transition_curve(fit, term = &quot;week&quot;, iter = 300, cores = 8)&quot;]">
 <div class="sourceCode cell-code" id="cb29"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026</span><span class="op">)</span></span>
 <span><span class="va">curve_week</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/transition_curve.html">transition_curve</a></span><span class="op">(</span><span class="va">fit</span>, term <span class="op">=</span> <span class="st">"week"</span>, iter <span class="op">=</span> <span class="fl">300</span>, cores <span class="op">=</span> <span class="fl">8</span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="cell">
+<div class="cell" data-original.code="print(head(summary(curve_week), 5))">
 <div class="sourceCode cell-code" id="cb30"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">curve_week</span><span class="op">)</span>, <span class="fl">5</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output cell-output-stdout">
@@ -459,7 +459,7 @@ Transition effects of progress: p75 (0.773) against p25 (0.273)
 </div>
 </div>
 <p>The largest change is in <code>Plan</code> to <code>Code</code>, which rises from 0.57 in week 1 to 0.86 in week 6.</p>
-<div class="cell">
+<div class="cell" data-original.code="plot(curve_week)">
 <div class="sourceCode cell-code" id="cb32"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">curve_week</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
@@ -470,7 +470,7 @@ Transition effects of progress: p75 (0.773) against p25 (0.273)
 </div>
 </div>
 <p>The next plot shows where students go after <code>Plan</code> and after <code>Debug</code>, week by week. After <code>Plan</code>, they go to <code>Code</code> more and to <code>Read</code> less.</p>
-<div class="cell">
+<div class="cell" data-original.code="plot(curve_week, type = &quot;composition&quot;, from = c(&quot;Plan&quot;, &quot;Debug&quot;))">
 <div class="sourceCode cell-code" id="cb33"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">curve_week</span>, type <span class="op">=</span> <span class="st">"composition"</span>, from <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Plan"</span>, <span class="st">"Debug"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
@@ -483,7 +483,7 @@ Transition effects of progress: p75 (0.773) against p25 (0.273)
 </section><section class="level2"><h2 id="model-comparison">Model comparison<a class="anchor" aria-label="anchor" href="#model-comparison"></a>
 </h2>
 <p>Do the covariates improve the model? To find out, the model is compared with one that has no covariates.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;fit_plain &lt;- update(fit, covariates = NULL)&quot;,&quot;AIC(fit_plain, fit)&quot;,&quot;BIC(fit_plain, fit)&quot;]">
 <div class="sourceCode cell-code" id="cb34"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit_plain</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/update.html" class="external-link">update</a></span><span class="op">(</span><span class="va">fit</span>, covariates <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/stats/AIC.html" class="external-link">AIC</a></span><span class="op">(</span><span class="va">fit_plain</span>, <span class="va">fit</span><span class="op">)</span></span></code></pre></div>
@@ -501,7 +501,7 @@ fit       60 31428.81</code></pre>
 </div>
 </div>
 <p>The AIC and the BIC are both lower with the covariates, which means a better model. However, both treat all transitions as independent, and transitions of the same student are not. Cross-validation avoids this problem. It fits the models on 90% of the students and predicts the remaining 10%, until every student has been predicted once. A lower log loss means better predictions.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;set.seed(2026)&quot;,&quot;transition_cv(fit_plain, fit, folds = 10)&quot;]">
 <div class="sourceCode cell-code" id="cb38"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/transition_cv.html">transition_cv</a></span><span class="op">(</span><span class="va">fit_plain</span>, <span class="va">fit</span>, folds <span class="op">=</span> <span class="fl">10</span><span class="op">)</span></span></code></pre></div>
@@ -518,7 +518,7 @@ fit       60 31428.81</code></pre>
 </section><section class="level2"><h2 id="sessions-nested-in-students">Sessions nested in students<a class="anchor" aria-label="anchor" href="#sessions-nested-in-students"></a>
 </h2>
 <p>Students differ from each other in ways that the covariates do not measure. A mixed model takes this into account. With <code>mixed = TRUE</code>, each student and each session gets its own random intercept (Baker, 1994). The covariates must stay constant within a session, so <code>progress</code> is left out.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;fit_mixed &lt;- transition_regression(net, covariates = c(&quot;skill&quot;, &quot;week&quot;), actor = &quot;student&quot;,&quot;,&quot;                                   covariate_data = students, by = &quot;student&quot;, mixed = TRUE)&quot;,&quot;summary(fit_mixed)&quot;]">
 <div class="sourceCode cell-code" id="cb40"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit_mixed</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/transition_regression.html">transition_regression</a></span><span class="op">(</span><span class="va">net</span>, covariates <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"skill"</span>, <span class="st">"week"</span><span class="op">)</span>, actor <span class="op">=</span> <span class="st">"student"</span>,</span>
 <span>                                   covariate_data <span class="op">=</span> <span class="va">students</span>, by <span class="op">=</span> <span class="st">"student"</span>, mixed <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
@@ -539,12 +539,12 @@ fit       60 31428.81</code></pre>
 </div>
 </div>
 <p>The effects are computed in the same way and compared with those of the first model.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;set.seed(2026)&quot;,&quot;eff_mixed &lt;- transition_effects(fit_mixed, iter = 2000, adjust = TRUE)&quot;]">
 <div class="sourceCode cell-code" id="cb42"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026</span><span class="op">)</span></span>
 <span><span class="va">eff_mixed</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/transition_effects.html">transition_effects</a></span><span class="op">(</span><span class="va">fit_mixed</span>, iter <span class="op">=</span> <span class="fl">2000</span>, adjust <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="cell">
+<div class="cell" data-original.code="effects_agreement(subset(eff, term == &quot;skill&quot;), subset(eff_mixed, term == &quot;skill&quot;))">
 <div class="sourceCode cell-code" id="cb43"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/effects_agreement.html">effects_agreement</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">eff</span>, <span class="va">term</span> <span class="op">==</span> <span class="st">"skill"</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">eff_mixed</span>, <span class="va">term</span> <span class="op">==</span> <span class="st">"skill"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output cell-output-stdout">
@@ -567,7 +567,7 @@ fit       60 31428.81</code></pre>
 </section><section class="level2"><h2 id="model-check">Model check<a class="anchor" aria-label="anchor" href="#model-check"></a>
 </h2>
 <p>A good model should generate data that look like the real data. <code><a href="https://rdrr.io/r/stats/simulate.html" class="external-link">simulate()</a></code> creates new sessions from the model.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;drawn &lt;- simulate(fit, nsim = 20, seed = 1)&quot;,&quot;head(drawn)&quot;]">
 <div class="sourceCode cell-code" id="cb45"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">drawn</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/simulate.html" class="external-link">simulate</a></span><span class="op">(</span><span class="va">fit</span>, nsim <span class="op">=</span> <span class="fl">20</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">drawn</span><span class="op">)</span></span></code></pre></div>
@@ -581,7 +581,7 @@ fit       60 31428.81</code></pre>
 6   1        1        6    S001  Code  Test 0.699    1     0.30</code></pre>
 </div>
 </div>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;observed &lt;- transition_data(net, covariate_data = students, by = &quot;student&quot;)&quot;,&quot;prop.table(xtabs(~ to, data = observed))&quot;,&quot;prop.table(xtabs(~ to, data = drawn))&quot;]">
 <div class="sourceCode cell-code" id="cb47"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">observed</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/transition_data.html">transition_data</a></span><span class="op">(</span><span class="va">net</span>, covariate_data <span class="op">=</span> <span class="va">students</span>, by <span class="op">=</span> <span class="st">"student"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/proportions.html" class="external-link">prop.table</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/xtabs.html" class="external-link">xtabs</a></span><span class="op">(</span><span class="op">~</span> <span class="va">to</span>, data <span class="op">=</span> <span class="va">observed</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
@@ -602,7 +602,7 @@ fit       60 31428.81</code></pre>
 </section><section class="level2"><h2 id="starting-from-a-tna-model">Starting from a tna model<a class="anchor" aria-label="anchor" href="#starting-from-a-tna-model"></a>
 </h2>
 <p>A model made with the tna package also works. <code><a href="../reference/as_netobject.html">as_netobject()</a></code> converts it.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;prepared &lt;- tna::prepare_data(sessions, actor = &quot;session&quot;, action = &quot;activity&quot;, order = &quot;step&quot;)&quot;,&quot;model &lt;- tna::tna(prepared)&quot;,&quot;fit_from_tna &lt;- transition_regression(as_netobject(model), covariates = &quot;week&quot;, actor = &quot;student&quot;)&quot;,&quot;summary(fit_from_tna)&quot;]">
 <div class="sourceCode cell-code" id="cb51"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">prepared</span> <span class="op">&lt;-</span> <span class="fu">tna</span><span class="fu">::</span><span class="fu"><a href="https://sonsoles.me/tna/reference/prepare_data.html" class="external-link">prepare_data</a></span><span class="op">(</span><span class="va">sessions</span>, actor <span class="op">=</span> <span class="st">"session"</span>, action <span class="op">=</span> <span class="st">"activity"</span>, order <span class="op">=</span> <span class="st">"step"</span><span class="op">)</span></span>
 <span><span class="va">model</span> <span class="op">&lt;-</span> <span class="fu">tna</span><span class="fu">::</span><span class="fu"><a href="https://sonsoles.me/tna/reference/build_model.html" class="external-link">tna</a></span><span class="op">(</span><span class="va">prepared</span><span class="op">)</span></span>
@@ -620,11 +620,11 @@ fit       60 31428.81</code></pre>
 </section><section class="level2"><h2 id="a-second-example-grades-and-engagement">A second example: grades and engagement<a class="anchor" aria-label="anchor" href="#a-second-example-grades-and-engagement"></a>
 </h2>
 <p>The second example asks whether students with higher grades have different engagement patterns. <code>trajectories</code> records whether each of 138 students was <code>Active</code>, <code>Average</code> or <code>Disengaged</code> at up to 15 time points. The grades are simulated: students who were often <code>Active</code> and rarely changed state got higher grades.</p>
-<div class="cell">
+<div class="cell" data-original.code="grades &lt;- read.csv(&quot;https://pak.dynasite.org/Nestimate/data/rtna-grades.csv&quot;)">
 <div class="sourceCode cell-code" id="cb53"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">grades</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/utils/read.table.html" class="external-link">read.csv</a></span><span class="op">(</span><span class="st">"https://pak.dynasite.org/Nestimate/data/rtna-grades.csv"</span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="cell">
+<div class="cell" data-original.code="head(grades)">
 <div class="sourceCode cell-code" id="cb54"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">grades</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output cell-output-stdout">
@@ -644,7 +644,7 @@ fit       60 31428.81</code></pre>
 6  34.3 Average</code></pre>
 </div>
 </div>
-<div class="cell">
+<div class="cell" data-original.code="aggregate(cbind(grade, switch_rate) ~ mostly, data = grades, FUN = mean)">
 <div class="sourceCode cell-code" id="cb56"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/stats/aggregate.html" class="external-link">aggregate</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span><span class="va">grade</span>, <span class="va">switch_rate</span><span class="op">)</span> <span class="op">~</span> <span class="va">mostly</span>, data <span class="op">=</span> <span class="va">grades</span>, FUN <span class="op">=</span> <span class="va">mean</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output cell-output-stdout">
@@ -656,7 +656,7 @@ fit       60 31428.81</code></pre>
 </div>
 <p>Students who were mostly <code>Active</code> have a mean grade of 77. Those who were mostly <code>Average</code> have 54, and those who were mostly <code>Disengaged</code> have 51.</p>
 <p>Each student has only one sequence here, so <code>actor</code> is not needed.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;engagement &lt;- build_tna(trajectories)&quot;,&quot;fit_grade &lt;- transition_regression(engagement, covariates = &quot;grade&quot;, covariate_data = grades, by = &quot;sequence&quot;)&quot;,&quot;summary(fit_grade)&quot;]">
 <div class="sourceCode cell-code" id="cb58"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">engagement</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/build_tna.html">build_tna</a></span><span class="op">(</span><span class="va">trajectories</span><span class="op">)</span></span>
 <span><span class="va">fit_grade</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/transition_regression.html">transition_regression</a></span><span class="op">(</span><span class="va">engagement</span>, covariates <span class="op">=</span> <span class="st">"grade"</span>, covariate_data <span class="op">=</span> <span class="va">grades</span>, by <span class="op">=</span> <span class="st">"sequence"</span><span class="op">)</span></span>
@@ -668,7 +668,7 @@ fit       60 31428.81</code></pre>
 3 Disengaged         325       3          4  587.3144  multinom      TRUE</code></pre>
 </div>
 </div>
-<div class="cell">
+<div class="cell" data-original.code="plot(fit_grade, term = &quot;grade&quot;, edge_label_size = 1.4)">
 <div class="sourceCode cell-code" id="cb60"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">fit_grade</span>, term <span class="op">=</span> <span class="st">"grade"</span>, edge_label_size <span class="op">=</span> <span class="fl">1.4</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
@@ -678,12 +678,12 @@ fit       60 31428.81</code></pre>
 </div>
 </div>
 </div>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;set.seed(2026)&quot;,&quot;eff_grade &lt;- transition_effects(fit_grade, iter = 500, cores = 8, adjust = TRUE)&quot;]">
 <div class="sourceCode cell-code" id="cb61"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026</span><span class="op">)</span></span>
 <span><span class="va">eff_grade</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/transition_effects.html">transition_effects</a></span><span class="op">(</span><span class="va">fit_grade</span>, iter <span class="op">=</span> <span class="fl">500</span>, cores <span class="op">=</span> <span class="fl">8</span>, adjust <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="cell">
+<div class="cell" data-original.code="print(summary(eff_grade))">
 <div class="sourceCode cell-code" id="cb62"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">eff_grade</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output cell-output-stdout">
@@ -717,7 +717,7 @@ fit       60 31428.81</code></pre>
 <li>They are more likely to return from <code>Disengaged</code> to <code>Active</code> (0.62 against 0.07).</li>
 <li>They are less likely to drop from <code>Average</code> to <code>Disengaged</code> (0.03 against 0.24).</li>
 </ul>
-<div class="cell">
+<div class="cell" data-original.code="plot(eff_grade, type = &quot;dumbbell&quot;)">
 <div class="sourceCode cell-code" id="cb64"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">eff_grade</span>, type <span class="op">=</span> <span class="st">"dumbbell"</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
@@ -727,7 +727,7 @@ fit       60 31428.81</code></pre>
 </div>
 </div>
 </div>
-<div class="cell">
+<div class="cell" data-original.code="plot(eff_grade)">
 <div class="sourceCode cell-code" id="cb65"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">eff_grade</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
@@ -737,12 +737,12 @@ fit       60 31428.81</code></pre>
 </div>
 </div>
 </div>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;set.seed(2026)&quot;,&quot;curve_grade &lt;- transition_curve(fit_grade, term = &quot;grade&quot;, iter = 300, cores = 8)&quot;]">
 <div class="sourceCode cell-code" id="cb66"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026</span><span class="op">)</span></span>
 <span><span class="va">curve_grade</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/transition_curve.html">transition_curve</a></span><span class="op">(</span><span class="va">fit_grade</span>, term <span class="op">=</span> <span class="st">"grade"</span>, iter <span class="op">=</span> <span class="fl">300</span>, cores <span class="op">=</span> <span class="fl">8</span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="cell">
+<div class="cell" data-original.code="print(summary(curve_grade))">
 <div class="sourceCode cell-code" id="cb67"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">curve_grade</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output cell-output-stdout">
@@ -762,7 +762,7 @@ fit       60 31428.81</code></pre>
      Active Disengaged     0.09     0.01 -0.08 [-0.19, -0.01] *</code></pre>
 </div>
 </div>
-<div class="cell">
+<div class="cell" data-original.code="plot(curve_grade, type = &quot;composition&quot;, from = c(&quot;Active&quot;, &quot;Average&quot;, &quot;Disengaged&quot;))">
 <div class="sourceCode cell-code" id="cb69"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">curve_grade</span>, type <span class="op">=</span> <span class="st">"composition"</span>, from <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Active"</span>, <span class="st">"Average"</span>, <span class="st">"Disengaged"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
@@ -773,7 +773,7 @@ fit       60 31428.81</code></pre>
 </div>
 </div>
 <p>The plot shows the same pattern over the whole range of grades. For students in the <code>Average</code> state, the probability of becoming <code>Active</code> is 0.04 at a grade of 40 and 0.73 at a grade of 90.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;fit_engagement &lt;- update(fit_grade, covariates = NULL)&quot;,&quot;set.seed(2026)&quot;,&quot;transition_cv(fit_engagement, fit_grade, folds = 10)&quot;]">
 <div class="sourceCode cell-code" id="cb70"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit_engagement</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/update.html" class="external-link">update</a></span><span class="op">(</span><span class="va">fit_grade</span>, covariates <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026</span><span class="op">)</span></span>
@@ -791,7 +791,7 @@ fit       60 31428.81</code></pre>
 </section><section class="level2"><h2 id="recovery-of-the-simulated-effects">Recovery of the simulated effects<a class="anchor" aria-label="anchor" href="#recovery-of-the-simulated-effects"></a>
 </h2>
 <p>The data of the first example were simulated, so the true effects are known. The table shows each true effect (<code>true_difference</code>) next to its estimate (<code>difference</code>) and its confidence interval (<code>lower</code>, <code>upper</code>).</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;recovered &lt;- merge(as.data.frame(eff), truth, by = c(&quot;term&quot;, &quot;from&quot;, &quot;to&quot;))&quot;,&quot;subset(recovered, built_in,&quot;,&quot;       select = c(term, from, to, true_difference, difference, lower, upper, p_adjusted))&quot;]">
 <div class="sourceCode cell-code" id="cb72"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">recovered</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/merge.html" class="external-link">merge</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">eff</span><span class="op">)</span>, <span class="va">truth</span>, by <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"term"</span>, <span class="st">"from"</span>, <span class="st">"to"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">recovered</span>, <span class="va">built_in</span>,</span>

@@ -49,10 +49,8 @@ plot(x, type = c("anova", "box", "bar"), ncol = 3L, ...)
 
 - x:
 
-  The sequences, in any form
-  [`sequence_metrics()`](https://pak.dynasite.org/Nestimate/reference/sequence_metrics.md)
-  accepts: a network or a group of networks, an event log (with `actor`,
-  `action` and usually `time`) or a wide table.
+  The sequences: a network or a group of networks, an event log (with
+  `actor`, `action` and usually `time`) or a wide table.
 
 - group:
 
@@ -86,11 +84,13 @@ plot(x, type = c("anova", "box", "bar"), ncol = 3L, ...)
   sequences by `actor`, so there the member goes in `session`, otherwise
   the events of a team are read as one sequence.
 
-- action, time, cols:
+- action, time:
 
-  As in
-  [`sequence_metrics()`](https://pak.dynasite.org/Nestimate/reference/sequence_metrics.md).
-  Default `NULL`.
+  The action and timestamp columns of an event log. Default `NULL`.
+
+- cols:
+
+  The state columns of a wide table. Default `NULL`.
 
 - adjust:
 

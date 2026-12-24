@@ -36,7 +36,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.4</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.5</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -154,7 +154,7 @@
 <span class="header-section-number">2</span> Data<a class="anchor" aria-label="anchor" href="#data"></a>
 </h2>
 <p><code>group_regulation_long</code> records the regulation actions of students working in groups, one row per action, with the student (<code>Actor</code>), the time (<code>Time</code>) and the action (<code>Action</code>). It is generated synthetically from the <code>group_regulation</code> dataset of the tna package (Tikka, López-Pernas, &amp; Saqr, 2025). The nine actions, <code>adapt</code>, <code>cohesion</code>, <code>consensus</code>, <code>coregulate</code>, <code>discuss</code>, <code>emotion</code>, <code>monitor</code>, <code>plan</code> and <code>synthesis</code>, are the nodes of the networks below. <code>Achiever</code> marks each student as a high or a low achiever.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;library(Nestimate)&quot;,&quot;library(cograph)&quot;,&quot;head(group_regulation_long)&quot;]">
 <div class="sourceCode cell-code" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/mohsaqr/Nestimate" class="external-link">Nestimate</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://sonsoles.me/cograph/" class="external-link">cograph</a></span><span class="op">)</span></span>
@@ -176,7 +176,7 @@
 <span class="header-section-number">3.1</span> A transition network<a class="anchor" aria-label="anchor" href="#a-transition-network"></a>
 </h3>
 <p><code><a href="../reference/build_network.html">build_network()</a></code> estimates a network from the data. With <code>method = "relative"</code>, the weight of the edge from one action to another is the probability that the second follows the first, so each row of the weight matrix sums to 1.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;net &lt;- build_network(group_regulation_long, action = &quot;Action&quot;,&quot;,&quot;                     actor = &quot;Actor&quot;, time = &quot;Time&quot;, method = &quot;relative&quot;)&quot;,&quot;net&quot;,&quot;extract_initial_probs(net)&quot;]">
 <div class="sourceCode cell-code" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">net</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/build_network.html">build_network</a></span><span class="op">(</span><span class="va">group_regulation_long</span>, action <span class="op">=</span> <span class="st">"Action"</span>,</span>
 <span>                     actor <span class="op">=</span> <span class="st">"Actor"</span>, time <span class="op">=</span> <span class="st">"Time"</span>, method <span class="op">=</span> <span class="st">"relative"</span><span class="op">)</span></span>
@@ -211,7 +211,7 @@
 </div>
 </div>
 <p>The strongest transitions lead to <code>consensus</code>: from <code>cohesion</code> (0.50), from <code>adapt</code> (0.48) and from <code>synthesis</code> (0.47). <code>consensus</code> is also the most frequent first action (0.21), followed by <code>plan</code> (0.20). The network is a <code>netobject</code>, which inherits from <code>cograph_network</code>, so <code><a href="https://sonsoles.me/cograph/reference/splot.html" class="external-link">splot()</a></code> draws it.</p>
-<div class="cell">
+<div class="cell" data-original.code="splot(net)">
 <div class="sourceCode cell-code" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://sonsoles.me/cograph/reference/splot.html" class="external-link">splot</a></span><span class="op">(</span><span class="va">net</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
@@ -225,7 +225,7 @@
 <span class="header-section-number">3.2</span> Other estimators<a class="anchor" aria-label="anchor" href="#other-estimators"></a>
 </h3>
 <p><code>method</code> selects the estimator; <code><a href="../reference/list_estimators.html">list_estimators()</a></code> lists them.</p>
-<div class="cell">
+<div class="cell" data-original.code="list_estimators()">
 <div class="sourceCode cell-code" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/list_estimators.html">list_estimators</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output cell-output-stdout">
@@ -264,7 +264,7 @@
 </div>
 </div>
 <p>Fifteen estimators are available. The directed ones (<code>relative</code>, <code>frequency</code>, <code>attention</code>, <code>ngram</code>, <code>gap</code>, <code>reverse</code>, <code>latency</code>, <code>wtna</code>) describe which action follows which; the undirected ones (<code>cor</code>, <code>pcor</code>, <code>glasso</code>, <code>ising</code>, <code>mgm</code>, <code>co_occurrence</code>, <code>wtna_cooccurrence</code>) describe which actions or variables go together (Saqr, Beck, &amp; López-Pernas, 2024). <code>frequency</code> keeps the counts of the transitions instead of their probabilities, and <code>co_occurrence</code> counts how often two actions occur in the same sequence.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;frequency_net &lt;- build_network(group_regulation_long, action = &quot;Action&quot;,&quot;,&quot;                               actor = &quot;Actor&quot;, time = &quot;Time&quot;,&quot;,&quot;                               method = &quot;frequency&quot;)&quot;,&quot;splot(frequency_net)&quot;]">
 <div class="sourceCode cell-code" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">frequency_net</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/build_network.html">build_network</a></span><span class="op">(</span><span class="va">group_regulation_long</span>, action <span class="op">=</span> <span class="st">"Action"</span>,</span>
 <span>                               actor <span class="op">=</span> <span class="st">"Actor"</span>, time <span class="op">=</span> <span class="st">"Time"</span>,</span>
@@ -277,7 +277,7 @@
 </div>
 </div>
 </div>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;co_occurrence_net &lt;- build_network(group_regulation_long, action = &quot;Action&quot;,&quot;,&quot;                                   actor = &quot;Actor&quot;, time = &quot;Time&quot;,&quot;,&quot;                                   method = &quot;co_occurrence&quot;)&quot;,&quot;splot(co_occurrence_net, layout = &quot;spring&quot;)&quot;]">
 <div class="sourceCode cell-code" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">co_occurrence_net</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/build_network.html">build_network</a></span><span class="op">(</span><span class="va">group_regulation_long</span>, action <span class="op">=</span> <span class="st">"Action"</span>,</span>
 <span>                                   actor <span class="op">=</span> <span class="st">"Actor"</span>, time <span class="op">=</span> <span class="st">"Time"</span>,</span>
@@ -294,7 +294,7 @@
 <span class="header-section-number">4</span> Stability of the edges<a class="anchor" aria-label="anchor" href="#stability-of-the-edges"></a>
 </h2>
 <p>An edge estimated from one sample may not hold in another. <code><a href="../reference/bootstrap_network.html">bootstrap_network()</a></code> resamples the sequences with replacement, re-estimates the network in each resample and reports, for each edge, its mean, its 95% interval and a p-value (Saqr et al., 2025). By default the p-value is the share of resamples in which the edge’s weight falls outside a consistency range of 0.75 to 1.25 times its original weight, so an edge with a small p-value keeps its size across resamples.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;set.seed(265)&quot;,&quot;boot &lt;- bootstrap_network(net, iter = 1000)&quot;,&quot;boot&quot;]">
 <div class="sourceCode cell-code" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">265</span><span class="op">)</span></span>
 <span><span class="va">boot</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bootstrap_network.html">bootstrap_network</a></span><span class="op">(</span><span class="va">net</span>, iter <span class="op">=</span> <span class="fl">1000</span><span class="op">)</span></span>
@@ -317,7 +317,7 @@ Bootstrap Network  [Transition Network (relative) | directed]
 </div>
 <p>Of the 78 edges, 51 are stable at the 5% level. The strongest transitions are also the most precise: <code>cohesion</code> to <code>consensus</code> has a mean of 0.50 and an interval of [0.47, 0.52].</p>
 <p><code><a href="https://sonsoles.me/cograph/reference/splot.html" class="external-link">splot()</a></code> draws the stable edges solid and the others dashed; <code>display = "significant"</code> draws only the stable edges, <code>display = "full"</code> all edges alike, and <code>show_stars = TRUE</code> or <code>show_ci = TRUE</code> add the significance stars or the intervals to the edge labels.</p>
-<div class="cell">
+<div class="cell" data-original.code="splot(boot)">
 <div class="sourceCode cell-code" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://sonsoles.me/cograph/reference/splot.html" class="external-link">splot</a></span><span class="op">(</span><span class="va">boot</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
@@ -327,7 +327,7 @@ Bootstrap Network  [Transition Network (relative) | directed]
 </div>
 </div>
 </div>
-<div class="cell">
+<div class="cell" data-original.code="splot(boot, display = &quot;significant&quot;)">
 <div class="sourceCode cell-code" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://sonsoles.me/cograph/reference/splot.html" class="external-link">splot</a></span><span class="op">(</span><span class="va">boot</span>, display <span class="op">=</span> <span class="st">"significant"</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
@@ -337,7 +337,7 @@ Bootstrap Network  [Transition Network (relative) | directed]
 </div>
 </div>
 </div>
-<div class="cell">
+<div class="cell" data-original.code="splot(boot, show_ci = TRUE)">
 <div class="sourceCode cell-code" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://sonsoles.me/cograph/reference/splot.html" class="external-link">splot</a></span><span class="op">(</span><span class="va">boot</span>, show_ci <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
@@ -348,7 +348,7 @@ Bootstrap Network  [Transition Network (relative) | directed]
 </div>
 </div>
 <p>A forest plot shows the estimate and the interval of every edge; <code>layout</code> arranges the edges in a list, a circle or groups.</p>
-<div class="cell">
+<div class="cell" data-original.code="plot_bootstrap_forest(boot, show_ci = TRUE)">
 <div class="sourceCode cell-code" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://sonsoles.me/cograph/reference/plot_bootstrap_forest.html" class="external-link">plot_bootstrap_forest</a></span><span class="op">(</span><span class="va">boot</span>, show_ci <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
@@ -362,7 +362,7 @@ Bootstrap Network  [Transition Network (relative) | directed]
 <span class="header-section-number">5</span> Stability of the centralities<a class="anchor" aria-label="anchor" href="#stability-of-the-centralities"></a>
 </h2>
 <p>Centrality measures summarise each node’s position in the network. <code><a href="../reference/centrality_stability.html">centrality_stability()</a></code> drops increasing proportions of the sequences, recomputes the centralities, and correlates them with the centralities of the full data (Epskamp, Borsboom, &amp; Fried, 2018). The CS-coefficient is the largest proportion of sequences that can be dropped while the correlation stays above 0.7 in 95% of the resamples; Epskamp et al. (2018) treat values above 0.5 as acceptable.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;set.seed(265)&quot;,&quot;cs &lt;- centrality_stability(net, iter = 500)&quot;,&quot;cs&quot;,&quot;splot(cs)&quot;]">
 <div class="sourceCode cell-code" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">265</span><span class="op">)</span></span>
 <span><span class="va">cs</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/centrality_stability.html">centrality_stability</a></span><span class="op">(</span><span class="va">net</span>, iter <span class="op">=</span> <span class="fl">500</span><span class="op">)</span></span>
@@ -390,7 +390,7 @@ Bootstrap Network  [Transition Network (relative) | directed]
 <span class="header-section-number">6</span> Group networks<a class="anchor" aria-label="anchor" href="#group-networks"></a>
 </h2>
 <p><code>group =</code> estimates one network per value of a covariate and returns a group of networks (López-Pernas, Tikka, &amp; Saqr, 2025). <code><a href="https://sonsoles.me/cograph/reference/splot.html" class="external-link">splot()</a></code> draws the groups side by side on a common scale, so edge widths can be compared across panels.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;group_net &lt;- build_network(group_regulation_long, action = &quot;Action&quot;,&quot;,&quot;                           actor = &quot;Actor&quot;, time = &quot;Time&quot;,&quot;,&quot;                           method = &quot;relative&quot;, group = &quot;Achiever&quot;)&quot;,&quot;group_net&quot;,&quot;splot(group_net)&quot;]">
 <div class="sourceCode cell-code" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">group_net</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/build_network.html">build_network</a></span><span class="op">(</span><span class="va">group_regulation_long</span>, action <span class="op">=</span> <span class="st">"Action"</span>,</span>
 <span>                           actor <span class="op">=</span> <span class="st">"Actor"</span>, time <span class="op">=</span> <span class="st">"Time"</span>,</span>
@@ -413,7 +413,7 @@ Bootstrap Network  [Transition Network (relative) | directed]
 </div>
 </div>
 <p><code><a href="../reference/bootstrap_network.html">bootstrap_network()</a></code> on the group resamples each group.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;set.seed(265)&quot;,&quot;group_boot &lt;- bootstrap_network(group_net, iter = 500)&quot;,&quot;splot(group_boot)&quot;]">
 <div class="sourceCode cell-code" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">265</span><span class="op">)</span></span>
 <span><span class="va">group_boot</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bootstrap_network.html">bootstrap_network</a></span><span class="op">(</span><span class="va">group_net</span>, iter <span class="op">=</span> <span class="fl">500</span><span class="op">)</span></span>
@@ -429,7 +429,7 @@ Bootstrap Network  [Transition Network (relative) | directed]
 <span class="header-section-number">7</span> Comparing groups<a class="anchor" aria-label="anchor" href="#comparing-groups"></a>
 </h2>
 <p><code><a href="../reference/permutation.html">permutation()</a></code> compares the networks of the groups edge by edge: it shuffles the group labels of the sequences, recomputes the difference of every edge, and compares the observed difference with the shuffled ones (Saqr et al., 2025). On a group of networks it compares every pair of groups.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;set.seed(265)&quot;,&quot;group_perm &lt;- permutation(group_net, iter = 1000)&quot;,&quot;group_perm&quot;]">
 <div class="sourceCode cell-code" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">265</span><span class="op">)</span></span>
 <span><span class="va">group_perm</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/permutation.html">permutation</a></span><span class="op">(</span><span class="va">group_net</span>, iter <span class="op">=</span> <span class="fl">1000</span><span class="op">)</span></span>
@@ -446,7 +446,7 @@ Permutation Test: Transition Network (relative probabilities) [directed]
 </div>
 </div>
 <p>The networks of high and low achievers differ: 42 of the 78 transitions differ at the 5% level, and the global statistic M, the sum of the absolute edge differences, is 2.61 (p = 0.001).</p>
-<div class="cell">
+<div class="cell" data-original.code="head(summary(group_perm), 10)">
 <div class="sourceCode cell-code" id="cb27"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">group_perm</span><span class="op">)</span>, <span class="fl">10</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output cell-output-stdout">
@@ -476,7 +476,7 @@ Permutation Test: Transition Network (relative probabilities) [directed]
 </div>
 <p><code>weight_x</code> and <code>weight_y</code> are the transition probabilities of high and low achievers, <code>diff</code> their difference, and <code>effect_size</code> the difference in standard deviations of the permuted differences. For example, low achievers move from <code>cohesion</code> to <code>coregulate</code> more often (0.17 against 0.08), and high achievers from <code>cohesion</code> to <code>consensus</code> (0.54 against 0.45).</p>
 <p><code><a href="https://sonsoles.me/cograph/reference/splot.html" class="external-link">splot()</a></code> draws the edges that differ, coloured by the group in which they are stronger.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;splot(group_perm, edge_positive_color = &quot;#4A6FE3&quot;,&quot;,&quot;      edge_negative_color = &quot;#D33F6A&quot;)&quot;]">
 <div class="sourceCode cell-code" id="cb29"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://sonsoles.me/cograph/reference/splot.html" class="external-link">splot</a></span><span class="op">(</span><span class="va">group_perm</span>, edge_positive_color <span class="op">=</span> <span class="st">"#4A6FE3"</span>,</span>
 <span>      edge_negative_color <span class="op">=</span> <span class="st">"#D33F6A"</span><span class="op">)</span></span></code></pre></div>
@@ -492,7 +492,7 @@ Permutation Test: Transition Network (relative probabilities) [directed]
 <span class="header-section-number">8</span> Clusters of states<a class="anchor" aria-label="anchor" href="#clusters-of-states"></a>
 </h2>
 <p>The nine actions fall into two groups of behaviour: regulation of the task (<code>monitor</code>, <code>plan</code>, <code>coregulate</code>, <code>adapt</code>) and social interaction (<code>cohesion</code>, <code>consensus</code>, <code>discuss</code>, <code>emotion</code>, <code>synthesis</code>). <code><a href="../reference/build_mcml.html">build_mcml()</a></code> estimates a multi-cluster, multi-level network: a network of the clusters, and a network of the actions within each cluster (Zhang et al., 2026).</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;clusters &lt;- list(&quot;,&quot;  Regulatory = c(&quot;monitor&quot;, &quot;plan&quot;, &quot;coregulate&quot;, &quot;adapt&quot;),&quot;,&quot;  Social     = c(&quot;cohesion&quot;, &quot;consensus&quot;, &quot;discuss&quot;, &quot;emotion&quot;, &quot;synthesis&quot;)&quot;,&quot;)&quot;,&quot;cluster_net &lt;- build_mcml(net, clusters = clusters)&quot;,&quot;cluster_net&quot;,&quot;splot(cluster_net)&quot;]">
 <div class="sourceCode cell-code" id="cb30"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">clusters</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  Regulatory <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"monitor"</span>, <span class="st">"plan"</span>, <span class="st">"coregulate"</span>, <span class="st">"adapt"</span><span class="op">)</span>,</span>
@@ -527,7 +527,7 @@ Social         0.3879 0.6121</code></pre>
 </div>
 </div>
 <p>At the level of the clusters, both kinds of action are followed more often by a social action: a regulatory action by a social one with probability 0.60, and a social action by another social action with probability 0.61. <code><a href="../reference/as_tna.html">as_tna()</a></code> converts the levels into transition networks, one for the clusters and one for the actions within each cluster.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;cluster_levels &lt;- as_tna(cluster_net)&quot;,&quot;splot(cluster_levels)&quot;]">
 <div class="sourceCode cell-code" id="cb33"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cluster_levels</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/as_tna.html">as_tna</a></span><span class="op">(</span><span class="va">cluster_net</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://sonsoles.me/cograph/reference/splot.html" class="external-link">splot</a></span><span class="op">(</span><span class="va">cluster_levels</span><span class="op">)</span></span></code></pre></div>

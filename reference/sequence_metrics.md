@@ -1,17 +1,17 @@
 # Compute descriptive indices for each sequence
 
-`sequence_metrics()` computes descriptive indices for every sequence and
-returns one row per sequence: length and validity, composition and
-diversity, spells, transitions, the fate of the initial state, the
-dominant and emergent states, cyclic recurrence and a composite
-complexity index, plus the integrative potential of a set of favourable
-states when `favorable` is given. It reads any input
-[`extract_sequences()`](https://pak.dynasite.org/Nestimate/reference/extract_sequences.md)
-reads: a wide table of positions, an event log, the output of
-[`prepare()`](https://pak.dynasite.org/Nestimate/reference/prepare.md),
-a sequence network or group of networks, or a `tna` model. The indices
-are those of `codyna::sequence_indices()`, with three corrections listed
-under *Details*.
+`sequence_metrics()` computes descriptive indices for every sequence:
+length and validity, composition and diversity, spells, transitions, the
+fate of the initial state, the dominant and emergent states, cyclic
+recurrence and a composite complexity index, plus the integrative
+potential of a set of favourable states when `favorable` is given. It
+reads a sequence network or group of networks from
+[`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md),
+a `tna` model, a wide table of positions, or the output of
+[`prepare()`](https://pak.dynasite.org/Nestimate/reference/prepare.md)
+or
+[`extract_sequences()`](https://pak.dynasite.org/Nestimate/reference/extract_sequences.md).
+The indices are based on `codyna::sequence_indices()`.
 
 The indices describe each sequence as it was observed, and several of
 them (spells, transitions, recurrence) rest on few positions in a short
@@ -30,9 +30,6 @@ sequence_metrics(
   favorable = NULL,
   omega = 1,
   cols = NULL,
-  actor = NULL,
-  action = NULL,
-  time = NULL,
   group = NULL,
   indices = NULL,
   iter = 1000L,
@@ -60,9 +57,13 @@ x[i, j, ...]
 
 - x:
 
-  The sequence data, in any form
-  [`extract_sequences()`](https://pak.dynasite.org/Nestimate/reference/extract_sequences.md)
-  accepts.
+  A sequence network or group of networks from
+  [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md),
+  a `tna` model, a wide table of positions, or the output of
+  [`prepare()`](https://pak.dynasite.org/Nestimate/reference/prepare.md)
+  or
+  [`extract_sequences()`](https://pak.dynasite.org/Nestimate/reference/extract_sequences.md).
+  For an event log, build the network first.
 
 - favorable:
 
@@ -84,18 +85,6 @@ x[i, j, ...]
   The state columns of a wide data frame, as in
   [`extract_sequences()`](https://pak.dynasite.org/Nestimate/reference/extract_sequences.md).
   Default `NULL`.
-
-- actor, action, time:
-
-  The actor, action and timestamp columns of a long event log; setting
-  `action` marks `x` as one. Default `NULL`. With `group` and sequences
-  that are not an event log (a network, a wide table), `actor` instead
-  names the covariate that nests the sequences (the session of a
-  half-session, the student of a course), and the permutation test
-  shuffles the group labels within it (see *Comparing groups*). For a
-  network built with `actor`, the default nests the sequences in that
-  actor (its `.session_label`), so the two halves of one session are
-  compared within the session.
 
 - group:
 
@@ -148,10 +137,10 @@ x[i, j, ...]
 
 - ...:
 
-  Further arguments passed to
-  [`prepare()`](https://pak.dynasite.org/Nestimate/reference/prepare.md)
-  for a long event log, such as `time_threshold` or `order`. The methods
-  ignore it.
+  Not used. The columns of an event log (`actor`, `action`, `time`,
+  `session`) raise an error of class `nestimate_bad_input`: they belong
+  in
+  [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md).
 
 - n:
 
@@ -205,15 +194,14 @@ interval `g_lower`, `g_upper`; for any number of groups `eta_squared`,
 the one-way `statistic` (F), the permutation `p_value` and the adjusted
 `p_adj`. With `format = "wide"`, one row per index with `n_<group>`,
 `mean_<group>` and `sd_<group>` columns instead. The settings are
-attributes (`groups`, `group`, `actor`, `iter`, `adjust`, `format`,
-`n_indices`). [`print()`](https://rdrr.io/r/base/print.html) shows the
-first `n` indices, rounded;
-[`summary()`](https://rdrr.io/r/base/summary.html) returns the whole
-table as a plain data frame, and a subset is a plain data frame. The
-object also keeps the tables it was computed from, returned by
-`summary(x, table = "raw")` or `x$raw` (one row per sequence, its
-covariates and then its indices) and `summary(x, table = "meta")` or
-`x$meta` (the covariates alone).
+attributes (`groups`, `group`, `iter`, `adjust`, `format`, `n_indices`).
+[`print()`](https://rdrr.io/r/base/print.html) shows the first `n`
+indices, rounded; [`summary()`](https://rdrr.io/r/base/summary.html)
+returns the whole table as a plain data frame, and a subset is a plain
+data frame. The object also keeps the tables it was computed from,
+returned by `summary(x, table = "raw")` or `x$raw` (one row per
+sequence, its covariates and then its indices) and
+`summary(x, table = "meta")` or `x$meta` (the covariates alone).
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) returns a
 ggplot with one panel per index: each group's mean with its 95% interval
 from the t distribution, which treats the sequences as independent.
@@ -308,8 +296,9 @@ first in that order.
   lag; the largest of these shares. `A B A B` scores 1 at lag 2. At
   large lags there are few pairs, so one match is enough for 1:
   `A A B A` scores 1 because its first and last states match (lag 3, one
-  pair). A sequence that stays in one state also scores 1. Read it
-  beside `p` and `unique_states`.
+  pair). A sequence that stays in one state also scores 1. A sequence of
+  fewer than 3 positions scores 0. Read it beside `p` and
+  `unique_states`.
 
 - first_state, last_state:
 
@@ -366,8 +355,9 @@ first in that order.
 
   `0.4 * longitudinal_entropy + 0.4 * transition_rate + 0.2 * min(CV, 1)`,
   where CV is the standard deviation of the spell lengths divided by
-  their mean; 0 for a sequence of one spell. This is codyna's composite,
-  not the complexity index of Gabadinho et al. (2011) that
+  their mean; 0 for a sequence of one spell, and `NA` when missing
+  positions leave several spells but no transition. This is codyna's
+  composite, not the complexity index of Gabadinho et al. (2011) that
   `TraMineR::seqici()` computes.
 
 Several of these indices (`emergent_state`, `cyclic_feedback_strength`,
@@ -385,17 +375,6 @@ internal gaps the indices shared with TraMineR (`seqindic()`,
 `seqistatd()`, `seqdur()`, `seqintegr()`) agree exactly; at an internal
 gap TraMineR joins the states on either side into one sequence, so
 spells and transitions differ there.
-
-Corrections relative to `codyna::sequence_indices()` 1.0.0, which
-otherwise agrees value for value: `dominant_max_spell` is computed per
-sequence (codyna reports the last sequence's value for every row);
-`longitudinal_entropy` is normalised by the log of the number of states
-(codyna counts `NA` as one when the data have missing values); and
-`complexity_index` uses the normalised entropy once (codyna divides it
-by the log of the number of states a second time) and is 0, not `NA`,
-for a single spell. Leading and internal missing values follow the rule
-above, where codyna reads position 1 as the first state and counts
-missing positions as unfavourable and as possible transitions.
 
 ## Burn-in
 
@@ -446,10 +425,6 @@ the group labels whose F is at least the observed one (Good, 2005); call
 [`base::set.seed()`](https://rdrr.io/r/base/Random.html) first for
 reproducible p-values. A sequence with a missing value of an index (a
 one-state sequence has no transition rate) takes no part in that index.
-With `actor`, the labels are shuffled within each actor whose sequences
-are in several groups and between the actors whose sequences are all in
-one group, as in
-[`sequence_compare()`](https://pak.dynasite.org/Nestimate/reference/sequence_compare.md).
 With two groups, `hedges_g` is the standardised mean difference
 corrected for small-sample bias, with an interval from its normal
 approximation (Hedges, 1981). `eta_squared` is the share of the index's
@@ -645,7 +620,7 @@ set.seed(1)
 by_phase <- sequence_metrics(net, iter = 19)
 by_phase
 #> Sequence metrics by phase  [19 indices | 2 groups: early, late]
-#>   permutation of the one-way F: 19 iter (BH), within session
+#>   permutation of the one-way F: 19 iter (BH)
 #> 
 #>  index                 group n   mean  sd    diff  g     g_lo  g_hi  eta_sq
 #>  valid_n               early 425 12.44 12.00  0.40  0.03 -0.10  0.17 0.00  
@@ -669,26 +644,26 @@ by_phase
 #>  transition_complexity early 425  0.47  0.31  0.06  0.20  0.07  0.34 0.01  
 #>  transition_complexity late  429  0.53  0.27  0.06  0.20  0.07  0.34 0.01  
 #>  F     p    p_adj 
-#>   0.24 0.05 0.0562
-#>   0.24 0.05 0.0562
+#>   0.24 0.65 0.65  
+#>   0.24 0.65 0.65  
 #>     NA NA   NA    
 #>     NA NA   NA    
-#>  20.03 0.05 0.0562
-#>  20.03 0.05 0.0562
-#>  35.24 0.05 0.0562
-#>  35.24 0.05 0.0562
-#>   4.38 0.05 0.0562
-#>   4.38 0.05 0.0562
-#>  46.76 0.05 0.0562
-#>  46.76 0.05 0.0562
-#>  52.75 0.05 0.0562
-#>  52.75 0.05 0.0562
-#>  75.70 0.05 0.0562
-#>  75.70 0.05 0.0562
-#>  75.70 0.05 0.0562
-#>  75.70 0.05 0.0562
-#>   8.65 0.05 0.0562
-#>   8.65 0.05 0.0562
+#>  20.03 0.05 0.0692
+#>  20.03 0.05 0.0692
+#>  35.24 0.05 0.0692
+#>  35.24 0.05 0.0692
+#>   4.38 0.2  0.24  
+#>   4.38 0.2  0.24  
+#>  46.76 0.05 0.0692
+#>  46.76 0.05 0.0692
+#>  52.75 0.05 0.0692
+#>  52.75 0.05 0.0692
+#>  75.70 0.05 0.0692
+#>  75.70 0.05 0.0692
+#>  75.70 0.05 0.0692
+#>  75.70 0.05 0.0692
+#>   8.65 0.05 0.0692
+#>   8.65 0.05 0.0692
 #>   ... and 9 more indices (18 rows); summary() returns them all
 plot(by_phase)
 

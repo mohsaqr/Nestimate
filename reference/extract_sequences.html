@@ -4,9 +4,8 @@ wide data frame, one row per sequence and one column per position. It
 reads the output of prepare(), a long event log (with action set), a
 wide data frame or character matrix, a netobject, netobject_group or
 cograph_network built from sequences, and a tna model; networks and
-models give back their stored, decoded states. The sequence verbs, such
-as sequence_metrics() and sequence_patterns(), read their input the
-same way.
+models give back their stored, decoded states. sequence_patterns() and
+pattern_outcome() read their input the same way.
 Column roles are declared, never guessed: an event log needs action,
 and a wide table needs its positions named as a numbered run or listed in
 cols. When the positions were listed and their names are not a run,
@@ -16,9 +15,8 @@ wide data frame, one row per sequence and one column per position. It
 reads the output of prepare(), a long event log (with action set), a
 wide data frame or character matrix, a netobject, netobject_group or
 cograph_network built from sequences, and a tna model; networks and
-models give back their stored, decoded states. The sequence verbs, such
-as sequence_metrics() and sequence_patterns(), read their input the
-same way.
+models give back their stored, decoded states. sequence_patterns() and
+pattern_outcome() read their input the same way.
 Column roles are declared, never guessed: an event log needs action,
 and a wide table needs its positions named as a numbered run or listed in
 cols. When the positions were listed and their names are not a run,
@@ -31,7 +29,7 @@ without cols again (not when meta = TRUE adds covariate columns)."><meta propert
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.4</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.5</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -84,9 +82,8 @@ wide data frame, one row per sequence and one column per position. It
 reads the output of <code><a href="prepare.html">prepare()</a></code>, a long event log (with <code>action</code> set), a
 wide data frame or character matrix, a <code>netobject</code>, <code>netobject_group</code> or
 <code>cograph_network</code> built from sequences, and a <code>tna</code> model; networks and
-models give back their stored, decoded states. The sequence verbs, such
-as <code><a href="sequence_metrics.html">sequence_metrics()</a></code> and <code><a href="sequence_patterns.html">sequence_patterns()</a></code>, read their input the
-same way.</p>
+models give back their stored, decoded states. <code><a href="sequence_patterns.html">sequence_patterns()</a></code> and
+<code><a href="pattern_outcome.html">pattern_outcome()</a></code> read their input the same way.</p>
 <p>Column roles are declared, never guessed: an event log needs <code>action</code>,
 and a wide table needs its positions named as a numbered run or listed in
 <code>cols</code>. When the positions were listed and their names are not a run,

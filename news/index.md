@@ -1,5 +1,26 @@
 # Changelog
 
+## Nestimate 1.4.5
+
+- [`sequence_metrics()`](https://pak.dynasite.org/Nestimate/reference/sequence_metrics.md)
+  no longer has the arguments `actor`, `action` and `time`. For an event
+  log, build the network first:
+  `sequence_metrics(build_network(data, actor = , action = , time = ))`
+  gives the same indices. A call that still sets them stops with an
+  error that says so.
+  [`compare_metrics()`](https://pak.dynasite.org/Nestimate/reference/compare_metrics.md)
+  keeps its `actor`, `action` and `time`.
+- [`sequence_metrics()`](https://pak.dynasite.org/Nestimate/reference/sequence_metrics.md)
+  compares groups with the sequence as the unit: the permutation test no
+  longer shuffles the group labels within the actor or session. The
+  indices, means, differences and effect sizes are unchanged; the
+  p-values of a group comparison can change, most when the groups are
+  parts of the same sessions.
+- The help page of
+  [`sequence_metrics()`](https://pak.dynasite.org/Nestimate/reference/sequence_metrics.md)
+  says when `complexity_index` is `NA` and that
+  `cyclic_feedback_strength` is 0 below 3 positions.
+
 ## Nestimate 1.4.4
 
 - New

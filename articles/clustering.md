@@ -112,7 +112,7 @@ of actions (`valid_n`).
 set.seed(2026)
 sequence_metrics(build_network(clusters_hamming), indices = "valid_n")
 #> Sequence metrics by cluster  [1 indices | 3 groups: Cluster 1, Cluster 2, Cluster 3]
-#>   permutation of the one-way F: 1000 iter (BH), within session
+#>   permutation of the one-way F: 1000 iter (BH)
 #> 
 #>  index   group     n   mean  sd    eta_sq F      p        p_adj   
 #>  valid_n Cluster 1 183  9.58  3.65 0.61   332.83 0.000999 0.000999
@@ -314,7 +314,7 @@ sequence_metrics(build_network(clusters),
                  indices = c("valid_n", "transition_rate",
                              "longitudinal_entropy", "dominant_proportion"))
 #> Sequence metrics by cluster  [4 indices | 2 groups: Cluster 1, Cluster 2]
-#>   permutation of the one-way F: 1000 iter (BH), within session
+#>   permutation of the one-way F: 1000 iter (BH)
 #> 
 #>  index                group     n   mean  sd    diff   g     g_lo  g_hi  eta_sq
 #>  valid_n              Cluster 1 170 33.61 30.75 -13.99 -0.61 -0.80 -0.41 0.08  

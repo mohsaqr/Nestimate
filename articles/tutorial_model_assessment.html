@@ -36,7 +36,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.4</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.5</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -148,7 +148,7 @@
 </table></section><section class="level2"><h2 id="data">Data<a class="anchor" aria-label="anchor" href="#data"></a>
 </h2>
 <p><code>ai_long</code> holds the coded AI turns of 428 human-AI pair-programming (“vibe coding”) sessions, one row per action: 8,551 actions, each coded as one of eight AI actions. Vibe coding, programming by conversation with an AI assistant (Sarkar &amp; Drosos, 2025), has been studied with transition networks, which describe what the student and the AI do in turn (Saqr, Misiejuk, &amp; López-Pernas, 2026). The network holds one sequence per session, ordered by <code>order_in_session</code>.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;library(Nestimate)&quot;,&quot;library(cograph)&quot;,&quot;net &lt;- build_network(ai_long, method = &quot;relative&quot;, action = &quot;code&quot;,&quot;,&quot;                     actor = &quot;session_id&quot;, time = &quot;order_in_session&quot;)&quot;,&quot;state_frequencies(net)&quot;]">
 <div class="sourceCode cell-code" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/mohsaqr/Nestimate" class="external-link">Nestimate</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://sonsoles.me/cograph/" class="external-link">cograph</a></span><span class="op">)</span></span>
@@ -168,7 +168,7 @@
 </div>
 </div>
 <p><code>Execute</code> (38%), <code>Investigate</code> (27%) and <code>Plan</code> (19%) make up most of the actions; <code>Ask</code> (1.2%), <code>Report</code> (2.1%) and <code>Repair</code> (3.0%) are rare. An edge leaving a rare action is estimated from few transitions.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;net&quot;,&quot;extract_initial_probs(net)&quot;]">
 <div class="sourceCode cell-code" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">net</span></span></code></pre></div>
 <div class="cell-output cell-output-stdout">
@@ -201,7 +201,7 @@
 </div>
 </div>
 <p>The strongest transitions are from <code>Delegate</code> to <code>Plan</code> (0.62) and from <code>Execute</code> to itself (0.51). Most sessions open with <code>Investigate</code> (72%).</p>
-<div class="cell">
+<div class="cell" data-original.code="splot(net)">
 <div class="sourceCode cell-code" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://sonsoles.me/cograph/reference/splot.html" class="external-link">splot</a></span><span class="op">(</span><span class="va">net</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
@@ -214,7 +214,7 @@
 </section><section class="level2"><h2 id="bootstrap">Bootstrap<a class="anchor" aria-label="anchor" href="#bootstrap"></a>
 </h2>
 <p><code><a href="../reference/bootstrap_network.html">bootstrap_network()</a></code> resamples the sessions with replacement, re-estimates the network in each resample, and reports for each edge its mean, its 95% percentile interval and a p-value (Efron, 1979; Saqr et al., 2025). With the default <code>inference = "stability"</code>, the p-value is the share of resamples in which the edge falls outside 0.75 to 1.25 times its estimate, so a significant edge keeps its size; with <code>inference = "threshold"</code> it is the share in which the edge falls below <code>edge_threshold</code>, so a significant edge is present.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;boot &lt;- bootstrap_network(net, iter = 1000, seed = 1)&quot;,&quot;boot&quot;,&quot;head(summary(boot), 8)&quot;]">
 <div class="sourceCode cell-code" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">boot</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bootstrap_network.html">bootstrap_network</a></span><span class="op">(</span><span class="va">net</span>, iter <span class="op">=</span> <span class="fl">1000</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">boot</span></span></code></pre></div>
@@ -258,7 +258,7 @@ Bootstrap Network  [Transition Network (relative) | directed]
 </div>
 <p>21 of the 64 edges keep their size in 95% of the resamples. The strongest edges are estimated precisely: <code>Execute</code> to <code>Execute</code> has a 95% interval of [0.48, 0.53]. Edges from rare actions are wider: <code>Ask</code> to <code>Explain</code>, estimated from the 99 transitions out of <code>Ask</code>, has an interval of [0.38, 0.60] and is significant only at the 5% level.</p>
 <p><code><a href="https://sonsoles.me/cograph/reference/splot.html" class="external-link">splot()</a></code> draws the significant edges solid and the others dashed; the forest plot shows every edge’s estimate and interval, ordered by size, with the significant edges marked.</p>
-<div class="cell">
+<div class="cell" data-original.code="splot(boot)">
 <div class="sourceCode cell-code" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://sonsoles.me/cograph/reference/splot.html" class="external-link">splot</a></span><span class="op">(</span><span class="va">boot</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
@@ -268,7 +268,7 @@ Bootstrap Network  [Transition Network (relative) | directed]
 </div>
 </div>
 </div>
-<div class="cell">
+<div class="cell" data-original.code="plot_bootstrap_forest(boot, show_ci = TRUE)">
 <div class="sourceCode cell-code" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://sonsoles.me/cograph/reference/plot_bootstrap_forest.html" class="external-link">plot_bootstrap_forest</a></span><span class="op">(</span><span class="va">boot</span>, show_ci <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
@@ -279,7 +279,7 @@ Bootstrap Network  [Transition Network (relative) | directed]
 </div>
 </div>
 <p>The width of an interval follows how often its source action occurs: the median width is 0.08 for the edges leaving <code>Ask</code> and <code>Report</code>, the two rarest actions, against 0.015 for <code>Execute</code> and 0.014 for <code>Investigate</code>, the two most frequent.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;bootstrap_network(net, iter = 1000, seed = 1, inference = &quot;threshold&quot;,&quot;,&quot;                  edge_threshold = 0.05)&quot;]">
 <div class="sourceCode cell-code" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/bootstrap_network.html">bootstrap_network</a></span><span class="op">(</span><span class="va">net</span>, iter <span class="op">=</span> <span class="fl">1000</span>, seed <span class="op">=</span> <span class="fl">1</span>, inference <span class="op">=</span> <span class="st">"threshold"</span>,</span>
 <span>                  edge_threshold <span class="op">=</span> <span class="fl">0.05</span><span class="op">)</span></span></code></pre></div>
@@ -303,7 +303,7 @@ Bootstrap Network  [Transition Network (relative) | directed]
 </section><section class="level2"><h2 id="bayesian-certainty">Bayesian certainty<a class="anchor" aria-label="anchor" href="#bayesian-certainty"></a>
 </h2>
 <p><code><a href="../reference/bayes_certainty.html">bayes_certainty()</a></code> gives each edge a posterior distribution instead of resampling. The transitions out of each action are modelled as a Dirichlet-multinomial process: with a Dirichlet prior added to the counts, each edge probability has a Beta posterior, so its mean, standard deviation and credible interval are computed exactly (Johnston &amp; Jendoubi, 2026). The default prior, 0.5 added to every cell, is the Jeffreys prior (Jeffreys, 1946). An edge is certain under the same two rules as in the bootstrap, with the posterior mass in place of the share of resamples.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;edge_certainty &lt;- bayes_certainty(net)&quot;,&quot;edge_certainty&quot;,&quot;head(summary(edge_certainty), 8)&quot;]">
 <div class="sourceCode cell-code" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">edge_certainty</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bayes_certainty.html">bayes_certainty</a></span><span class="op">(</span><span class="va">net</span><span class="op">)</span></span>
 <span><span class="va">edge_certainty</span></span></code></pre></div>
@@ -347,7 +347,7 @@ Certainty (Dirichlet)  [Transition Network (relative) | directed]
 </div>
 <p>26 edges are certain against 21 significant in the bootstrap; the two agree on 57 of the 64 edges. The credible intervals are narrower than the bootstrap intervals (median width 0.043 against 0.048), because the posterior treats every transition as independent, while the bootstrap resamples whole sessions and so includes the differences between them. The more the sessions differ from each other, the wider the bootstrap intervals are relative to the credible intervals.</p>
 <p><code>actor</code> nests the transitions in a grouping column. For each action, the spread of the sessions’ own transition shares around the action’s average gives a design effect, estimated by moments from the Pearson chi-square of the sessions by next-action table (Brier, 1980; Koehler &amp; Wilson, 1986), and the counts are divided by it. A design effect of 1 means the sessions do not differ beyond chance; 2 means the transitions carry the information of half as many independent ones.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;nested_certainty &lt;- bayes_certainty(net, actor = &quot;session_id&quot;)&quot;,&quot;nested_certainty&quot;,&quot;summary(nested_certainty, table = &quot;states&quot;)&quot;]">
 <div class="sourceCode cell-code" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">nested_certainty</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bayes_certainty.html">bayes_certainty</a></span><span class="op">(</span><span class="va">net</span>, actor <span class="op">=</span> <span class="st">"session_id"</span><span class="op">)</span></span>
 <span><span class="va">nested_certainty</span></span></code></pre></div>
@@ -392,7 +392,7 @@ Certainty (Dirichlet)  [Transition Network (relative) | directed]
 </div>
 <p>The design effects run from 1.00 (<code>Delegate</code>, <code>Repair</code>) to 1.88 (<code>Execute</code>): the 3,090 transitions out of <code>Execute</code> count as 1,646 independent ones. With the nesting, 20 edges are certain, the median interval width is 0.048, the same as the bootstrap’s, and certainty and bootstrap agree on 59 of the 64 edges. Nested in sessions, the posterior and the bootstrap describe the same uncertainty, one in closed form and one by resampling.</p>
 <p><code><a href="../reference/bayes_certainty.html">bayes_certainty()</a></code> returns the same layout as <code><a href="../reference/bootstrap_network.html">bootstrap_network()</a></code>, so the same plots draw it.</p>
-<div class="cell">
+<div class="cell" data-original.code="splot(edge_certainty)">
 <div class="sourceCode cell-code" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://sonsoles.me/cograph/reference/splot.html" class="external-link">splot</a></span><span class="op">(</span><span class="va">edge_certainty</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
@@ -402,7 +402,7 @@ Certainty (Dirichlet)  [Transition Network (relative) | directed]
 </div>
 </div>
 </div>
-<div class="cell">
+<div class="cell" data-original.code="plot_bootstrap_forest(edge_certainty, show_ci = TRUE)">
 <div class="sourceCode cell-code" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://sonsoles.me/cograph/reference/plot_bootstrap_forest.html" class="external-link">plot_bootstrap_forest</a></span><span class="op">(</span><span class="va">edge_certainty</span>, show_ci <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
@@ -415,7 +415,7 @@ Certainty (Dirichlet)  [Transition Network (relative) | directed]
 </section><section class="level2"><h2 id="pruning">Pruning<a class="anchor" aria-label="anchor" href="#pruning"></a>
 </h2>
 <p><code><a href="../reference/net_prune.html">net_prune()</a></code> removes edges from the network. <code>method = "bootstrap"</code> removes the edges the bootstrap finds non-significant; <code>"disparity"</code> keeps the edges that carry a larger share of their state’s outgoing weight than expected when the weight is spread at random over the state’s edges (Serrano, Boguñá, &amp; Vespignani, 2009); <code>"threshold"</code> removes the edges below a fixed weight. Self-loops are never removed.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;pruned &lt;- net_prune(net, method = &quot;bootstrap&quot;, boot = boot)&quot;,&quot;summary(pruned)&quot;,&quot;summary(net_prune(net, method = &quot;disparity&quot;, level = 0.05))&quot;]">
 <div class="sourceCode cell-code" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">pruned</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/net_prune.html">net_prune</a></span><span class="op">(</span><span class="va">net</span>, method <span class="op">=</span> <span class="st">"bootstrap"</span>, boot <span class="op">=</span> <span class="va">boot</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">pruned</span><span class="op">)</span></span></code></pre></div>
@@ -457,7 +457,7 @@ Certainty (Dirichlet)  [Transition Network (relative) | directed]
 </div>
 </div>
 <p>The bootstrap keeps 27 of the 64 edges: the 19 significant edges between different actions and the 8 self-loops. The disparity filter at the 5% level keeps 16, the edges that take a large share of their row.</p>
-<div class="cell">
+<div class="cell" data-original.code="splot(pruned)">
 <div class="sourceCode cell-code" id="cb30"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://sonsoles.me/cograph/reference/splot.html" class="external-link">splot</a></span><span class="op">(</span><span class="va">pruned</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">
@@ -470,7 +470,7 @@ Certainty (Dirichlet)  [Transition Network (relative) | directed]
 </section><section class="level2"><h2 id="split-half-reliability">Split-half reliability<a class="anchor" aria-label="anchor" href="#split-half-reliability"></a>
 </h2>
 <p><code><a href="../reference/network_reliability.html">network_reliability()</a></code> splits the sessions at random into two halves, estimates the network in each, and compares the two weight matrices: the mean, median and largest absolute difference between corresponding edges, and the correlation of the edge weights.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;reliability &lt;- network_reliability(net, iter = 500, seed = 1)&quot;,&quot;reliability&quot;,&quot;plot(reliability)&quot;]">
 <div class="sourceCode cell-code" id="cb31"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">reliability</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/network_reliability.html">network_reliability</a></span><span class="op">(</span><span class="va">net</span>, iter <span class="op">=</span> <span class="fl">500</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">reliability</span></span></code></pre></div>
@@ -494,7 +494,7 @@ Certainty (Dirichlet)  [Transition Network (relative) | directed]
 </section><section class="level2"><h2 id="edge-stability-under-case-dropping">Edge stability under case-dropping<a class="anchor" aria-label="anchor" href="#edge-stability-under-case-dropping"></a>
 </h2>
 <p><code><a href="../reference/casedrop_reliability.html">casedrop_reliability()</a></code> drops increasing proportions of the sessions, re-estimates the network, and correlates its edge weights with those of the full data. The CS-coefficient is the largest proportion that can be dropped while the correlation stays above 0.7 in 95% of the resamples (Epskamp, Borsboom, &amp; Fried, 2018).</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;edge_stability &lt;- casedrop_reliability(net, iter = 200, seed = 1)&quot;,&quot;edge_stability&quot;,&quot;plot(edge_stability)&quot;]">
 <div class="sourceCode cell-code" id="cb34"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">edge_stability</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/casedrop_reliability.html">casedrop_reliability</a></span><span class="op">(</span><span class="va">net</span>, iter <span class="op">=</span> <span class="fl">200</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">edge_stability</span></span></code></pre></div>
@@ -523,7 +523,7 @@ Model-level reliability across iterations (mean +/- sd per drop):
 </div>
 </div>
 <p>The CS-coefficient is 0.90, the largest proportion tested: with 90% of the sessions removed, the edge weights still correlate at 0.85 on average with those of the full data. <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> returns the same measures per drop proportion with their quantiles.</p>
-<div class="cell">
+<div class="cell" data-original.code="head(summary(edge_stability), 9)">
 <div class="sourceCode cell-code" id="cb37"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">edge_stability</span><span class="op">)</span>, <span class="fl">9</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output cell-output-stdout">
@@ -552,7 +552,7 @@ Model-level reliability across iterations (mean +/- sd per drop):
 </section><section class="level2"><h2 id="centrality-stability-under-case-dropping">Centrality stability under case-dropping<a class="anchor" aria-label="anchor" href="#centrality-stability-under-case-dropping"></a>
 </h2>
 <p><code><a href="../reference/centrality_stability.html">centrality_stability()</a></code> drops sessions in the same way and correlates the centralities of the reduced data with those of the full data, one CS-coefficient per measure. Epskamp et al. (2018) suggest that the CS-coefficient should not be below 0.25 and preferably above 0.5.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;centrality &lt;- centrality_stability(net, measures = c(&quot;InStrength&quot;,&quot;,&quot;                                                     &quot;OutStrength&quot;,&quot;,&quot;                                                     &quot;Betweenness&quot;),&quot;,&quot;                                   iter = 200, seed = 1)&quot;,&quot;centrality&quot;,&quot;plot(centrality)&quot;]">
 <div class="sourceCode cell-code" id="cb39"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">centrality</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/centrality_stability.html">centrality_stability</a></span><span class="op">(</span><span class="va">net</span>, measures <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"InStrength"</span>,</span>
 <span>                                                     <span class="st">"OutStrength"</span>,</span>
@@ -581,7 +581,7 @@ Model-level reliability across iterations (mean +/- sd per drop):
 </section><section class="level2"><h2 id="markov-order">Markov order<a class="anchor" aria-label="anchor" href="#markov-order"></a>
 </h2>
 <p>A transition network is a first-order Markov model: it assumes the next action depends only on the current one. <code><a href="../reference/markov_order_test.html">markov_order_test()</a></code> tests at each order <em>k</em> whether order <em>k</em> describes the sequences better than order <em>k</em> − 1. The statistic is a likelihood ratio <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>G</mi><mn>2</mn></msup><annotation encoding="application/x-tex">G^2</annotation></semantics></math>; its null distribution comes from permuting the next action within each context of the preceding <em>k</em> − 1 actions. The permutation is conditional rather than exact, because the overlapping windows of one sequence are not independent (Besag &amp; Mondal, 2013).</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;markov_order &lt;- markov_order_test(net, max_order = 3, n_perm = 200, seed = 1)&quot;,&quot;markov_order&quot;,&quot;plot(markov_order)&quot;]">
 <div class="sourceCode cell-code" id="cb42"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">markov_order</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/markov_order_test.html">markov_order_test</a></span><span class="op">(</span><span class="va">net</span>, max_order <span class="op">=</span> <span class="fl">3</span>, n_perm <span class="op">=</span> <span class="fl">200</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">markov_order</span></span></code></pre></div>
@@ -615,7 +615,7 @@ Model-level reliability across iterations (mean +/- sd per drop):
 </section><section class="level2"><h2 id="counts-and-probabilities">Counts and probabilities<a class="anchor" aria-label="anchor" href="#counts-and-probabilities"></a>
 </h2>
 <p>The network gives each edge as a probability, the share of a state’s transitions that go to another state. A frequency network gives it as a count (Saqr, López-Pernas, &amp; Tikka, 2025b). An edge leaving a rare state can be a large probability and a small count. <code><a href="../reference/magnitude_difference.html">magnitude_difference()</a></code> estimates both networks, rescales the counts to the range of the probabilities, and returns the difference per edge.</p>
-<div class="cell">
+<div class="cell" data-original.code="[&quot;magnitude &lt;- magnitude_difference(ai_long, action = &quot;code&quot;,&quot;,&quot;                                  actor = &quot;session_id&quot;,&quot;,&quot;                                  time = &quot;order_in_session&quot;)&quot;,&quot;magnitude&quot;,&quot;summary(magnitude, n = 8)&quot;]">
 <div class="sourceCode cell-code" id="cb45"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">magnitude</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/magnitude_difference.html">magnitude_difference</a></span><span class="op">(</span><span class="va">ai_long</span>, action <span class="op">=</span> <span class="st">"code"</span>,</span>
 <span>                                  actor <span class="op">=</span> <span class="st">"session_id"</span>,</span>
@@ -645,7 +645,7 @@ Model-level reliability across iterations (mean +/- sd per drop):
 </div>
 </div>
 <p>The median difference is 0.03, and 9 of the 64 edges differ by more than 0.2. The largest differences all leave rare actions: <code>Delegate</code> to <code>Plan</code> is a probability of 0.62 but 0.07 on the count scale, <code>Ask</code> to <code>Explain</code> 0.48 against 0.02, and <code>Repair</code> to <code>Execute</code> 0.47 against 0.05.</p>
-<div class="cell">
+<div class="cell" data-original.code="plot(magnitude)">
 <div class="sourceCode cell-code" id="cb49"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">magnitude</span><span class="op">)</span></span></code></pre></div>
 <div class="cell-output-display">

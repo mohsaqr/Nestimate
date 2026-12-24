@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.4</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.5</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -53,6 +53,14 @@
       <small>Source: <a href="https://github.com/mohsaqr/Nestimate/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.4.5" id="nestimate-145">Nestimate 1.4.5<a class="anchor" aria-label="anchor" href="#nestimate-145"></a></h2>
+<ul><li>
+<code><a href="../reference/sequence_metrics.html">sequence_metrics()</a></code> no longer has the arguments <code>actor</code>, <code>action</code> and <code>time</code>. For an event log, build the network first: <code>sequence_metrics(build_network(data, actor = , action = , time = ))</code> gives the same indices. A call that still sets them stops with an error that says so. <code><a href="../reference/compare_metrics.html">compare_metrics()</a></code> keeps its <code>actor</code>, <code>action</code> and <code>time</code>.</li>
+<li>
+<code><a href="../reference/sequence_metrics.html">sequence_metrics()</a></code> compares groups with the sequence as the unit: the permutation test no longer shuffles the group labels within the actor or session. The indices, means, differences and effect sizes are unchanged; the p-values of a group comparison can change, most when the groups are parts of the same sessions.</li>
+<li>The help page of <code><a href="../reference/sequence_metrics.html">sequence_metrics()</a></code> says when <code>complexity_index</code> is <code>NA</code> and that <code>cyclic_feedback_strength</code> is 0 below 3 positions.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.4.4" id="nestimate-144">Nestimate 1.4.4<a class="anchor" aria-label="anchor" href="#nestimate-144"></a></h2>
 <ul><li>New <code><a href="../reference/check_model.html">check_model()</a></code> assesses every edge of a relative or frequency network with bootstrapping, Bayesian certainty and permutation, and classifies an edge as stable when more than half of the methods support it. <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> gives one row per edge; <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> draws the comparison as a network or a heatmap, or the edges supported by chosen methods.</li>
