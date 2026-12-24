@@ -1,5 +1,13 @@
 # Changelog
 
+## Nestimate 1.4.7
+
+- [`summary()`](https://rdrr.io/r/base/summary.html) of a
+  [`transition_regression()`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
+  fit that was saved and read in a new R session no longer stops with
+  “object ‘to’ not found”. The error was new in 1.4.6; no result
+  changes.
+
 ## Nestimate 1.4.6
 
 - [`transition_regression()`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
