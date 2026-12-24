@@ -32,9 +32,8 @@ compare_metrics(
 \method{plot}{net_metric_comparison}(x, type = c("anova", "box", "bar"), ncol = 3L, ...)
 }
 \arguments{
-\item{x}{The sequences, in any form \code{\link[=sequence_metrics]{sequence_metrics()}} accepts: a
-network or a group of networks, an event log (with \code{actor}, \code{action} and
-usually \code{time}) or a wide table.}
+\item{x}{The sequences: a network or a group of networks, an event log
+(with \code{actor}, \code{action} and usually \code{time}) or a wide table.}
 
 \item{group}{The column holding each person's group (a condition, an
 achievement level). It must be the same in all sequences of a person.
@@ -59,7 +58,10 @@ the sequences of its members are averaged. An event log is cut into
 sequences by \code{actor}, so there the member goes in \code{session}, otherwise
 the events of a team are read as one sequence.}
 
-\item{action, time, cols}{As in \code{\link[=sequence_metrics]{sequence_metrics()}}. Default \code{NULL}.}
+\item{action, time}{The action and timestamp columns of an event log.
+Default \code{NULL}.}
+
+\item{cols}{The state columns of a wide table. Default \code{NULL}.}
 
 \item{adjust}{The method of \code{\link[stats:p.adjust]{stats::p.adjust()}} for \code{p_adj}. Default
 \code{"BH"}.}

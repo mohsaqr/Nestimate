@@ -1,16 +1,15 @@
 #' Compute descriptive indices for each sequence
 #'
 #' @description
-#' `sequence_metrics()` computes descriptive indices for every sequence and
-#' returns one row per sequence: length and validity, composition and
-#' diversity, spells, transitions, the fate of the initial state, the
-#' dominant and emergent states, cyclic recurrence and a composite
-#' complexity index, plus the integrative potential of a set of favourable
-#' states when `favorable` is given. It reads any input
-#' [extract_sequences()] reads: a wide table of positions, an event log, the
-#' output of [prepare()], a sequence network or group of networks, or a
-#' `tna` model. The indices are those of `codyna::sequence_indices()`, with
-#' three corrections listed under *Details*.
+#' `sequence_metrics()` computes descriptive indices for every sequence:
+#' length and validity, composition and diversity, spells, transitions, the
+#' fate of the initial state, the dominant and emergent states, cyclic
+#' recurrence and a composite complexity index, plus the integrative
+#' potential of a set of favourable states when `favorable` is given. It
+#' reads a sequence network or group of networks from [build_network()], a
+#' `tna` model, a wide table of positions, or the output of [prepare()] or
+#' [extract_sequences()]. The indices are based on
+#' `codyna::sequence_indices()`.
 #'
 #' The indices describe each sequence as it was observed, and several of
 #' them (spells, transitions, recurrence) rest on few positions in a short
@@ -74,7 +73,8 @@
 #'     of these shares. \code{A B A B} scores 1 at lag 2. At large lags there
 #'     are few pairs, so one match is enough for 1: \code{A A B A} scores 1
 #'     because its first and last states match (lag 3, one pair). A sequence
-#'     that stays in one state also scores 1. Read it beside \code{p} and
+#'     that stays in one state also scores 1. A sequence of fewer than 3
+#'     positions scores 0. Read it beside \code{p} and
 #'     \code{unique_states}.}
 #'   \item{first_state, last_state}{The states at the first and at the last
 #'     observed position.}
@@ -113,7 +113,8 @@
 #'   \item{complexity_index}{\code{0.4 * longitudinal_entropy + 0.4 *
 #'     transition_rate + 0.2 * min(CV, 1)}, where CV is the standard
 #'     deviation of the spell lengths divided by their mean; 0 for a
-#'     sequence of one spell. This is codyna's composite, not the complexity
+#'     sequence of one spell, and \code{NA} when missing positions leave
+#'     several spells but no transition. This is codyna's composite, not the complexity
 #'     index of Gabadinho et al. (2011) that \code{TraMineR::seqici()}
 #'     computes.}
 #' }
@@ -136,19 +137,9 @@
 #' at an internal gap TraMineR joins the states on either side into one
 #' sequence, so spells and transitions differ there.
 #'
-#' Corrections relative to \code{codyna::sequence_indices()} 1.0.0, which
-#' otherwise agrees value for value: \code{dominant_max_spell} is computed
-#' per sequence (codyna reports the last sequence's value for every row);
-#' \code{longitudinal_entropy} is normalised by the log of the number of
-#' states (codyna counts \code{NA} as one when the data have missing
-#' values); and \code{complexity_index} uses the normalised entropy once
-#' (codyna divides it by the log of the number of states a second time) and
-#' is 0, not \code{NA}, for a single spell.
-#' Leading and internal missing values follow the rule above, where codyna
-#' reads position 1 as the first state and counts missing positions as
-#' unfavourable and as possible transitions.
-#'
-#' @param x The sequence data, in any form [extract_sequences()] accepts.
+#' @param x A sequence network or group of networks from [build_network()], a
+#'   `tna` model, a wide table of positions, or the output of [prepare()] or
+#'   [extract_sequences()]. For an event log, build the network first.
 #' @param favorable The favourable states; giving them adds
 #'   `integrative_potential`. States that do not occur in the data are
 #'   ignored, and an error of class `nestimate_bad_input` is raised when
@@ -160,15 +151,6 @@
 #'   Ignored without `favorable`. Default `1`.
 #' @param cols The state columns of a wide data frame, as in
 #'   [extract_sequences()]. Default `NULL`.
-#' @param actor,action,time The actor, action and timestamp columns of a
-#'   long event log; setting `action` marks `x` as one. Default `NULL`.
-#'   With `group` and sequences that are not an event log (a network, a
-#'   wide table), `actor` instead names the covariate that nests the
-#'   sequences (the session of a half-session, the student of a course), and
-#'   the permutation test shuffles the group labels within it (see
-#'   *Comparing groups*). For a network built with `actor`, the default
-#'   nests the sequences in that actor (its `.session_label`), so the two
-#'   halves of one session are compared within the session.
 #' @param group A covariate of the sequences holding each sequence's group:
 #'   for a grouped network its group column (for example `"phase"` after
 #'   [mark_phases()]), for a wide table one of its non-state columns. With
@@ -197,8 +179,9 @@
 #'   the indices that compare with the initial state, or `"all"`, which also
 #'   computes every other index on the steps after the burn-in. Ignored
 #'   without `burn_in`.
-#' @param ... Further arguments passed to [prepare()] for a long event log,
-#'   such as `time_threshold` or `order`. The methods ignore it.
+#' @param ... Not used. The columns of an event log (`actor`, `action`,
+#'   `time`, `session`) raise an error of class `nestimate_bad_input`: they
+#'   belong in [build_network()].
 #'
 #' @return A data frame with one row per sequence, in the order of
 #'   [extract_sequences()], and the columns described in *Details*
@@ -216,7 +199,7 @@
 #'   `statistic` (F), the permutation `p_value` and the adjusted `p_adj`.
 #'   With `format = "wide"`, one row per index with `n_<group>`,
 #'   `mean_<group>` and `sd_<group>` columns instead. The settings are
-#'   attributes (`groups`, `group`, `actor`, `iter`, `adjust`, `format`,
+#'   attributes (`groups`, `group`, `iter`, `adjust`, `format`,
 #'   `n_indices`). `print()` shows the first `n` indices, rounded;
 #'   `summary()` returns the whole table as a plain data frame,
 #'   and a subset is a plain data frame.
@@ -264,12 +247,9 @@
 #' the group labels whose F is at least the observed one (Good, 2005); call
 #' [base::set.seed()] first for reproducible p-values. A sequence with a
 #' missing value of an index (a one-state sequence has no transition rate)
-#' takes no part in that index. With `actor`, the labels are shuffled within
-#' each actor whose sequences are in several groups and between the actors
-#' whose sequences are all in one group, as in [sequence_compare()]. With
-#' two groups, `hedges_g` is the standardised mean difference corrected for
-#' small-sample bias, with an interval from its normal approximation
-#' (Hedges, 1981). `eta_squared` is the share of the index's variance
+#' takes no part in that index. With two groups, `hedges_g` is the
+#' standardised mean difference corrected for small-sample bias, with an
+#' interval from its normal approximation (Hedges, 1981). `eta_squared` is the share of the index's variance
 #' between the groups.
 #'
 #' @references
@@ -313,11 +293,39 @@
 #' @seealso \code{\link{sequence_patterns}}, \code{\link{extract_sequences}}
 #' @export
 sequence_metrics <- function(x, favorable = NULL, omega = 1,
-                             cols = NULL, actor = NULL, action = NULL,
-                             time = NULL, group = NULL, indices = NULL,
+                             cols = NULL, group = NULL, indices = NULL,
                              iter = 1000L, adjust = "BH",
                              format = c("long", "wide"), burn_in = NULL,
                              burn_in_for = c("comparison", "all"), ...) {
+  # an event log becomes sequences in build_network(), not here
+  roles <- intersect(...names(), setdiff(names(formals(prepare)), "data"))
+  if (length(roles) > 0L) {
+    stop(errorCondition(sprintf(paste(
+      "sequence_metrics() has no argument %s. For an event log, set the",
+      "columns in build_network() and pass the network."),
+      paste(sprintf("`%s`", roles), collapse = ", ")),
+      class = "nestimate_bad_input", call = NULL))
+  }
+  if (is.data.frame(x) && !inherits(x, "nestimate_data") && is.null(cols)) {
+    .refuse_undeclared_roles(x, "Reading sequences", taken = group, advice = paste(
+      "For an event log, build the network with build_network(action = ) and",
+      "pass it; for a wide table, set `cols`."))
+  }
+  .sequence_metrics(x, favorable = favorable, omega = omega, cols = cols,
+                    group = group, indices = indices, iter = iter,
+                    adjust = adjust, format = format, burn_in = burn_in,
+                    burn_in_for = burn_in_for, ...)
+}
+
+# The computation. compare_metrics() also reads event logs, so the columns of
+# a log are arguments here.
+#' @noRd
+.sequence_metrics <- function(x, favorable = NULL, omega = 1,
+                              cols = NULL, actor = NULL, action = NULL,
+                              time = NULL, group = NULL, indices = NULL,
+                              iter = 1000L, adjust = "BH",
+                              format = c("long", "wide"), burn_in = NULL,
+                              burn_in_for = c("comparison", "all"), ...) {
   format <- match.arg(format)
   burn_in_for <- match.arg(burn_in_for)
   # `meta` was an argument: TRUE lists the sequences of a grouped network,
@@ -431,10 +439,7 @@ sequence_metrics <- function(x, favorable = NULL, omega = 1,
     group <- .group_col_name(x)
   }
   if (!is.null(group)) {
-    # a network built with an actor nests its sequences in that actor
-    nest <- if (!is.null(actor) && !is_log) actor
-            else if (".session_label" %in% names(seqs$units)) ".session_label"
-    compared <- .sm_compare(out, seqs$units, group = group, actor = nest,
+    compared <- .sm_compare(out, seqs$units, group = group,
                             iter = as.integer(iter), adjust = adjust,
                             format = format)
     if (!is.null(burn_in)) {
@@ -579,11 +584,11 @@ sequence_metrics <- function(x, favorable = NULL, omega = 1,
 #'
 #' @param metrics The per-sequence index table of `sequence_metrics()`.
 #' @param units The sequences' covariates, aligned with `metrics`.
-#' @param group,actor Covariate names: the group, and `NULL` or the nesting.
+#' @param group The name of the group covariate.
 #' @param iter,adjust Permutations and p-value adjustment.
 #' @return One row per numeric index; see `sequence_metrics()`.
 #' @noRd
-.sm_compare <- function(metrics, units, group, actor, iter, adjust,
+.sm_compare <- function(metrics, units, group, iter, adjust,
                         format = "long") {
   if (!group %in% names(units)) {
     stop(errorCondition(sprintf(paste0(
@@ -598,10 +603,6 @@ sequence_metrics <- function(x, favorable = NULL, omega = 1,
       sprintf("`group` column '%s' has fewer than two groups.", group),
       class = "nestimate_bad_input", call = NULL))
   }
-  nest <- !is.null(actor) && actor %in% names(units)
-  design <- if (nest) {
-    .cs_actor_design(as.character(units[[actor]]), labels, actor)
-  } else NULL
   index_cols <- names(metrics)[vapply(metrics, is.numeric, logical(1))]
   values <- as.matrix(metrics[index_cols])
 
@@ -612,7 +613,6 @@ sequence_metrics <- function(x, favorable = NULL, omega = 1,
   }
   observed <- f_stats(labels)
   permute_once <- function() {
-    if (nest) return(.cs_actor_permute(design))
     shuffled <- labels
     used <- which(!is.na(labels))
     shuffled[used] <- labels[used[sample.int(length(used))]]
@@ -661,7 +661,7 @@ sequence_metrics <- function(x, favorable = NULL, omega = 1,
   rownames(out) <- NULL
   table <- if (identical(format, "wide")) out else .sm_long(out, groups)
   .result_df(table, "net_sequence_metrics", groups = groups, group = group,
-             actor = actor, iter = iter, adjust = adjust, format = format,
+             iter = iter, adjust = adjust, format = format,
              n_indices = nrow(out))
 }
 
@@ -712,15 +712,11 @@ print.net_sequence_metrics <- function(x, n = 10L, digits = 2L, ...) {
     return(invisible(x))
   }
   n_indices <- attr(x, "n_indices", exact = TRUE)
-  actor <- attr(x, "actor", exact = TRUE)
   cat(sprintf("Sequence metrics by %s  [%d indices | %d groups: %s]\n",
               attr(x, "group", exact = TRUE), n_indices, length(groups),
               paste(groups, collapse = ", ")))
-  cat(sprintf("  permutation of the one-way F: %d iter (%s)%s\n",
-              attr(x, "iter", exact = TRUE), attr(x, "adjust", exact = TRUE),
-              if (is.null(actor)) "" else
-                sprintf(", within %s", sub("^\\.session_label$",
-                                           "session", actor))))
+  cat(sprintf("  permutation of the one-way F: %d iter (%s)\n",
+              attr(x, "iter", exact = TRUE), attr(x, "adjust", exact = TRUE)))
   burn_in <- attr(x, "burn_in", exact = TRUE)
   if (!is.null(burn_in)) {
     cat(sprintf("  burn-in: %s, used for %s\n",

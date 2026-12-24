@@ -147,7 +147,7 @@ test_that("sequence_metrics(group =) leaves the per-sequence output unchanged wi
   expect_true(all(cmp$eta_squared[ok] >= 0 & cmp$eta_squared[ok] <= 1))
 })
 
-test_that("a grouped network is compared by its own groups, nested in its actor", {
+test_that("a grouped network is compared by its own groups", {
   halves <- mark_phases(human_long, actor = "session_id",
                         time = "order_in_session", labels = c("early", "late"))
   net <- build_network(halves, actor = "session_id", action = "cluster",
@@ -155,11 +155,16 @@ test_that("a grouped network is compared by its own groups, nested in its actor"
   set.seed(3)
   by_default <- sequence_metrics(net, iter = 20)
   set.seed(3)
-  explicit <- sequence_metrics(net, group = "phase", actor = "session_id",
-                               iter = 20)
-  # the defaults are the network's group column and its actor (recorded as
-  # the network's session label, which names the same sessions)
+  explicit <- sequence_metrics(net, group = "phase", iter = 20)
   expect_identical(summary(by_default), summary(explicit))
+  # the sequences are the units: the same table of indices without the
+  # network's session column gives the same p-values
+  raw <- by_default$raw
+  set.seed(3)
+  direct <- .sm_compare(raw[setdiff(names(raw), names(by_default$meta))],
+                        raw["phase"], group = "phase", iter = 20L,
+                        adjust = "BH")
+  expect_identical(summary(by_default), summary(direct))
   expect_identical(by_default$index[1], "valid_n")
   expect_true(all(c("index", "group", "n", "mean", "sd", "hedges_g",
                     "p_adj") %in% names(by_default)))

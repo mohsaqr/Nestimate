@@ -11,7 +11,7 @@ cm_run <- function(data, ...) {
 }
 # One row per person and period, from sequence_metrics() itself.
 cm_values <- function(data, session = NULL) {
-  out <- sequence_metrics(data, actor = "Actor", action = "Action", time = "Time", session = session, meta = TRUE,
+  out <- sequence_metrics(prepare(data, actor = "Actor", action = "Action", time = "Time", session = session), meta = TRUE,
                           indices = c("transition_rate", "complexity_index"))
   out$id <- factor(out$Actor)
   if (!is.null(session)) out$period <- factor(out[[session]])

@@ -67,9 +67,8 @@ wide data frame, one row per sequence and one column per position. It
 reads the output of \code{\link[=prepare]{prepare()}}, a long event log (with \code{action} set), a
 wide data frame or character matrix, a \code{netobject}, \code{netobject_group} or
 \code{cograph_network} built from sequences, and a \code{tna} model; networks and
-models give back their stored, decoded states. The sequence verbs, such
-as \code{\link[=sequence_metrics]{sequence_metrics()}} and \code{\link[=sequence_patterns]{sequence_patterns()}}, read their input the
-same way.
+models give back their stored, decoded states. \code{\link[=sequence_patterns]{sequence_patterns()}} and
+\code{\link[=pattern_outcome]{pattern_outcome()}} read their input the same way.
 
 Column roles are declared, never guessed: an event log needs \code{action},
 and a wide table needs its positions named as a numbered run or listed in

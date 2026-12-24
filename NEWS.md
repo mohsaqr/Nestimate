@@ -1,3 +1,9 @@
+# Nestimate 1.4.5
+
+- `sequence_metrics()` no longer has the arguments `actor`, `action` and `time`. For an event log, build the network first: `sequence_metrics(build_network(data, actor = , action = , time = ))` gives the same indices. A call that still sets them stops with an error that says so. `compare_metrics()` keeps its `actor`, `action` and `time`.
+- `sequence_metrics()` compares groups with the sequence as the unit: the permutation test no longer shuffles the group labels within the actor or session. The indices, means, differences and effect sizes are unchanged; the p-values of a group comparison can change, most when the groups are parts of the same sessions.
+- The help page of `sequence_metrics()` says when `complexity_index` is `NA` and that `cyclic_feedback_strength` is 0 below 3 positions.
+
 # Nestimate 1.4.4
 
 - New `check_model()` assesses every edge of a relative or frequency network with bootstrapping, Bayesian certainty and permutation, and classifies an edge as stable when more than half of the methods support it. `summary()` gives one row per edge; `plot()` draws the comparison as a network or a heatmap, or the edges supported by chosen methods.

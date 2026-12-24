@@ -6,9 +6,8 @@
 #' reads the output of [prepare()], a long event log (with `action` set), a
 #' wide data frame or character matrix, a `netobject`, `netobject_group` or
 #' `cograph_network` built from sequences, and a `tna` model; networks and
-#' models give back their stored, decoded states. The sequence verbs, such
-#' as [sequence_metrics()] and [sequence_patterns()], read their input the
-#' same way.
+#' models give back their stored, decoded states. [sequence_patterns()] and
+#' [pattern_outcome()] read their input the same way.
 #'
 #' Column roles are declared, never guessed: an event log needs `action`,
 #' and a wide table needs its positions named as a numbered run or listed in

@@ -68,9 +68,8 @@
 #' `print()` shows the mean steps per period, and `valid_n` can be compared
 #' as a metric.
 #'
-#' @param x The sequences, in any form [sequence_metrics()] accepts: a
-#'   network or a group of networks, an event log (with `actor`, `action` and
-#'   usually `time`) or a wide table.
+#' @param x The sequences: a network or a group of networks, an event log
+#'   (with `actor`, `action` and usually `time`) or a wide table.
 #' @param group The column holding each person's group (a condition, an
 #'   achievement level). It must be the same in all sequences of a person.
 #'   Default `NULL`.
@@ -90,7 +89,9 @@
 #'   the sequences of its members are averaged. An event log is cut into
 #'   sequences by `actor`, so there the member goes in `session`, otherwise
 #'   the events of a team are read as one sequence.
-#' @param action,time,cols As in [sequence_metrics()]. Default `NULL`.
+#' @param action,time The action and timestamp columns of an event log.
+#'   Default `NULL`.
+#' @param cols The state columns of a wide table. Default `NULL`.
 #' @param adjust The method of [stats::p.adjust()] for `p_adj`. Default
 #'   `"BH"`.
 #' @param ... For `compare_metrics()`: further arguments of
@@ -198,7 +199,7 @@ compare_metrics <- function(x, group = NULL, period = NULL, indices = NULL,
   if (is_log && !is.null(period)) {
     args$session <- unique(c(period, args$session))
   }
-  computed <- do.call(sequence_metrics, args)
+  computed <- do.call(.sequence_metrics, args)
   # the covariates come first, then the metrics, of which `valid_n` is the
   # first: neither may be read for the other, whatever its name
   from <- max(which(names(computed) == "valid_n"))

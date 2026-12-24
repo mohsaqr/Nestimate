@@ -13,9 +13,6 @@ sequence_metrics(
   favorable = NULL,
   omega = 1,
   cols = NULL,
-  actor = NULL,
-  action = NULL,
-  time = NULL,
   group = NULL,
   indices = NULL,
   iter = 1000L,
@@ -35,7 +32,9 @@ sequence_metrics(
 \method{[}{net_sequence_metrics}(x, i, j, ...)
 }
 \arguments{
-\item{x}{The sequence data, in any form \code{\link[=extract_sequences]{extract_sequences()}} accepts.}
+\item{x}{A sequence network or group of networks from \code{\link[=build_network]{build_network()}}, a
+\code{tna} model, a wide table of positions, or the output of \code{\link[=prepare]{prepare()}} or
+\code{\link[=extract_sequences]{extract_sequences()}}. For an event log, build the network first.}
 
 \item{favorable}{The favourable states; giving them adds
 \code{integrative_potential}. States that do not occur in the data are
@@ -50,16 +49,6 @@ Ignored without \code{favorable}. Default \code{1}.}
 
 \item{cols}{The state columns of a wide data frame, as in
 \code{\link[=extract_sequences]{extract_sequences()}}. Default \code{NULL}.}
-
-\item{actor, action, time}{The actor, action and timestamp columns of a
-long event log; setting \code{action} marks \code{x} as one. Default \code{NULL}.
-With \code{group} and sequences that are not an event log (a network, a
-wide table), \code{actor} instead names the covariate that nests the
-sequences (the session of a half-session, the student of a course), and
-the permutation test shuffles the group labels within it (see
-\emph{Comparing groups}). For a network built with \code{actor}, the default
-nests the sequences in that actor (its \code{.session_label}), so the two
-halves of one session are compared within the session.}
 
 \item{group}{A covariate of the sequences holding each sequence's group:
 for a grouped network its group column (for example \code{"phase"} after
@@ -96,8 +85,9 @@ the indices that compare with the initial state, or \code{"all"}, which also
 computes every other index on the steps after the burn-in. Ignored
 without \code{burn_in}.}
 
-\item{...}{Further arguments passed to \code{\link[=prepare]{prepare()}} for a long event log,
-such as \code{time_threshold} or \code{order}. The methods ignore it.}
+\item{...}{Not used. The columns of an event log (\code{actor}, \code{action},
+\code{time}, \code{session}) raise an error of class \code{nestimate_bad_input}: they
+belong in \code{\link[=build_network]{build_network()}}.}
 
 \item{n}{For \code{print()} of a group comparison: the number of indices
 shown. Default \code{10}.}
@@ -133,7 +123,7 @@ first's, in sorted order), \code{hedges_g} and its 95\% interval \code{g_lower},
 \code{statistic} (F), the permutation \code{p_value} and the adjusted \code{p_adj}.
 With \code{format = "wide"}, one row per index with \verb{n_<group>},
 \verb{mean_<group>} and \verb{sd_<group>} columns instead. The settings are
-attributes (\code{groups}, \code{group}, \code{actor}, \code{iter}, \code{adjust}, \code{format},
+attributes (\code{groups}, \code{group}, \code{iter}, \code{adjust}, \code{format},
 \code{n_indices}). \code{print()} shows the first \code{n} indices, rounded;
 \code{summary()} returns the whole table as a plain data frame,
 and a subset is a plain data frame.
@@ -145,16 +135,15 @@ index: each group's mean with its 95\% interval from the t distribution,
 which treats the sequences as independent.
 }
 \description{
-\code{sequence_metrics()} computes descriptive indices for every sequence and
-returns one row per sequence: length and validity, composition and
-diversity, spells, transitions, the fate of the initial state, the
-dominant and emergent states, cyclic recurrence and a composite
-complexity index, plus the integrative potential of a set of favourable
-states when \code{favorable} is given. It reads any input
-\code{\link[=extract_sequences]{extract_sequences()}} reads: a wide table of positions, an event log, the
-output of \code{\link[=prepare]{prepare()}}, a sequence network or group of networks, or a
-\code{tna} model. The indices are those of \code{codyna::sequence_indices()}, with
-three corrections listed under \emph{Details}.
+\code{sequence_metrics()} computes descriptive indices for every sequence:
+length and validity, composition and diversity, spells, transitions, the
+fate of the initial state, the dominant and emergent states, cyclic
+recurrence and a composite complexity index, plus the integrative
+potential of a set of favourable states when \code{favorable} is given. It
+reads a sequence network or group of networks from \code{\link[=build_network]{build_network()}}, a
+\code{tna} model, a wide table of positions, or the output of \code{\link[=prepare]{prepare()}} or
+\code{\link[=extract_sequences]{extract_sequences()}}. The indices are based on
+\code{codyna::sequence_indices()}.
 
 The indices describe each sequence as it was observed, and several of
 them (spells, transitions, recurrence) rest on few positions in a short
@@ -218,7 +207,8 @@ divided by \code{p - l}, the number of pairs at that lag; the largest
 of these shares. \code{A B A B} scores 1 at lag 2. At large lags there
 are few pairs, so one match is enough for 1: \code{A A B A} scores 1
 because its first and last states match (lag 3, one pair). A sequence
-that stays in one state also scores 1. Read it beside \code{p} and
+that stays in one state also scores 1. A sequence of fewer than 3
+positions scores 0. Read it beside \code{p} and
 \code{unique_states}.}
 \item{first_state, last_state}{The states at the first and at the last
 observed position.}
@@ -257,7 +247,8 @@ when none is; with \code{omega = 0}, the plain share.}
 \item{complexity_index}{\code{0.4 * longitudinal_entropy + 0.4 *
     transition_rate + 0.2 * min(CV, 1)}, where CV is the standard
 deviation of the spell lengths divided by their mean; 0 for a
-sequence of one spell. This is codyna's composite, not the complexity
+sequence of one spell, and \code{NA} when missing positions leave
+several spells but no transition. This is codyna's composite, not the complexity
 index of Gabadinho et al. (2011) that \code{TraMineR::seqici()}
 computes.}
 }
@@ -279,18 +270,6 @@ internal gaps the indices shared with TraMineR (\code{seqindic()},
 \code{seqistatd()}, \code{seqdur()}, \code{seqintegr()}) agree exactly;
 at an internal gap TraMineR joins the states on either side into one
 sequence, so spells and transitions differ there.
-
-Corrections relative to \code{codyna::sequence_indices()} 1.0.0, which
-otherwise agrees value for value: \code{dominant_max_spell} is computed
-per sequence (codyna reports the last sequence's value for every row);
-\code{longitudinal_entropy} is normalised by the log of the number of
-states (codyna counts \code{NA} as one when the data have missing
-values); and \code{complexity_index} uses the normalised entropy once
-(codyna divides it by the log of the number of states a second time) and
-is 0, not \code{NA}, for a single spell.
-Leading and internal missing values follow the rule above, where codyna
-reads position 1 as the first state and counts missing positions as
-unfavourable and as possible transitions.
 }
 \section{Burn-in}{
 
@@ -332,12 +311,9 @@ p-value is \code{(b + 1) / (iter + 1)}, where \code{b} counts the permutations o
 the group labels whose F is at least the observed one (Good, 2005); call
 \code{\link[base:set.seed]{base::set.seed()}} first for reproducible p-values. A sequence with a
 missing value of an index (a one-state sequence has no transition rate)
-takes no part in that index. With \code{actor}, the labels are shuffled within
-each actor whose sequences are in several groups and between the actors
-whose sequences are all in one group, as in \code{\link[=sequence_compare]{sequence_compare()}}. With
-two groups, \code{hedges_g} is the standardised mean difference corrected for
-small-sample bias, with an interval from its normal approximation
-(Hedges, 1981). \code{eta_squared} is the share of the index's variance
+takes no part in that index. With two groups, \code{hedges_g} is the
+standardised mean difference corrected for small-sample bias, with an
+interval from its normal approximation (Hedges, 1981). \code{eta_squared} is the share of the index's variance
 between the groups.
 }
 

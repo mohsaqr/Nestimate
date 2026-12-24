@@ -120,16 +120,23 @@ test_that("a wrapper refuses `method` with a classed error", {
 })
 
 test_that("sequence verbs take actor/action/time by name", {
-  for (fn in list(sequence_patterns, sequence_metrics, pattern_outcome)) {
+  for (fn in list(sequence_patterns, pattern_outcome)) {
     expect_true(all(c("actor", "action", "time") %in% names(formals(fn))))
   }
   g <- group_regulation_long
   seqs <- extract_sequences(g, actor = "Actor", action = "Action",
                             time = "Time")
-  expect_identical(
-    sequence_metrics(g, actor = "Actor", action = "Action", time = "Time",
-                     meta = FALSE),
-    sequence_metrics(seqs, meta = FALSE))
+  # sequence_metrics() reads sequences: a log goes through build_network()
+  expect_false(any(c("actor", "action", "time") %in%
+                     names(formals(sequence_metrics))))
+  expect_error(sequence_metrics(g, actor = "Actor", action = "Action"),
+               "build_network", class = "nestimate_bad_input")
+  expect_error(sequence_metrics(g), "build_network",
+               class = "nestimate_bad_input")
+  net <- build_network(g, actor = "Actor", action = "Action", time = "Time",
+                       method = "relative")
+  expect_equal(sequence_metrics(net, meta = FALSE),
+               sequence_metrics(seqs, meta = FALSE))
   expect_identical(
     sequence_patterns(g, actor = "Actor", action = "Action", time = "Time"),
     sequence_patterns(seqs))

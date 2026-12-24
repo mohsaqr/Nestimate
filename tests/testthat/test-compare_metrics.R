@@ -411,8 +411,8 @@ test_that("summary(table = \"data\") returns the values tested", {
   }
   by_group <- run(group = "Achiever")
   expect_identical(names(by_group), c("id", "group", "transition_rate"))
-  raw <- sequence_metrics(group_regulation_long, actor = "Actor",
-                          action = "Action", time = "Time")
+  raw <- sequence_metrics(prepare(group_regulation_long, actor = "Actor",
+                                  action = "Action", time = "Time"))
   at <- match(by_group$id, raw$Actor)
   expect_identical(nrow(by_group), nrow(raw))
   expect_equal(by_group$transition_rate, raw$transition_rate[at])
@@ -430,8 +430,8 @@ test_that("the object keeps every table summary() returns", {
   expect_identical(setdiff(tables, names(x)), character(0))
   same <- setdiff(tables, "data")
   expect_identical(lapply(same, \(t) summary(x, table = t)), unname(unclass(x)[same]))
-  raw <- sequence_metrics(group_regulation_long, actor = "Actor",
-                          action = "Action", time = "Time")
+  raw <- sequence_metrics(prepare(group_regulation_long, actor = "Actor",
+                                  action = "Action", time = "Time"))
   expect_identical(x$raw, raw)
   expect_identical(x$raw[names(x$meta)], x$meta)
   expect_true(all(c("Actor", "Achiever", "Course") %in% names(x$meta)))
