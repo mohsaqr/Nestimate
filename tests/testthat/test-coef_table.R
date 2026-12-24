@@ -188,3 +188,90 @@ test_that("with actor, a plain regression's standard errors are clustered by act
   expect_equal(single$std_error, split$std_error)
   expect_gt(max(abs(single$std_error - plain$std_error)), 0.01)
 })
+
+test_that("baseline = \"common\" gives what a fit with that baseline gives, and the default is unchanged", {
+  net <- .ct_toy_net()
+  fits <- list(transition_regression(net, covariates = c("grp", "x"), estimator = "multinom"),
+               transition_regression(net, covariates = c("grp", "x"), actor = "student", estimator = "multinom"))
+  lapply(fits, function(fit) {
+    plain <- coef_table(fit, intercept = TRUE)
+    common <- coef_table(fit, intercept = TRUE, baseline = "common")
+    expect_identical(nrow(common), nrow(plain))
+    n <- table(as.character(fit$transitions$from), as.character(fit$transitions$to))
+    base <- vapply(unique(common$from), function(s) common$baseline[common$from == s][1L], "")
+    expect_true(all(vapply(names(base), function(s) n[s, base[[s]]] == max(n[s, ]), NA)))
+    expect_true(any(base != vapply(names(base), function(s) plain$baseline[plain$from == s][1L], "")))
+    # the coefficient between the two baselines only changes its sign, and keeps its error
+    lapply(names(base), function(s) {
+      old <- plain[plain$from == s & plain$to == base[[s]], ]
+      if (!nrow(old)) return(NULL)
+      new <- common[common$from == s & common$to == old$baseline[1L], ]
+      expect_equal(new$estimate, -old$estimate[match(new$term, old$term)], tolerance = 1e-10)
+      expect_equal(new$std_error, old$std_error[match(new$term, old$term)], tolerance = 1e-8)
+    })
+  })
+})
+
+test_that("a changed baseline agrees with a refit whose states are in that order", {
+  net <- .ct_toy_net()
+  fit <- transition_regression(net, covariates = c("grp", "x"), actor = "student", estimator = "multinom")
+  common <- coef_table(fit, baseline = "common")
+  s <- "C"
+  base <- common$baseline[common$from == s][1L]
+  d <- fit$transitions[fit$transitions$from == s, ]
+  d$to <- stats::relevel(factor(as.character(d$to)), ref = base)
+  other <- nnet::multinom(to ~ grp + x, data = d, trace = FALSE, reltol = 1e-14, maxit = 1000)
+  k <- common[common$from == s, ]
+  expect_equal(k$estimate, unname(coef(other)[cbind(k$to, k$term)]), tolerance = 1e-3)
+  independent <- coef_table(transition_regression(net, covariates = c("grp", "x"), estimator = "multinom"), baseline = "common")
+  k <- independent[independent$from == s, ]
+  expect_equal(k$std_error, unname(sqrt(diag(stats::vcov(other)))[paste(k$to, k$term, sep = ":")]), tolerance = 1e-3)
+})
+
+test_that("min_count and significant only leave rows out", {
+  fit <- transition_regression(.ct_toy_net(), covariates = c("grp", "x"), estimator = "multinom")
+  all <- coef_table(fit)
+  n <- table(as.character(fit$transitions$from), as.character(fit$transitions$to))
+  least <- max(pmin(n[cbind(all$from, all$to)], n[cbind(all$from, all$baseline)]))
+  kept <- coef_table(fit, min_count = least)
+  enough <- pmin(n[cbind(all$from, all$to)], n[cbind(all$from, all$baseline)]) >= least
+  expect_true(any(!enough))
+  expect_equal(as.data.frame(unclass(kept)), `rownames<-`(as.data.frame(unclass(all))[enough, ], NULL), ignore_attr = TRUE)
+  none <- coef_table(fit, min_count = 1e6, significant = TRUE, style = "bars")
+  expect_identical(nrow(none), 0L)
+  expect_type(none$stars, "character")
+  expect_match(.ct_html(none), "no coefficients to show")
+  stars <- coef_table(fit, significant = TRUE)
+  expect_equal(stars$p, all$p[all$stars != ""])
+  # a correction covers every row that was tested, not only those shown
+  expect_equal(coef_table(fit, adjust = "holm", significant = TRUE)$p_adjusted,
+               with(coef_table(fit, adjust = "holm"), p_adjusted[p_adjusted < 0.05]))
+  outcome <- outcome_model(data.frame(y = rep(0:1, 20), z = seq_len(40) %% 7), outcome = "y", predictors = "z")
+  expect_error(coef_table(outcome, min_count = 5), class = "nestimate_bad_input")
+  expect_error(coef_table(outcome, baseline = "common"), class = "nestimate_bad_input")
+})
+
+test_that("style = \"bars\" sets one table per term", {
+  fit <- transition_regression(.ct_toy_net(), covariates = c("grp", "x"), estimator = "multinom")
+  table <- coef_table(fit, style = "bars")
+  html <- .ct_html(table)
+  expect_identical(lengths(regmatches(html, gregexpr("<table>", html))), 2L)
+  expect_identical(lengths(regmatches(html, gregexpr("class=\"to\"", html))), nrow(table))
+  some <- coef_table(fit, style = "bars", significant = TRUE)
+  expect_match(.ct_html(some), sprintf("%d of %d coefficients", sum(some$term == "grpb"), sum(table$term == "grpb")), fixed = TRUE)
+  # the default look is the ruled table
+  expect_match(.ct_html(coef_table(fit)), "latents-table", fixed = TRUE)
+})
+
+test_that("a mixed fit changes its baseline", {
+  skip_on_cran()
+  skip_if_not_installed("glmmTMB")
+  mixed <- suppressWarnings(transition_regression(.ct_toy_net(), covariates = "x", actor = "student", mixed = TRUE))
+  plain <- coef_table(mixed, intercept = TRUE)
+  common <- coef_table(mixed, intercept = TRUE, baseline = "common")
+  back <- merge(as.data.frame(unclass(plain)), as.data.frame(unclass(common)),
+                by.x = c("from", "to", "baseline", "term"), by.y = c("from", "baseline", "to", "term"))
+  expect_gt(nrow(back), 0L)
+  expect_equal(back$estimate.x, -back$estimate.y, tolerance = 1e-10)
+  expect_equal(back$std_error.x, back$std_error.y, tolerance = 1e-8)
+})

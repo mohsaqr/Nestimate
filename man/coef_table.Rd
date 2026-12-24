@@ -7,7 +7,16 @@
 \alias{plot.net_coef_table}
 \title{Tabulate the coefficients of a regression on transitions, clusters or outcomes}
 \usage{
-coef_table(x, intercept = FALSE, level = 0.95, adjust = "none")
+coef_table(
+  x,
+  intercept = FALSE,
+  level = 0.95,
+  adjust = "none",
+  baseline = c("first", "common"),
+  min_count = 0,
+  significant = FALSE,
+  style = c("plain", "bars")
+)
 
 \method{print}{net_coef_table}(x, digits = 2L, html = FALSE, file = NULL, title = NULL, ...)
 
@@ -35,6 +44,31 @@ own, and adds the column \code{p_adjusted}, which then decides the stars. The
 intervals are not adjusted. Without a correction, about 5\% of the
 coefficients that are truly 0 have a star.}
 
+\item{baseline}{For a transition regression, the next state that the others are
+compared with in each block. \code{"first"} (default) takes the first one in the
+order of the network's states, however rare it is. \code{"common"} takes the most
+common next state of each origin state, which gives more precise comparisons
+when the first one is rare. The model stays the same; only the comparisons
+change.}
+
+\item{min_count}{For a transition regression, the number of times a
+transition must occur for its coefficients to be shown (default 0, all). A
+coefficient of a transition that occurs a few times can be very large and
+still have a small p-value. When the baseline itself is rarer than this, the
+whole block is left out; \code{baseline = "common"} avoids that.}
+
+\item{significant}{\code{TRUE} keeps only the coefficients with a star. Default
+\code{FALSE}. The p-values are those of the full table, and a coefficient that is
+left out is not shown to be 0.}
+
+\item{style}{The look of the formatted table in an HTML document and of
+\code{print(html = TRUE)}. \code{"plain"} (default) is one ruled table. \code{"bars"} groups
+the rows under a heading for each origin state, cluster or outcome, adds a bar
+for each estimate, blue above 0 and red below, and sets a separate table for
+each term of a transition regression. The longest bar of each table is its
+largest estimate, so bars cannot be compared between tables. Printing to the
+console and other document formats use the plain table.}
+
 \item{digits}{For \code{print()}: the number of decimals (default 2). The p-values
 always have three significant digits, and those below 0.001 are shown as
 \verb{< 0.001}.}
@@ -59,8 +93,8 @@ A \code{net_coef_table}, a data frame with one row per coefficient. The
 first columns say which coefficient it is and depend on the model:
 \describe{
 \item{Transition regression}{\code{from}, the origin state; \code{to}, the next
-state; and \code{baseline}, the next state it is compared with, which is the
-first one in the order of the network's states.}
+state; and \code{baseline}, the next state it is compared with, chosen with the
+argument \code{baseline}.}
 \item{Clusters}{\code{cluster}, and \code{reference}, the cluster it is compared
 with.}
 \item{Outcome model}{\code{outcome}, the name of the outcome.}
@@ -96,7 +130,8 @@ ggplot.
 A model without covariates gives a table without rows, unless
 \code{intercept = TRUE}. Another object, or a
 clustering without a covariate model, raises an error of class
-\code{nestimate_bad_input}, and so does \code{plot()} of a table without rows.
+\code{nestimate_bad_input}, and so do \code{plot()} of a table without rows, and
+\code{baseline} or \code{min_count} for a model other than a transition regression.
 }
 \description{
 \code{coef_table()} puts the coefficients of a fitted model in one table, with one
@@ -176,6 +211,9 @@ coef_table(fit)
 
 # p-values corrected for the six coefficients of the table
 coef_table(fit, adjust = "holm")
+
+# against the most common next state, only the coefficients with a star
+coef_table(fit, baseline = "common", min_count = 10, significant = TRUE)
 
 # the estimates with their intervals, one panel per origin state
 plot(coef_table(fit))

@@ -32,6 +32,27 @@
 #'   own, and adds the column `p_adjusted`, which then decides the stars. The
 #'   intervals are not adjusted. Without a correction, about 5% of the
 #'   coefficients that are truly 0 have a star.
+#' @param baseline For a transition regression, the next state that the others are
+#'   compared with in each block. `"first"` (default) takes the first one in the
+#'   order of the network's states, however rare it is. `"common"` takes the most
+#'   common next state of each origin state, which gives more precise comparisons
+#'   when the first one is rare. The model stays the same; only the comparisons
+#'   change.
+#' @param min_count For a transition regression, the number of times a
+#'   transition must occur for its coefficients to be shown (default 0, all). A
+#'   coefficient of a transition that occurs a few times can be very large and
+#'   still have a small p-value. When the baseline itself is rarer than this, the
+#'   whole block is left out; `baseline = "common"` avoids that.
+#' @param significant `TRUE` keeps only the coefficients with a star. Default
+#'   `FALSE`. The p-values are those of the full table, and a coefficient that is
+#'   left out is not shown to be 0.
+#' @param style The look of the formatted table in an HTML document and of
+#'   `print(html = TRUE)`. `"plain"` (default) is one ruled table. `"bars"` groups
+#'   the rows under a heading for each origin state, cluster or outcome, adds a bar
+#'   for each estimate, blue above 0 and red below, and sets a separate table for
+#'   each term of a transition regression. The longest bar of each table is its
+#'   largest estimate, so bars cannot be compared between tables. Printing to the
+#'   console and other document formats use the plain table.
 #' @param digits For `print()`: the number of decimals (default 2). The p-values
 #'   always have three significant digits, and those below 0.001 are shown as
 #'   `< 0.001`.
@@ -50,8 +71,8 @@
 #' first columns say which coefficient it is and depend on the model:
 #' \describe{
 #'   \item{Transition regression}{`from`, the origin state; `to`, the next
-#'     state; and `baseline`, the next state it is compared with, which is the
-#'     first one in the order of the network's states.}
+#'     state; and `baseline`, the next state it is compared with, chosen with the
+#'     argument `baseline`.}
 #'   \item{Clusters}{`cluster`, and `reference`, the cluster it is compared
 #'     with.}
 #'   \item{Outcome model}{`outcome`, the name of the outcome.}
@@ -87,7 +108,8 @@
 #' A model without covariates gives a table without rows, unless
 #' `intercept = TRUE`. Another object, or a
 #' clustering without a covariate model, raises an error of class
-#' `nestimate_bad_input`, and so does `plot()` of a table without rows.
+#' `nestimate_bad_input`, and so do `plot()` of a table without rows, and
+#' `baseline` or `min_count` for a model other than a transition regression.
 #'
 #' @section How to read a coefficient:
 #' In the example, `progress` runs from close to 0 at the start of a program to 1
@@ -155,6 +177,9 @@
 #' # p-values corrected for the six coefficients of the table
 #' coef_table(fit, adjust = "holm")
 #'
+#' # against the most common next state, only the coefficients with a star
+#' coef_table(fit, baseline = "common", min_count = 10, significant = TRUE)
+#'
 #' # the estimates with their intervals, one panel per origin state
 #' plot(coef_table(fit))
 #'
@@ -162,14 +187,26 @@
 #'   probability; [transition_regression()], [build_clusters()], [build_mmm()],
 #'   [outcome_model()] and [build_mlvar()] for the models.
 #' @export
-coef_table <- function(x, intercept = FALSE, level = 0.95, adjust = "none") {
+coef_table <- function(x, intercept = FALSE, level = 0.95, adjust = "none", baseline = c("first", "common"),
+                       min_count = 0, significant = FALSE, style = c("plain", "bars")) {
+  baseline <- match.arg(baseline)
+  style <- match.arg(style)
   stopifnot(
+    "`min_count` must be a single number, 0 or more" =
+      is.numeric(min_count) && length(min_count) == 1L && !is.na(min_count) && min_count >= 0,
+    "`significant` must be TRUE or FALSE" = isTRUE(significant) || isFALSE(significant),
     "`intercept` must be TRUE or FALSE" = isTRUE(intercept) || isFALSE(intercept),
     "`level` must be a single number between 0 and 1" =
       is.numeric(level) && length(level) == 1L && level > 0 && level < 1)
   adjust <- match.arg(adjust, c("none", stats::p.adjust.methods))
-  if (inherits(x, c("net_transition_regression", "net_transition_mixed"))) {
-    parts <- .ct_transition_rows(x)
+  regression <- inherits(x, c("net_transition_regression", "net_transition_mixed"))
+  if (!regression && inherits(x, c("net_clustering", "net_mmm", "net_outcome_model", "net_mlvar")) &&
+      (baseline != "first" || min_count > 0)) {
+    stop(errorCondition("`baseline` and `min_count` are for a transition regression (transition_regression()).",
+                        class = "nestimate_bad_input", call = NULL))
+  }
+  if (regression) {
+    parts <- .ct_transition_rows(x, baseline, min_count)
   } else if (inherits(x, c("net_clustering", "net_mmm"))) {
     parts <- .ct_cluster_rows(x)
   } else if (inherits(x, "net_outcome_model")) {
@@ -195,24 +232,37 @@ coef_table <- function(x, intercept = FALSE, level = 0.95, adjust = "none") {
   out$p <- 2 * stats::pt(-abs(out$statistic), df)
   if (adjust != "none") out$p_adjusted <- stats::p.adjust(out$p, method = adjust)
   tested <- if (adjust != "none") out$p_adjusted else out$p
-  out$stars <- ifelse(is.na(tested), "", ifelse(tested < 0.001, "***",
-                      ifelse(tested < 0.01, "**", ifelse(tested < 0.05, "*", ""))))
+  out$stars <- as.character(ifelse(is.na(tested), "", ifelse(tested < 0.001, "***",
+                                   ifelse(tested < 0.01, "**", ifelse(tested < 0.05, "*", "")))))
+  # how many coefficients each displayed table of style "bars" was chosen from
+  tested_rows <- table(factor(if (parts$block == "from") out$term else rep("", nrow(out)),
+                              levels = unique(if (parts$block == "from") out$term else "")))
+  if (significant) out <- out[out$stars != "", , drop = FALSE]
   rownames(out) <- NULL
-  structure(out, class = c("net_coef_table", "data.frame"), blocks = parts$blocks, block = parts$block,
+  structure(out, class = c("net_coef_table", "data.frame"), style = style, significant = significant,
+            tested = tested_rows, blocks = parts$blocks, block = parts$block,
             block_label = parts$block_label, labels = parts$labels, model = parts$model,
             scale = parts$scale, link = parts$link %||% "logit", df = df,
             level = level, adjust = adjust)
 }
 
 # A transition regression: one block per origin state, a row per next state and term.
-.ct_transition_rows <- function(x) {
+.ct_transition_rows <- function(x, baseline = "first", min_count = 0) {
   mixed <- inherits(x, "net_transition_mixed")
   rows <- stats::coef(x)
-  rows$std_error <- if (!nrow(rows)) numeric(0) else unlist(lapply(unique(rows$from), function(s) {
+  counts <- table(from = as.character(x$transitions$from), to = as.character(x$transitions$to))
+  blocks <- lapply(unique(rows$from), function(s) {
     block <- rows[rows$from == s, , drop = FALSE]
-    se <- if (mixed) .ct_mixed_se(x$fits[[s]], x$transitions[x$transitions$from == s, , drop = FALSE]) else .ct_plain_se(x$fits[[s]], .ct_clusters(x, s))
-    unname(se[paste(block$to, block$term, sep = ":")])
-  }))
+    levels <- c(block$baseline[1L], unique(block$to))
+    base <- if (baseline == "common") levels[which.max(counts[s, levels])] else levels[1L]
+    block <- .ct_rebase(block, base)
+    se <- if (mixed) .ct_mixed_se(x$fits[[s]], x$transitions[x$transitions$from == s, , drop = FALSE], base) else
+      .ct_plain_se(x$fits[[s]], .ct_clusters(x, s), base)
+    block$std_error <- unname(se[paste(block$to, block$term, sep = ":")])
+    if (min_count > 0) block <- block[pmin(counts[s, block$to], counts[s, base]) >= min_count, , drop = FALSE]
+    block
+  })
+  rows <- if (length(blocks)) do.call(rbind, blocks) else cbind(rows, std_error = numeric(0))
   if (!mixed && !is.null(x$actor) && !identical(x$actor, "sequence")) {
     one <- intersect(.tr_single_actor(x$transitions, x$actor), rows$from)
     if (length(one)) {
@@ -224,15 +274,40 @@ coef_table <- function(x, intercept = FALSE, level = 0.95, adjust = "none") {
   fitted <- summary(x)
   fitted <- fitted[fitted$from %in% rows$from, , drop = FALSE]
   two <- function(v) formatC(v, format = "f", digits = 2)
-  baseline <- rows$baseline[match(fitted$from, rows$from)]
-  note <- sprintf("%d transitions; baseline %s", fitted$transitions, baseline)
+  compared <- rows$baseline[match(fitted$from, rows$from)]
+  note <- sprintf("%d transitions; baseline %s", fitted$transitions, compared)
   note <- if (mixed) paste0(note, sprintf("; SD actor %s, unit %s", two(fitted$sd_actor), two(fitted$sd_unit))) else
     paste0(note, ifelse(fitted$estimator %in% c("penalized", "firth"), sprintf("; %s estimator", fitted$estimator), ""))
   list(rows = rows, block = "from", block_label = "From", labels = c("to", "term"),
-       scale = "log odds against the baseline next state", link = "logit",
+       scale = if (baseline == "common") "log odds against the baseline, the most common next state" else
+         "log odds against the baseline next state", link = "logit",
        blocks = data.frame(block = fitted$from, title = sprintf("From %s", fitted$from), note = note),
        model = sprintf("%stransition regression on %s", if (mixed) "mixed " else "",
                        paste(x$covariates, collapse = ", ")))
+}
+
+# One state's coefficients against another baseline: b(to) - b(baseline), where the old
+# baseline has the coefficient 0.
+.ct_rebase <- function(block, base) {
+  old <- block$baseline[1L]
+  if (identical(base, old)) return(block)
+  of_base <- block[block$to == base, , drop = FALSE]
+  shift <- of_base$estimate[match(block$term, of_base$term)]
+  moved <- block$to == base
+  block$estimate <- ifelse(moved, -shift, block$estimate - shift)
+  block$to[moved] <- old
+  block$baseline <- base
+  # the old baseline comes first, as it does among the states
+  block[order(match(block$term, unique(block$term)), block$to != old), , drop = FALSE]
+}
+
+# The same change as a matrix on the coefficients of one term: a row per next state other
+# than `base`, a column per next state other than the old baseline levels[1].
+.ct_contrast <- function(levels, base) {
+  full <- rbind(0, diag(length(levels) - 1L))
+  rownames(full) <- levels
+  others <- setdiff(levels, base)
+  full[others, , drop = FALSE] - full[rep(base, length(others)), , drop = FALSE]
 }
 
 # A cluster covariate model: one block per cluster against the reference, a row per term.
@@ -293,7 +368,7 @@ coef_table <- function(x, intercept = FALSE, level = 0.95, adjust = "none") {
 }
 
 # Standard errors of a plain origin state's coefficients, named "to:term" as coef() rows.
-.ct_plain_se <- function(f, clusters = NULL) {
+.ct_plain_se <- function(f, clusters = NULL, base = f$lev[1L]) {
   if (isTRUE(f$empty) || !is.null(f$single)) return(numeric(0))
   # on the standardized covariates of the fit, where a covariate far from 0 (a year) is not
   # collinear with the intercept, then to the original units, one block per next state
@@ -312,7 +387,7 @@ coef_table <- function(x, intercept = FALSE, level = 0.95, adjust = "none") {
       structure(.tr_pseudo_inverse(information), dimnames = dimnames(information))
     })
   }
-  all_back <- kronecker(diag(length(f$lev) - 1L), back)
+  all_back <- kronecker(.ct_contrast(f$lev, base), back)
   in_units <- function(v) sqrt(pmax(diag(all_back %*% v %*% t(all_back)), 0))
   se <- in_units(v)
   if (!is.null(clusters)) {
@@ -323,7 +398,7 @@ coef_table <- function(x, intercept = FALSE, level = 0.95, adjust = "none") {
     se <- if (empty_cells) pmax(clustered, se) else clustered
   }
   se[!rep(.tr_estimable(stats::model.matrix(f)), times = length(f$lev) - 1L)] <- NA_real_
-  stats::setNames(se, as.vector(outer(gsub("`", "", terms, fixed = TRUE), f$lev[-1L],
+  stats::setNames(se, as.vector(outer(gsub("`", "", terms, fixed = TRUE), setdiff(f$lev, base),
                                       function(term, to) paste(to, term, sep = ":"))))
 }
 
@@ -372,17 +447,19 @@ coef_table <- function(x, intercept = FALSE, level = 0.95, adjust = "none") {
 }
 
 # Standard errors of a mixed origin state's fixed effects, named "to:term".
-.ct_mixed_se <- function(f, departures) {
+.ct_mixed_se <- function(f, departures, base = f$to_levels[1L]) {
   if (is.null(f$beta)) return(numeric(0))
   rows <- .tm_coef_row(f)
   d <- data.frame(row.names = 1L)
   for (v in f$covariates) d[[v]] <- if (v %in% names(f$xlevels)) factor(f$xlevels[[v]][1L], levels = f$xlevels[[v]]) else 0
   columns <- paste0("X", colnames(.tm_design(f$to_levels[1L], d, f$covariates, f$to_levels)))
-  se <- sqrt(pmax(diag(f$vcov), 0))[columns]
+  terms <- unique(rows$term)
+  change <- kronecker(diag(length(terms)), .ct_contrast(f$to_levels, base))
+  se <- sqrt(pmax(diag(change %*% f$vcov[columns, columns, drop = FALSE] %*% t(change)), 0))
   # a coefficient that collinear covariates leave undetermined has no standard error
   estimable <- .tr_estimable(.tm_covariate_matrix(.tm_as_levels(departures, f$xlevels), f$covariates))
   se[!rep(estimable, each = length(f$to_levels) - 1L)] <- NA_real_
-  stats::setNames(unname(se), paste(rows$to, rows$term, sep = ":"))
+  stats::setNames(se, as.vector(outer(setdiff(f$to_levels, base), terms, paste, sep = ":")))
 }
 
 .ct_p <- function(p) ifelse(is.na(p), "", ifelse(p < 0.001, "< 0.001", formatC(p, format = "fg", digits = 3)))
@@ -433,7 +510,9 @@ print.net_coef_table <- function(x, digits = 2L, html = FALSE, file = NULL, titl
   if (isTRUE(html)) {
     file <- file %||% tempfile("coef_table", fileext = ".html")
     writeLines(enc2utf8(c("<!DOCTYPE html>", '<html><head><meta charset="utf-8"><title>Coefficient table</title></head>',
-                          "<body style=\"font-family: Georgia, 'Times New Roman', serif; margin: 2em;\">",
+                          sprintf("<body style=\"font-family: %s; margin: 2em;\">",
+                                  if (identical(attr(x, "style"), "bars")) "-apple-system, Helvetica, Arial, sans-serif" else
+                                    "Georgia, 'Times New Roman', serif"),
                           .ct_html(x, title), "</body></html>")), file, useBytes = TRUE)
     if (interactive()) (getOption("viewer") %||% utils::browseURL)(file) else message("Table written to ", file)
     return(invisible(x))
@@ -474,6 +553,7 @@ print.net_coef_table <- function(x, digits = 2L, html = FALSE, file = NULL, titl
 .ct_html <- function(x, title = NULL) {
   title <- title %||% paste("Coefficients of the", attr(x, "model"))
   if (!nrow(x)) return(sprintf("<p>%s: no coefficients to show.</p>", .ct_escape(title)))
+  if (identical(attr(x, "style"), "bars")) return(.ct_bars_html(x, title))
   pieces <- .ct_document_cells(x)
   side <- c(l = "left", c = "center", r = "right")[pieces$align]
   row_of <- function(values, tag) {
@@ -490,6 +570,85 @@ print.net_coef_table <- function(x, digits = 2L, html = FALSE, file = NULL, titl
           sprintf("<p class=\"latents-note\">%s; %s.</p>", .ct_escape(.ct_sentence(attr(x, "scale"))),
                   .ct_escape(.ct_header(x)))),
         collapse = "\n")
+}
+
+# Style "bars": the rows under a heading per block, a bar per estimate, one table per term
+# of a transition regression.
+.ct_bars_html <- function(x, title) {
+  d <- structure(x, class = "data.frame")
+  block <- attr(x, "block")
+  split <- block == "from"
+  tested <- attr(x, "tested")
+  group <- if (split) as.character(d$term) else rep("", nrow(d))
+  info <- attr(x, "blocks")
+  number <- function(v) .ct_escape(.ct_number(v))
+  p_of <- function(p) ifelse(is.na(p), "", ifelse(p < 0.001, "&lt; 0.001", formatC(p, format = "f", digits = 3)))
+  ratio <- !is.null(d$odds_ratio)
+  adjusted <- !is.null(d$p_adjusted)
+  headers <- c(c(to = "Next state", term = "Term", predictor = "Predictor")[[attr(x, "labels")[1L]]], "Estimate", "SE",
+               sprintf("%s%% CI", format(100 * attr(x, "level"))), if (ratio) "Odds ratio", "p",
+               if (adjusted) "p (adjusted)", "", "")
+  one <- function(g) {
+    k <- d[group == g, , drop = FALSE]
+    count <- if (isTRUE(attr(x, "significant"))) {
+      sprintf("<p class=\"count\">%d of %d coefficients with %s &lt; 0.05</p>", nrow(k), tested[[match(g, names(tested))]],
+              if (adjusted) "adjusted p" else "p")
+    } else ""
+    heading <- if (split) sprintf("<caption>%s</caption>", .ct_escape(g)) else sprintf("<caption>%s</caption>", .ct_escape(title))
+    if (!nrow(k)) return(paste0("<p class=\"caption\">", .ct_escape(g), "</p>", count))
+    size <- abs(k$estimate) / max(abs(k$estimate), na.rm = TRUE)
+    width <- ifelse(is.finite(size), pmax(1, round(60 * size)), 0)
+    below <- !is.na(k$estimate) & k$estimate < 0
+    interval <- ifelse(is.na(k$lower), "", sprintf("[%s, %s]", number(k$lower), number(k$upper)))
+    cells <- list(number(k$estimate), number(k$std_error), interval, if (ratio) number(k$odds_ratio), p_of(k$p),
+                  if (adjusted) p_of(k$p_adjusted))
+    cells <- do.call(paste0, lapply(Filter(Negate(is.null), cells), function(v) sprintf("<td>%s</td>", v)))
+    rows <- sprintf(paste0("<tr%s><td class=\"to\">%s%s</td>%s<td class=\"star\">%s</td><td class=\"bar\">",
+                           "<span style=\"width:%dpx;margin-left:%dpx;background:%s\"></span></td></tr>"),
+                    ifelse(k$stars == "", " class=\"ns\"", ""), if (split) "&rarr; " else "",
+                    .ct_escape(k[[attr(x, "labels")[1L]]]), cells, gsub("*", "&#42;", k$stars, fixed = TRUE),
+                    as.integer(width), as.integer(ifelse(below, 60 - width, 60)),
+                    ifelse(k$stars == "", "#c8c8c8", ifelse(below, "#D33F6A", "#4A6FE3")))
+    blocks <- as.character(k[[block]])
+    body <- unlist(lapply(unique(blocks), function(b) {
+      i <- info[as.character(info$block) == b, , drop = FALSE]
+      note <- if (split) paste("baseline:", k$baseline[blocks == b][1L]) else i$note
+      c(sprintf("<tr class=\"group\"><td colspan=\"%d\"><b>%s</b> <span>%s</span></td></tr>", length(headers),
+                .ct_escape(i$title), .ct_escape(note)), rows[blocks == b])
+    }))
+    paste0("<table>", heading, "<thead><tr>", paste0("<th>", headers, "</th>", collapse = ""), "</tr></thead><tbody>",
+           paste(body, collapse = "\n"), "</tbody></table>", count)
+  }
+  paste(c(.ct_bars_style(), "<div class=\"nestimate-coef\">", vapply(if (split) names(tested) else "", one, ""),
+          sprintf("<p class=\"note\">%s; %s.</p>", .ct_escape(.ct_sentence(attr(x, "scale"))),
+                  gsub("*", "&#42;", .ct_escape(.ct_header(x)), fixed = TRUE)), "</div>"), collapse = "\n")
+}
+
+.ct_bars_style <- function() {
+  paste(
+    "<style>",
+    ".nestimate-coef { overflow-x: auto; }",
+    ".nestimate-coef table { border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums;",
+    "margin: 1em 0 0.3em; border-top: 2px solid #222; border-bottom: 2px solid #222; width: auto; }",
+    ".nestimate-coef caption, .nestimate-coef p.caption { caption-side: top; text-align: left; font-weight: 600;",
+    "font-size: 1.2em; color: inherit; padding: 0 0 0.4em; }",
+    ".nestimate-coef th { border-bottom: 2px solid #222; padding: 6px 12px; font-weight: 600; text-align: center; }",
+    ".nestimate-coef th { min-width: 45px; }",
+    ".nestimate-coef th:first-child { text-align: left; min-width: 150px; }",
+    ".nestimate-coef th:nth-child(4) { min-width: 100px; }",
+    ".nestimate-coef td { border-bottom: 1px solid #ccc; padding: 4px 12px; text-align: center; white-space: nowrap;",
+    "font-weight: 600; }",
+    ".nestimate-coef tr.ns td { color: #999; font-weight: 400; }",
+    ".nestimate-coef tr.group td { text-align: left; background: #fafbfc; font-weight: 400; padding-top: 9px; }",
+    ".nestimate-coef tr.group span { color: #666; font-size: 12px; margin-left: 8px; }",
+    ".nestimate-coef td.to { text-align: left; padding-left: 22px; }",
+    ".nestimate-coef td.star { text-align: left; padding: 4px 0; width: 30px; }",
+    ".nestimate-coef td.bar { text-align: left; position: relative; padding: 4px 0; min-width: 121px; }",
+    ".nestimate-coef td.bar span { display: inline-block; height: 10px; border-radius: 2px; }",
+    ".nestimate-coef td.bar:before { content: \"\"; position: absolute; left: 60px; top: 4px; bottom: 4px;",
+    "border-left: 1px solid #aaa; }",
+    ".nestimate-coef p.count, .nestimate-coef p.note { color: #666; font-size: 13px; margin: 0 0 1.5em; }",
+    "</style>", sep = "\n")
 }
 
 # The style of latents' result tables.
