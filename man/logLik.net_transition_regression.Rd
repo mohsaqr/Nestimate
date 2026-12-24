@@ -44,12 +44,13 @@ table.
 The log-likelihood is the sum, over the transitions, of the log fitted
 probability of the destination that occurred. It is unpenalised under every
 estimator, so models whose origin states use different estimators are on
-one scale. Its \code{df} counts every estimated coefficient. For an origin state
+one scale. Its \code{df} counts every coefficient the data determine, so a
+covariate that repeats another adds none. For an origin state
 fitted with the penalised or the bias-reduced estimator that count
 overstates the model's freedom, so \code{AIC()} and \code{BIC()} are then approximate:
 \code{logLik()} warns with class \code{nestimate_penalized_df} and names the states.
 Transitions of one actor are not independent; \code{BIC()} uses the number of
-transitions as the sample size, which favours larger models more than the
+transitions as the sample size, which favours smaller models more than the
 number of actors would. Compare models whose conclusions matter with a
 method that respects the clustering.
 }

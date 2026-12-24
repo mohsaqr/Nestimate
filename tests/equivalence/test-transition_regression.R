@@ -13,13 +13,37 @@ tr_net <- build_ftna(group_regulation_long, action = "Action", actor = "Actor", 
 tr_trans <- transition_data(tr_net)
 tr_states <- levels(tr_trans$from)
 
+# Right-hand side of a reference: each numeric covariate standardized over the departures `d`, written into the formula
+# with its constants, so predict() applies them to new data. The package's prior is on these coefficients; the
+# predictions of a fit without a prior do not depend on them.
+tr_rhs <- function(d, covariates) {
+  if (!length(covariates)) return("1")
+  paste(vapply(covariates, function(v) {
+    if (!is.numeric(d[[v]])) return(v)
+    sprintf("I((%s - %.17g) / %.17g)", v, mean(d[[v]]), stats::sd(d[[v]]))
+  }, character(1)), collapse = " + ")
+}
+
+# Coefficients of a tr_rhs() reference in the original units of its numeric covariates: slope / sd, and the intercept
+# moved by slope * mean.
+tr_raw_units <- function(cf, d) {
+  for (v in names(d)[vapply(d, is.numeric, logical(1))]) {
+    at <- which(startsWith(colnames(cf), sprintf("I((%s - ", v)))
+    if (!length(at)) next
+    colnames(cf)[at] <- v
+    cf[, v] <- cf[, v] / stats::sd(d[[v]])
+    cf[, "(Intercept)"] <- cf[, "(Intercept)"] - cf[, v] * mean(d[[v]])
+  }
+  cf
+}
+
 # One reference fit per current state on its raw departures; `penalized` rows get nnet's decay of a
 # normal(0, 5) prior, the estimator the package chose for that row (read from summary()).
 tr_ref_fits <- function(trans, covariates, estimators) {
   stats::setNames(lapply(levels(trans$from), function(s) {
     d <- trans[trans$from == s, , drop = FALSE]
     d$to <- droplevels(d$to)
-    f <- stats::as.formula(paste("to ~", paste(covariates, collapse = " + ")))
+    f <- stats::as.formula(paste("to ~", tr_rhs(d, covariates)))
     decay <- if (identical(estimators[[s]], "penalized")) 1 / (2 * 5^2) else 0
     list(model = nnet::multinom(f, data = d, decay = decay, trace = FALSE, maxit = 5000, reltol = 1e-12),
          data = d)
@@ -130,6 +154,8 @@ test_that("contrasts and curves equal the g-computation of the raw nnet fits", {
 test_that("the penalized fit is the maximum a posteriori estimate under normal(0, 5) priors", {
   d <- tr_trans[tr_trans$from == "adapt", , drop = FALSE]
   d$to <- droplevels(d$to)
+  # the prior is on the coefficients of the standardized covariate
+  d$progress <- (d$progress - mean(d$progress)) / stats::sd(d$progress)
   x <- stats::model.matrix(~ Achiever + progress, data = d)
   y <- stats::model.matrix(~ to - 1, data = d)
   k <- ncol(y)
@@ -279,7 +305,7 @@ tr_reference_network <- function(trans, covariates, term, value, estimators, fir
       return(out)
     }
     used <- covariates[vapply(covariates, function(v) length(unique(d[[v]])) > 1L, logical(1))]
-    f <- stats::as.formula(paste("to ~", if (length(used)) paste(used, collapse = " + ") else "1"))
+    f <- stats::as.formula(paste("to ~", tr_rhs(d, used)))
     m <- if (firth) brglm2::brmultinom(f, data = d, type = "AS_mean") else
       nnet::multinom(f, data = d, decay = if (identical(estimators[[s]], "penalized")) 1 / (2 * 5^2) else 0,
                      trace = FALSE, maxit = 5000, reltol = 1e-12)
@@ -330,6 +356,7 @@ test_that("coefficients, log-likelihood and the number of transitions equal the 
     m <- tr_ref[[s]]$model
     cf <- stats::coef(m)
     if (is.null(dim(cf))) cf <- matrix(cf, nrow = 1L, dimnames = list(m$lev[2L], names(cf)))
+    cf <- tr_raw_units(cf, tr_ref[[s]]$data)
     data.frame(from = s, to = rep(rownames(cf), times = ncol(cf)), term = rep(colnames(cf), each = nrow(cf)),
                estimate = as.vector(cf))
   }))
@@ -362,11 +389,13 @@ test_that("coefficients, log-likelihood and the number of transitions equal the 
 
 # transition_cv(): actors split into folds by one sample() of the fold labels (the first draw after set.seed());
 # each fold's transitions are predicted by nnet refits on the other folds' raw transitions, with each row's
-# estimator as chosen on the full data, and scored by minus the mean log probability of the observed destination.
-tr_ref_cv <- function(trans, covariates, estimators, fold, folds, epsilon = 1e-6) {
+# estimator as "auto" chooses it on those folds, and scored by minus the mean log probability of the observed destination.
+tr_ref_cv <- function(trans, covariates, fold, folds, epsilon = 1e-6) {
   states <- levels(trans$from)
   parts <- lapply(seq_len(folds), function(k) {
     train <- trans[fold != k, , drop = FALSE]
+    chosen <- summary(transition_regression(train, covariates = if (length(covariates)) covariates, actor = "Group"))
+    estimators <- stats::setNames(chosen$estimator, chosen$from)
     do.call(rbind, lapply(states, function(s) {
       test <- which(fold == k & trans$from == s)
       if (!length(test)) return(NULL)
@@ -378,7 +407,7 @@ tr_ref_cv <- function(trans, covariates, estimators, fold, folds, epsilon = 1e-6
       } else if (nlevels(d$to) == 1L) {
         as.numeric(observed == levels(d$to))
       } else {
-        f <- stats::as.formula(paste("to ~", if (length(covariates)) paste(covariates, collapse = " + ") else "1"))
+        f <- stats::as.formula(paste("to ~", tr_rhs(d, covariates)))
         decay <- if (identical(estimators[[s]], "penalized")) 1 / (2 * 5^2) else 0
         m <- nnet::multinom(f, data = d, decay = decay, trace = FALSE, maxit = 5000, reltol = 1e-12)
         p <- stats::predict(m, newdata = trans[test, , drop = FALSE], type = "probs")
@@ -403,9 +432,8 @@ test_that("held-out log loss equals nnet refits on the other folds", {
   ids <- unique(as.character(trans$Group))
   fold_of <- stats::setNames(sample(rep_len(seq_len(3), length(ids))), ids)
   fold <- unname(fold_of[as.character(trans$Group)])
-  plain_est <- stats::setNames(summary(plain)$estimator, summary(plain)$from)
-  ref <- c(plain = tr_ref_cv(trans, character(0), plain_est, fold, 3),
-           full = tr_ref_cv(trans, c("Achiever", "progress"), tr_est, fold, 3))
+  ref <- c(plain = tr_ref_cv(trans, character(0), fold, 3),
+           full = tr_ref_cv(trans, c("Achiever", "progress"), fold, 3))
   expect_reference(data.frame(model = cv$model, log_loss = cv$log_loss, difference = cv$difference),
                    data.frame(model = names(ref), log_loss = unname(ref), difference = unname(ref - ref[["plain"]])),
                    reference = "nnet", covers = "transition_cv()", quantity = "held-out log loss, 3 folds",
@@ -456,6 +484,7 @@ test_that("the within-between split equals nnet fits on the two columns built by
     m <- ref[[s]]$model
     cf <- stats::coef(m)
     if (is.null(dim(cf))) cf <- matrix(cf, nrow = 1L, dimnames = list(m$lev[2L], names(cf)))
+    cf <- tr_raw_units(cf, ref[[s]]$data)
     data.frame(from = s, to = rep(rownames(cf), times = ncol(cf)), term = rep(colnames(cf), each = nrow(cf)),
                estimate = as.vector(cf))
   }))
@@ -477,11 +506,12 @@ test_that("the effects table read with as.data.frame() carries the g-computed co
 })
 
 # summary.net_transition_mixed(): per origin state, the spread of the actor and unit random intercepts of the
-# Poisson surrogate of the multinomial logit (counts per sequence and next state, sequence fixed effects, next-state
+# Poisson form of the multinomial logit (counts per sequence and next state, sequence intercepts integrated out as
+# random intercepts with a standard deviation held at 20, next-state
 # intercepts and next-state by covariate slopes, random intercepts per actor and per unit within it for every next
 # state; MAP under normal(0, 5) on the fixed effects and gamma(1, 2) on the SDs). The reference fits that model with
 # glmmTMB directly from the raw transitions of twelve teams (six of each achievement level), and derives the shares of variance
-# sd^2 / (sd_actor^2 + sd_unit^2 + pi^2 / 3) from the definition.
+# sd^2 / (sd_actor^2 + sd_unit^2 + pi^2 / 6) from the definition.
 test_that("random-intercept spreads and variance shares equal glmmTMB fitted from the raw transitions", {
   skip_without_reference("glmmTMB")
   small <- build_ftna(subset(group_regulation_long, Group %in% c(95:100, 101:106)), action = "Action", actor = "Actor", time = "Time")
@@ -502,10 +532,11 @@ test_that("random-intercept spreads and variance shares equal glmmTMB fitted fro
     grid$sequence <- factor(grid$sequence)
     grid$actor_to <- paste(grid$Group, grid$to)
     grid$unit_to <- paste(grid$Group, grid$sequence, grid$to)
-    m <- glmmTMB::glmmTMB(n ~ 0 + sequence + X + (1 | actor_to) + (1 | unit_to), family = stats::poisson,
-                          data = grid, priors = priors)
+    m <- glmmTMB::glmmTMB(n ~ 0 + X + (1 | sequence) + (1 | actor_to) + (1 | unit_to), family = stats::poisson,
+                          data = grid, priors = priors, start = list(theta = c(log(20), 0, 0)),
+                          map = list(theta = factor(c(NA, 1, 2))))
     sd <- sqrt(unlist(glmmTMB::VarCorr(m)$cond))
-    total <- sd[["actor_to"]]^2 + sd[["unit_to"]]^2 + pi^2 / 3
+    total <- sd[["actor_to"]]^2 + sd[["unit_to"]]^2 + pi^2 / 6
     data.frame(from = s, transitions = nrow(d), sd_actor = sd[["actor_to"]], sd_unit = sd[["unit_to"]],
                share_actor = sd[["actor_to"]]^2 / total, share_unit = sd[["unit_to"]]^2 / total)
   }))

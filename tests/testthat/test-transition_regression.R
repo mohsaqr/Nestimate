@@ -603,7 +603,16 @@ test_that("logLik is the unpenalised multinomial log-likelihood under every esti
   # penalised: nnet's deviance carries the penalty, 2 * decay * sum(beta^2); logLik does not
   pen <- transition_regression(net, covariates = c("grp", "x"), estimator = "penalized")
   expect_warning(ll_pen <- logLik(pen), class = "nestimate_penalized_df")
-  penalty <- 2 * Nestimate:::.tr_penalty_decay * sum(coef(pen)$estimate^2)
+  # the penalty is on the coefficients of the covariates standardized within each row
+  b <- coef(pen)
+  x_by_row <- split(pen$transitions$x, pen$transitions$from)
+  slope_x <- stats::setNames(ifelse(b$term == "x", b$estimate, 0), paste(b$from, b$to))
+  slope_x <- tapply(slope_x, names(slope_x), sum)[paste(b$from, b$to)]
+  at_mean <- vapply(x_by_row, mean, numeric(1))[b$from]
+  per_sd <- vapply(x_by_row, stats::sd, numeric(1))[b$from]
+  standardized <- ifelse(b$term == "x", b$estimate * per_sd,
+                         ifelse(b$term == "(Intercept)", b$estimate + slope_x * at_mean, b$estimate))
+  penalty <- 2 * Nestimate:::.tr_penalty_decay * sum(standardized^2)
   expect_equal(-2 * as.numeric(ll_pen) + penalty, sum(summary(pen)$deviance), tolerance = 1e-6)
   expect_lte(as.numeric(ll_pen), as.numeric(ll) + 1e-6)
 })
@@ -835,7 +844,7 @@ test_that("the mixed readers hold up on split covariates, unusual names and unse
   renamed$`grp label` <- renamed$grp
   odd <- transition_regression(renamed, covariates = c("grp label", ".next"), actor = "student", mixed = TRUE)
   expect_equal(coef(odd)$estimate, coef(base)$estimate, tolerance = 1e-6)
-  expect_identical(unique(coef(odd)$term), c("(Intercept)", "`grp label`b", ".next"))
+  expect_identical(unique(coef(odd)$term), c("(Intercept)", "grp labelb", ".next"))
   expect_identical(names(simulate(odd, seed = 1))[7:8], c("grp label", ".next"))
   # factor sequence ids, and two equal models differ by exactly zero
   as_factor <- tr
@@ -1067,4 +1076,269 @@ test_that("within_between reaches the mixed model", {
                                within_between = "z", mixed = TRUE)
   expect_true(inherits(fit, "net_transition_mixed"))
   expect_identical(fit$covariates, c("z_between", "z_within"))
+})
+
+# the same fit after x is multiplied by u[1] and moved by u[2], compared in x's own units
+.tr_expect_units <- function(trans, u, tolerance, ...) {
+  fit <- transition_regression(trans, covariates = c("grp", "x"), ...)
+  other <- trans
+  other$x <- trans$x * u[1] + u[2]
+  refit <- transition_regression(other, covariates = c("grp", "x"), ...)
+  table <- as.data.frame(coef_table(fit))
+  retable <- as.data.frame(coef_table(refit))
+  back <- ifelse(retable$term == "x", u[1], 1)
+  expect_equal(retable$estimate * back, table$estimate, tolerance = tolerance)
+  expect_equal(retable$std_error * back, table$std_error, tolerance = tolerance)
+  expect_equal(predicted_network(refit, term = "x", value = 0.5 * u[1] + u[2])$weights,
+               predicted_network(fit, term = "x", value = 0.5)$weights, tolerance = tolerance)
+}
+
+test_that("the fit does not depend on a covariate's units or origin", {
+  trans <- transition_data(.tr_net())
+  units <- list(c(0.01, 0), c(100, 0), c(1, 2025))
+  invisible(lapply(c("auto", "penalized", "firth"), function(estimator) {
+    lapply(units, function(u) .tr_expect_units(trans, u, 1e-4, estimator = estimator))
+  }))
+})
+
+test_that("a mixed fit does not depend on a covariate's units or origin", {
+  testthat::skip_on_cran()
+  skip_if_not_installed("glmmTMB")
+  trans <- transition_data(.tr_net())
+  trans$student <- (trans$sequence + 1L) %/% 2L
+  .tr_expect_units(trans, c(0.01, 2025), 1e-3, actor = "student", mixed = TRUE)
+})
+
+test_that("standardize = FALSE fits the raw units, and refits follow it", {
+  trans <- transition_data(.tr_net())
+  raw <- transition_regression(trans, covariates = "x", estimator = "penalized", standardize = FALSE)
+  s <- levels(trans$from)[1]
+  d <- trans[trans$from == s, ]
+  d$to <- droplevels(d$to)
+  direct <- nnet::multinom(to ~ x, data = d, decay = 1 / 50, trace = FALSE, maxit = 5000, reltol = 1e-12)
+  b <- coef(raw)
+  expect_equal(b$estimate[b$from == s & b$term == "x"], unname(rbind(coef(direct))[, "x"]), tolerance = 1e-5)
+  # the raw penalty shrinks a covariate in large units less and in small units more
+  small <- transform(trans, x = x / 100)
+  shrunk <- transition_regression(small, covariates = "x", estimator = "penalized", standardize = FALSE)
+  expect_lt(max(abs(coef(shrunk)$estimate[coef(shrunk)$term == "x"] / 100)), max(abs(b$estimate[b$term == "x"])))
+  expect_false(update(raw, covariates = "grp")$standardize)
+  expect_error(transition_regression(trans, covariates = "x", standardize = NA), class = "nestimate_bad_input")
+})
+
+test_that("percentile limits leave the stated share in each tail", {
+  # B exchangeable values: a further one falls below the value of rank r with probability r / (B + 1)
+  B <- 200
+  limits <- .tr_quantile(seq_len(B), c(0.025, 0.975))
+  expect_equal(limits, c(0.025, 0.975) * (B + 1))
+  expect_equal(diff(limits) / (B + 1), 0.95)
+  expect_identical(.tr_quantile(c(NA, NA), 0.5), NA_real_)
+})
+
+test_that("a tna model is read as the network it describes", {
+  testthat::skip_if_not_installed("tna")
+  prepared <- suppressMessages(tna::prepare_data(group_regulation_long, action = "Action", actor = "Actor", time = "Time"))
+  counts <- tna::ftna(prepared)
+  relative <- tna::tna(prepared)
+  net <- as_netobject(counts)
+  fit <- transition_regression(counts, covariates = "Achiever", actor = "Group")
+  expect_equal(coef(fit), coef(transition_regression(net, covariates = "Achiever", actor = "Group")))
+  expect_equal(coef(transition_regression(relative, covariates = "Achiever")), coef(fit))
+  expect_equal(transition_data(counts), transition_data(net))
+  # without covariates the predicted network is the network of the model
+  expect_equal(predicted_network(transition_regression(relative))$weights, as_netobject(relative)$weights,
+               tolerance = 1e-4, ignore_attr = TRUE)
+  # the groups of a group model are a covariate
+  grouped <- tna::group_model(prepared, group = "Achiever")
+  expect_equal(coef(transition_regression(grouped, covariates = "Achiever")), coef(fit), tolerance = 1e-5)
+  # models that cannot serve: no metadata for `actor`, other weights, no sequences
+  expect_error(transition_regression(tna::tna(tna::group_regulation), actor = "Group"), class = "nestimate_actor_missing")
+  expect_error(transition_regression(tna::atna(prepared), covariates = "Achiever"), class = "nestimate_not_transition_counts")
+  expect_error(transition_regression(tna::tna(relative$weights)), class = "nestimate_tna_unrebuilt")
+})
+
+test_that("the mixed fit reads a tna model", {
+  testthat::skip_if_not_installed("tna")
+  testthat::skip_if_not_installed("glmmTMB")
+  d <- subset(group_regulation_long, Group <= 60)
+  prepared <- suppressMessages(tna::prepare_data(d, action = "Action", actor = "Actor", time = "Time"))
+  counts <- tna::ftna(prepared)
+  fit <- \(x) suppressWarnings(transition_regression(x, covariates = "Achiever", actor = "Group", mixed = TRUE))
+  expect_equal(coef(fit(counts)), coef(fit(as_netobject(counts))))
+})
+
+# ---------------------------------------------------------------------------
+# Small tables whose answers are known by hand: twelve departures from A, the share of B
+# being 1/4, 1/2 and 3/4 at x = 1, 2, 3, so the slope is log(3)
+# ---------------------------------------------------------------------------
+
+hand <- data.frame(sequence = 1:12, position = 1, from = "A", to = strsplit("AAABAABBABBB", "")[[1]],
+                   x = rep(1:3, each = 4))
+slope <- function(fit) coef(fit)$estimate[2]
+
+test_that("the name of a covariate does not change its coefficient", {
+  named <- function(v) transition_regression(stats::setNames(hand, c("sequence", "position", "from", "to", v)), v)
+  slopes <- vapply(c("x", "n", ".n", "counts", "X", "a b"), function(v) slope(named(v)), numeric(1))
+  expect_equal(unname(slopes), rep(log(3), 6), tolerance = 1e-5)
+  expect_identical(coef(named("a b"))$term, c("(Intercept)", "a b"))
+  expect_error(transition_regression(hand, "to"), class = "nestimate_bad_input")
+  skip_if_not_installed("glmmTMB")
+  mixed <- function(v) transition_regression(
+    transform(stats::setNames(hand, c("sequence", "position", "from", "to", v)), id = 1:12, check.names = FALSE),
+    v, "id", mixed = TRUE)
+  expect_equal(slope(mixed("n")), slope(mixed("x")))
+  expect_equal(slope(mixed("X")), slope(mixed("x")))
+})
+
+test_that("only the coefficients the data determine count, and only they have standard errors", {
+  unused <- transition_regression(transform(hand, x = factor(x, levels = 1:4)), "x")
+  used <- transition_regression(transform(hand, x = factor(x)), "x")
+  expect_equal(AIC(unused), AIC(used))
+  expect_equal(coef_table(unused)$std_error, coef_table(used)$std_error)
+  one <- transition_regression(hand, "x")
+  expect_warning(two <- transition_regression(transform(hand, y = x, z = rep(0:1, 6)), c("x", "y", "z")),
+                 class = "nestimate_rank_deficient")
+  expect_equal(attr(logLik(two), "df"), 3)
+  se <- coef_table(two)
+  expect_identical(is.na(se$std_error), se$term != "z")
+  expect_equal(attr(logLik(one), "df"), 2)
+})
+
+test_that("separated data are penalized under auto, collinear data are not", {
+  rare <- data.frame(sequence = 1:9, from = "A", to = c(rep("A", 8), "B"), x = c(rep(0, 8), 1))
+  expect_identical(summary(transition_regression(rare, "x"))$estimator[1], "penalized")
+  set.seed(1)
+  close <- data.frame(sequence = 1:400, from = "A", x = stats::rnorm(400))
+  close$y <- close$x + stats::rnorm(400, sd = 0.002)
+  close$to <- ifelse(stats::runif(400) < stats::plogis(close$x), "B", "A")
+  fit <- .tr_fit_rows(transform(close, from = factor(from), to = factor(to)), c("x", "y"), "multinom")$A
+  expect_false(.tr_separated(fit))
+})
+
+test_that("a single actor gives no interval and no clustered standard error", {
+  fit <- transition_regression(transform(hand, id = 1), "x", "id")
+  expect_warning(effects <- transition_effects(fit, iter = 20), class = "nestimate_few_resamples")
+  expect_true(all(is.na(effects$lower)) && all(is.na(effects$excludes_zero)))
+  expect_equal(effects$difference[effects$to == "B"], 0.5, tolerance = 1e-5)
+  expect_true(all(is.na(transition_curve(fit, "x", iter = 5)$lower)))
+  expect_warning(table <- coef_table(fit), class = "nestimate_few_actors")
+  expect_true(is.na(table$std_error))
+})
+
+test_that("a clustered standard error is not reported below the model's own where a cell is empty", {
+  # B never follows A at level q
+  cell <- data.frame(from = "A", to = c(rep(c("A", "B"), 40), rep("A", 40)), g = rep(c("p", "q"), c(80, 40)),
+                     id = rep(1:30, each = 4))
+  cell$sequence <- cell$id
+  clustered <- coef_table(transition_regression(cell, "g", "id"))
+  model <- coef_table(transition_regression(transform(cell, sequence = seq_len(120)), "g"))
+  expect_gte(clustered$std_error, model$std_error - 1e-10)
+  expect_gt(clustered$p, 1e-3)
+})
+
+test_that("transition_cv() chooses the estimator without the left-out actors", {
+  # rows 1-4 are the same in both tables and separate perfectly; only rows 5-6 differ
+  held <- lapply(c("ABAB", "BAAB"), function(tail) {
+    d <- data.frame(sequence = 1:8, from = "A", to = strsplit(paste0("ABAB", tail), "")[[1]], x = 0:1,
+                    id = rep(1:2, each = 4))
+    .tr_cv_log_probability(transition_regression(d, "x", "id"), d$id, 2)[7:8]
+  })
+  expect_equal(held[[1]], held[[2]])
+  character_level <- transition_regression(transform(hand, x = as.character(x), id = x), "x", "id")
+  factor_level <- transition_regression(transform(hand, x = factor(x), id = x), "x", "id")
+  set.seed(1)
+  cv <- transition_cv(character_level, factor_level, folds = 3, iter = 10)
+  expect_identical(cv$floored, c(12L, 12L))
+})
+
+test_that("simulate() splits covariates for the simulated state and restarts after a gap", {
+  d <- data.frame(sequence = rep(1:12, each = 2), position = 1:2, from = c("A", "A", "A", "B"),
+                  to = c("A", "B", "B", "A"), x = rep((1:12)^2, each = 2), id = rep(1:4, each = 6))
+  fit <- transition_regression(d, "x", "id", within_between = "x")
+  drawn <- simulate(fit, nsim = 20, seed = 1)
+  means <- tapply(d$x, list(d$id, d$from), mean)
+  expect_equal(drawn$x_between, unname(means[cbind(as.character(drawn$id), as.character(drawn$from))]))
+  expect_equal(drawn$x_between + drawn$x_within, d$x[match(drawn$sequence, d$sequence)])
+  gap <- data.frame(sequence = rep(1:12, each = 2), position = c(1, 3), from = c("A", "B"), to = c("B", "A"),
+                    x = rep(1:3, 8))
+  expect_identical(as.character(simulate(transition_regression(gap, "x"), seed = 1)$from), rep(c("A", "B"), 12))
+})
+
+test_that("states and actors whose names run together stay apart", {
+  d <- rbind(transform(hand, from = "a b", to = ifelse(to == "A", "c", "d")),
+             transform(hand, sequence = sequence + 12, from = "a", to = ifelse(to == "A", "b c", "d"), x = 4 - x))
+  s <- summary(transition_curve(transition_regression(d, "x"), "x", at = c(1, 3, 3), iter = 5))
+  expect_equal(s$change[s$to == "b c"], 0.5, tolerance = 1e-5)
+  actors <- transform(hand, id = rep(c("A.B", "A"), each = 6), from = rep(c("C", "B.C"), each = 6))
+  split <- transition_regression(actors, "x", "id", within_between = "x")$transitions
+  expect_equal(unique(split$x_between), c(4 / 3, 8 / 3))
+})
+
+test_that("ratios have their own support and a constant covariate has no interval", {
+  rare <- transition_regression(transform(hand, to = c(rep("A", 11), "B")), "x", estimator = "penalized")
+  set.seed(4)
+  effects <- transition_effects(rare, iter = 20, min_probability = 0, min_resamples = 20)
+  b <- effects[effects$to == "B", ]
+  expect_false(is.na(b$lower))
+  expect_true(is.na(b$ratio_lower))
+  constant <- transition_regression(rbind(hand, transform(hand, sequence = sequence + 12, from = "B", x = 2)), "x")
+  effects <- suppressWarnings(transition_effects(constant, iter = 20))
+  expect_true(all(is.na(effects$lower[effects$from == "B"])))
+  expect_false(anyNA(effects$lower[effects$from == "A"]))
+})
+
+test_that("logical covariates, one next state and a lone Firth intercept are read", {
+  flag <- transition_regression(transform(hand, x = x > 1), "x")
+  expect_equal(unname(predicted_network(flag, "x")[["x = TRUE"]]$weights["A", "B"]), 5 / 8, tolerance = 1e-5)
+  only <- transition_regression(transform(hand, to = "A"), "x")
+  expect_identical(nrow(coef_table(only)), 0L)
+  expect_equal(transition_effects(only, iter = 5)$difference, 0)
+  expect_equal(unique(transition_curve(only, "x", iter = 5)$probability), 1)
+  skip_if_not_installed("brglm2")
+  firth <- coef_table(transition_regression(hand, estimator = "firth"), intercept = TRUE)
+  expect_equal(firth$std_error, sqrt(1 / 3), tolerance = 1e-5)
+})
+
+test_that("years keep their digits and metadata does not vanish silently", {
+  expect_identical(.tr_shown_values(c(2024, 2025)), c("2024", "2025"))
+  expect_identical(.tr_shown_values(c(0.36428, 50.63)), c("0.364", "50.6"))
+  wide <- data.frame(t1 = c("A", "B"), t2 = "A", t3 = "B", progress = c(10, 20))
+  expect_warning(out <- transition_data(build_ftna(wide, metadata_cols = "progress")), class = "nestimate_column_clash")
+  expect_equal(out$progress, c(0.5, 1, 0.5, 1))
+})
+
+test_that("the mixed model reads references, groupings and ids as declared", {
+  skip_if_not_installed("glmmTMB")
+  d <- transform(hand, id = sequence)
+  mixed <- function(d, ...) transition_regression(d, "x", "id", mixed = TRUE, ...)
+  declared <- transform(d, x = factor(x, levels = 3:1))
+  expect_identical(coef(mixed(declared))$term, coef(transition_regression(declared, "x"))$term)
+  both <- rbind(d, transform(d, from = "B", sequence = sequence + 12))
+  expect_equal(summary(mixed(both))[1, ], summary(mixed(d))[1, ])
+  expect_error(mixed(transform(d, sequence = replace(sequence, 1, NA)), unit = "id"), class = "nestimate_bad_input")
+  expect_message(fit <- mixed(transform(d, sequence = factor(sequence), x = replace(x, 1, NA)), drop_missing = TRUE),
+                 "Left out 1")
+  expect_identical(nobs(fit), 11L)
+  flat <- transition_curve(mixed(transform(d, x = 1)), "x", at = 1, iter = 5)
+  expect_true(all(is.na(flat$lower)))
+})
+
+test_that("a change network keeps both directions of equal changes", {
+  skip_on_cran()
+  skip_if_not_installed("cograph")
+  d <- rbind(hand, transform(hand, sequence = sequence + 12, from = "B"))
+  set.seed(1)
+  effects <- transition_effects(transition_regression(d, "x"), iter = 5)
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  drawn <- suppressWarnings(plot(effects, width = "probability", key = FALSE))
+  expect_identical(nrow(drawn), 4L)
+})
+
+test_that("transition_scope() reads ISO times and leaves out events without an actor", {
+  log <- data.frame(id = c(1, 1, 1, NA), code = c("a", "b", "c", "d"), unit = 1:4,
+                    time = c("2024-01-01T12:00:00Z", "2024-01-01T11:00:00Z", "2024-01-01T10:00:00Z",
+                             "2024-01-01T13:00:00Z"))
+  s <- transition_scope(log, "code", "id", "unit", time = "time")
+  expect_setequal(paste(s$from, s$to), c("c b", "b a"))
 })

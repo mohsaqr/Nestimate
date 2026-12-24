@@ -86,7 +86,7 @@ test_that("a cluster covariate model has a table, and one without coefficients i
   expect_identical(names(table)[1:3], c("cluster", "reference", "term"))
   expect_equal(table$estimate, stored$estimate)
   expect_equal(table$std_error, stored$std_error)
-  expect_equal(table$p, stored$p, tolerance = 1e-12)
+  expect_true(all(abs(table$p - stored$p) < 1e-12))
   expect_identical(unique(table$reference), "1")
   tested <- build_clusters(net, k = 3, covariates = "Achiever", estimator = "chisq")
   expect_error(coef_table(tested), class = "nestimate_bad_input")
@@ -156,4 +156,35 @@ test_that("an outcome model and an mlVAR fit have tables, and their own results 
   expect_equal(table$p, stored$p)
   expect_equal(table$lower, stored$ci_lower)
   expect_null(table$odds_ratio)
+})
+
+test_that("with actor, a plain regression's standard errors are clustered by actor", {
+  # one origin state and two next states: a logistic regression, clustered by hand
+  set.seed(4)
+  actor <- rep(seq_len(30), each = 8)
+  x <- stats::rnorm(60)[rep(seq_len(60), each = 4)]
+  up <- stats::runif(240) < stats::plogis(-0.2 + 0.6 * x + stats::rnorm(30)[actor])
+  states <- c("s", "a", "b")
+  trans <- data.frame(sequence = rep(seq_len(60), each = 4), from = factor("s", states),
+                      to = factor(ifelse(up, "b", "a"), states), x = x, id = actor)
+  clustered <- coef_table(transition_regression(trans, covariates = "x", actor = "id", estimator = "multinom"),
+                          intercept = TRUE)
+  plain <- coef_table(transition_regression(trans, covariates = "x", estimator = "multinom"), intercept = TRUE)
+  b <- plain$estimate[match(c("(Intercept)", "x"), plain$term)]
+  z <- cbind(1, x)
+  p <- as.vector(stats::plogis(z %*% b))
+  bread <- solve(crossprod(z * p * (1 - p), z))
+  scores <- rowsum(z * (up - p), actor)
+  by_hand <- sqrt(diag(bread %*% crossprod(scores) %*% bread * 30 / 29))
+  expect_equal(clustered$estimate, plain$estimate)
+  expect_equal(clustered$std_error[match(c("(Intercept)", "x"), clustered$term)], unname(by_hand), tolerance = 1e-6)
+  expect_gt(clustered$std_error[clustered$term == "x"], plain$std_error[plain$term == "x"])
+  # one sequence per actor: its transitions still belong together, so the numbering of the
+  # sequences does not matter
+  single <- coef_table(transition_regression(transform(trans, id = sequence), covariates = "x", actor = "id",
+                                             estimator = "multinom"), intercept = TRUE)
+  split <- coef_table(transition_regression(transform(trans, id = sequence, sequence = seq_len(240)), covariates = "x",
+                                            actor = "id", estimator = "multinom"), intercept = TRUE)
+  expect_equal(single$std_error, split$std_error)
+  expect_gt(max(abs(single$std_error - plain$std_error)), 0.01)
 })

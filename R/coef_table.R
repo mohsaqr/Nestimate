@@ -3,100 +3,164 @@
 # build_clusters() and build_mmm(). One table, printed by block, drawn as ruled HTML in a
 # document and as a coefficient plot.
 
-#' Coefficient table of a transition regression or a cluster covariate model
+#' Tabulate the coefficients of a regression on transitions, clusters or outcomes
 #'
-#' The coefficients of a multinomial logit with their standard errors, Wald
-#' intervals, odds ratios, p-values and significance stars, one row per
-#' coefficient:
+#' @description
+#' `coef_table()` puts the coefficients of a fitted model in one table, with one
+#' row per coefficient and its standard error, confidence interval, p-value and,
+#' for a logit model, odds ratio. The table prints in blocks, one per part of the
+#' model, becomes a formatted table in an R Markdown or Quarto document, and can
+#' be drawn as a figure. Use it to report a model in full.
 #'
-#' * for a [transition_regression()], plain or mixed, the log odds of moving
-#'   to a next state rather than to the baseline next state of its origin
-#'   state (the first in order), per unit of a term, in one block per origin
-#'   state;
-#' * for the covariate model of [build_clusters()] or [build_mmm()] (fitted
-#'   with `covariates`), the log odds of belonging to a cluster rather than to
-#'   the reference cluster, in one block per cluster;
-#' * for an [outcome_model()], its terms, as log odds for a binomial outcome
-#'   and on the outcome's scale for a Gaussian one;
-#' * for a [build_mlvar()] fit, the fixed lagged (temporal) coefficients, in
-#'   one block per outcome variable.
+#' For a transition regression, first read the results as probabilities with
+#' [transition_effects()]. A coefficient compares two next states with each other,
+#' so its sign does not say whether a transition becomes more or less likely; see
+#' *How to read a coefficient*.
 #'
-#' The table is an addition: [effects_table()], [coefs()] and the results of
-#' these functions are unchanged.
-#'
-#' `print()` gives the table by block, and `print(x, html = TRUE)` opens it
-#' as a page in the viewer or the browser. In an R Markdown or Quarto
-#' document a chunk that returns the table sets it as a ruled table, as the
-#' latents package sets its result tables: HTML with rules above and below
-#' the table and under its header, a booktabs table in LaTeX, a Markdown
-#' table elsewhere. `plot()` draws the estimates with their intervals.
-#'
-#' @param x A `net_transition_regression` or `net_transition_mixed` from
-#'   [transition_regression()], or a `net_clustering` from [build_clusters()]
-#'   or a `net_mmm` from [build_mmm()] fitted with `covariates` and a logit
-#'   estimator, a `net_outcome_model` from [outcome_model()], or a
-#'   `net_mlvar` from [build_mlvar()]. For the methods: a `net_coef_table`.
-#' @param intercept Logical. Keep the intercepts. Default `FALSE`.
-#' @param level Numeric. Coverage of the Wald interval. Default `0.95`.
-#' @param adjust A method of [stats::p.adjust()], or `"none"` (default). It is
-#'   applied once to the p-values of every row of the table (after the
-#'   intercepts are dropped, unless `intercept = TRUE`), across all origin
-#'   states or clusters together, not block by block. With a method other than `"none"`,
-#'   the stars and the grey rows follow the adjusted p-values.
-#' @param digits For `print()`: decimals of the estimates. Default `2`;
-#'   p-values are shown to three significant digits, below 0.001 as
+#' @param x A fitted model: a [transition_regression()], with or without
+#'   random intercepts; a [build_clusters()] or [build_mmm()] result fitted with
+#'   `covariates` and an estimator other than `"chisq"`, which gives no
+#'   coefficients; an [outcome_model()]; or a [build_mlvar()] fit. For the
+#'   methods, the table that `coef_table()` returns.
+#' @param intercept Whether to keep the intercepts (default `FALSE`). An
+#'   intercept describes the case where every numeric covariate is 0 and every
+#'   categorical one is at its reference level, which is often not of interest.
+#' @param level Coverage of the confidence interval (default 0.95).
+#' @param adjust The correction of the p-values for the number of coefficients: a
+#'   method of [stats::p.adjust()] such as `"holm"` or `"BH"`, or `"none"`
+#'   (default). It covers all rows of the table together, not each block on its
+#'   own, and adds the column `p_adjusted`, which then decides the stars. The
+#'   intervals are not adjusted. Without a correction, about 5% of the
+#'   coefficients that are truly 0 have a star.
+#' @param digits For `print()`: the number of decimals (default 2). The p-values
+#'   always have three significant digits, and those below 0.001 are shown as
 #'   `< 0.001`.
-#' @param html For `print()`: `TRUE` writes the table as an HTML page and
-#'   opens it in the viewer or the browser (in a session that is not
-#'   interactive it says where the file is). Default `FALSE`.
-#' @param file For `print(html = TRUE)`: the HTML file to write. `NULL`
-#'   (default) writes a temporary file.
-#' @param title For `print(html = TRUE)`, `knit_print()` and `plot()`: the
-#'   title. `NULL` (default) names the model.
-#' @param options For `knit_print()`: the chunk options, passed by knitr.
-#' @param ... Unused.
+#' @param html For `print()`: `TRUE` opens the table as a web page in the viewer
+#'   or browser, from where it can be copied into a text. In a session that is
+#'   not interactive the page is written and its location reported. Default
+#'   `FALSE`.
+#' @param file For `print(html = TRUE)`: the file to write. `NULL` (default)
+#'   uses a temporary file.
+#' @param title The title of the formatted table and of the figure. `NULL`
+#'   (default) names the model.
+#' @param options For documents: the chunk options, which knitr supplies.
+#' @param ... Not used.
 #'
-#' @return An object of class `net_coef_table`: a data frame with one row per
-#'   coefficient. For a transition regression its columns are `from` (origin
-#'   state), `to` (next state) and `baseline` (the next state the log odds are
-#'   taken against); for a cluster covariate model `cluster` and `reference`
-#'   (the reference cluster); for an outcome model and an mlVAR fit `outcome`
-#'   (and `predictor` for mlVAR). Then `term`, `estimate`, `std_error`,
-#'   `statistic` (z, or t for a Gaussian outcome model without groups),
-#'   `lower`, `upper` (the interval), `odds_ratio` (logit models only), `p`,
-#'   `p_adjusted` (with `adjust`) and `stars` (`"***"` below 0.001,
-#'   `"**"` below 0.01, `"*"` below 0.05). The attribute `blocks` describes
-#'   each origin state or cluster. `print()` returns `x` invisibly, `plot()`
-#'   a ggplot.
+#' @return A `net_coef_table`, a data frame with one row per coefficient. The
+#' first columns say which coefficient it is and depend on the model:
+#' \describe{
+#'   \item{Transition regression}{`from`, the origin state; `to`, the next
+#'     state; and `baseline`, the next state it is compared with, which is the
+#'     first one in the order of the network's states.}
+#'   \item{Clusters}{`cluster`, and `reference`, the cluster it is compared
+#'     with.}
+#'   \item{Outcome model}{`outcome`, the name of the outcome.}
+#'   \item{Multilevel VAR}{`outcome`, and `predictor`, the variable whose earlier
+#'     value predicts it. The term adds the lag, as in `happy (lag 1)`.}
+#' }
+#' The other columns are the same for all models:
+#' \describe{
+#'   \item{`term`}{The covariate. For a categorical covariate the level is added
+#'     to its name, so `AchieverLow` compares low achievers with the reference
+#'     level.}
+#'   \item{`estimate`}{The coefficient. In a logit model it is the change in
+#'     the log odds for one unit of the covariate, or for its level against the
+#'     reference level. In an outcome model of a numeric outcome and in a
+#'     multilevel VAR it is the change in the outcome itself.}
+#'   \item{`std_error`}{The standard error of the coefficient. See *Standard
+#'     errors*.}
+#'   \item{`statistic`}{The estimate divided by its standard error.}
+#'   \item{`lower`, `upper`}{The confidence interval of the estimate.}
+#'   \item{`odds_ratio`}{Only for logit models: `exp(estimate)`, the number the
+#'     odds are multiplied by for one unit of the covariate. 1 means no change.
+#'     It is a ratio of odds and not of probabilities, so an odds ratio of 2 does
+#'     not mean twice as likely.}
+#'   \item{`p`}{The p-value of the test that the coefficient is 0.}
+#'   \item{`p_adjusted`}{Only with `adjust`: the corrected p-value.}
+#'   \item{`stars`}{`"***"` for a p-value below 0.001, `"**"` below 0.01, `"*"`
+#'     below 0.05.}
+#' }
+#' The interval, the test and the stars are missing when the standard error
+#' cannot be computed. `print()` returns the table invisibly and `plot()` a
+#' ggplot.
 #'
-#' @details The standard errors are the square roots of the diagonal of the
-#'   inverse information matrix at the estimates. For an origin state fitted with the penalized estimator
-#'   the curvature of its normal(0, 5) prior is added, so they are the
-#'   standard deviations of the normal approximation to the posterior; for the
-#'   bias-reduced estimator they are those of [brglm2::brmultinom()]; for a
-#'   mixed fit those of the fixed effects from glmmTMB; for a cluster
-#'   covariate model, an outcome model and an mlVAR fit those the fit reports.
-#'   The intervals and p-values use the normal distribution, except for a
-#'   Gaussian outcome model without groups, which uses t on its residual
-#'   degrees of freedom, as [stats::glm()] does. In a plain transition regression they treat the
-#'   transitions as independent, so its intervals are too narrow when actors
-#'   differ; [transition_effects()] gives intervals from resampling actors,
-#'   on the probability scale.
+#' A model without covariates gives a table without rows, unless
+#' `intercept = TRUE`. Another object, or a
+#' clustering without a covariate model, raises an error of class
+#' `nestimate_bad_input`, and so does `plot()` of a table without rows.
 #'
-#'   Read every row against its baseline: a coefficient compares two next
-#'   states (or two clusters), so a change in the baseline moves every row of
-#'   its block.
+#' @section How to read a coefficient:
+#' In the example, `progress` runs from close to 0 at the start of a program to 1
+#' at its end. From Disengaged, the coefficient for the next state Average is
+#' -1.58 with the baseline Active, an odds ratio of 0.21. Late in the program the
+#' odds that a disengaged student moves to Average rather than to Active are
+#' about a fifth of what they are at the start.
+#'
+#' The sign alone can mislead. The coefficient for staying Disengaged is -0.26,
+#' which seems to say that staying becomes less likely. The predicted probability
+#' of staying in fact rises, from 0.37 at a progress of 0.1 to 0.58 at the end. The
+#' coefficient is negative only because the move to Active, the baseline, increases
+#' even more in proportion. [transition_effects()] gives such probabilities.
+#'
+#' Every row of a block is compared with the same baseline, so another baseline
+#' would change all of them, although the model is the same. In a clustering, the
+#' reference cluster has this role.
+#'
+#' A coefficient without a star is not shown to be 0. Its interval gives the
+#' values that fit the data.
+#'
+#' @section Standard errors:
+#' \describe{
+#'   \item{Transition regression without `actor`}{The usual ones of a
+#'     multinomial logit, which treat the transitions as independent. For a state
+#'     fitted with the penalty they take it into account.}
+#'   \item{Transition regression with `actor`}{Clustered by actor (Liang &
+#'     Zeger, 1986). The estimates are the same, and the standard errors allow
+#'     for the likeness of one actor's transitions. They are often too small with
+#'     few actors, and missing for a state that only one actor leaves, with a
+#'     warning of class `nestimate_few_actors`. When a next state never occurs at
+#'     some value of a covariate, the actors cannot differ there and the
+#'     clustered error becomes far too small. In an origin state fitted with
+#'     `"penalized"` or `"firth"`, or where maximum likelihood has no finite
+#'     estimate, the larger of the clustered and the usual one is therefore
+#'     given.}
+#'   \item{Mixed transition regression}{Those of the fixed coefficients, which
+#'     describe a typical actor. The random intercepts already allow for the
+#'     likeness of one actor's sequences.}
+#'   \item{Clusters, outcome model, multilevel VAR}{Those the fitted model
+#'     reports. In a clustering they take the clusters as known, although the
+#'     clusters were found in the same data.}
+#' }
+#' The intervals and tests use the normal distribution. An outcome model of a
+#' numeric outcome without groups uses the t distribution with its residual
+#' degrees of freedom.
+#'
+#' @section The figure:
+#' `plot()` draws every estimate with its interval, in one panel per origin
+#' state, cluster or outcome. The dotted line marks 0, no association. Estimates
+#' without a star are faded. In a transition regression, colour and shape show the
+#' term.
+#'
+#' @references
+#' Liang, K.-Y., & Zeger, S. L. (1986). Longitudinal data analysis using
+#' generalized linear models. \emph{Biometrika}, 73(1), 13-22.
+#' \doi{10.1093/biomet/73.1.13}
 #'
 #' @examples
-#' net <- build_ftna(group_regulation_long, action = "Action", actor = "Actor",
-#'                   time = "Time")
-#' fit <- transition_regression(net, covariates = "Achiever", actor = "Group")
-#' coefficients <- coef_table(fit)
-#' coefficients
-#' plot(coefficients)
+#' # does the next engagement state depend on how far the program has progressed?
+#' net <- build_ftna(trajectories)
+#' fit <- transition_regression(net, covariates = "progress")
+#' coef_table(fit)
 #'
-#' @seealso [transition_regression()], [transition_effects()],
-#'   [build_clusters()], [build_mmm()], [outcome_model()], [build_mlvar()]
+#' # p-values corrected for the six coefficients of the table
+#' coef_table(fit, adjust = "holm")
+#'
+#' # the estimates with their intervals, one panel per origin state
+#' plot(coef_table(fit))
+#'
+#' @seealso [transition_effects()] for the same model as differences in
+#'   probability; [transition_regression()], [build_clusters()], [build_mmm()],
+#'   [outcome_model()] and [build_mlvar()] for the models.
 #' @export
 coef_table <- function(x, intercept = FALSE, level = 0.95, adjust = "none") {
   stopifnot(
@@ -146,9 +210,17 @@ coef_table <- function(x, intercept = FALSE, level = 0.95, adjust = "none") {
   rows <- stats::coef(x)
   rows$std_error <- if (!nrow(rows)) numeric(0) else unlist(lapply(unique(rows$from), function(s) {
     block <- rows[rows$from == s, , drop = FALSE]
-    se <- if (mixed) .ct_mixed_se(x$fits[[s]]) else .ct_plain_se(x$fits[[s]])
+    se <- if (mixed) .ct_mixed_se(x$fits[[s]], x$transitions[x$transitions$from == s, , drop = FALSE]) else .ct_plain_se(x$fits[[s]], .ct_clusters(x, s))
     unname(se[paste(block$to, block$term, sep = ":")])
   }))
+  if (!mixed && !is.null(x$actor) && !identical(x$actor, "sequence")) {
+    one <- intersect(.tr_single_actor(x$transitions, x$actor), rows$from)
+    if (length(one)) {
+      warning(warningCondition(sprintf(
+        "All departures from %s come from one `%s`: standard errors clustered by it cannot be computed.",
+        paste(one, collapse = ", "), x$actor), class = "nestimate_few_actors"))
+    }
+  }
   fitted <- summary(x)
   fitted <- fitted[fitted$from %in% rows$from, , drop = FALSE]
   two <- function(v) formatC(v, format = "f", digits = 2)
@@ -158,7 +230,7 @@ coef_table <- function(x, intercept = FALSE, level = 0.95, adjust = "none") {
     paste0(note, ifelse(fitted$estimator %in% c("penalized", "firth"), sprintf("; %s estimator", fitted$estimator), ""))
   list(rows = rows, block = "from", block_label = "From", labels = c("to", "term"),
        scale = "log odds against the baseline next state", link = "logit",
-       blocks = data.frame(block = fitted$from, title = paste("From", fitted$from), note = note),
+       blocks = data.frame(block = fitted$from, title = sprintf("From %s", fitted$from), note = note),
        model = sprintf("%stransition regression on %s", if (mixed) "mixed " else "",
                        paste(x$covariates, collapse = ", ")))
 }
@@ -221,30 +293,70 @@ coef_table <- function(x, intercept = FALSE, level = 0.95, adjust = "none") {
 }
 
 # Standard errors of a plain origin state's coefficients, named "to:term" as coef() rows.
-.ct_plain_se <- function(f) {
+.ct_plain_se <- function(f, clusters = NULL) {
   if (isTRUE(f$empty) || !is.null(f$single)) return(numeric(0))
+  # on the standardized covariates of the fit, where a covariate far from 0 (a year) is not
+  # collinear with the intercept, then to the original units, one block per next state
+  terms <- if (inherits(f, "brmultinom")) f$coefNames else f$vcoefnames
+  back <- solve(.tr_unit_matrix(terms, f$standardizer %||% list(center = numeric(0), scale = numeric(0))))
   if (inherits(f, "brmultinom")) {
     loadNamespace("brglm2")
-    v <- stats::vcov(f)
+    v <- as.matrix(stats::vcov(f))
   } else {
-    information <- .ct_information(f)
+    information <- .ct_information(f, back)
     # the penalty decay * sum(beta^2) adds 2 * decay to every diagonal element
     if (isTRUE(f$decay > 0)) diag(information) <- diag(information) + 2 * f$decay
+    # collinear covariates leave the information singular: its generalized inverse still
+    # gives the coefficients that are determined, and the others are blanked below
     v <- tryCatch(solve(information), error = function(e) {
-      matrix(NA_real_, nrow(information), ncol(information), dimnames = dimnames(information))
+      structure(.tr_pseudo_inverse(information), dimnames = dimnames(information))
     })
   }
-  se <- sqrt(pmax(diag(v), 0))
-  # two next states: brglm2 names the coefficients by term alone
-  if (!grepl(":", names(se)[1L], fixed = TRUE)) names(se) <- paste(f$lev[2L], names(se), sep = ":")
-  se
+  all_back <- kronecker(diag(length(f$lev) - 1L), back)
+  in_units <- function(v) sqrt(pmax(diag(all_back %*% v %*% t(all_back)), 0))
+  se <- in_units(v)
+  if (!is.null(clusters)) {
+    clustered <- in_units(.ct_by_actor(v, f, clusters, back))
+    # a next state never reached at some covariate value leaves the actors nothing to differ
+    # in, and the clustered error shrinks towards zero: there the model's own is the least
+    empty_cells <- inherits(f, "brmultinom") || isTRUE(f$decay > 0) || .tr_separated(f)
+    se <- if (empty_cells) pmax(clustered, se) else clustered
+  }
+  se[!rep(.tr_estimable(stats::model.matrix(f)), times = length(f$lev) - 1L)] <- NA_real_
+  stats::setNames(se, as.vector(outer(gsub("`", "", terms, fixed = TRUE), f$lev[-1L],
+                                      function(term, to) paste(to, term, sep = ":"))))
+}
+
+# One state's departures and the actor of each. NULL when the fit names no actor.
+.ct_clusters <- function(x, state) {
+  if (is.null(x$actor) || identical(x$actor, "sequence")) return(NULL)
+  d <- x$transitions[x$transitions$from == state, , drop = FALSE]
+  actor <- as.character(d[[x$actor]])
+  list(data = d, actor = actor)
+}
+
+# The covariance clustered by actor (Liang & Zeger 1986): v S v, S the sum over actors of the
+# outer product of the actor's score, times G / (G - 1) for G actors.
+.ct_by_actor <- function(v, f, clusters, back) {
+  d <- clusters$data
+  z <- stats::model.matrix(stats::delete.response(stats::terms(f)), d, xlev = f$xlevels, contrasts.arg = f$contrasts)
+  z <- z %*% back
+  others <- f$lev[-1L]
+  p <- .tr_predict_row(f, d, f$lev)
+  scores <- do.call(cbind, lapply(others, function(to) z * ((as.character(d$to) == to) - p[, to])))
+  by_actor <- rowsum(scores, clusters$actor)
+  g <- nrow(by_actor)
+  # the differences between actors cannot be read from one actor
+  if (g < 2L) return(v * NA_real_)
+  structure(v %*% crossprod(by_actor) %*% v * g / (g - 1), dimnames = dimnames(v))
 }
 
 # The information of a multinomial logit fitted on counts, coefficients ordered by next
 # state (all terms of one, then the next), named "to:term".
-.ct_information <- function(f) {
+.ct_information <- function(f, back = NULL) {
   loadNamespace("nnet")
   z <- stats::model.matrix(f)
+  if (!is.null(back)) z <- structure(z %*% back, dimnames = dimnames(z))
   probs <- as.matrix(stats::fitted(f))
   # two next states: nnet gives the probability of the second only
   if (ncol(probs) == 1L) probs <- cbind(1 - probs, probs)
@@ -260,13 +372,16 @@ coef_table <- function(x, intercept = FALSE, level = 0.95, adjust = "none") {
 }
 
 # Standard errors of a mixed origin state's fixed effects, named "to:term".
-.ct_mixed_se <- function(f) {
+.ct_mixed_se <- function(f, departures) {
   if (is.null(f$beta)) return(numeric(0))
   rows <- .tm_coef_row(f)
   d <- data.frame(row.names = 1L)
   for (v in f$covariates) d[[v]] <- if (v %in% names(f$xlevels)) factor(f$xlevels[[v]][1L], levels = f$xlevels[[v]]) else 0
   columns <- paste0("X", colnames(.tm_design(f$to_levels[1L], d, f$covariates, f$to_levels)))
   se <- sqrt(pmax(diag(f$vcov), 0))[columns]
+  # a coefficient that collinear covariates leave undetermined has no standard error
+  estimable <- .tr_estimable(.tm_covariate_matrix(.tm_as_levels(departures, f$xlevels), f$covariates))
+  se[!rep(estimable, each = length(f$to_levels) - 1L)] <- NA_real_
   stats::setNames(unname(se), paste(rows$to, rows$term, sep = ":"))
 }
 

@@ -36,9 +36,12 @@ methods: a \code{net_transition_curve}, or its \code{summary()} for \code{print(
 network is predicted; by default round values across the observed range
 of \code{term} (from \code{pretty()}).}
 
-\item{iter}{Integer of at least two. Number of bootstrap resamples. Default \code{200}.}
+\item{iter}{The number of bootstrap resamples (default 200; at least 2). More
+resamples make the limits of the intervals more stable from run to run. They
+do not make the intervals narrower.}
 
-\item{level}{Numeric. Coverage of the percentile interval. Default \code{0.95}.}
+\item{level}{The confidence level of the intervals (default 0.95). See
+\emph{Intervals}.}
 
 \item{cores}{Integer. Cores for the bootstrap. Default \code{1}. With more than
 one, each core draws from its own L'Ecuyer-CMRG stream, seeded from the

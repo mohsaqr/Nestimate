@@ -12,15 +12,17 @@
 #' A sequence stops early when it reaches a state the model cannot leave: a
 #' state that was never left in the data, or a level of a categorical covariate
 #' that never occurred among the departures from that state. Its remaining
-#' steps are not returned.
+#' steps are not returned. Where a sequence of the data has a gap, because a
+#' state is missing or its transition was left out, the simulated sequence
+#' starts again from the observed state after the gap.
 #'
 #' @param object A `net_transition_regression` from [transition_regression()],
 #'   or a `net_transition_mixed` (`mixed = TRUE`). For a mixed fit every copy
 #'   draws new random intercepts for every actor, unit and next state from
 #'   their fitted normal distributions (as `simulate()` does for an lme4 model
 #'   by default), so the copies vary between actors as the model says. A
-#'   covariate split by `within_between` is split for the state a simulated
-#'   sequence is in: its between part is the actor's mean over its departures
+#'   covariate split by `within_between`, in either fit, is split for the state
+#'   a simulated sequence is in: its between part is the actor's mean over its departures
 #'   from that state, and a sequence stops in a state its actor never left in
 #'   the data. The table must have the `position` column of
 #'   [transition_data()].
@@ -67,18 +69,26 @@ simulate.net_transition_regression <- function(object, nsim = 1, seed = NULL, ..
   if (mixed) {
     # new random intercepts for every copy, actor and unit (a unit is nested in its actor)
     actor_id <- match(as.character(trans[[object$actor]]), unique(as.character(trans[[object$actor]])))
-    nested <- paste(trans[[object$actor]], trans[[object$unit]], sep = "/")
+    nested <- paste(trans[[object$actor]], trans[[object$unit]], sep = "\r")
     unit_id <- match(nested, unique(nested))
-    split <- .tm_split_means(object)
-  } else {
-    fixed <- lapply(states, function(s) .tr_cumulative(object$fits[[s]], trans, states))
   }
-  step <- stats::ave(seq_len(nrow(trans)), trans$sequence, FUN = seq_along)
+  split <- .tm_split_means(object)
+  if (!mixed) {
+    fixed <- lapply(states, function(s)
+      .tr_cumulative(object$fits[[s]], .tr_resplit(trans, s, object, split), states,
+                     trans[trans$from == s, , drop = FALSE], object$covariates))
+  }
+  # a run is a stretch of consecutive transitions: a new one starts with every sequence and
+  # after every gap in the positions
+  n <- nrow(trans)
+  follows <- c(FALSE, trans$sequence[-1L] == trans$sequence[-n] & trans$position[-1L] == trans$position[-n] + 1)
+  step <- stats::ave(seq_len(n), cumsum(!follows), FUN = seq_along)
   keep <- unique(c("sequence", "position", object$actor, object$covariates))
   copies <- lapply(seq_len(nsim), function(i) {
     cumulative <- if (mixed) lapply(states, function(s)
       .tm_cumulative(object$fits[[s]], trans, s, states, actor_id, unit_id, object, split)) else fixed
     path <- .tr_simulate_paths(trans, step, cumulative, states)
+    if (length(split)) trans <- .tr_resplit(trans, states[path$from], object, split)
     out <- data.frame(sim = i, trans[keep], from = factor(states[path$from], levels = states),
                       to = factor(states[path$to], levels = states), check.names = FALSE)
     out <- out[!is.na(path$to), c("sim", setdiff(keep, object$covariates), "from", "to", object$covariates),
@@ -91,15 +101,26 @@ simulate.net_transition_regression <- function(object, nsim = 1, seed = NULL, ..
   out
 }
 
+# The transitions with the covariates split by `within_between` split again, for origin
+# state(s) `s` (one, or one per row): the between part is the actor's mean over its
+# departures from that state (`split`), missing when the actor never left it.
+.tr_resplit <- function(trans, s, object, split) {
+  for (v in names(split)) {
+    between <- unname(split[[v]][paste(trans[[object$actor]], s, sep = "\r")])
+    trans[[paste0(v, "_between")]] <- between
+    trans[[paste0(v, "_within")]] <- trans[[v]] - between
+  }
+  trans
+}
+
 # Cumulative fitted probabilities of every destination, for every transition row, were the
-# sequence in the state this row model belongs to. Rows the model cannot predict (a factor
-# level it never saw, a state never left) are missing.
-.tr_cumulative <- function(fit, trans, states) {
+# sequence in the state this row model belongs to. Rows the model cannot predict (a
+# categorical value never seen among the departures from that state, a state never left)
+# are missing.
+.tr_cumulative <- function(fit, trans, states, departures, covariates) {
   out <- matrix(NA_real_, nrow(trans), length(states))
   if (isTRUE(fit$empty)) return(out)
-  seen <- if (is.null(fit$single)) fit$xlevels else list()
-  known <- Reduce(`&`, lapply(names(seen), function(v) as.character(trans[[v]]) %in% seen[[v]]),
-                  rep(TRUE, nrow(trans)))
+  known <- .tm_supported(trans, departures, covariates) & stats::complete.cases(trans[covariates])
   if (!any(known)) return(out)
   p <- .tr_predict_row(fit, trans[known, , drop = FALSE], states)
   out[known, ] <- t(apply(p, 1L, cumsum))

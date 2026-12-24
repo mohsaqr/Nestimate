@@ -10,12 +10,14 @@
 #' The actors (the resampling unit of the fit) are assigned at random to
 #' `folds` groups of nearly equal size, one assignment shared by every model;
 #' call `set.seed()` first to reproduce it.
-#' For each group every model is refitted on the other groups, with the
-#' estimator of each origin state as chosen on the full data, and predicts the
-#' destination of every transition of the left-out actors. The log loss of a
+#' For each group every model is refitted on the other groups and predicts the
+#' destination of every transition of the left-out actors. With
+#' `estimator = "auto"` the estimator of each origin state is chosen again on
+#' every training set, so the left-out actors have no part in it. The log loss of a
 #' model is minus the mean log predicted probability of the destination that
 #' occurred; lower is better. A destination a refit never saw from that origin
-#' state has predicted probability zero, which is raised to `epsilon`.
+#' state has predicted probability zero, and so has every destination at a
+#' categorical value the refit never saw there. A zero is raised to `epsilon`.
 #'
 #' The difference in log loss between each model and the first is given with a
 #' percentile interval from resampling actors (their held-out losses, without
@@ -142,11 +144,18 @@ transition_cv <- function(..., folds = 10L, iter = 2000L, level = 0.95, epsilon 
   to <- match(as.character(trans$to), states)
   parts <- lapply(seq_len(folds), function(k) {
     test <- which(fold == k)
-    refit <- .tr_fit_rows(trans[fold != k, , drop = FALSE], fit$covariates, fit$estimator)
+    train <- trans[fold != k, , drop = FALSE]
+    # "auto" is decided again on the training actors: decided on all of them, it would carry
+    # the outcomes of the left-out actors into the refit
+    refit <- if (is.null(fit$requested)) .tr_fit_rows(train, fit$covariates, fit$estimator, isTRUE(fit$standardize)) else
+      .tr_fit_model(train, fit$covariates, fit$requested, isTRUE(fit$standardize))$fits
     from <- as.character(trans$from[test])
     values <- lapply(states[states %in% from], function(s) {
       rows <- test[from == s]
-      predicted <- .tr_predict_row(refit[[s]], trans[rows, , drop = FALSE], states)
+      test_rows <- trans[rows, , drop = FALSE]
+      known <- .tm_supported(test_rows, train[train$from == s, , drop = FALSE], fit$covariates)
+      predicted <- matrix(NA_real_, length(rows), length(states))
+      if (any(known)) predicted[known, ] <- .tr_predict_row(refit[[s]], test_rows[known, , drop = FALSE], states)
       probability <- predicted[cbind(seq_along(rows), to[rows])]
       data.frame(row = rows, probability = ifelse(is.na(probability), 0, probability))
     })

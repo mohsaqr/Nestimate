@@ -5,8 +5,12 @@
 # transition is more probable ("higher at p75"); contrasts with different values share the
 # generic wording. A star at the outer end of an interval marks one that excludes zero.
 .tr_plot_bars <- function(parts, top_n) {
-  d <- do.call(rbind, lapply(parts, function(part) utils::head(structure(part, class = "data.frame"), top_n)))
-  if (!nrow(d)) {
+  d <- do.call(rbind, lapply(parts, function(part) {
+    part <- structure(part, class = "data.frame")
+    # the `top_n` largest differences, in the order of the table
+    part[rank(-abs(part$difference), ties.method = "first", na.last = TRUE) <= top_n, , drop = FALSE]
+  }))
+  if (is.null(d) || !nrow(d)) {
     stop(errorCondition("No tested transitions to draw.", class = "nestimate_bad_input", call = NULL))
   }
   single <- length(parts) == 1L
@@ -126,10 +130,10 @@
   d$contrast <- if (one_each) d$term else sprintf("%s: %s - %s", d$term, d$comparison, d$reference)
   d$contrast <- factor(d$contrast, levels = unique(d$contrast))
   d$edge <- paste(d$from, "\u2192", d$to)
-  largest <- tapply(abs(d$difference), d$edge, max)
+  largest <- tapply(abs(d$difference), d$edge, function(v) if (all(is.na(v))) NA_real_ else max(v, na.rm = TRUE))
   keep <- names(largest)[rank(-largest, ties.method = "first") <= top_n]
   d <- d[d$edge %in% keep, , drop = FALSE]
-  d$edge <- factor(d$edge, levels = names(sort(largest[keep])))
+  d$edge <- factor(d$edge, levels = names(sort(largest[keep], na.last = FALSE)))
   n <- nlevels(d$contrast)
   dodge <- ggplot2::position_dodge(width = 0.6)
   ggplot2::ggplot(d, ggplot2::aes(x = difference, y = edge, colour = contrast, shape = contrast)) +
@@ -188,9 +192,10 @@
   d <- d[d$from %in% from, , drop = FALSE]
   size <- sort(tapply(d$probability, d$to, mean), decreasing = TRUE)
   kept <- names(size)[seq_len(min(7L, length(size)))]
-  d$next_state <- ifelse(d$to %in% kept, d$to, "other")
+  other <- utils::tail(make.unique(c(kept, "other"), sep = " "), 1L)   # a state may itself be called "other"
+  d$next_state <- ifelse(d$to %in% kept, d$to, other)
   d <- stats::aggregate(probability ~ from + value + next_state, data = d, FUN = sum)
-  levels_shown <- c(kept, if ("other" %in% d$next_state) "other")
+  levels_shown <- c(kept, if (other %in% d$next_state) other)
   d$next_state <- factor(d$next_state, levels = levels_shown)
   d$from <- factor(d$from, levels = from)
   fills <- stats::setNames(c(.okabe_ito[seq_along(kept)], "#BBBBBB")[seq_along(levels_shown)], levels_shown)
@@ -227,8 +232,10 @@ utils::globalVariables(c("prob_reference", "prob_comparison", "direction", "diff
   w[cbind(match(e$from, states), match(e$to, states))] <- if (identical(width, "change")) abs(e$difference) else
     (e$prob_reference + e$prob_comparison) / 2
   # splot draws the edges in the order of its own edge list: align every attribute to it
-  drawn <- cograph::get_edges(cograph::as_cograph(w))
-  e <- e[match(paste(states[drawn$from], states[drawn$to]), paste(e$from, e$to)), , drop = FALSE]
+  # `directed` is declared: read from the weights, a symmetric matrix would lose an edge
+  net <- cograph::as_cograph(w, directed = TRUE)
+  drawn <- cograph::get_edges(net)
+  e <- e[match(paste(states[drawn$from], states[drawn$to], sep = "\r"), paste(e$from, e$to, sep = "\r")), , drop = FALSE]
   colour <- unname(.tr_change_colours[e$direction])
   style <- unname(.tr_change_styles[e$direction])
   labelled <- e$direction %in% c("rises", "falls") & rank(-abs(e$difference), ties.method = "first") <= label_top
@@ -241,7 +248,7 @@ utils::globalVariables(c("prob_reference", "prob_comparison", "direction", "diff
   passed <- list(...)
   if (isTRUE(key) && is.null(passed$margins)) passed$margins <- c(3.5, 0.1, 0.1, 0.1)
   g <- do.call(cograph::splot, c(list(
-    w, tna_styling = TRUE, minimum = 0, edge_color = colour, edge_style = style,
+    w, directed = TRUE, tna_styling = TRUE, minimum = 0, edge_color = colour, edge_style = style,
     edge_labels = ifelse(labelled & loop, label, ""), edge_label_style = "none", edge_start_length = 0,
     edge_label_color = colour, edge_label_fontface = "bold", edge_label_size = 0.55,
     title = title %||% sprintf("%s: %s \u2192 %s", x$term[1], x$reference[1], x$comparison[1])), passed))

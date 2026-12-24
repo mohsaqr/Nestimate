@@ -4,16 +4,17 @@
 # The engine of transition_regression(mixed = TRUE). For each origin state the counts of
 # sequence s moving to next state j are given a Poisson model with the linear predictor of
 # a baseline-category logit: log E[n_sj] = gamma_s + alpha_j + beta_j' z_s + a_uj + b_vj,
-# with a fixed intercept per sequence, a random intercept a_uj ~ N(0, sd_actor^2) per actor
-# and next state and b_vj ~ N(0, sd_unit^2) per unit and next state: exchangeable across
-# next states, one variance per level. Without random effects this is exactly the
-# multinomial logit given each sequence's departures (Baker 1994). With them it is a Poisson
-# surrogate of the multinomial mixed logit (Chen & Kuo 2001), not the same likelihood: the
-# random effects are integrated out with the sequence intercepts held fixed, so a
-# sequence's total also informs them. Maximum a posteriori with weak priors (.tm_priors).
+# with an intercept gamma_s per sequence, a random intercept a_uj ~ N(0, sd_actor^2) per
+# actor and next state and b_vj ~ N(0, sd_unit^2) per unit and next state: exchangeable
+# across next states, one variance per level. Integrating exp(gamma_s) out under a flat
+# prior on gamma_s leaves the multinomial likelihood of the sequence's moves given its
+# departures, so gamma_s is a random intercept with a fixed, very wide spread
+# (.tm_sequence_sd). Estimating gamma_s as fixed intercepts instead absorbs part of the
+# differences between actors: their spread came out at a third to two thirds of the truth.
+# Maximum a posteriori with weak priors (.tm_priors).
 .tm_fit <- function(x, covariates, actor, unit = NULL, drop_missing = FALSE,
                     covariate_data = NULL, by = NULL, session_progress = NULL,
-                    within_between = NULL) {
+                    within_between = NULL, standardize = TRUE) {
   bad <- function(msg) stop(errorCondition(msg, class = "nestimate_bad_input", call = NULL))
   if (!.tr_has_package("glmmTMB", "1.1.9")) {
     stop(errorCondition(paste0(
@@ -32,6 +33,7 @@
     bad("`x` must be a network or a table from transition_data().")
   }
   unit <- unit %||% "sequence"
+  .tr_check_names(covariates)
   if (!is.character(covariates) || !length(covariates) || !all(covariates %in% names(trans))) {
     bad("With `mixed = TRUE`, `covariates` must name at least one column of the transitions.")
   }
@@ -52,10 +54,11 @@
                     sum(missing), nrow(trans), length(unique(trans$sequence[missing]))))
     trans <- trans[!missing, , drop = FALSE]
   }
-  if (!nrow(trans) || anyNA(trans$from) || anyNA(trans$to) || anyNA(trans[[actor]]) || anyNA(trans[[unit]])) {
-    bad("The transitions must have at least one row and no missing states, actors or units.")
+  if (!nrow(trans) || anyNA(trans$from) || anyNA(trans$to) || anyNA(trans[[actor]]) || anyNA(trans[[unit]]) ||
+      anyNA(trans$sequence)) {
+    bad("The transitions must have at least one row and no missing states, sequences, actors or units.")
   }
-  within <- function(v) any(tapply(as.character(trans[[v]]), trans$sequence, function(z) length(unique(z))) > 1L)
+  within <- function(v) any(tapply(as.character(trans[[v]]), as.character(trans$sequence), function(z) length(unique(z))) > 1L)
   if (within(actor) || within(unit)) {
     bad("With `mixed = TRUE`, every sequence must belong to one `actor` and one `unit`.")
   }
@@ -66,13 +69,14 @@
   }
   # checked before the split: centred per actor and origin, the parts stay constant within a
   # sequence among one origin's departures, which is what each origin's model reads
+  trans[covariates] <- lapply(trans[covariates], .tr_logical_levels)
   wb <- .tr_within_between(trans, covariates, within_between, actor)
   trans <- wb$transitions; covariates <- wb$covariates
   states <- unique(c(if (is.factor(trans$from)) levels(trans$from) else as.character(trans$from),
                      if (is.factor(trans$to)) levels(trans$to) else as.character(trans$to)))
   trans$from <- factor(trans$from, levels = states)
   trans$to <- factor(trans$to, levels = states)
-  fit <- .tm_fit_states(trans, covariates, actor, unit)
+  fit <- .tm_fit_states(trans, covariates, actor, unit, standardize)
   fit$within_between <- within_between
   fit
 }
@@ -80,15 +84,16 @@
 # The fit of every origin state on a checked table whose covariates are already prepared
 # (split by `within_between` where asked). transition_cv() refits through it on each
 # training fold, where the split parts vary within a sequence across origin states.
-.tm_fit_states <- function(trans, covariates, actor, unit) {
+.tm_fit_states <- function(trans, covariates, actor, unit, standardize = TRUE) {
   states <- levels(trans$from)
   # the unit is nested in the actor: the same unit id under two actors is two units
-  nested <- paste(trans[[actor]], trans[[unit]], sep = "/")
-  # with one unit per actor the two levels are the same grouping: only the actor's is fitted
-  two_levels <- length(unique(nested)) > length(unique(trans[[actor]]))
+  nested <- paste(trans[[actor]], trans[[unit]], sep = "\r")
   fits <- lapply(states, function(s) {
     rows <- trans$from == s
-    .tm_fit_row(trans[rows, , drop = FALSE], nested[rows], covariates, actor, two_levels)
+    # with one unit per actor among these departures the two levels are the same grouping:
+    # only the actor's is fitted
+    two_levels <- length(unique(nested[rows])) > length(unique(trans[[actor]][rows]))
+    .tm_fit_row(trans[rows, , drop = FALSE], nested[rows], covariates, actor, two_levels, standardize)
   })
   names(fits) <- states
   conv <- vapply(fits, function(f) is.null(f$beta) || isTRUE(f$converged), logical(1))
@@ -97,7 +102,7 @@
                              class = "nestimate_no_converge"))
   }
   structure(list(fits = fits, transitions = trans, covariates = covariates, actor = actor, unit = unit,
-                 converged = conv), class = "net_transition_mixed")
+                 converged = conv, standardize = standardize), class = "net_transition_mixed")
 }
 
 # Is `package` installed, at `version` or later? A function of its own so that tests can
@@ -139,9 +144,13 @@
   d
 }
 
+# The spread, in log units, of the sequence intercepts that are integrated out: wide enough
+# to be flat over any count of moves.
+.tm_sequence_sd <- 20
+
 .tm_priors <- data.frame(prior = c("normal(0, 5)", "gamma(1, 2)"), class = c("fixef", "ranef_sd"))
 
-.tm_fit_row <- function(d, nested, covariates, actor, two_levels = TRUE) {
+.tm_fit_row <- function(d, nested, covariates, actor, two_levels = TRUE, standardize = TRUE) {
   if (nrow(d) == 0L) return(list(empty = TRUE))
   to_levels <- levels(droplevels(d$to))
   if (length(to_levels) < 2L) return(list(single = to_levels))
@@ -149,23 +158,36 @@
   used <- covariates[vapply(covariates, function(v) length(unique(d[[v]])) > 1L, logical(1))]
   if (!length(used)) return(list(unestimable = TRUE, to_levels = to_levels))
   categorical <- used[!vapply(used, function(v) is.numeric(d[[v]]), logical(1))]
-  xlevels <- lapply(stats::setNames(categorical, categorical), function(v) sort(unique(as.character(d[[v]]))))
+  # a factor keeps the order of its levels, so its first one is the reference, as in the plain fit
+  xlevels <- lapply(stats::setNames(categorical, categorical), function(v)
+    if (is.factor(d[[v]])) levels(droplevels(d[[v]])) else sort(unique(as.character(d[[v]]))))
   d <- .tm_as_levels(d, xlevels)
-  d$.unit <- nested
-  # counts per sequence and next state, zeros included
-  units <- unique(d[c("sequence", ".unit", actor, used)])
-  grid <- merge(units, data.frame(to = to_levels), by = NULL)
-  n <- table(factor(d$sequence, levels = units$sequence), factor(d$to, levels = to_levels))
-  grid$n <- as.vector(n[cbind(match(grid$sequence, rownames(n)), match(grid$to, colnames(n)))])
-  grid$X <- .tm_design(grid$to, grid, used, to_levels)
-  grid$sequence <- factor(grid$sequence)
-  grid$actor_to <- paste(grid[[actor]], grid$to)
-  grid$unit_to <- paste(grid$.unit, grid$to)
+  # counts per sequence and next state, zeros included. The covariates (`grid`) and the
+  # columns of the model (`cells`) are separate tables, so no covariate name can clash.
+  sequences <- !duplicated(d$sequence)
+  each <- rep(which(sequences), times = length(to_levels))
+  grid <- d[each, used, drop = FALSE]
+  next_state <- rep(to_levels, each = sum(sequences))
+  ids <- as.character(d$sequence)
+  n <- table(factor(ids, levels = ids[sequences]), factor(d$to, levels = to_levels))
+  cells <- data.frame(n = as.vector(n), sequence = factor(ids[each]),
+                      actor_to = paste(d[[actor]][each], next_state, sep = "\r"),
+                      unit_to = paste(nested[each], next_state, sep = "\r"))
+  # as in .tr_fit_rows(): fitted on the standardized covariates, reported in original units
+  map <- .tr_standardizer(d[used], standardize)
+  scaled <- grid
+  scaled[names(map$center)] <- Map(function(v, m, s) (v - m) / s, grid[names(map$center)], map$center, map$scale)
+  cells$X <- .tm_design(next_state, scaled, used, to_levels)
   n_warn <- 0L
-  model <- if (two_levels) n ~ 0 + sequence + X + (1 | actor_to) + (1 | unit_to) else
-    n ~ 0 + sequence + X + (1 | actor_to)
+  model <- if (two_levels) n ~ 0 + X + (1 | sequence) + (1 | actor_to) + (1 | unit_to) else
+    n ~ 0 + X + (1 | sequence) + (1 | actor_to)
+  # the first spread is held at its value, the others are estimated
+  estimated <- if (two_levels) 2L else 1L
+  spreads <- list(theta = c(log(.tm_sequence_sd), rep(0, estimated)))
+  held <- list(theta = factor(c(NA, seq_len(estimated))))
   fit <- withCallingHandlers(
-    glmmTMB::glmmTMB(model, family = stats::poisson, data = grid, priors = .tm_priors),
+    glmmTMB::glmmTMB(model, family = stats::poisson, data = cells, priors = .tm_priors,
+                     start = spreads, map = held),
     warning = function(w) {
       n_warn <<- n_warn + 1L
       invokeRestart("muffleWarning")
@@ -176,8 +198,19 @@
   spread <- sqrt(unlist(glmmTMB::VarCorr(fit)$cond))
   beta <- beta_all[keep]
   covariance <- covariance[keep, keep, drop = FALSE]
+  if (length(map$center)) {
+    # blocks of one term over the next states: the unit matrix acts on the terms
+    terms <- colnames(.tm_covariate_matrix(grid, used))
+    back <- kronecker(solve(.tr_unit_matrix(terms, map)), diag(length(to_levels) - 1L))
+    aliased <- is.na(beta)
+    beta[] <- back %*% replace(beta, aliased, 0)
+    beta[aliased] <- NA_real_
+    unknown <- !is.finite(covariance)
+    covariance[] <- back %*% replace(covariance, unknown, 0) %*% t(back)
+    covariance[unknown] <- NaN
+  }
   list(beta = beta, vcov = covariance, to_levels = to_levels, covariates = used, xlevels = xlevels,
-       units = length(unique(units$.unit)), warnings = n_warn,
+       units = length(unique(nested)), warnings = n_warn,
        sd = c(actor = unname(spread[["actor_to"]]),
               unit = if (two_levels) unname(spread[["unit_to"]]) else NA_real_),
        # an aliased coefficient or a covariance that is not finite cannot be drawn from
@@ -195,7 +228,7 @@ summary.net_transition_mixed <- function(object, ...) {
       return(cbind(base, units = NA_integer_, converged = NA, warnings = NA_integer_, sd_actor = NA_real_,
                    sd_unit = NA_real_, share_actor = NA_real_, share_unit = NA_real_))
     }
-    total <- sum(f$sd^2, na.rm = TRUE) + pi^2 / 3
+    total <- sum(f$sd^2, na.rm = TRUE) + pi^2 / 6   # the Gumbel error of one next state
     cbind(base, units = f$units, converged = f$converged, warnings = f$warnings, sd_actor = f$sd[["actor"]],
           sd_unit = f$sd[["unit"]], share_actor = f$sd[["actor"]]^2 / total, share_unit = f$sd[["unit"]]^2 / total)
   })
@@ -211,7 +244,9 @@ print.net_transition_mixed <- function(x, ...) {
   cat("Mixed transition regression (mixed = TRUE)\n")
   cat(sprintf("  %d transitions, %d origin states (%d with a mixed model), covariates: %s\n",
               nrow(x$transitions), length(x$fits), sum(fitted), paste(x$covariates, collapse = ", ")))
-  cat(sprintf("  random intercepts per %s and per %s within it, for every next state\n", x$actor, x$unit))
+  nested <- any(vapply(x$fits, function(f) !is.null(f$sd) && !is.na(f$sd[["unit"]]), logical(1)))
+  cat(sprintf("  random intercepts per %s%s, for every next state\n", x$actor,
+              if (nested) sprintf(" and per %s within it", x$unit) else ""))
   cat("  summary() gives the fit of every origin state; transition_effects() and predicted_network() read the model.\n")
   invisible(x)
 }
@@ -323,6 +358,8 @@ print.net_transition_mixed <- function(x, ...) {
     as_matrix <- function(value) matrix(.tm_at(x, per_state, value, "point"), length(states),
                                         dimnames = list(states, states))
     pt <- list(a = as_matrix(sp$ref), b = as_matrix(sp$cmp))
+    # a covariate with one value among an origin state's departures has no estimated effect
+    a[states %in% .tr_constant_states(trans, sp$term), , ] <- NA_real_
     .tr_contrast_rows(sp, pt, b - a, .tr_ratio(b, a), level, states, pooled, min_probability, j, adjust)
   }, specs, seq_along(specs))
   out <- do.call(rbind, unname(parts))
@@ -344,8 +381,12 @@ print.net_transition_mixed <- function(x, ...) {
   per_state <- .tm_per_state(x, iter)
   value <- function(v, which) .tm_at(x, per_state, stats::setNames(list(v), term), which)
   est <- vapply(at, function(v) as.vector(value(v, "point")), numeric(length(levels(x$transitions$from))^2))
-  boot <- simplify2array(lapply(at, function(v) matrix(value(v, "draws"), ncol = iter)))
-  list(est = est, boot = aperm(boot, c(1L, 3L, 2L)))
+  states <- levels(x$transitions$from)
+  boot <- array(unlist(lapply(at, function(v) value(v, "draws"))), dim = c(length(states)^2, iter, length(at)))
+  # without a mixed model the observed proportions stand in for every draw: not an interval
+  unfitted <- vapply(per_state, function(st) isTRUE(st$f$unestimable), logical(1))
+  boot[rep(unfitted, times = length(states)), , ] <- NA_real_
+  list(est = matrix(est, nrow = length(states)^2), boot = aperm(boot, c(1L, 3L, 2L)))
 }
 
 # The fixed effects of one origin state as coef() reports them for a transition regression:
@@ -356,7 +397,7 @@ print.net_transition_mixed <- function(x, ...) {
   terms <- colnames(.tm_covariate_matrix(d, f$covariates))
   to <- f$to_levels[-1L]
   data.frame(to = rep(to, times = length(terms)), baseline = f$to_levels[1L],
-             term = rep(terms, each = length(to)),
+             term = rep(gsub("`", "", terms, fixed = TRUE), each = length(to)),
              estimate = unname(f$beta[paste0("X", colnames(.tm_design(f$to_levels[1L], d, f$covariates, f$to_levels)))]))
 }
 
@@ -385,8 +426,8 @@ nobs.net_transition_mixed <- function(object, ...) nrow(object$transitions)
 #' @export
 logLik.net_transition_mixed <- function(object, ...) {
   stop(errorCondition(paste(
-    "A mixed fit has no multinomial log-likelihood: it is fitted through a Poisson model with a",
-    "fixed intercept per sequence, whose likelihood is on another scale. Compare it with other",
+    "A mixed fit has no multinomial log-likelihood: it is fitted through a Poisson model with an",
+    "intercept per sequence, whose likelihood is on another scale. Compare it with other",
     "models with transition_cv()."), class = "nestimate_bad_input", call = NULL))
 }
 
@@ -448,7 +489,7 @@ logLik.net_transition_mixed <- function(object, ...) {
   parts <- lapply(seq_len(folds), function(k) {
     test <- which(fold == k)
     train <- trans[fold != k, , drop = FALSE]
-    refit <- .tm_fit_states(train, fit$covariates, fit$actor, fit$unit)
+    refit <- .tm_fit_states(train, fit$covariates, fit$actor, fit$unit, isTRUE(fit$standardize))
     from <- as.character(trans$from[test])
     values <- lapply(states[states %in% from], function(s) {
       rows <- test[from == s]
@@ -502,12 +543,7 @@ logLik.net_transition_mixed <- function(object, ...) {
 .tm_cumulative <- function(f, trans, s, states, actor_id, unit_id, object, split = NULL) {
   out <- matrix(NA_real_, nrow(trans), length(states))
   if (isTRUE(f$empty)) return(out)
-  d <- trans
-  for (v in names(split)) {
-    between <- unname(split[[v]][paste(trans[[object$actor]], s, sep = "\r")])
-    d[[paste0(v, "_between")]] <- between
-    d[[paste0(v, "_within")]] <- d[[v]] - between
-  }
+  d <- .tr_resplit(trans, s, object, split)
   departures <- trans[trans$from == s, , drop = FALSE]
   ok <- .tm_supported(d, departures, object$covariates) & stats::complete.cases(d[object$covariates])
   if (!is.null(f$single) || is.null(f$beta)) {

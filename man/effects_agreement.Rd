@@ -3,7 +3,7 @@
 \name{effects_agreement}
 \alias{effects_agreement}
 \alias{print.net_effects_agreement}
-\title{Agreement of two transition effects tables}
+\title{Compare two tables of transition effects}
 \usage{
 effects_agreement(a, b)
 
@@ -23,22 +23,42 @@ the same term and values in \code{b}, one row per contrast, with \code{term},
 \item{...}{Ignored.}
 }
 \value{
-A data frame with one row per compared contrast: \code{compared} (the
-transitions present in both tables with a finite difference and an
-available interval in both; every other measure is computed on these),
-\code{correlation} of the differences, \code{same_sign} (share of differences with
-the same sign), \code{excludes_zero_a}, \code{excludes_zero_b}, \code{excludes_zero_both},
-\code{opposite} (transitions whose intervals exclude zero in both with opposite
-signs), \code{same_verdict} (share with the same verdict on whether the
-interval excludes zero), and \code{max_limit_diff}, \code{mean_limit_diff} (largest
-and mean absolute difference of the interval limits), of class
-\code{net_effects_agreement}. \code{print()} shows one line per measure and one
-column per contrast, to \code{digits} decimals.
+A data frame of class \code{net_effects_agreement} with one row per contrast:
+\describe{
+\item{\code{term}, \code{reference}, \code{comparison}}{The covariate and its two values,
+when several contrasts are compared.}
+\item{\code{compared}}{The number of transitions present in both tables with a
+difference and an interval in both. All other columns use these.}
+\item{\code{correlation}}{The correlation between the differences of the two
+tables, from -1 to 1.}
+\item{\code{same_sign}}{The share of transitions whose differences have the same
+sign, from 0 to 1.}
+\item{\code{excludes_zero_a}, \code{excludes_zero_b}, \code{excludes_zero_both}}{The number
+of transitions whose interval excludes zero in \code{a}, in \code{b} and in both.}
+\item{\code{opposite}}{The number of transitions whose intervals exclude zero in
+both tables but in opposite directions. Any value above 0 is a
+contradiction between the tables.}
+\item{\code{same_verdict}}{The share of transitions on which the tables agree
+whether the interval excludes zero, from 0 to 1.}
+\item{\code{max_limit_diff}, \code{mean_limit_diff}}{The largest and the mean absolute
+difference between the limits of the intervals, as probabilities.}
+}
+\code{print()} shows one line per measure and one column per contrast, rounded to
+\code{digits} decimals.
 }
 \description{
-Compares two \code{\link[=transition_effects]{transition_effects()}} tables on the transitions they share:
-the same contrast from two bootstrap seeds, or one covariate coded two ways
-(e.g. continuous and in groups).
+\code{effects_agreement()} measures how far two \code{\link[=transition_effects]{transition_effects()}} tables lead to
+the same conclusions about the transitions they share. It answers two common
+questions: whether the results depend on the random resamples, by comparing two
+runs with different seeds, and whether they depend on how a covariate is coded,
+for example as a score or in groups. Each row of the result is one contrast.
+}
+\details{
+Good agreement shows as a correlation and a \code{same_verdict} close to 1, no
+\code{opposite} transitions, and small differences between the limits. Two runs of one
+model share their point estimates, so their correlation is 1 (missing when all differences are equal), and only the
+measures of the intervals are informative. Agreement shows that the results are
+stable against that choice. It does not show that they are correct.
 }
 \examples{
 net <- build_ftna(group_regulation_long, action = "Action", actor = "Actor",
@@ -48,9 +68,10 @@ set.seed(1)
 a <- transition_effects(fit, term = "Achiever", values = c("Low", "High"), iter = 20)
 set.seed(2)
 b <- transition_effects(fit, term = "Achiever", values = c("Low", "High"), iter = 20)
+# two seeds: only the limits of the intervals can differ (20 resamples for speed)
 effects_agreement(a, b)
 
 }
 \seealso{
-\code{\link[=transition_effects]{transition_effects()}}
+\code{\link[=transition_effects]{transition_effects()}} for the tables that are compared.
 }

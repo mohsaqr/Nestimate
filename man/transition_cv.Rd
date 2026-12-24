@@ -38,12 +38,14 @@ within actors: \code{AIC()} and \code{BIC()} assume independent transitions.
 The actors (the resampling unit of the fit) are assigned at random to
 \code{folds} groups of nearly equal size, one assignment shared by every model;
 call \code{set.seed()} first to reproduce it.
-For each group every model is refitted on the other groups, with the
-estimator of each origin state as chosen on the full data, and predicts the
-destination of every transition of the left-out actors. The log loss of a
+For each group every model is refitted on the other groups and predicts the
+destination of every transition of the left-out actors. With
+\code{estimator = "auto"} the estimator of each origin state is chosen again on
+every training set, so the left-out actors have no part in it. The log loss of a
 model is minus the mean log predicted probability of the destination that
 occurred; lower is better. A destination a refit never saw from that origin
-state has predicted probability zero, which is raised to \code{epsilon}.
+state has predicted probability zero, and so has every destination at a
+categorical value the refit never saw there. A zero is raised to \code{epsilon}.
 
 The difference in log loss between each model and the first is given with a
 percentile interval from resampling actors (their held-out losses, without

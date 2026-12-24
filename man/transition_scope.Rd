@@ -26,7 +26,8 @@ unit, such as a message id.}
 
 \item{time, order}{Character or \code{NULL}. The columns that sort the events
 within a sequence: by \code{time}, ties broken by \code{order}. \code{NULL} keeps the row
-order. A character \code{time} is read as a UTC date-time.}
+order. A character \code{time} is read as
+\code{\link[=prepare]{prepare()}} reads it. Events without an actor are left out.}
 
 \item{edges}{\code{NULL}, or a data frame with \code{from} and \code{to} columns (such as a
 \code{\link[=transition_effects]{transition_effects()}} table): the rows for those transitions, in that

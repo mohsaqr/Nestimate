@@ -10,8 +10,12 @@ transition_data(net, covariate_data = NULL, by = NULL, session_progress = NULL)
 \item{net}{A network built from sequences: a \code{netobject} of counts
 (\code{\link[=build_ftna]{build_ftna()}}) or row proportions (\code{\link[=build_tna]{build_tna()}}), a \code{netobject_group}
 (\code{build_network(group = )}, \code{\link[=cluster_network]{cluster_network()}}) or a \code{net_clustering}
-(\code{\link[=build_clusters]{build_clusters()}}). A group or cluster becomes a covariate column named
-after the grouping (\code{attr(net, "group_col")}, e.g. \code{"cluster"}).}
+(\code{\link[=build_clusters]{build_clusters()}}). A model of the tna package is read in the same way:
+\code{tna::tna()} and \code{tna::ftna()} as a network, \code{tna::group_model()} as a
+grouped network. Its covariates are the columns that \code{tna::prepare_data()}
+kept, so a model built from sequences alone has none. A group or cluster
+becomes a covariate column named after the grouping
+(\code{attr(net, "group_col")}, e.g. \code{"cluster"}).}
 
 \item{covariate_data}{Optional data frame of covariates kept outside the
 network, such as one row per student, joined to the transitions by \code{by}.}
@@ -44,7 +48,12 @@ sequence and its position. This is the table \code{\link[=transition_regression]
 fits, and it is returned so the data the model sees can be inspected.
 }
 \details{
-The network's weights must be the counts or the row proportions of
+A metadata column named \code{sequence}, \code{position}, \code{from}, \code{to} or
+\code{progress} is left out, with a warning of class \code{nestimate_column_clash},
+because the table computes a column of that name; rename it to keep it.
+
+A tna model that keeps no sequences raises an error of class
+\code{nestimate_tna_unrebuilt}. The network's weights must be the counts or the row proportions of
 its adjacent transitions; any other weighting (attention, co-occurrence,
 windows, start or end states) raises an error of class
 \code{nestimate_not_transition_counts}. A key in \code{by} without a row in
