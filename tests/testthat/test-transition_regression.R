@@ -1342,3 +1342,20 @@ test_that("transition_scope() reads ISO times and leaves out events without an a
   s <- transition_scope(log, "code", "id", "unit", time = "time")
   expect_setequal(paste(s$from, s$to), c("c b", "b a"))
 })
+
+test_that("a saved fit has a summary in a new session", {
+  testthat::skip_on_cran()
+  net <- build_tna(group_regulation_long, action = "Action", actor = "Actor", time = "Time")
+  fit <- transition_regression(net, covariates = "Achiever")
+  # the method runs outside the package, in a session where nothing has loaded nnet
+  method <- getS3method("summary", "net_transition_regression")
+  environment(method) <- globalenv()
+  files <- tempfile(c("fit", "script", "result"), fileext = c(".rds", ".R", ".rds"))
+  on.exit(unlink(files))
+  saveRDS(list(fit = fit, method = method), files[1])
+  writeLines(c("a <- commandArgs(TRUE)", "x <- readRDS(a[1])", "stopifnot(!isNamespaceLoaded('nnet'))",
+               "saveRDS(x$method(x$fit), a[2])"), files[2])
+  status <- system2(file.path(R.home("bin"), "Rscript"), shQuote(files[c(2, 1, 3)]), stdout = FALSE, stderr = FALSE)
+  expect_identical(status, 0L)
+  expect_equal(readRDS(files[3]), summary(fit))
+})

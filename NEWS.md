@@ -1,3 +1,7 @@
+# Nestimate 1.4.7
+
+- `summary()` of a `transition_regression()` fit that was saved and read in a new R session no longer stops with "object 'to' not found". The error was new in 1.4.6; no result changes.
+
 # Nestimate 1.4.6
 
 - `transition_regression()` and `transition_data()` accept a model of the tna package directly: `tna::tna()`, `tna::ftna()` or `tna::group_model()`, also with `mixed = TRUE`. The covariates are the columns that `tna::prepare_data()` kept.

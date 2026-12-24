@@ -1129,6 +1129,8 @@ coef.net_transition_regression <- function(object, ...) {
 #' @export
 summary.net_transition_regression <- function(object, ...) {
   fits <- object$fits
+  # a fit read from a file in a new session needs the methods of the package that made it
+  loadNamespace("nnet")
   states <- names(fits)
   data.frame(
     from = states,
