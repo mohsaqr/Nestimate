@@ -45,7 +45,9 @@ whose weights are the predicted probabilities; for several values, a
 `"week = 12"`. [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
 draws either. A state that is never left, or whose departures never have
 the requested level, has a row of zeros and is listed in
-`params$unavailable_rows`.
+`params$unavailable_rows`. When the model was fitted on an htna network,
+the result is one too: each state keeps its party, such as human or AI,
+and `htna::plot_htna()` draws it.
 
 ## Details
 

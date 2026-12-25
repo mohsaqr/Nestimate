@@ -1,5 +1,17 @@
 # Changelog
 
+## Nestimate 1.5.1
+
+- `coef_table(style = "bars")`: the heading of a categorical covariate
+  reads “Achiever: Low (against High)” instead of “AchieverLow”. No
+  number changes.
+- [`predicted_network()`](https://pak.dynasite.org/Nestimate/reference/predicted_network.md)
+  of a
+  [`transition_regression()`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
+  fitted on an htna network returns htna networks, which
+  `htna::plot_htna()` draws. They used to lose the assignment of the
+  states to the parties.
+
 ## Nestimate 1.5.0
 
 - [`coef_table()`](https://pak.dynasite.org/Nestimate/reference/coef_table.md)

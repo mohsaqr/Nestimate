@@ -520,15 +520,15 @@ summary(fit_mixed)
        from transitions units converged warnings   sd_actor    sd_unit share_actor
     1  Code        5333   720      TRUE        0 0.30746618 0.08367428 0.054129417
     2 Debug        2362   678      TRUE        0 0.08423771 0.08036906 0.004278587
-    3  Plan        1489   676      TRUE        0 0.25705359 0.18259426 0.037880299
+    3  Plan        1489   676      TRUE        0 0.25705358 0.18259428 0.037880297
     4  Read        1671   675      TRUE        0 0.12144551 0.17827308 0.008719670
-    5  Test        5034   720      TRUE        0 0.35086458 0.09162777 0.069299415
+    5  Test        5034   720      TRUE        0 0.35086459 0.09162776 0.069299418
        share_unit
     1 0.004008876
     2 0.003894620
-    3 0.019113502
+    3 0.019113507
     4 0.018789218
-    5 0.004726120
+    5 0.004726119
 
 The effects are computed in the same way and compared with those of the
 first model.
