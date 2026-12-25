@@ -1,256 +1,285 @@
 #' Compute descriptive indices for each sequence
 #'
 #' @description
-#' `sequence_metrics()` computes descriptive indices for every sequence:
-#' length and validity, composition and diversity, spells, transitions, the
-#' fate of the initial state, the dominant and emergent states, cyclic
-#' recurrence and a composite complexity index, plus the integrative
-#' potential of a set of favourable states when `favorable` is given. It
-#' reads a sequence network or group of networks from [build_network()], a
+#' `sequence_metrics()` computes descriptive indices for each sequence in a
+#' dataset: length and missingness, state composition and diversity, spell
+#' durations, transitions, the fate of the initial state, the dominant and
+#' emergent states, periodic recurrence, and structural complexity, plus the
+#' integrative potential of favourable states when `favorable` is given. It
+#' accepts a sequence network or grouped network from [build_network()], a
 #' `tna` model, a wide table of positions, or the output of [prepare()] or
-#' [extract_sequences()]. The indices are based on
-#' `codyna::sequence_indices()`.
+#' [extract_sequences()]. The indices follow `codyna::sequence_indices()`
+#' (Saqr, Tikka, & L\enc{ó}{o}pez-Pernas, 2026).
 #'
-#' The indices describe each sequence as it was observed, and several of
-#' them (spells, transitions, recurrence) rest on few positions in a short
-#' sequence; read them beside `valid_n`. Because there is one row per
-#' sequence, the result can be summarised, plotted or used as predictors;
-#' [sequence_patterns()] and [pattern_outcome()] look at which subsequences
-#' recur and how they relate to an outcome.
+#' Each index describes a sequence as observed. Because spell, transition, and
+#' recurrence indices rest on few positions in a short sequence, read them
+#' beside `valid_n`. By default the function returns one row per sequence for
+#' summarising, plotting, or modelling; when groups are compared, it tests
+#' every numeric index across the groups by permutation. To study recurring
+#' subsequences and how they relate to an outcome, see [sequence_patterns()]
+#' and [pattern_outcome()].
 #'
 #' @details
-#' Terms used below. A position is one column of the sequence; it is
-#' observed when it holds a state. \code{p} is the position of the last
-#' observed state: later positions are padding and not part of the
-#' sequence, while missing positions before \code{p} are. A spell is a run
-#' of one state over consecutive observed positions; a missing position
-#' ends it. A transition is a pair of adjacent observed positions. \code{a}
-#' is the number of distinct states in the whole data, not in the sequence.
-#' The states are ordered as [sort()] orders them in the session's locale,
-#' and ties (for example two dominant states) go to the first in that order.
-#' \describe{
-#'   \item{valid_n}{The number of observed positions.}
-#'   \item{valid_proportion}{\code{valid_n / p}: the share of the positions
-#'     up to the last observed one that are observed. It is below 1 only
-#'     when the sequence has missing positions before its end.}
-#'   \item{unique_states}{The number of distinct states in the sequence.}
-#'   \item{mean_spell_duration, max_spell_duration}{The mean and the
-#'     largest length of the sequence's spells, in positions. In
-#'     \code{A A B A} the spells are 2, 1 and 1: mean 4/3, longest 2.}
-#'   \item{longitudinal_entropy}{The Shannon entropy of the shares of the
-#'     states among the observed positions, divided by \code{log(a)}, so 0
-#'     (one state throughout) to 1 (every state of the data equally often).
-#'     It is 0 when the data hold one state.}
-#'   \item{simpson_diversity}{One minus the sum of the squared shares of the
-#'     states: the probability that two observed positions drawn at random,
-#'     with replacement, hold different states.}
-#'   \item{self_loop_tendency}{The share of the transitions that stay in
-#'     the same state.}
-#'   \item{transition_rate}{The share of the transitions that change the
-#'     state; \code{self_loop_tendency + transition_rate = 1}. Both are
-#'     \code{NA} for a sequence without a transition.}
-#'   \item{transition_complexity}{The number of distinct state-changing
-#'     transitions in the sequence (\code{A -> B} and \code{B -> A} count as
-#'     two) divided by the \eqn{a(a - 1)} possible ones; \code{NA} when the
-#'     data hold one state.}
-#'   \item{initial_state_persistence}{The length of the opening spell (from
-#'     the first observed position until the state changes or a position is
-#'     missing) divided by \code{p}. In \code{A A B A} it is 2/4.}
-#'   \item{initial_state_proportion}{The share of the observed positions
-#'     that hold the first state, wherever they are. In \code{A A B A} it is
-#'     3/4.}
-#'   \item{initial_state_influence_decay}{The share of the first third of
-#'     the sequence (positions 1 to \code{ceiling(p / 3)}) that holds the
-#'     first state, minus the share of the last third (positions
-#'     \code{ceiling(2 * p / 3)} to \code{p}). Missing positions count in
-#'     the length of a third, not as the first state. Positive when the
-#'     first state fades, negative when it grows, 0 when it holds steady.
-#'     In \code{A A B A}: 2/2 - 1/2 = 0.5.}
-#'   \item{cyclic_feedback_strength}{For each lag \eqn{l} from 2 to the
-#'     width of the data minus 1, the number of positions \eqn{i} at which
-#'     the state at \eqn{i + l} is the same as at \eqn{i} (both observed),
-#'     divided by \code{p - l}, the number of pairs at that lag; the largest
-#'     of these shares. \code{A B A B} scores 1 at lag 2. At large lags there
-#'     are few pairs, so one match is enough for 1: \code{A A B A} scores 1
-#'     because its first and last states match (lag 3, one pair). A sequence
-#'     that stays in one state also scores 1. A sequence of fewer than 3
-#'     positions scores 0. Read it beside \code{p} and
-#'     \code{unique_states}.}
-#'   \item{first_state, last_state}{The states at the first and at the last
-#'     observed position.}
-#'   \item{dominant_state}{The state at the most observed positions.}
-#'   \item{dominant_proportion}{The share of the observed positions that
-#'     hold the dominant state.}
-#'   \item{dominant_max_spell}{The longest spell of the dominant state, in
-#'     positions.}
-#'   \item{emergent_state}{The state of the longest qualifying spell; only
-#'     spells of at least 3 positions qualify. Three kinds of spell
-#'     qualify: (1) any spell longer than \code{dominant_max_spell}, the
-#'     opening spell included; (2) the
-#'     longest spell of the dominant state, when the dominant state is not
-#'     the first state; (3) a later spell of the first state, when it is
-#'     more than half as long as the opening spell. Of these, the longest is
-#'     taken; equal lengths go in the order (1), (2), (3). When none
-#'     qualifies, the state and its two indices are \code{NA}. The rule
-#'     picks a long spell anywhere in the sequence: it does not ask that the
-#'     state comes after the opening or lasts to the end. In
-#'     \code{A A A B B C B B} the emergent state is the first state \code{A},
-#'     whose opening spell of 3 outlasts the dominant \code{B}'s spells of
-#'     2.}
-#'   \item{emergent_state_persistence}{The length of that spell, in
-#'     positions (a count, not a share).}
-#'   \item{emergent_state_proportion}{The share of the observed positions
-#'     that hold the emergent state, every spell of it counted, not only the
-#'     one that qualified. In \code{A B B B B} the emergent state is
-#'     \code{B}, its persistence 4 and its proportion 4/5; in
-#'     \code{B B A A A B B} it is \code{A} (a spell of 3, longer than the
-#'     dominant \code{B}'s 2), with persistence 3 and proportion 3/7.}
-#'   \item{integrative_potential}{With \code{favorable}: the share of the
-#'     observed positions that hold a favourable state, each weighted by its
-#'     position raised to \code{omega}, so later positions weigh more
-#'     (Brzinsky-Fay 2018). 1 when every observed position is favourable, 0
-#'     when none is; with \code{omega = 0}, the plain share.}
-#'   \item{complexity_index}{\code{0.4 * longitudinal_entropy + 0.4 *
-#'     transition_rate + 0.2 * min(CV, 1)}, where CV is the standard
-#'     deviation of the spell lengths divided by their mean; 0 for a
-#'     sequence of one spell, and \code{NA} when missing positions leave
-#'     several spells but no transition. This is codyna's composite, not the complexity
-#'     index of Gabadinho et al. (2011) that \code{TraMineR::seqici()}
-#'     computes.}
-#' }
+#' Consider a single sequence recorded over six places:
 #'
-#' Several of these indices (\code{emergent_state},
-#' \code{cyclic_feedback_strength}, the thirds of
-#' \code{initial_state_influence_decay}) are codyna's descriptive rules,
-#' kept so the values match codyna; they flag a pattern and are not
-#' estimates of a quantity.
+#' | Position | 1 | 2 | 3 | 4 | 5 | 6 |
+#' |---|---|---|---|---|---|---|
+#' | **State** | Read | Read | *missing* | Write | Write | Read |
 #'
-#' Missing values: a missing position is not an observation. The first
-#' state is the first observed one, a missing position inside a sequence
-#' ends a spell, and a pair of states across it is not a transition.
-#' Indices that are undefined for a sequence (for example a rate with no
-#' transition) are \code{NA}; a sequence with no observed state has
-#' \code{valid_n} and \code{unique_states} 0 and every other index
-#' \code{NA}. On sequences without
-#' internal gaps the indices shared with TraMineR (\code{seqindic()},
-#' \code{seqistatd()}, \code{seqdur()}, \code{seqintegr()}) agree exactly;
-#' at an internal gap TraMineR joins the states on either side into one
-#' sequence, so spells and transitions differ there.
+#' A **position** is one place in the sequence, corresponding to one state
+#' column of the input data; there are `6` positions here. A position is
+#' observed when it holds a state, and `5` are observed in this sequence, so
+#' `valid_n` is `5`. A **spell** is an unbroken stretch of consecutive
+#' observed positions in which the same state continues: the missing position
+#' breaks the sequence into `3` spells, `Read` (`2` positions), `Write` (`2`),
+#' and `Read` (`1`), giving a mean spell duration of `5/3` and a longest spell
+#' of `2`. A **transition** is a move from one observed position to the
+#' immediately adjacent observed position, even when the state stays the same.
+#' This sequence has `3` transitions (`Read` to `Read` at positions `1-2`,
+#' `Write` to `Write` at `4-5`, and `Write` to `Read` at `5-6`), of which one
+#' changes the state, so `transition_rate` is `1/3`; because position `3` is
+#' missing, it separates the first `Read` spell from `Write`, and that pair is
+#' not a transition.
 #'
-#' @param x A sequence network or group of networks from [build_network()], a
+#' Each sequence extends up to `p`, the position of its last observed state;
+#' any positions after `p` are trailing padding and are ignored. Throughout,
+#' `a` denotes the number of distinct states across the entire dataset rather
+#' than within one sequence. Ties between states go to whichever comes first
+#' in [sort()] order, unless noted otherwise. For a sequence with no observed
+#' states, `valid_n` and `unique_states` are `0` and every other index is
+#' `NA`. Unless another sequence is shown, worked examples below refer to
+#' `A A B A`.
+#'
+#' ### Length
+#'
+#' * `valid_n`: Counts the observed positions in the sequence.
+#' * `valid_proportion`: Gives `valid_n / p`, the share of positions up to the
+#'   last observed state that are not missing.
+#' * `unique_states`: Counts how many distinct states appear in the sequence.
+#'
+#' ### Spells
+#'
+#' * `mean_spell_duration`, `max_spell_duration`: Give the mean length and the
+#'   greatest length among the sequence's spells, measured in positions. In
+#'   `A A B A` the spells have lengths `2`, `1`, and `1`, giving a mean of
+#'   `4/3` and a maximum of `2`.
+#'
+#' ### Composition
+#'
+#' * `longitudinal_entropy`: Measures how evenly the sequence is spread across
+#'   the states of the dataset, from `0` (a single state throughout) to `1`
+#'   (all `a` states visited equally often). It equals the Shannon entropy of
+#'   the sequence's state shares divided by `log(a)`, or `0` when `a = 1`. A
+#'   sequence that leaves out any state occurring in the data cannot reach
+#'   `1`.
+#' * `simpson_diversity`: Equals one minus the sum of squared state shares,
+#'   which is the probability that two observed positions drawn at random with
+#'   replacement hold different states.
+#' * `dominant_state`, `dominant_proportion`, `dominant_max_spell`: Identify
+#'   the most frequent state in the sequence, its share of the observed
+#'   positions, and the length of its longest spell in positions.
+#'
+#' ### Transitions
+#'
+#' * `self_loop_tendency`, `transition_rate`: Give the share of transitions
+#'   that remain in the same state and the share that switch to another state.
+#'   The two sum to `1` and are `NA` when the sequence has no two adjacent
+#'   observed positions.
+#' * `transition_complexity`: Counts how many distinct state-changing
+#'   transitions occur in the sequence (`A -> B` and `B -> A` count as two) as
+#'   a share of the `a(a - 1)` possible directed switches. It is `0` when no
+#'   transition changes state (including when no transition exists) and `NA`
+#'   when the dataset holds only one state.
+#'
+#' ### Start and end
+#'
+#' * `first_state`, `last_state`: Record the first and the last observed state
+#'   of the sequence.
+#' * `initial_state_persistence`: Measures how far the opening spell extends
+#'   across the sequence span, as the length of that first spell divided by
+#'   `p` (`2/4` in `A A B A`).
+#' * `initial_state_proportion`: Gives the share of all observed positions
+#'   that hold the first state, including later returns after leaving it
+#'   (`3/4` in `A A B A`).
+#' * `initial_state_influence_decay`: Contrasts the presence of the first
+#'   state near the start and near the end of the sequence, subtracting its
+#'   share in the last third (positions `ceiling(2 * p / 3)` to `p`) from its
+#'   share in the first third (positions `1` to `ceiling(p / 3)`). Missing
+#'   positions count toward the length of each third (`-1` is possible only
+#'   when leading positions are missing), and positive values indicate that
+#'   the first state fades while negative values indicate that it grows
+#'   (`2/2 - 1/2 = 0.5` in `A A B A`).
+#'
+#' ### Patterns
+#'
+#' * `emergent_state`: Names the state with the longest qualifying spell of at
+#'   least `3` positions, or `NA` when none qualifies. Three kinds of spell of
+#'   length `3` or more can qualify, with ties in length broken in this order:
+#'   (1) any spell strictly longer than `dominant_max_spell` (if several tie,
+#'   the earliest in the sequence wins); (2) the longest spell of the dominant
+#'   state, provided the dominant state is not the first state; and (3) a
+#'   later spell of the first state that is strictly more than half as long as
+#'   the opening spell. Because rule (1) places no restriction on where the
+#'   spell occurs, even the opening spell can win: in `A A A B B C B B`, the
+#'   emergent state is `A`.
+#' * `emergent_state_persistence`, `emergent_state_proportion`: Report the
+#'   length in positions of the spell that qualified `emergent_state`,
+#'   together with the share of all observed positions in the sequence that
+#'   hold `emergent_state` across every one of its spells. In `B B A A A B B`,
+#'   `A` qualifies with persistence `3` and proportion `3/7`.
+#' * `cyclic_feedback_strength`: Measures how strongly states repeat at a
+#'   regular lag. For every lag `l` from `2` to the width of the data minus
+#'   `1`, it divides the number of observed positions whose state recurs `l`
+#'   positions later by `p - l` (for `p > l`), and reports the maximum across
+#'   lags (`0` when `p < 3` or the data have fewer than `3` state columns). A
+#'   score of `1` does not always imply genuine oscillation: `A B A B` scores
+#'   `1` at lag `2`, as do `A A A` and `A A B A`, whose first and last
+#'   positions match at lag `3`.
+#'
+#' ### Composites
+#'
+#' * `integrative_potential`: Returned when `favorable` is supplied; gives the
+#'   weighted share of observed positions holding a favourable state when each
+#'   observed position index is raised to `omega` (Brzinsky-Fay, 2018).
+#' * `complexity_index`: Combines diversity, switching, and variation in spell
+#'   length as
+#'   `0.4 * longitudinal_entropy + 0.4 * transition_rate + 0.2 * min(CV, 1)`,
+#'   where `CV` is the standard deviation of the spell lengths divided by
+#'   their mean. It lies between `0` and `1` (`0` for a sequence of a single
+#'   spell, and `NA` when missing positions create multiple spells without
+#'   leaving any transition) and differs from the geometric index of
+#'   `TraMineR::seqici()` (Gabadinho et al., 2011).
+#'
+#' `emergent_state`, `cyclic_feedback_strength`, and the one-third windows of
+#' `initial_state_influence_decay` follow `codyna`'s descriptive rules rather
+#' than estimating a population parameter. On sequences without internal
+#' missing gaps, the indices shared with `TraMineR` (`seqindic()`,
+#' `seqistatd()`, `seqdur()`, and `seqintegr()`) match exactly; at an internal
+#' gap TraMineR joins the states on either side into one sequence, so spell
+#' lengths and transition counts differ there.
+#'
+#' @param x A sequence network or grouped network from [build_network()], a
 #'   `tna` model, a wide table of positions, or the output of [prepare()] or
-#'   [extract_sequences()]. For an event log, build the network first.
-#' @param favorable The favourable states; giving them adds
-#'   `integrative_potential`. States that do not occur in the data are
-#'   ignored, and an error of class `nestimate_bad_input` is raised when
-#'   none of them occur. Default `NULL`.
-#' @param omega The exponent of the position weights in
-#'   `integrative_potential`; a positive value gives later positions more
-#'   weight, `0` weights every position equally and a negative value gives
-#'   earlier positions more weight; any single finite number is accepted.
-#'   Ignored without `favorable`. Default `1`.
+#'   [extract_sequences()]. For an event log, build the network with
+#'   [build_network()] first.
+#' @param favorable States treated as favourable; supplying them adds
+#'   `integrative_potential`. States absent from the data are ignored, and an
+#'   error is raised when none of the given states occur. Default `NULL`.
+#' @param omega A single finite number giving the exponent of the position
+#'   weights in `integrative_potential`. Positive values weight later
+#'   positions more heavily, `0` weights all positions equally, and negative
+#'   values weight earlier positions more heavily. Ignored without
+#'   `favorable`. Default `1`.
 #' @param cols The state columns of a wide data frame, as in
 #'   [extract_sequences()]. Default `NULL`.
-#' @param group A covariate of the sequences holding each sequence's group:
-#'   for a grouped network its group column (for example `"phase"` after
-#'   [mark_phases()]), for a wide table one of its non-state columns. With
-#'   `group`, the result compares the indices between the groups instead of
-#'   listing them per sequence. A grouped network is compared by its own
-#'   groups by default; `summary(x, table = "raw")` lists its
-#'   sequences. A name that is not a covariate of the
-#'   sequences, or fewer than two groups, raises an error of class
-#'   `nestimate_bad_input`. Default `NULL`.
-#' @param indices The indices to return, by name (for example
-#'   `c("valid_n", "transition_rate")`). Default `NULL` returns them all. A
-#'   name that is not an index raises an error of class
-#'   `nestimate_bad_input`.
-#' @param iter The number of permutations of the group comparison, a whole
-#'   number of at least 1. Default `1000`.
-#' @param adjust The method of [stats::p.adjust()] applied to the p-values of
-#'   the group comparison. Default `"BH"`.
-#' @param format The layout of a group comparison: `"long"` (default), one
-#'   row per index and group, or `"wide"`, one row per index with a column
-#'   per group. Ignored without `group`.
-#' @param burn_in The opening steps that define the initial state: a whole
-#'   number of steps (`3`) or a share of each sequence's length (`0.3`,
-#'   rounded half up, at least one step). See *Burn-in*. Default `NULL`, no
-#'   burn-in.
-#' @param burn_in_for What the burn-in applies to: `"comparison"` (default),
-#'   the indices that compare with the initial state, or `"all"`, which also
-#'   computes every other index on the steps after the burn-in. Ignored
-#'   without `burn_in`.
+#' @param group Name of a sequence covariate holding each sequence's group
+#'   (for example `"phase"` after [mark_phases()], or a non-state column of a
+#'   wide table). With `group`, the indices are compared across groups instead
+#'   of listed per sequence. A grouped network is compared across its own
+#'   groups by default; `summary(x, table = "raw")` or `x$raw` returns its
+#'   per-sequence table. An unknown column name or fewer than two non-missing
+#'   groups raises an error. Default `NULL`.
+#' @param indices Names of the indices to return (for example
+#'   `c("valid_n", "transition_rate")`; `"initial_state"` is also available
+#'   with `burn_in`, and `"integrative_potential"` with `favorable`). An
+#'   unknown name raises an error. Default `NULL` returns all available
+#'   indices.
+#' @param iter Number of permutations for a group comparison, a whole number
+#'   of at least `1`. Ignored without a group comparison. Default `1000`.
+#' @param adjust Multiple-testing method passed to [stats::p.adjust()] for a
+#'   group comparison. Ignored without a group comparison. Default `"BH"`.
+#' @param format Layout of a group comparison: `"long"` (default), one row per
+#'   index and group, or `"wide"`, one row per index with columns for each
+#'   group. Ignored without a group comparison.
+#' @param burn_in Opening positions used to define the initial state: a whole
+#'   number of positions at least `1` (`3`) or a share strictly between `0`
+#'   and `1` of each sequence's length `p` (`0.3`, rounded half up to at least
+#'   `1` position). See *Burn-in*. Default `NULL`.
+#' @param burn_in_for Scope of `burn_in`: `"comparison"` (default) applies it
+#'   only to the indices that compare against the initial state, whereas
+#'   `"all"` also computes every other index (except `first_state`) on the
+#'   post-burn-in positions. Ignored without `burn_in`.
 #' @param ... Not used. The columns of an event log (`actor`, `action`,
-#'   `time`, `session`) raise an error of class `nestimate_bad_input`: they
-#'   belong in [build_network()].
+#'   `time`, `session`) raise an error because they belong in
+#'   [build_network()].
 #'
-#' @return A data frame with one row per sequence, in the order of
-#'   [extract_sequences()], and the columns described in *Details*
-#'   (`integrative_potential` only with `favorable`). The input's covariate
-#'   columns (actor, session, group, metadata), if it has any, come first; one
-#'   named like an index is left out, with a message.
+#' @return
+#' When sequences are not compared by group, a data frame with one row per
+#' sequence in the order of [extract_sequences()]. Any covariate columns from
+#' the input come first (excluding, with a message, any covariate that shares
+#' a name with an index), followed by the index columns
+#' (`integrative_potential` only with `favorable`, and `initial_state` right
+#' after `first_state` with `burn_in`).
 #'
-#'   With `group`, a data frame of class `c("net_sequence_metrics",
-#'   "data.frame")` with one row per numeric index and group: `index`,
-#'   `group`, `n` (the group's sequences with a value of the index), `mean`
-#'   and `sd`; then the index's comparison, which repeats on each of its
-#'   rows: with two groups `difference` (the second group's mean minus the
-#'   first's, in sorted order), `hedges_g` and its 95% interval `g_lower`,
-#'   `g_upper`; for any number of groups `eta_squared`, the one-way
-#'   `statistic` (F), the permutation `p_value` and the adjusted `p_adj`.
-#'   With `format = "wide"`, one row per index with `n_<group>`,
-#'   `mean_<group>` and `sd_<group>` columns instead. The settings are
-#'   attributes (`groups`, `group`, `iter`, `adjust`, `format`,
-#'   `n_indices`). `print()` shows the first `n` indices, rounded;
-#'   `summary()` returns the whole table as a plain data frame,
-#'   and a subset is a plain data frame.
-#'   The object also keeps the tables it was computed from, returned by
-#'   `summary(x, table = "raw")` or `x$raw` (one row per sequence, its
-#'   covariates and then its indices) and `summary(x, table = "meta")` or
-#'   `x$meta` (the covariates alone). `plot()` returns a ggplot with one panel per
-#'   index: each group's mean with its 95% interval from the t distribution,
-#'   which treats the sequences as independent.
+#' When groups are compared, a table comparing every numeric index across the
+#' sorted non-missing groups (character state columns are omitted). In
+#' `"long"` format there is one row per numeric index and group with `index`,
+#' `group`, `n` (non-missing values in that group), `mean`, and `sd`, followed
+#' by index-level statistics repeated across that index's rows: for two
+#' groups, `difference` (second sorted group minus first), `hedges_g`,
+#' `g_lower`, and `g_upper`; for any number of groups, `eta_squared`, the
+#' one-way `F` `statistic`, the permutation `p_value`, and the adjusted
+#' `p_adj`. In `"wide"` format there is one row per index, with `n_<group>`,
+#' `mean_<group>`, and `sd_<group>` replacing `group`, `n`, `mean`, and `sd`.
+#'
+#' The comparison stores its settings as attributes (`groups`, `group`,
+#' `iter`, `adjust`, `format`, `n_indices`, plus `burn_in` and `burn_in_for`
+#' when `burn_in` is set). `print()` previews the first `n` indices rounded to
+#' `digits`. `summary()` returns plain data frames for `"comparison"`
+#' (default), `"raw"` (also `x$raw`: covariates and per-sequence indices), or
+#' `"meta"` (also `x$meta`: covariates alone), and `[` subsets to a plain data
+#' frame. `plot()` draws one facet per index showing each group's mean and 95%
+#' `t` interval (treating sequences as independent, and placing `"burn-in"`
+#' first if present).
 #'
 #' @section Burn-in:
-#' Without a burn-in the first observed state stands for the start of the
-#' sequence. With `burn_in`, the start is the most frequent state of the
-#' first `burn_in` positions (of tied states, the one that appears first),
-#' reported in an added column `initial_state`; `first_state` stays the
-#' first observed state. Four indices then compare the steps after the
-#' burn-in with the initial state; \code{q} is the position, counted from
-#' the end of the burn-in, of the last observed step:
-#' \describe{
-#'   \item{initial_state_proportion}{The share of the observed steps after
-#'     the burn-in that hold the initial state.}
-#'   \item{initial_state_persistence}{The number of steps after the burn-in
-#'     before the initial state is first left, divided by \code{q}; 0 when
-#'     the burn-in already ends in another state. A missing step before
-#'     that point ends the count, as it ends a spell.}
-#'   \item{initial_state_influence_decay}{The share of the burn-in that
-#'     holds the initial state minus the share of the last third of the
-#'     steps after it (steps \code{ceiling(2 * q / 3)} to \code{q}). The
-#'     initial state is the most frequent of the burn-in, so the first share
-#'     is high by construction and the index is usually positive.}
-#'   \item{emergent_state and its two indices}{The rule of *Details*
-#'     applied to the steps after the burn-in, with the initial state in
-#'     place of the first state: the opening spell is the initial state's
-#'     spell right after the burn-in (none when the burn-in ends in another
-#'     state), and the dominant state and the proportion are counted over
-#'     the steps after the burn-in.}
-#' }
-#' The other indices read the whole sequence. The four above are `NA` for a
-#' sequence with no observed step after the burn-in.
+#' With `burn_in`, an opening window of `burn_in` positions (or `burn_in * p`
+#' rounded half up, at least `1` position, when `0 < burn_in < 1`) defines
+#' each sequence's baseline `initial_state` as the most frequent observed
+#' state in that window, breaking ties by earliest appearance in the window.
+#' `initial_state` is inserted right after `first_state`, which still records
+#' the very first observed state. Let `q` be the position of the last observed
+#' state after the burn-in, counted from the first post-burn-in position:
+#'
+#' * `initial_state_proportion`: Share of observed post-burn-in positions
+#'   holding `initial_state`.
+#' * `initial_state_persistence`: `0` if the last observed position of the
+#'   burn-in window already holds another state; otherwise, starting from the
+#'   first observed post-burn-in position, the number of consecutive positions
+#'   in `initial_state` before a state change or missing position, divided by
+#'   `q`.
+#' * `initial_state_influence_decay`: Share of the burn-in window holding
+#'   `initial_state` minus its share in the last third of the post-burn-in
+#'   span (positions `ceiling(2 * q / 3)` to `q`), with missing positions
+#'   counted in both denominators. Because `initial_state` is always present
+#'   in the burn-in window, this index cannot reach `-1` and is usually
+#'   positive.
+#' * `emergent_state`, `emergent_state_persistence`,
+#'   `emergent_state_proportion`: Evaluated on the post-burn-in positions with
+#'   `initial_state` in place of `first_state` (the opening post-burn-in spell
+#'   of `initial_state` has length `0` if the burn-in ended in another state
+#'   or the first observed post-burn-in position is another state).
+#'
+#' All six indices above are `NA` if either the burn-in window or the
+#' positions after it contain no observed states. Under
+#' `burn_in_for = "comparison"` (default), all remaining indices use the full
+#' sequence; under `burn_in_for = "all"`, every index except `first_state` is
+#' computed on the post-burn-in positions alone.
 #'
 #' @section Comparing groups:
-#' For each numeric index, the groups are compared with the one-way F
-#' statistic, which for two groups is the square of the t statistic. Its
-#' p-value is `(b + 1) / (iter + 1)`, where `b` counts the permutations of
-#' the group labels whose F is at least the observed one (Good, 2005); call
-#' [base::set.seed()] first for reproducible p-values. A sequence with a
-#' missing value of an index (a one-state sequence has no transition rate)
-#' takes no part in that index. With two groups, `hedges_g` is the
-#' standardised mean difference corrected for small-sample bias, with an
-#' interval from its normal approximation (Hedges, 1981). `eta_squared` is the share of the index's variance
-#' between the groups.
+#' Sequences with `NA` on the grouping variable are excluded, and sequences
+#' with `NA` on a given index are omitted only from that index (for example, a
+#' sequence with no two adjacent observed positions has no `transition_rate`).
+#' Group differences on each numeric index are measured by the one-way `F`
+#' statistic, which equals the squared pooled `t` statistic for two groups.
+#' Its permutation p-value is `(b + 1) / (iter + 1)`, where `b` is the number
+#' of random shuffles of the group labels whose `F` is at least as large as
+#' observed (Good, 2005); call [base::set.seed()] beforehand for reproducible
+#' p-values, and set `adjust` for `p_adj`. `eta_squared` gives the
+#' between-group share of variance for any number of groups, and for two
+#' groups `hedges_g` gives the small-sample bias-corrected standardised mean
+#' difference with its 95% normal-approximation interval `g_lower`, `g_upper`
+#' (Hedges, 1981).
 #'
 #' @references
 #' Saqr, M., Tikka, S., & L\enc{ó}{o}pez-Pernas, S. (2026). codyna: Complex Dynamic
@@ -698,10 +727,11 @@ sequence_metrics <- function(x, favorable = NULL, omega = 1,
 
 
 #' @rdname sequence_metrics
-#' @param n For `print()` of a group comparison: the number of indices
-#'   shown. Default `10`.
-#' @param digits For `print()`: the decimals of the means, SDs and effect
-#'   sizes. Default `2`; p-values show 3 significant digits.
+#' @param n For `print()` of a group comparison: number of indices shown.
+#'   Default `10`.
+#' @param digits For `print()` of a group comparison: decimal places for
+#'   means, standard deviations, and effect sizes (p-values show `3`
+#'   significant digits). Default `2`.
 #' @export
 print.net_sequence_metrics <- function(x, n = 10L, digits = 2L, ...) {
   .check_print_args(n, digits)
@@ -748,11 +778,11 @@ print.net_sequence_metrics <- function(x, n = 10L, digits = 2L, ...) {
 
 
 #' @rdname sequence_metrics
-#' @param object For `summary()`: a group comparison from
-#'   `sequence_metrics(group = )`.
-#' @param table For `summary()`: `"comparison"` (default), the indices compared
-#'   between the groups; `"raw"`, the indices of every sequence after its
-#'   covariates; or `"meta"`, the covariates alone.
+#' @param object For `summary()`: a group-comparison result from
+#'   `sequence_metrics()`.
+#' @param table For `summary()`: `"comparison"` (default) for the group
+#'   comparison, `"raw"` for the per-sequence covariates and indices, or
+#'   `"meta"` for the covariates alone.
 #' @export
 summary.net_sequence_metrics <- function(object,
                                          table = c("comparison", "raw",
@@ -776,7 +806,8 @@ summary.net_sequence_metrics <- function(object,
 
 
 #' @rdname sequence_metrics
-#' @param ncol For `plot()`: the number of columns of panels. Default `3`.
+#' @param ncol For `plot()` of a group comparison: number of panel columns, a
+#'   whole number of at least `1`. Default `3`.
 #' @export
 plot.net_sequence_metrics <- function(x, ncol = 3L, ...) {
   .assert("`ncol` must be a single whole number of at least 1" =
@@ -820,8 +851,8 @@ plot.net_sequence_metrics <- function(x, ncol = 3L, ...) {
 
 
 #' @rdname sequence_metrics
-#' @param i,j For `[`: rows and columns, as for a data frame. A subset of a
-#'   group comparison is a plain data frame.
+#' @param i,j For `[`: row and column indices of a group comparison, returning
+#'   a plain data frame when two-dimensional.
 #' @export
 `[.net_sequence_metrics` <- function(x, i, j, ...) {
   out <- NextMethod()
