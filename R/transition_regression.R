@@ -899,11 +899,13 @@ transition_regression <- function(x, covariates = NULL, actor = NULL,
     stop(errorCondition("`unit` is read only with `mixed = TRUE`.", class = "nestimate_bad_input", call = NULL))
   }
   x <- .tna_input(x, "transition_regression()", need_data = TRUE, actor = actor)
+  partition <- .tr_partition(x)
   if (isTRUE(mixed)) {
     fit <- .tm_fit(x, covariates, actor, unit, drop_missing, covariate_data, by, session_progress,
                    within_between, standardize)
     # the call is kept so that update(fit, covariates = ...) refits with one argument changed
     fit$call <- match.call()
+    fit$partition <- partition
     return(fit)
   }
   estimator <- match.arg(estimator)
@@ -966,10 +968,35 @@ transition_regression <- function(x, covariates = NULL, actor = NULL,
   }
   .tr_warn_aliased(fits)
   # the call is kept so that update(fit, covariates = ...) refits with one argument changed
-  structure(list(fits = fits, transitions = trans, covariates = covariates, actor = actor,
-                 estimator = model$estimators, requested = estimator, converged = conv,
-                 standardize = standardize, within_between = within_between, call = match.call()),
-            class = "net_transition_regression")
+  fit <- structure(list(fits = fits, transitions = trans, covariates = covariates, actor = actor,
+                        estimator = model$estimators, requested = estimator, converged = conv,
+                        standardize = standardize, within_between = within_between, call = match.call()),
+                   class = "net_transition_regression")
+  fit$partition <- partition
+  fit
+}
+
+# Which party each state of an htna network belongs to, over the groups of a grouped one.
+# NULL for every other input, so that nothing is added to their fits.
+.tr_partition <- function(x) {
+  nets <- if (inherits(x, "netobject_group")) x else list(x)
+  if (!length(nets) || !all(vapply(nets, inherits, logical(1), "htna"))) return(NULL)
+  groups <- unique(do.call(rbind, lapply(unname(nets), function(n) n$node_groups[c("node", "group")])))
+  rownames(groups) <- NULL
+  list(node_groups = groups, actor_levels = unique(unlist(lapply(unname(nets), function(n) n$actor_levels))))
+}
+
+# A network of the model of an htna network is an htna network again.
+.tr_restore_partition <- function(net, partition) {
+  if (is.null(partition)) return(net)
+  own <- partition$node_groups[match(net$nodes$label, partition$node_groups$node), , drop = FALSE]
+  rownames(own) <- NULL
+  attr(own, "actor_levels") <- partition$actor_levels
+  net$node_groups <- own
+  net$nodes$groups <- factor(own$group, levels = partition$actor_levels)
+  net$actor_levels <- partition$actor_levels
+  class(net) <- c("htna", class(net))
+  net
 }
 
 #' @rdname transition_regression
@@ -1213,6 +1240,8 @@ plot.net_transition_mixed <- function(x, term = NULL, value = NULL, ...) {
 #'   (0.268)"` or `"week = 12"`. `plot()` draws either. A state that is never
 #'   left, or whose departures never have the requested level, has a row of
 #'   zeros and is listed in `params$unavailable_rows`.
+#'   When the model was fitted on an htna network, the result is one too: each state keeps its
+#'   party, such as human or AI, and `htna::plot_htna()` draws it.
 #'
 #' @references
 #' Robins, J. (1986). A new approach to causal inference in mortality studies
@@ -1237,8 +1266,9 @@ predicted_network <- function(x, term = NULL, value = NULL) {
     m <- if (mixed) .tm_marginal_matrix(x, values) else .tr_marginal_matrix(x$fits, x$transitions, values)
     unavailable <- rownames(m)[rowSums(is.na(m)) > 0L]
     m[is.na(m)] <- 0
-    .wrap_netobject(m, method = "relative",
-                    params = list(term = term, value = v, unavailable_rows = unavailable))
+    net <- .wrap_netobject(m, method = "relative",
+                           params = list(term = term, value = v, unavailable_rows = unavailable))
+    .tr_restore_partition(net, x$partition)
   }
   if (is.null(term)) return(one(NULL))
   .tr_check_term(x, term)
@@ -1248,6 +1278,10 @@ predicted_network <- function(x, term = NULL, value = NULL) {
   names(nets) <- .tr_value_names(term, chosen)
   attr(nets, "group_col") <- term
   class(nets) <- "netobject_group"
+  if (!is.null(x$partition)) {
+    attr(nets, "actor_levels") <- x$partition$actor_levels
+    class(nets) <- c("htna_group", "netobject_group", "list")
+  }
   nets
 }
 

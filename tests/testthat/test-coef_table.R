@@ -275,3 +275,12 @@ test_that("a mixed fit changes its baseline", {
   expect_equal(back$estimate.x, -back$estimate.y, tolerance = 1e-10)
   expect_equal(back$std_error.x, back$std_error.y, tolerance = 1e-8)
 })
+
+test_that("the heading of a categorical covariate names the level it is compared with", {
+  row <- function(...) list(xlevels = list(group = c(...)))
+  terms <- c("grouplow", "progress")
+  expect_identical(.ct_headings(list(row("high", "low"), row("high", "low")), terms),
+                   c(grouplow = "group: low (against high)", progress = "progress"))
+  # states that compare the same level with different ones keep the name of the term
+  expect_identical(.ct_headings(list(row("high", "low"), row("a", "low")), "grouplow"), c(grouplow = "grouplow"))
+})

@@ -27,6 +27,8 @@ For one value, or without \code{term}, a \code{netobject} (method
 values, a \code{netobject_group} of them, named like \code{"achievement: p25 (0.268)"} or \code{"week = 12"}. \code{plot()} draws either. A state that is never
 left, or whose departures never have the requested level, has a row of
 zeros and is listed in \code{params$unavailable_rows}.
+When the model was fitted on an htna network, the result is one too: each state keeps its
+party, such as human or AI, and \code{htna::plot_htna()} draws it.
 }
 \description{
 \code{predicted_network()} returns the network that a \code{\link[=transition_regression]{transition_regression()}}

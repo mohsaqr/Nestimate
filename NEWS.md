@@ -1,3 +1,8 @@
+# Nestimate 1.5.1
+
+- `coef_table(style = "bars")`: the heading of a categorical covariate reads "Achiever: Low (against High)" instead of "AchieverLow". No number changes.
+- `predicted_network()` of a `transition_regression()` fitted on an htna network returns htna networks, which `htna::plot_htna()` draws. They used to lose the assignment of the states to the parties.
+
 # Nestimate 1.5.0
 
 - `coef_table()` gains four options; without them the table is the same as before. For a transition regression, `baseline = "common"` compares each next state with the most common one instead of the first, and `min_count` leaves out transitions that occur fewer times than this. `significant = TRUE` keeps the coefficients with a star. `style = "bars"` sets the table in an HTML document with a heading per origin state, a bar per estimate and a separate table per covariate.

@@ -1359,3 +1359,29 @@ test_that("a saved fit has a summary in a new session", {
   expect_identical(status, 0L)
   expect_equal(readRDS(files[3]), summary(fit))
 })
+
+test_that("the networks of a model fitted on an htna network are htna networks", {
+  set.seed(1)
+  d <- as.data.frame(matrix(sample(c("ask", "tell", "do"), 40 * 12, TRUE), 40, dimnames = list(NULL, paste0("T", 1:12))))
+  net <- build_network(cbind(d, half = rep(c("a", "b"), 20)), method = "relative")
+  as_party <- function(n) {
+    n$node_groups <- data.frame(node = n$nodes$label, group = ifelse(n$nodes$label == "ask", "Human", "AI"))
+    n$actor_levels <- c("Human", "AI")
+    class(n) <- c("htna", class(n))
+    n
+  }
+  fit <- transition_regression(as_party(net), "half")
+  one <- predicted_network(fit)
+  expect_s3_class(one, c("htna", "netobject", "cograph_network"), exact = TRUE)
+  expect_identical(one$node_groups$group[match(c("ask", "do", "tell"), one$node_groups$node)], c("Human", "AI", "AI"))
+  expect_identical(levels(one$nodes$groups), c("Human", "AI"))
+  both <- predicted_network(fit, "half")
+  expect_s3_class(both, c("htna_group", "netobject_group"))
+  expect_true(all(vapply(both, inherits, logical(1), "htna")))
+  # nothing else changes, and another network's model is untouched
+  plain <- transition_regression(net, "half")
+  expect_null(plain$partition)
+  expect_identical(coef(fit), coef(plain))
+  expect_identical(one$weights, predicted_network(plain)$weights)
+  expect_s3_class(predicted_network(plain), c("netobject", "cograph_network"), exact = TRUE)
+})

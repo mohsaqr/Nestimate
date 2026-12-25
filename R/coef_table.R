@@ -240,7 +240,7 @@ coef_table <- function(x, intercept = FALSE, level = 0.95, adjust = "none", base
   if (significant) out <- out[out$stars != "", , drop = FALSE]
   rownames(out) <- NULL
   structure(out, class = c("net_coef_table", "data.frame"), style = style, significant = significant,
-            tested = tested_rows, blocks = parts$blocks, block = parts$block,
+            tested = tested_rows, headings = parts$headings, blocks = parts$blocks, block = parts$block,
             block_label = parts$block_label, labels = parts$labels, model = parts$model,
             scale = parts$scale, link = parts$link %||% "logit", df = df,
             level = level, adjust = adjust)
@@ -279,11 +279,26 @@ coef_table <- function(x, intercept = FALSE, level = 0.95, adjust = "none", base
   note <- if (mixed) paste0(note, sprintf("; SD actor %s, unit %s", two(fitted$sd_actor), two(fitted$sd_unit))) else
     paste0(note, ifelse(fitted$estimator %in% c("penalized", "firth"), sprintf("; %s estimator", fitted$estimator), ""))
   list(rows = rows, block = "from", block_label = "From", labels = c("to", "term"),
+       headings = .ct_headings(x$fits, unique(rows$term)),
        scale = if (baseline == "common") "log odds against the baseline, the most common next state" else
          "log odds against the baseline next state", link = "logit",
        blocks = data.frame(block = fitted$from, title = sprintf("From %s", fitted$from), note = note),
        model = sprintf("%stransition regression on %s", if (mixed) "mixed " else "",
                        paste(x$covariates, collapse = ", ")))
+}
+
+# The heading of each term's table: a level of a categorical covariate names the level it is
+# compared with. A term keeps its own name when the states do not share that level.
+.ct_headings <- function(fits, terms) {
+  labels <- unlist(lapply(unname(fits), function(f) {
+    unlist(unname(Map(function(covariate, levels) {
+      stats::setNames(sprintf("%s: %s (against %s)", covariate, levels[-1L], levels[1L]), paste0(covariate, levels[-1L]))
+    }, names(f$xlevels), f$xlevels)))
+  }))
+  vapply(stats::setNames(nm = terms), function(term) {
+    label <- unique(unname(labels[names(labels) == term]))
+    if (length(label) == 1L) label else term
+  }, character(1))
 }
 
 # One state's coefficients against another baseline: b(to) - b(baseline), where the old
@@ -594,8 +609,9 @@ print.net_coef_table <- function(x, digits = 2L, html = FALSE, file = NULL, titl
       sprintf("<p class=\"count\">%d of %d coefficients with %s &lt; 0.05</p>", nrow(k), tested[[match(g, names(tested))]],
               if (adjusted) "adjusted p" else "p")
     } else ""
-    heading <- if (split) sprintf("<caption>%s</caption>", .ct_escape(g)) else sprintf("<caption>%s</caption>", .ct_escape(title))
-    if (!nrow(k)) return(paste0("<p class=\"caption\">", .ct_escape(g), "</p>", count))
+    heading <- .ct_escape(if (split) attr(x, "headings")[[g]] else title)
+    if (!nrow(k)) return(paste0("<p class=\"caption\">", heading, "</p>", count))
+    heading <- sprintf("<caption>%s</caption>", heading)
     size <- abs(k$estimate) / max(abs(k$estimate), na.rm = TRUE)
     width <- ifelse(is.finite(size), pmax(1, round(60 * size)), 0)
     below <- !is.na(k$estimate) & k$estimate < 0
