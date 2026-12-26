@@ -240,98 +240,6 @@ transition_data <- function(net, covariate_data = NULL, by = NULL, session_progr
 # Fitting
 # ---------------------------------------------------------------------------
 
-# normal(0, 5) prior: nnet's decay adds decay * sum(beta^2) to the negative log-likelihood
-.tr_penalty_decay <- 1 / (2 * 5^2)
-
-# Mean and standard deviation of each numeric covariate over one state's departures. A
-# factor's 0/1 columns have no units and stay as they are.
-.tr_standardizer <- function(d, standardize = TRUE) {
-  if (!standardize) return(list(center = numeric(0), scale = numeric(0)))
-  numeric_vars <- names(d)[vapply(d, is.numeric, logical(1))]
-  list(center = vapply(d[numeric_vars], mean, numeric(1)),
-       scale = vapply(d[numeric_vars], stats::sd, numeric(1)))
-}
-
-# The matrix taking coefficients in original units (intercept first) to those on the
-# standardized covariates: a slope is multiplied by the standard deviation, and the
-# intercept moves to the covariate means.
-.tr_unit_matrix <- function(terms, map) {
-  to <- diag(length(terms))
-  dimnames(to) <- list(terms, terms)
-  at <- match(names(map$center), gsub("`", "", terms, fixed = TRUE))
-  to[cbind(at, at)] <- map$scale
-  to[1L, at] <- map$center
-  to
-}
-
-# A fit on standardized covariates, its coefficients written in original units. A multinom's weights written in original units.
-# nnet stores one block per output: an unused bias, then the coefficients.
-.tr_original_units <- function(m, map) {
-  if (inherits(m, "brmultinom")) {
-    if (length(map$center)) {   # one block per next state, the nuisance parameters aside
-      back <- solve(.tr_unit_matrix(m$coefNames, map))
-      m$coefficients[m$ofInterest] <- back %*% matrix(m$coefficients[m$ofInterest], nrow = length(m$coefNames))
-    }
-    m$standardizer <- map
-    return(m)
-  }
-  if (length(map$center)) {
-    back <- solve(.tr_unit_matrix(m$vcoefnames, map))
-    blocks <- matrix(m$wts, nrow = length(m$vcoefnames) + 1L)
-    blocks[-1L, ] <- back %*% blocks[-1L, , drop = FALSE]
-    m$wts <- as.vector(blocks)
-  }
-  m$standardizer <- map
-  m
-}
-
-.tr_fit_rows <- function(trans, covariates, estimator, standardize = TRUE) {
-  states <- levels(trans$from)
-  if (length(estimator) == 1L) estimator <- stats::setNames(rep(estimator, length(states)), states)
-  fits <- lapply(states, function(s) {
-    d <- trans[trans$from == s, , drop = FALSE]
-    if (nrow(d) == 0L) return(list(empty = TRUE))     # state never left
-    d$to <- droplevels(d$to)
-    if (nlevels(d$to) < 2L) return(list(single = levels(d$to)))
-    # a covariate with one value among this state's departures has no effect to estimate
-    used <- covariates[vapply(covariates, function(v) length(unique(d[[v]])) > 1L, logical(1))]
-    # a level that never occurs among these departures has no coefficient to estimate
-    d[used] <- lapply(d[used], function(v) if (is.factor(v)) droplevels(v) else v)
-    f <- stats::as.formula(paste("to ~", if (length(used)) paste(sprintf("`%s`", used), collapse = " + ") else "1"))
-    environment(f) <- environment()
-    # every level against the first one, whatever the session's contrasts option
-    categorical <- used[!vapply(used, function(v) is.numeric(d[[v]]), logical(1))]
-    coding <- if (length(categorical)) stats::setNames(rep(list("contr.treatment"), length(categorical)), categorical)
-    # fitted on counts: one row per covariate pattern and next state, weighted by its count.
-    # The counts are looked up in the data first, so their name must not be a covariate's.
-    counts <- stats::aggregate(list(.n = rep(1L, nrow(d))), unname(as.list(d[c("to", used)])), sum)
-    .nestimate_counts <- counts$.n
-    counts <- stats::setNames(counts[-length(counts)], c("to", used))
-    # fitted on the standardized covariates and reported in the original units: the prior, and
-    # the optimiser's path, then do not depend on a covariate's units or origin (a year)
-    map <- .tr_standardizer(d[used], standardize)
-    standardized <- counts
-    standardized[names(map$center)] <- Map(function(v, m, s) (v - m) / s, counts[names(map$center)], map$center, map$scale)
-    ml <- function(decay = 0) {
-      m <- nnet::multinom(f, data = standardized, weights = .nestimate_counts, contrasts = coding, decay = decay,
-                          trace = FALSE, maxit = 5000, reltol = 1e-12)
-      m$call$data <- quote(counts)
-      .tr_original_units(m, map)
-    }
-    switch(estimator[[s]],
-           firth = .tr_original_units(brglm2::brmultinom(f, data = standardized, weights = .nestimate_counts,
-                                                           contrasts = coding, type = "AS_mean"), map),
-           penalized = ml(.tr_penalty_decay),
-           multinom = ml(),
-           auto = {
-             m <- ml()
-             if (!identical(as.integer(m$convergence), 0L)) ml(.tr_penalty_decay) else m
-           })
-  })
-  names(fits) <- states
-  fits
-}
-
 .tr_converged <- function(fits) vapply(fits, function(f) {
   if (isTRUE(f$empty) || !is.null(f$single)) return(TRUE)
   if (inherits(f, "brmultinom")) isTRUE(f$converged) else identical(as.integer(f$convergence), 0L)
@@ -446,51 +354,6 @@ transition_data <- function(net, covariate_data = NULL, by = NULL, session_progr
     ml[broken] <- .tr_fit_rows(refit, covariates, "penalized", standardize)
   }
   list(fits = ml, estimators = estimators)
-}
-
-.tr_predict_row <- function(fit, newdata, targets) {
-  out <- matrix(0, nrow(newdata), length(targets), dimnames = list(NULL, targets))
-  if (isTRUE(fit$empty)) return(out * NA_real_)
-  if (!is.null(fit$single)) {
-    out[, fit$single] <- 1
-    return(out)
-  }
-  # predict() dispatches to nnet's (or brglm2's) method, which is registered only once its
-  # namespace is loaded: a fit restored with readRDS() or from a knitr cache in a new session
-  # would otherwise find no method
-  loadNamespace(if (inherits(fit, "brmultinom")) "brglm2" else "nnet")
-  p <- stats::predict(fit, newdata = newdata, type = "probs")
-  # two next states: nnet gives the probability of the second only; brglm2 gives both, also
-  # for a single row
-  one_each <- is.null(dim(p)) && length(fit$lev) == 2L && length(p) == nrow(newdata)
-  p <- if (one_each) cbind(1 - p, p) else matrix(p, nrow = nrow(newdata))
-  out[, fit$lev] <- p
-  out
-}
-
-# Predicted transition matrix with the covariates in `values` (a named list) fixed, the
-# others at their observed values, averaged over each state's departures (g-computation).
-# A factor level absent among a state's departures cannot be predicted: that row is NA.
-.tr_marginal_matrix <- function(fits, trans, values = list()) {
-  states <- levels(trans$from)
-  rows <- lapply(states, function(s) {
-    d <- trans[trans$from == s, , drop = FALSE]
-    if (nrow(d) == 0L) return(rep(NA_real_, length(states)))
-    for_level <- vapply(names(values), function(v) is.factor(trans[[v]]) || is.character(trans[[v]]), logical(1))
-    if (any(for_level)) {
-      present <- vapply(names(values)[for_level], function(v)
-        as.character(values[[v]]) %in% as.character(d[[v]]), logical(1))
-      if (!all(present)) return(rep(NA_real_, length(states)))
-    }
-    d[names(values)] <- lapply(names(values), function(v) {
-      if (is.factor(trans[[v]]) || is.character(trans[[v]])) {
-        lev <- if (is.factor(trans[[v]])) levels(trans[[v]]) else sort(unique(trans[[v]]))
-        factor(rep(as.character(values[[v]]), nrow(d)), levels = lev)
-      } else rep(values[[v]], nrow(d))
-    })
-    colMeans(.tr_predict_row(fits[[s]], d, states))
-  })
-  matrix(unlist(rows), length(states), byrow = TRUE, dimnames = list(states, states))
 }
 
 #' Model how the transitions between states differ with covariates
@@ -1263,7 +1126,7 @@ predicted_network <- function(x, term = NULL, value = NULL) {
   if (!mixed) .tr_check_fit(x)
   one <- function(v) {
     values <- .tr_values(x, term, v)
-    m <- if (mixed) .tm_marginal_matrix(x, values) else .tr_marginal_matrix(x$fits, x$transitions, values)
+    m <- if (mixed) .tm_marginal_matrix(x, values) else .tr_marginal_matrix(x$fits, x$transitions, x$covariates, values)
     unavailable <- rownames(m)[rowSums(is.na(m)) > 0L]
     m[is.na(m)] <- 0
     net <- .wrap_netobject(m, method = "relative",
@@ -1357,20 +1220,6 @@ predicted_network <- function(x, term = NULL, value = NULL) {
 # ---------------------------------------------------------------------------
 # Bootstrap
 # ---------------------------------------------------------------------------
-
-# Resample `actor` clusters with replacement. A cluster drawn twice becomes two clusters:
-# its sequence ids and actor ids get the draw number.
-.tr_resample <- function(trans, actor) {
-  idx <- split(seq_len(nrow(trans)), trans[[actor]], drop = TRUE)
-  draw <- sample(length(idx), length(idx), replace = TRUE)
-  rows <- unlist(idx[draw], use.names = FALSE)
-  copy <- rep(seq_along(draw), lengths(idx[draw]))
-  out <- trans[rows, , drop = FALSE]
-  cols <- unique(c("sequence", actor))
-  out[cols] <- lapply(out[cols], function(v) paste(copy, v))
-  rownames(out) <- NULL
-  out
-}
 
 # Independent bootstrap draws, in parallel when cores > 1 (see .tr_parallel()); set.seed()
 # before the call reproduces the draws for the same `cores`. Warnings in a worker are counted there (a
@@ -1718,14 +1567,16 @@ transition_effects <- function(x, term = NULL, values = NULL, iter = 200, level 
   }
   specs <- .tr_contrast_specs(x, terms, values)
   point <- lapply(specs, function(sp) list(
-    a = .tr_marginal_matrix(x$fits, x$transitions, sp$ref),
-    b = .tr_marginal_matrix(x$fits, x$transitions, sp$cmp)))
+    a = .tr_marginal_matrix(x$fits, x$transitions, x$covariates, sp$ref),
+    b = .tr_marginal_matrix(x$fits, x$transitions, x$covariates, sp$cmp)))
   # each resample is refitted once; every contrast is read from that refit
+  units <- .tr_unit_rows(x$transitions, x$actor)
   draws <- .tr_boot_draws(iter, cores, function() {
-    tr <- .tr_resample(x$transitions, x$actor)
-    fits <- .tr_fit_rows(tr, x$covariates, x$estimator, isTRUE(x$standardize))
-    pairs <- lapply(specs, function(sp) list(a = .tr_marginal_matrix(fits, tr, sp$ref),
-                                             b = .tr_marginal_matrix(fits, tr, sp$cmp)))
+    rows <- .tr_resample_rows(units)
+    fits <- .tr_fit_rows(x$transitions, x$covariates, x$estimator, isTRUE(x$standardize), rows)
+    pairs <- lapply(specs, function(sp) list(
+      a = .tr_marginal_matrix(fits, x$transitions, x$covariates, sp$ref, rows),
+      b = .tr_marginal_matrix(fits, x$transitions, x$covariates, sp$cmp, rows)))
     # a row whose refit did not converge contributes nothing to this draw
     bad <- !.tr_converged(fits)
     list(difference = lapply(pairs, function(pr) .tr_blank_rows(pr$b - pr$a, bad)),
@@ -2370,16 +2221,18 @@ transition_curve <- function(x, term, at = NULL, iter = 200, level = 0.95, cores
     est <- curve$est
     boot <- curve$boot
   } else {
-    curves <- function(fits, trans) matrix(unlist(lapply(at, function(v)
-      as.vector(.tr_marginal_matrix(fits, trans, stats::setNames(list(v), term))))), nrow = length(states)^2)
-    est <- curves(x$fits, x$transitions)
+    curves <- function(fits, rows) matrix(unlist(lapply(at, function(v)
+      as.vector(.tr_marginal_matrix(fits, x$transitions, x$covariates, stats::setNames(list(v), term), rows)))),
+      nrow = length(states)^2)
+    est <- curves(x$fits, .tr_state_rows(x$transitions))
+    units <- .tr_unit_rows(x$transitions, x$actor)
     draws <- .tr_boot_draws(iter, cores, function() {
-      tr <- .tr_resample(x$transitions, x$actor)
-      fits <- .tr_fit_rows(tr, x$covariates, x$estimator, isTRUE(x$standardize))
+      rows <- .tr_resample_rows(units)
+      fits <- .tr_fit_rows(x$transitions, x$covariates, x$estimator, isTRUE(x$standardize), rows)
       # a row whose refit did not converge contributes nothing to this draw; the rows of
       # `value` run over the origin states within each destination
       bad <- !.tr_converged(fits)
-      value <- curves(fits, tr)
+      value <- curves(fits, rows)
       value[rep(states %in% names(bad)[bad], times = length(states)), ] <- NA_real_
       list(value = value, nonconverged = sum(bad))
     })
