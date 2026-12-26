@@ -1,3 +1,8 @@
+# Nestimate 1.5.2
+
+- `transition_effects()` and `transition_curve()` draw their bootstrap intervals about twice as fast, with the same numbers under the same seed: the patterns of each resample are counted without `aggregate()`, each distinct covariate row is predicted once, and a resample is a set of row numbers instead of a new data frame.
+- `transition_regression(estimator = "firth")` is about ten times faster: brglm2 is given one row per distinct covariate row with the counts of the next states. Coefficients agree with the earlier ones to 4e-15 and the reported deviance is unchanged.
+
 # Nestimate 1.5.1
 
 - `coef_table(style = "bars")`: the heading of a categorical covariate reads "Achiever: Low (against High)" instead of "AchieverLow". No number changes.
