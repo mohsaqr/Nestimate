@@ -4,7 +4,7 @@
 \alias{as_tna}
 \alias{as_tna.mcml}
 \alias{as_tna.default}
-\title{Convert the layers of an MCML model to a group of networks}
+\title{Convert MCML layers to a group of networks}
 \usage{
 as_tna(x, ...)
 
@@ -13,80 +13,67 @@ as_tna(x, ...)
 \method{as_tna}{default}(x, ...)
 }
 \arguments{
-\item{x}{An \code{mcml} object from \code{\link[=cluster_summary]{cluster_summary()}} or \code{\link[=build_mcml]{build_mcml()}}. The
-default method also takes a \code{tna} model.}
+\item{x}{An MCML model created by \code{\link[=cluster_summary]{cluster_summary()}} or \code{\link[=build_mcml]{build_mcml()}}. The
+default method also accepts a TNA model and returns it as is. Any other
+input is rejected.}
 
-\item{...}{Not used.}
+\item{...}{Unused extra arguments passed to methods.}
 
-\item{expand}{For the \code{mcml} method: clusters whose member states replace
-the collapsed cluster node in the macro network, as in
-\code{\link[=macro_network]{macro_network()}}. Default \code{NULL} (the macro network stays fully
-collapsed). The within-cluster networks are not affected. It needs an
-\code{mcml} that \code{\link[=build_mcml]{build_mcml()}} built from a wide sequence frame, a sequence
-matrix or an event log; one from \code{\link[=cluster_summary]{cluster_summary()}}, an edge list, a
-\code{netobject} or a \code{tna} model raises an error of class
-\code{nestimate_no_expand_source}.}
+\item{expand}{Clusters whose member states replace the collapsed cluster
+node in the macro network, matching \code{\link[=macro_network]{macro_network()}}. The default is
+\code{NULL}, which leaves the macro network fully collapsed and does not change
+the within-cluster networks. Providing \code{expand} requires an MCML model built
+from a wide sequence frame, a sequence matrix, or an event log.}
 }
 \value{
-A \code{netobject_group}: a named list whose first element, \code{macro}, is
-the k x k cluster-level network, followed by one network per cluster.
-Print it for one row per layer (nodes, edges, weight range), call
-\code{\link[=summary]{summary()}} for the network metrics of each layer, and draw a layer
-with \code{cograph::splot()}. Each
-element is a \code{netobject} (class \code{c("netobject", "cograph_network")})
-with the layer's weights, initial probabilities, node and edge tables
-and data, and records \code{method = "relative"} when the \code{mcml} holds
-row-normalised weights (\code{type = "tna"}) and \code{method = "frequency"} for
-counts (\code{type} \code{"raw"}, \code{"frequency"} or \code{"cooccurrence"}) and for the
-aggregates of \code{\link[=cluster_summary]{cluster_summary()}}. An undirected \code{mcml} (\code{type = "cooccurrence"} or \code{directed = FALSE}) also records
-\code{params$symmetrize = TRUE}, and one built from a weighted edge list
-carries the edge weights in its data, so the resampling verbs recount
-each layer as it was fitted. An \code{mcml} built with a \code{method} other
-than \code{"sum"} records it as \code{params$aggregation}, so
-\code{\link[=bootstrap_network]{bootstrap_network()}} combines the transitions of each resample the
-same way. With
-\code{expand}, the \code{macro} element is the mixed-resolution network of
-\code{\link[=macro_network]{macro_network()}} instead of the fully collapsed one. The default
-method returns a \code{tna} model unchanged and raises an error for any
-other class.
+A named list of layer networks whose first element, \code{macro}, is the \verb{k x k}
+cluster-level network, followed by one network per cluster. With \code{expand},
+\code{macro} is the mixed-resolution network from \code{\link[=macro_network]{macro_network()}} instead of
+the fully collapsed one. Each element holds the layer's weights, initial
+probabilities, node and edge tables, and underlying data.
+
+The returned layers record \code{"relative"} for row-normalised weights and
+\code{"frequency"} for counts or \code{\link[=cluster_summary]{cluster_summary()}} aggregates. Undirected fits
+also record \code{params$symmetrize = TRUE}, weighted edge-list fits keep edge
+weights for recounting during resampling, and non-sum aggregations record
+\code{params$aggregation} for \code{\link[=bootstrap_network]{bootstrap_network()}}, with \code{"density"} recorded
+only on the macro layer.
 }
 \description{
-\code{as_tna()} turns an \code{mcml} object into a \code{netobject_group}: one network
-for the cluster-level (macro) layer, followed by one per cluster for the
-within-cluster layers. The stored weights are carried over as they are --
-nothing is re-normalised -- so the networks hold the aggregation and
-\code{type} chosen when the \code{mcml} was built. Despite its name it returns
-Nestimate networks, not \code{tna} models; a \code{tna} model passed to it is
-returned unchanged.
-
-This is the step that lets an MCML result reach the verbs that take a
-group of networks: printing, the network metrics of \code{\link[=summary]{summary()}},
-\code{\link[=bootstrap_network]{bootstrap_network()}} (for an \code{mcml} built from sequences, whose layers
-keep them; the layers of a \code{\link[=cluster_summary]{cluster_summary()}} result carry none) and
-drawing with cograph.
+\code{as_tna()} converts an MCML model into a group of networks for downstream
+analysis. It creates one network for the cluster-level macro layer, followed
+by one network for each within-cluster layer. The function keeps the stored
+weights as they are without re-normalising them, so the result preserves the
+aggregation and type chosen when the model was built. Despite its name, it
+returns Nestimate network objects rather than TNA models, and it returns a
+TNA model unchanged.
 }
 \details{
 \subsection{Workflow}{
 
-\preformatted{
-# Full MCML workflow
+Use \code{as_tna()} after fitting an MCML model so the layers can be passed to
+group-network functions. The layers keep their stored weights and, when
+built from sequences, the sequences needed by resampling functions such as
+\code{\link[=bootstrap_network]{bootstrap_network()}}. The layers of a \code{\link[=cluster_summary]{cluster_summary()}} result carry no
+sequences. \code{cograph::splot()} draws a layer.
+
+\if{html}{\out{<div class="sourceCode">}}\preformatted{# Full MCML workflow
 net <- build_network(data, method = "relative")
 cs   <- cluster_summary(net, clusters = group_assignments)
 nets <- as_tna(cs)
 
-# Every layer is an ordinary netobject
+# Every layer is an ordinary network object
 print(nets)      # one line per layer
 summary(nets)    # network metrics per layer
-}
+}\if{html}{\out{</div>}}
 }
 
 \subsection{Sink nodes}{
 
-Every cluster is returned, whatever its row sums. A node with no outgoing
-weight is a legitimate sink (a terminal state), and its row stays all
-zero in the network, for \code{method = "relative"} and \code{"frequency"} alike:
-the stored weights are never re-normalised, so a sink row needs no
-special handling.
+Every cluster is returned regardless of its row sums. A node with no
+outgoing weight is a terminal sink state, and its row stays all zero for
+both \code{"relative"} and \code{"frequency"} weights. Because stored weights are
+never re-normalised, sink rows need no special adjustment.
 }
 }
 \examples{
@@ -100,8 +87,9 @@ nets
 summary(nets)
 }
 \seealso{
-\code{\link{cluster_summary}} and \code{\link{build_mcml}} to create the
-input object,
-\code{\link{macro_network}} for a macro layer with one cluster expanded,
-\code{\link{as_networks}} for the psychometric-network counterpart
+\itemize{
+\item \code{\link[=cluster_summary]{cluster_summary()}} and \code{\link[=build_mcml]{build_mcml()}} to create the input object.
+\item \code{\link[=macro_network]{macro_network()}} for a macro layer with one cluster expanded.
+\item \code{\link[=as_networks]{as_networks()}} for the psychometric-network counterpart.
+}
 }

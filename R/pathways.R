@@ -3,62 +3,135 @@
 #' Extract pathways from a higher-order network
 #'
 #' @description
-#' `pathways()` turns a higher-order result into pathway strings in arrow
-#' notation, `"A B -> C"`: the states before the arrow lead, together, to the
-#' state after it. The strings are what `cograph::plot_simplicial()` draws,
-#' one simplex per pathway. Which pathways are returned depends on the input:
-#' \itemize{
-#'   \item a `net_hon` gives the edges whose source node has order above 1,
-#'     ranked by count: the histories kept because their next-state
-#'     distribution differs from the shorter history's, and the shorter
-#'     histories kept because a longer kept history begins with them (whose
-#'     distribution can equal the first-order one);
-#'   \item a `net_hypa` gives its anomalous paths, over- or under-represented
-#'     relative to the hypergeometric null model, the over-represented ones
-#'     first (by decreasing observed / expected ratio), then the
-#'     under-represented ones (by increasing ratio). The under-represented
-#'     paths include possible paths that never occur (`observed = 0`);
-#'     [build_simplicial()] leaves these out of a pathway complex;
-#'   \item a `net_mogen` gives every transition at the optimal order (or the
-#'     order given), ranked by count; when the model selected order 0, which
-#'     has no transitions, it returns `character(0)` unless `order` is given;
-#'   \item a `netobject` built from sequences is first turned into a HON or a
-#'     HYPA, and that result's pathways are returned;
-#'   \item a `net_association_rules` gives its rules `{A, B} => {C}` as
-#'     `"A B -> C"`: antecedent items become the sources, consequent items the
-#'     target. Rules whose antecedent and consequent together hold the same
-#'     items describe the same simplex, so only the highest-lift rule per item
-#'     set is kept; the rules are ranked by lift, then confidence;
-#'   \item a `net_link_prediction` gives its predicted links, ranked by score;
-#'     with `evidence = TRUE` each predicted edge `A -> B` is extended with the
-#'     common neighbours that support it, `"A cn1 cn2 -> B"`.
-#' }
+#' `pathways()` formats results from higher-order networks, association rules,
+#' and link predictions as pathway strings in arrow notation. A string such as
+#' `"A B -> C"` means that the states before the arrow lead together to the
+#' state after it. Researchers can pass these strings to
+#' `cograph::plot_simplicial()` to draw one simplex per pathway.
 #'
-#' The source states are joined by spaces, so a state label that contains a
-#' space makes the string ambiguous; rename such states before building the
-#' model.
+#' Which pathways appear depends on the object passed in `x`. A higher-order
+#' network from [build_hon()] returns edges whose source order is greater than
+#' 1, ordered from largest to smallest count. A hypergeometric path analysis
+#' from [build_hypa()] returns anomalous paths, placing over-represented paths
+#' first and under-represented paths next. A multi-order generative model from
+#' [build_mogen()] returns every transition at the optimal order, or at the
+#' order you give, sorted by count.
 #'
-#' The strings keep only which pathways passed the filters, not the counts,
-#' probabilities, scores or tests behind them; those stay in the source
-#' object (for a MOGen, [mogen_transitions()] gives them per order).
+#' A network built from sequences is first converted to a higher-order network
+#' or a hypergeometric path analysis before extracting pathways. Association
+#' rules become `"A B -> C"` strings after deduplicating item sets and ranking
+#' by lift and confidence. Link predictions return predicted links sorted by
+#' score, optionally adding common neighbours as supporting evidence.
 #'
-#' @param x The object to read:
-#' * a [build_hon()], [build_hypa()] or [build_mogen()] result;
-#' * a `netobject` built from sequences;
-#' * an [association_rules()] or [predict_links()] result.
-#' 
-#' A `netobject` of an association method, or a one-hot one, raises `nestimate_bad_input`; a network without its
-#'   sequences stops `pathways()`.
-#' @param ... For the `netobject` method: passed to the `pathways()` method of
-#'   the HON or HYPA built from it, so `min_count`, `min_prob`, `top` and
-#'   `order` apply to a HON and `type` to a HYPA. Ignored by the other
-#'   methods.
+#' State labels are joined by spaces, so labels that contain spaces make the
+#' output ambiguous. Rename any states with spaces before building the model.
+#' The returned strings keep only the pathways that pass the filters; counts,
+#' probabilities, scores, and tests remain in the source object.
 #'
-#' @return A character vector of pathway strings in arrow notation (e.g.
-#'   `"A B -> C"`), one per pathway and in the ranking order described above,
-#'   ready for `cograph::plot_simplicial()`. Every method returns this shape,
-#'   and `character(0)` when nothing passes its filters.
+#' @details
+#' ## Higher-order networks and generative models
 #'
+#' For a higher-order network, the function keeps histories whose order is
+#' greater than 1. A longer history stays in the model when its next-state
+#' distribution differs from a shorter history. Shorter histories also remain
+#' when a longer kept history starts with them, even if their own distribution
+#' matches first order.
+#'
+#' For a multi-order generative model, transitions come from
+#' [mogen_transitions()] at the chosen or optimal order. When the optimal order
+#' is `0`, there are no transitions and the result is `character(0)` unless
+#' `order` is set to at least `1`. Counts and probabilities for each order
+#' remain in [mogen_transitions()].
+#'
+#' ## Hypergeometric anomalies
+#'
+#' For a hypergeometric path analysis, paths are evaluated against a
+#' hypergeometric null model. Over-represented paths appear first, by
+#' decreasing ratio of observed to expected count, and under-represented paths
+#' follow, by increasing ratio. When the analysis covers several orders, this
+#' ranking holds within each order. Under-represented paths can include
+#' possible paths with `observed = 0`, which [build_simplicial()] omits from a
+#' pathway complex.
+#'
+#' ## Association rules
+#'
+#' Association rules represent `{A, B} => {C}` as `"A B -> C"`, placing
+#' antecedent items before the arrow and consequent items after it. Rules are
+#' first filtered by `min_lift` and `min_confidence`, then sorted by decreasing
+#' lift and confidence. Because antecedent and consequent items together define
+#' the same unordered simplex, the function keeps only the highest-lift rule
+#' for each unique item set before applying `top`.
+#'
+#' ## Link prediction evidence
+#'
+#' When `evidence = TRUE` and an adjacency matrix is present, a common
+#' neighbour is a node with an edge from the source and an edge to the target,
+#' excluding the source and target themselves. If more than `max_evidence`
+#' common neighbours qualify, the function ranks them by summed edge weight
+#' from source to neighbour and neighbour to target, breaking ties by node
+#' index. If no weight matrix is stored, the function falls back to the
+#' adjacency matrix for that ranking.
+#'
+#' @param x The model or prediction object from which to extract pathways. It
+#'   accepts output from [build_hon()], [build_hypa()], [build_mogen()],
+#'   [association_rules()], [predict_links()], or a sequence-based network
+#'   object. A network built from an association method or one-hot encoding is
+#'   not accepted, and a network without stored sequences cannot be processed.
+#' @param ... Extra arguments forwarded by the sequence-based network method to
+#'   the extraction from the model it builds. Use `min_count`, `min_prob`, `top`,
+#'   and `order` for a higher-order network, or `type` for a hypergeometric path
+#'   analysis. Other methods ignore extra arguments.
+#' @param min_count Sets the minimum transition count kept for a higher-order
+#'   network or a multi-order generative model. The default is `1L`, which keeps
+#'   all counts. Raising this value removes rarer transitions.
+#' @param min_prob Sets the minimum transition probability kept for a
+#'   higher-order network or a multi-order generative model. The default is `0`,
+#'   which keeps all probabilities. Raising this value removes lower-probability
+#'   transitions.
+#' @param top Sets the maximum number of pathways kept after ranking and
+#'   filtering. The default is `NULL` (all remaining pathways), except for link
+#'   predictions where the default is `10L`. It is not used for a hypergeometric
+#'   path analysis.
+#' @param order Selects the source order to keep for a higher-order network or
+#'   the Markov order to extract for a multi-order generative model. For a
+#'   higher-order network, the default is `NULL` (all orders greater than 1), and
+#'   order `1` returns no pathways. For a multi-order generative model, the
+#'   default is `NULL` (the model's optimal order), and any order less than 1
+#'   returns `character(0)`.
+#' @param type Chooses which anomalies to return for a hypergeometric path
+#'   analysis. The default is `"all"`, which combines over-represented and
+#'   under-represented paths. `"over"` keeps only over-represented paths, and
+#'   `"under"` keeps only under-represented paths.
+#' @param ho_method Chooses which higher-order model to build from a
+#'   sequence-based network object's stored sequences. The default is `"hon"`
+#'   ([build_hon()]), and `"hypa"` ([build_hypa()]) is the alternative, each
+#'   using its own defaults. The network object must contain the sequences used
+#'   to build it.
+#' @param min_lift Sets an additional lower bound on rule lift for association
+#'   rules, applied after mining. The default is `NULL`, which applies no extra
+#'   lift filter. Raising it drops weaker-lift rules before ranking and
+#'   deduplication.
+#' @param min_confidence Sets an additional lower bound on rule confidence for
+#'   association rules, applied after mining. The default is `NULL`, which
+#'   applies no extra confidence filter. Raising it drops lower-confidence rules
+#'   before ranking and deduplication.
+#' @param method Selects which link-prediction method's scores are extracted.
+#'   The default is `NULL`, which uses the first method stored in the object.
+#'   Requesting a method not present in the object returns `character(0)`.
+#' @param evidence Controls whether link predictions include common neighbours
+#'   between the source and target nodes. The default is `TRUE`, producing
+#'   strings such as `"A cn1 cn2 -> B"` when an adjacency matrix is stored.
+#'   Setting it to `FALSE`, or lacking a stored adjacency matrix, returns
+#'   `"A -> B"`.
+#' @param max_evidence Sets the maximum number of common neighbours attached to
+#'   each link prediction when `evidence = TRUE`. The default is `3L`. When more
+#'   common neighbours exist, the function keeps those with the largest summed
+#'   edge weight from source to neighbour and neighbour to target.
+#' @return
+#' A character vector of pathway strings in arrow notation, such as
+#' `"A B -> C"`, ordered as described above for `cograph::plot_simplicial()`.
+#' Every method returns a character vector, and `character(0)` when no pathways
+#' pass the filters.
 #' @examples
 #' \donttest{
 #' seqs <- list(c("A","B","C","D"), c("A","B","C","A"))
@@ -73,21 +146,6 @@ pathways <- function(x, ...) {
 
 
 #' @describeIn pathways Higher-order edges of a HON.
-#'
-#' @param min_count For a HON or a MOGen: the smallest transition count
-#'   kept, which filters out rare observations. Default `1` (all).
-#' @param min_prob For a HON or a MOGen: the smallest transition probability
-#'   kept. Default `0` (all).
-#' @param top How many pathways to keep after ranking: by count for a HON or
-#'   a MOGen, by lift then confidence for association rules (after the item
-#'   sets are de-duplicated), and by score for link predictions. Default
-#'   `NULL` (all), except for link predictions, whose default is `10`. Not
-#'   used for a HYPA.
-#' @param order For a HON: keep only pathways whose source has this order.
-#'   Default `NULL`, every order above 1; order 1 returns nothing. For a
-#'   MOGen: the Markov order to extract. Default `NULL`, the optimal order
-#'   from model selection; an order below 1, including a selected order 0,
-#'   returns `character(0)`.
 #'
 #' @export
 pathways.net_hon <- function(x, min_count = 1L, min_prob = 0,
@@ -126,9 +184,6 @@ pathways.net_hon <- function(x, min_count = 1L, min_prob = 0,
 
 #' @describeIn pathways Anomalous paths of a HYPA.
 #'
-#' @param type For a HYPA: which anomalies to include, `"all"` (default),
-#'   `"over"` (over-represented paths) or `"under"` (under-represented ones).
-#'
 #' @export
 pathways.net_hypa <- function(x, type = "all", ...) {
   type <- .ho_match_arg(type, "type", c("all", "over", "under"))
@@ -155,11 +210,6 @@ pathways.net_hypa <- function(x, type = "all", ...) {
 
 #' @describeIn pathways Higher-order pathways of a network's sequences.
 #'
-#' @param ho_method For a `netobject`: the higher-order model built from its
-#'   sequences, `"hon"` (default, [build_hon()]) or `"hypa"`
-#'   ([build_hypa()]), each with its default settings. The network must carry
-#'   the sequences it was built from.
-#'
 #' @export
 pathways.netobject <- function(x, ho_method = c("hon", "hypa"), ...) {
   ho_method <- .ho_match_arg(ho_method, "ho_method")
@@ -172,13 +222,6 @@ pathways.netobject <- function(x, ho_method = c("hon", "hypa"), ...) {
 
 
 #' @describeIn pathways Association rules as pathways.
-#'
-#' @param min_lift For association rules: the smallest lift kept, on top of
-#'   the threshold the rules were mined with. Default `NULL` (no further
-#'   filter).
-#' @param min_confidence For association rules: the smallest confidence
-#'   kept, on top of the mining threshold. Default `NULL` (no further
-#'   filter).
 #'
 #' @examples
 #' trans <- list(c("A","B","C"), c("A","B"), c("B","C","D"), c("A","C","D"))
@@ -228,18 +271,6 @@ pathways.net_association_rules <- function(x, top = NULL, min_lift = NULL,
 
 
 #' @describeIn pathways Predicted links as pathways.
-#'
-#' @param method For link predictions: the prediction method whose links are
-#'   returned. Default `NULL`, the first method in the object. A method the
-#'   object does not hold returns `character(0)`.
-#' @param evidence For link predictions: whether to extend each predicted
-#'   link `A -> B` with its common neighbours, the nodes with an edge from
-#'   `A` and an edge to `B`, giving `"A cn1 cn2 -> B"`. Default `TRUE`.
-#'   Without a stored adjacency matrix the links are returned as `"A -> B"`.
-#' @param max_evidence For link predictions with `evidence = TRUE`: the most
-#'   common neighbours added to one link; when there are more, those with
-#'   the largest summed weight of the edges from `A` and to `B` are kept.
-#'   Default `3`.
 #'
 #' @examples
 #' seqs <- data.frame(

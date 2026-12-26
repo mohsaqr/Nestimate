@@ -3,50 +3,55 @@
 \name{item_loadings}
 \alias{item_loadings}
 \alias{item_loadings.mcml_pc}
-\title{Tabulate the item loadings of a psychometric MCML fit}
+\title{Tabulate item loadings of a psychometric MCML fit}
 \usage{
 item_loadings(x, ...)
 
 \method{item_loadings}{mcml_pc}(x, misfit = NULL, ...)
 }
 \arguments{
-\item{x}{An \code{mcml_pc} object from \code{\link[=build_mcml_pc]{build_mcml_pc()}}. A fit that carries no
-item table raises an error of class \code{nestimate_no_loadings}.}
+\item{x}{A fitted object returned by \code{\link[=build_mcml_pc]{build_mcml_pc()}}. It must contain a
+node-level item loading table.}
 
 \item{...}{Ignored.}
 
-\item{misfit}{Which items to return: \code{NULL} (default) returns every item,
-\code{TRUE} only those whose strongest cross-cluster connection exceeds their
-own-cluster loading, and \code{FALSE} only those that fit where they were
-assigned.}
+\item{misfit}{Filters which items are returned. The default \code{NULL} returns
+every item, \code{TRUE} keeps only items whose strongest cross-cluster link
+exceeds their own-cluster loading, and \code{FALSE} keeps only items that match
+their assigned cluster; it must be a single non-missing logical value or
+\code{NULL}.}
 }
 \value{
-A data frame with one row per item (only the misfitting or the
-fitting items when \code{misfit} is set) and columns \code{node}, \code{cluster},
-\code{loading} (the mean absolute connection to the other members of its own
-cluster, signed by the leading eigenvector of the cluster's block; under
-a sign-carrying weighting the \code{sign} column holds the sign actually
-used, which can differ), \code{weight} (its weight in the cluster
-score, or its strength weight for a descriptive aggregation; the weights
-of a cluster sum to 1), \code{sign} (+1, or -1 for a
-reverse-keyed item), \code{max_cross} (its strongest mean absolute
-connection to any other cluster), \code{cross_cluster} (which cluster that
-is) and \code{misfit} (logical). An item alone in its cluster has loading 0,
-weight 1 and is never flagged.
+A data frame with one row per selected item and these columns:
+\itemize{
+\item \code{node}: Item identifier.
+\item \code{cluster}: Assigned cluster label.
+\item \code{loading}: Mean absolute connection to other members of the same cluster,
+signed by the leading eigenvector of that cluster's block. When the fit
+was built with \code{signed = FALSE}, it has no sign.
+\item \code{weight}: Weight in the cluster score, or the item's strength weight for a
+descriptive aggregation. The weights of a cluster sum to \code{1}.
+\item \code{sign}: \code{+1}, or \code{-1} for a reverse-keyed item. Under a weighting that
+carries its own signs, this column holds the sign actually used, which can
+differ from the sign of \code{loading}.
+\item \code{max_cross}: Strongest mean absolute connection to any other cluster.
+\item \code{cross_cluster}: Cluster that supplies \code{max_cross}.
+\item \code{misfit}: Logical indicator of whether the item is flagged for misfit.
+}
 }
 \description{
-\code{item_loadings()} returns the item table behind a \code{\link[=build_mcml_pc]{build_mcml_pc()}} fit:
-one row per item, with how strongly the item connects to its own cluster,
-the weight it carries into that cluster's score, and whether it connects
-more strongly to some other cluster. The loadings are network loadings,
-read from the node-level network (an item's mean absolute connection to
-the members of a cluster), not factor loadings.
-
-An item flagged as \code{misfit} connects more strongly to another cluster than
-to its own, which is evidence that it is assigned to the wrong cluster;
-every aggregation of the fit inherits that membership. A \code{sign} of -1
-marks an item treated as reverse-keyed. How stable the weights are under
-resampling is checked with \code{\link[=loading_stability]{loading_stability()}}.
+\code{item_loadings()} returns the item diagnostic table from a \code{\link[=build_mcml_pc]{build_mcml_pc()}}
+fit. It shows how strongly each item connects to its own cluster, how much
+weight it carries into the cluster score, and whether it connects more
+strongly to some other cluster.
+}
+\details{
+These values are network loadings computed from the node-level network, not
+factor loadings. An item flagged as \code{misfit} links more strongly to another
+cluster than to its own, which is evidence that it is assigned to the wrong
+cluster. Every aggregation of the fit inherits that assignment. A \code{sign} of
+\code{-1} marks an item treated as reverse-keyed. A lone item in a cluster has
+loading \code{0}, weight \code{1}, and is never flagged.
 }
 \examples{
 set.seed(1)
@@ -63,8 +68,6 @@ item_loadings(fit, misfit = TRUE)
 
 }
 \seealso{
-\code{\link{build_mcml_pc}} to create the fit,
-\code{\link{loading_stability}} for the weights' sampling
-uncertainty, \code{\link{composites}} for the scores these weights
-produce.
+\code{\link[=build_mcml_pc]{build_mcml_pc()}} to fit the model, \code{\link[=loading_stability]{loading_stability()}} to check
+resampling stability, and \code{\link[=composites]{composites()}} for the resulting scores.
 }

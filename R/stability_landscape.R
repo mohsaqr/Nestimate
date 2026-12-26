@@ -293,130 +293,152 @@ utils::globalVariables(c("u", "y", "ymin", "ymax", "label", "state", "group", "v
 #'
 #' @description
 #' `stability_landscape()` estimates the ball-in-cup landscape (Scheffer et
-#' al. 2009) of a transition network, which `plot()` draws: one cup per
-#' state, whose depth is the stability of that state, how long the process
-#' stays once it is there. A
-#' state with stay probability \eqn{P_{ii}} is left after
-#' \eqn{1 / (1 - P_{ii})} steps on average (its expected stay, or dwell
-#' time), and its cup depth is the log of that time, \eqn{-\log(1 - P_{ii})},
-#' so that dwell time = \eqn{e^{depth}}: the escape-time law of a particle in
-#' a potential well (Kramers 1940). A state that is left at once has depth 0,
-#' no cup at all. It takes a `"relative"` or `"frequency"` network, a grouped
-#' network (one landscape per group, on one state order) or the wide
-#' sequences themselves, and gives every depth a percentile interval from
-#' resampling whole sequences.
+#' al. 2009) of a transition network, which `plot()` draws as one cup per
+#' state. Each cup's depth measures the stability of that state, that is, how
+#' long the process stays once it enters. A state with stay probability `P_ii`
+#' is left after `1 / (1 - P_ii)` steps on average, which is its expected stay
+#' or dwell time. Its cup depth is the logarithm of that time,
+#' `-log(1 - P_ii)`, so that dwell time equals `exp(depth)`. This follows the
+#' escape-time law of a particle in a potential well (Kramers 1940). A state
+#' that is left at once has depth `0` and no cup.
 #'
-#' Depth is a property of the state alone. How often the process enters the
-#' state is its `share` of the observed time steps, reported beside the
-#' depth, and where it goes next is in the exit probabilities
-#' (`summary(x, table = "exits")`), the one-step transition probabilities
-#' \eqn{P_{ij}}: their denominator includes the stays, so a state's exits
-#' sum to \eqn{1 - P_{ii}}. The plot writes them under each cup. With three
-#' states the result also reports the net circulation,
-#' the net probability flux \eqn{\pi_i P_{ij} - \pi_j P_{ji}} around the
-#' cycle, which stationarity makes equal on all three edges (Schnakenberg
-#' 1976): zero for a chain whose every transition is as common as its
-#' reverse. The depths pool every sequence and every time step; whether they
-#' change over time or along a covariate is what [landscape_trend()]
-#' shows, and how long the process takes to get from one state to another is
-#' given by [passage_time()].
+#' The function accepts a `"relative"` or `"frequency"` transition network, a
+#' grouped network with one landscape per group on a shared state order, or
+#' wide sequences themselves. It computes a percentile confidence interval for
+#' every depth by resampling whole sequences.
+#'
+#' Depth is a property of the state alone. How much time the process spends in
+#' a state is its `share` of the observed time steps, reported beside the
+#' depth. Where the process goes next appears in the exit probabilities,
+#' returned by `summary(x, table = "exits")`. Those one-step transition
+#' probabilities `P_ij` include stays in the denominator, so a state's exits
+#' sum to `1 - P_ii`. The plot writes them under each cup when there are two or
+#' three states.
+#'
+#' With three states, the result also reports the net circulation. Net
+#' circulation is the net probability flux `pi_i * P_ij - pi_j * P_ji` around
+#' the cycle, where `pi` is the stationary distribution. Stationarity makes
+#' this flux equal on all three edges (Schnakenberg 1976), and it is zero for a
+#' chain whose every transition is as common as its reverse. The depths pool
+#' every sequence and every time step. To see whether depths change over time
+#' or along a covariate, use [landscape_trend()]. To see how long the process
+#' takes to move from one state to another, use [passage_time()].
 #'
 #' @details
-#' Network input replays the network's per-sequence weighting, concatenation
-#' and boundary markers (a `start` or `end` state is a state of the
-#' landscape), and the concatenated sequences are the resampling units. An
-#' end state, or any state seen only at the last position of a sequence, has
-#' no outgoing transitions, so its depth, stay and dwell are `NA`, and the
-#' plot draws it flat at depth 0, without a cup.
-#' Scaled, thresholded or otherwise modified networks whose weights do not
-#' match their stored sequences are refused; pass the original sequences to
-#' estimate a new landscape. The `share` column counts prepared positions
-#' without sequence weighting.
+#' ## Sequence preparation and resampling
 #'
-#' In a resample where a state is never left, its depth is infinite, so an
-#' upper interval limit can be `Inf`; a resample in which a state never
-#' occurs is left out of that state's interval (`resamples` counts the
-#' rest). Only the cup floors carry data in the plot; the curve between them
-#' is a smooth join, and every rim is drawn at 0.
+#' When you pass a network, `stability_landscape()` replays its per-sequence
+#' weighting, concatenation, and boundary markers. A `start` or `end` boundary
+#' marker counts as a state of the landscape. The concatenated sequences serve
+#' as the resampling units.
 #'
-#' @param x The network or sequences: a transition network from
-#'   [build_network()] with method `"relative"` or `"frequency"` (or a bare
-#'   `cograph_network` of one), a grouped one (`netobject_group`, for example
-#'   [build_network()] of a [build_clusters()] result), a `tna` model or a `group_tna` (one landscape
-#'   per group), or a
-#'   wide sequence data frame or matrix. A network must count one-step transitions (a
-#'   window wider than one position raises an error) and carry its sequences;
-#'   a network of another method (for example `"glasso"`) raises an error of
-#'   class `nestimate_not_markov`. For the `print()` and `plot()` methods: a
-#'   `net_landscape` object.
-#' @param object For the `summary()` method: a `net_landscape` object.
-#' @param states Every state, each named once, in the order to draw them (for
-#'   example from least to most engaged). Default `NULL`, the alphabetical
-#'   order. A vector that leaves out, adds or repeats a state raises an error
-#'   of class `nestimate_bad_input`.
-#' @param iter The number of bootstrap resamples of sequences behind the
-#'   intervals, a non-negative whole number. Default `1000`; `0` skips the
-#'   resampling and leaves the intervals `NA`.
-#' @param ci_level The interval level, a number between 0 and 1. Default
-#'   `0.95`.
-#' @param cols For a wide data frame: the columns holding the positions.
-#'   Needed when they are not a numbered run (`T1`, `T2`, ...) or one of them
-#'   is called `action`; such a frame without `cols` raises an error of class
-#'   `nestimate_bad_input`. Default `NULL`.
-#' @param seed A seed for the resampling. It applies to this call only: the
-#'   session's random state is restored afterwards. Default `NULL`.
-#' @param table For the `summary()` method: which table to return, `"cups"`
-#'   (default), `"exits"` or `"circulation"`. The circulation exists for
-#'   three states only; asking for it otherwise raises an error of class
-#'   `nestimate_bad_input`.
-#' @param digits For the `print()` method: decimal places (the circulation
-#'   gets two more). Default `2`.
-#' @param ... Ignored.
+#' An end state, or any state seen only at the last position of a sequence, has
+#' no outgoing transitions. Its depth, stay, and dwell are `NA`, and the plot
+#' draws it flat at depth `0` without a cup. The `share` column counts prepared
+#' positions without sequence weighting.
 #'
-#' @return A `net_landscape` object. `print()` shows each state's depth with
-#'   its interval, expected stay, stay probability and share, and the net
-#'   circulation for three states; `summary()` returns the tables below;
-#'   `plot()` returns the landscape as a `ggplot`, one panel per network, with
-#'   the intervals as bars and the expected stay and share written under
-#'   each cup (with two or three states also the exit probabilities), and with three states the net
-#'   circulation and its interval at the top of the panel. `print()` returns its input
-#'   invisibly.
+#' ## Intervals and plot layout
 #'
-#'   `summary()` returns a data frame. With `table = "cups"`: one row per
-#'   network and state, with `group`, `state`, `depth`, `ci_lower`,
-#'   `ci_upper`, `dwell` (expected consecutive steps in the state), `stay`
-#'   (\eqn{P_{ii}}), `share` (share of observed time steps in the state),
-#'   `n_from` (transitions out of the state, self-transitions included) and
-#'   `resamples`. With `table = "exits"`: one row per network and pair of
-#'   distinct states, with `group`, `from`, `to`, `probability` (the one-step transition
-#'   probability \eqn{P_{ij}}, stays included in the denominator) and `count`.
-#'   With `table = "circulation"`: one row per network, with `group`,
+#' In a bootstrap resample where a state is never left, its depth is infinite,
+#' so an upper interval limit can be `Inf`. A resample in which a state never
+#' occurs is omitted from that state's interval, and `resamples` records how
+#' many resamples remain.
+#'
+#' In `plot()`, only the cup floors carry data. The curve between them is a
+#' smooth join, and every rim sits at `0`. Exit probabilities are printed under
+#' each cup only when the landscape has two or three states.
+#'
+#' ## Estimation requirements
+#'
+#' The input must contain at least two states and one observed transition, and
+#' a state that is never left raises an error. Scaled or thresholded networks,
+#' and networks whose weights do not match their stored sequences, are
+#' rejected; pass the original sequences to estimate a new landscape. Latency
+#' networks, networks built from an edge list, and layers of a [build_mcml()]
+#' model combined by other than a sum are rejected as well. A single sequence
+#' cannot be resampled when `iter > 0`.
+#'
+#' @param x For `stability_landscape()`, the transition network or sequences to
+#'   analyze. It accepts a network from [build_network()] with method
+#'   `"relative"` or `"frequency"` (or a bare network of one), a grouped network
+#'   (such as [build_network()] of a [build_clusters()] result), a `tna` model, a
+#'   `group_tna` model with one landscape per group, or a wide sequence data
+#'   frame or matrix. The network must count one-step transitions (a window wider
+#'   than one position raises an error) and carry its sequences. A network of
+#'   another method, such as `"glasso"`, raises an error. For `print()` and
+#'   `plot()`, a result of `stability_landscape()`.
+#' @param states Every state, each named once, in the order used to draw the
+#'   landscape, such as from least to most engaged. The default is `NULL`, which
+#'   uses alphabetical order. A vector that leaves out, adds, or repeats a state
+#'   raises an error. Changing this vector changes the left-to-right order of
+#'   cups in the plot and tables.
+#' @param iter The number of bootstrap resamples of sequences used to build the
+#'   intervals, given as a non-negative whole number. The default is `1000`.
+#'   Setting `0` skips resampling and leaves the intervals as `NA`.
+#' @param ci_level The confidence level for the intervals, given as a number
+#'   between `0` and `1`. The default is `0.95`. Changing it widens or narrows
+#'   the intervals.
+#' @param seed A random seed used only for this call's resampling. The default
+#'   is `NULL`. The session's random state is restored after the call finishes.
+#' @param cols For a wide data frame, the columns that hold the sequence
+#'   positions. The default is `NULL`. Supply `cols` when the position columns
+#'   are not a numbered run such as `T1`, `T2`, or when one of them is named
+#'   `action`.
+#' @param object For `summary()`, a result of `stability_landscape()`.
+#' @param table For `summary()`, which table to return. Accepted values are
+#'   `"cups"` (the default), `"exits"`, and `"circulation"`. Net circulation is
+#'   defined only for three states, and asking for it otherwise raises an error.
+#' @param ... Ignored extra arguments.
+#' @param digits For `print()`, the number of decimal places to display. The
+#'   default is `2`, and net circulation prints with two extra decimal places.
+#' @param state_colors For `plot()`, colours for the states in this figure
+#'   only. The default is `NULL`, which uses the network's colours (set with
+#'   [set_state_colors()]) and Okabe-Ito for any remaining states. A named vector
+#'   such as `c(state = "#0072B2")` overrides the named states; an unnamed vector
+#'   assigns one colour per state in `states` order.
+#' @return
+#' An object with one landscape per network. `print()` shows each state's depth
+#' with its interval, expected stay, stay probability, and share, and the net
+#' circulation for three states, and returns its input invisibly. `plot()`
+#' returns a `ggplot` with one panel per network, the intervals as bars, the
+#' expected stay and share written under each cup, and, with three states, the
+#' net circulation and its interval at the top of the panel.
+#'
+#' `summary()` returns a data frame whose rows depend on `table`:
+#'
+#' * `table = "cups"`: One row per network and state, with columns `group`,
+#'   `state`, `depth`, `ci_lower`, `ci_upper`, `dwell` (expected consecutive
+#'   steps in the state), `stay` (`P_ii`), `share` (share of observed time
+#'   steps in the state), `n_from` (transitions out of the state,
+#'   self-transitions included), and `resamples`.
+#' * `table = "exits"`: One row per network and pair of distinct states, with
+#'   columns `group`, `from`, `to`, `probability` (`P_ij`, stays included in
+#'   the denominator), and `count`.
+#' * `table = "circulation"`: One row per network, with columns `group`,
 #'   `cycle` (the direction of the net flow), `current`, `ci_lower`,
-#'   `ci_upper` and `resamples` (resamples with a unique stationary
+#'   `ci_upper`, and `resamples` (resamples with a unique stationary
 #'   distribution).
 #'
-#'   The object's fields:
-#'   \describe{
-#'     \item{fits}{One fit per network, named `"network"` for a single one
-#'       and by group for a grouped one; each holds the cups, exits and
-#'       circulation tables and the numbers of sequences and transitions.}
-#'     \item{states}{The states, in drawing order.}
-#'     \item{iter, ci_level}{The resampling settings.}
-#'   }
+#' The object contains these fields:
 #'
-#' @section Errors:
-#' `nestimate_latency_resampling` for a latency network (or a group holding
-#' one);
-#' `nestimate_single_sequence` for a network or data resting on one sequence
-#' when `iter > 0`, whose intervals would have zero width;
-#' `nestimate_not_markov` for a network that is not a transition network;
-#' `nestimate_bad_input` for `states` that do not name every state once,
-#' fewer than two states, input without sequences (a network built from an
-#' edge list included), an mcml layer combined by other than a sum, or a
-#' network whose weights cannot be rebuilt from its sequences;
-#' `nestimate_landscape_unestimable` for a state that is never left or input
-#' with no observed transition.
+#' * `fits`: One fit per network, named `"network"` for a single network and by
+#'   group for a grouped one, holding the cups, exits, and circulation tables
+#'   plus sequence and transition counts.
+#' * `states`: The states in drawing order.
+#' * `iter`: The number of bootstrap resamples used.
+#' * `ci_level`: The interval level used.
+#' @references
+#' Kramers, H. A. (1940). Brownian motion in a field of force and the diffusion
+#' model of chemical reactions. _Physica_, 7, 284-304.
 #'
+#' Scheffer, M., Bascompte, J., Brock, W. A., et al. (2009). Early-warning
+#' signals for critical transitions. _Nature_, 461, 53-59.
+#'
+#' Schnakenberg, J. (1976). Network theory of microscopic and macroscopic
+#' behavior of master equation systems. _Reviews of Modern Physics_, 48,
+#' 571-585.
+#' @seealso
+#' `landscape_surface`, `passage_time`, `markov_stability`
 #' @examples
 #' net <- build_network(trajectories, method = "relative")
 #' land <- stability_landscape(net,
@@ -426,20 +448,6 @@ utils::globalVariables(c("u", "y", "ymin", "ymax", "label", "state", "group", "v
 #' \donttest{
 #' plot(land)
 #' }
-#'
-#' @seealso \code{\link{landscape_surface}}, \code{\link{passage_time}},
-#'   \code{\link{markov_stability}}
-#'
-#' @references
-#' Kramers, H. A. (1940). Brownian motion in a field of force and the
-#' diffusion model of chemical reactions. \emph{Physica}, 7, 284--304.
-#'
-#' Scheffer, M., Bascompte, J., Brock, W. A., et al. (2009). Early-warning
-#' signals for critical transitions. \emph{Nature}, 461, 53--59.
-#'
-#' Schnakenberg, J. (1976). Network theory of microscopic and macroscopic
-#' behavior of master equation systems. \emph{Reviews of Modern Physics},
-#' 48, 571--585.
 #'
 #' @export
 stability_landscape <- function(x, states = NULL, iter = 1000L,
@@ -530,12 +538,6 @@ print.net_landscape <- function(x, digits = 2, ...) {
   out[!duplicated(out$x), ]
 }
 
-#' @param state_colors For the `plot()` method: colours for the states, for
-#'   this figure only. Named, `c(state = "#0072B2")`, it overrides the states
-#'   it names; unnamed, it gives one colour per state in `states` order.
-#'   Default `NULL`: the colours of the network the result came from (set
-#'   with [set_state_colors()]), Okabe-Ito for the rest, as every figure of
-#'   that network draws them.
 #' @rdname stability_landscape
 #' @export
 plot.net_landscape <- function(x, state_colors = NULL, ...) {
@@ -684,119 +686,119 @@ plot.net_landscape <- function(x, state_colors = NULL, ...) {
 #' Trace a stability landscape across a sequence measure
 #'
 #' @description
-#' `landscape_surface()` traces the cups of [stability_landscape()] over a
-#' second axis, a per-sequence stability measure from [sequence_metrics()]
-#' such as self-loop tendency or longitudinal entropy, and returns the cup
-#' depth of every state at each point of that axis. At each of `n_grid`
-#' values of the measure, sequences are weighted by a tricube kernel on their
-#' distance to that value over the `k` nearest (Cleveland 1979), and each
-#' state's cup depth, \eqn{-\log(1 - P_{ii})} (the log of its expected
-#' stay), is computed from their weighted pooled transitions. With the
-#' default measure, longitudinal entropy, moving up the axis goes from the
-#' most stable to the most volatile sequences; for a measure where higher
-#' means more stable (self-loop tendency, spell durations, initial-state
-#' persistence, dominant-state share) it goes the other way. Several
-#' measures give one surface each, and a grouped network one set per group.
+#' `landscape_surface()` traces the cups of [stability_landscape()] across a
+#' second axis. That axis is a per-sequence measure from [sequence_metrics()],
+#' such as `longitudinal_entropy`. The function returns the cup depth of every
+#' state at each point along that axis.
 #'
-#' The measures are computed from the same sequences as the depths, so the
-#' cups of the most stable sequences are deep by construction (self-loop
-#' tendency in particular is closely tied to the stay probabilities). What
-#' the surface adds is which cup deepens as stability rises. A slice's
-#' `effective_n` (\eqn{(\sum w)^2 / \sum w^2}) shows how many sequences it
-#' rests on, and a warning of class `nestimate_thin_slice` flags slices
-#' resting on fewer than five. For change over time rather than
-#' across sequences, use [landscape_trend()].
+#' At each of `n_grid` values of the measure, the function weights sequences
+#' with a tricube kernel. The weights depend on distance to the grid value
+#' among the `k` nearest sequences (Cleveland, 1979). From the weighted pooled
+#' transitions, it computes each state's cup depth as `-log(1 - P_ii)`, the log
+#' of its expected stay.
+#'
+#' With the default measure, `longitudinal_entropy`, moving up the axis goes
+#' from the most stable to the most volatile sequences. For measures where
+#' higher values mean greater stability (self-loop tendency, spell durations,
+#' initial-state persistence, dominant-state share), the direction reverses.
+#' Several measures produce one surface each, and a grouped network produces
+#' one set per group.
+#'
+#' Because the measures come from the same sequences as the depths, the most
+#' stable sequences have deep cups by construction. Self-loop tendency is
+#' especially close to the stay probabilities. The surface shows which cup
+#' deepens as stability rises.
+#'
+#' A slice's `effective_n`, equal to `(sum w)^2 / sum w^2`, shows how many
+#' sequences support it. A warning flags slices that rest on fewer than five
+#' effective sequences. To track change over time rather than across sequences,
+#' use [landscape_trend()].
 #'
 #' @details
-#' Network input replays the network's per-sequence weighting, concatenation
-#' and boundary markers; concatenated sequences are weighted as one unit.
-#' Scaled, thresholded or otherwise modified networks whose weights do not
-#' match their stored sequences are refused; pass the original sequences to
+#' Network input replays the network's per-sequence weighting, concatenation,
+#' and boundary markers. Concatenated sequences are weighted as one unit.
+#' Scaled, thresholded, or otherwise modified networks whose weights no longer
+#' match their stored sequences are rejected; pass the original sequences to
 #' estimate a new landscape.
 #'
-#' Sequences with fewer than two observed positions, or no value of the
-#' measure, are left out. The kernel's half-width is the distance to the
-#' `k`-th nearest sequence, but at least 1/50 of the measure's range; when
-#' the `k` nearest all lie at that distance (many sequences share a value),
-#' they weigh equally. A state
-#' that does not occur in a slice has an `NA` depth and leaves a gap in the
-#' surface, and one that is never left in a slice has an infinite depth.
+#' Sequences with fewer than two observed positions, or with a missing value on
+#' `measure`, are excluded. At least five sequences must remain. The kernel's
+#' half-width is the distance to the `k`-th nearest sequence, with a floor of
+#' `1/50` of the measure's range. When the `k` nearest sequences all sit at
+#' that distance, they receive equal weight.
 #'
-#' @param x The network or sequences: a transition network from
-#'   [build_network()] with method `"relative"` or `"frequency"` (or a bare
-#'   `cograph_network` of one), a grouped one (`netobject_group`), a `tna`
-#'   model or a `group_tna` (one landscape per group), or a wide sequence data frame or matrix. A network must count one-step transitions (a
-#'   window wider than one position raises an error) and carry its
-#'   sequences; a network of another method (for example `"glasso"`) raises
-#'   an error of class `nestimate_not_markov`. For the `print()` and `plot()`
-#'   methods: a `net_landscape_surface` object.
-#' @param object For the `summary()` method: a `net_landscape_surface`
-#'   object.
-#' @param measure The per-sequence measures to trace, one surface each: one
-#'   or more numeric columns of [sequence_metrics()]. Default
-#'   `"longitudinal_entropy"`. A name that is not a numeric column, or a
-#'   measure that is the same for every sequence, raises an error of class
-#'   `nestimate_bad_input`.
-#' @param states Every state, each named once, in drawing order. Default
-#'   `NULL`, the alphabetical order. A vector that leaves out, adds or
-#'   repeats a state raises an error of class `nestimate_bad_input`.
-#' @param k The number of nearest sequences each slice is weighted over, at
-#'   least 5. Default `30`, capped at the number of usable sequences.
-#' @param n_grid The number of slices, at least 2, spread evenly between the
-#'   5th and 95th percentile of the measure. If these percentiles coincide
-#'   for a measure that is not constant, its full range is used. Default
-#'   `25`.
-#' @param cols For a wide data frame: the columns holding the positions.
-#'   Needed when they are not a numbered run (`T1`, `T2`, ...) or one of them
-#'   is called `action`; such a frame without `cols` raises an error of class
-#'   `nestimate_bad_input`. Default `NULL`.
-#' @param ends For the `summary()` method: `TRUE` (default) compares the low
-#'   and the high end of each measure; `FALSE` returns every slice.
-#' @param max_stay For the `plot()` method: the longest expected stay drawn,
-#'   in steps, a number above 1. Cups of states whose expected stay is longer
-#'   (including states never left in a slice) are drawn at the depth
-#'   `log(max_stay)`, a display floor only. Default `50`.
-#' @param theta,phi For the `plot()` method: the viewing angles passed to
-#'   [graphics::persp()]. Defaults `10` and `30`.
-#' @param ncol For the `plot()` method: panels per row. Default `NULL`, one
-#'   column per measure and one row per network.
-#' @param digits For the `print()` method: decimal places. Default `2`.
-#' @param ... Ignored.
+#' A state with no outgoing transition in a slice has an `NA` depth and leaves
+#' a gap in the surface. A state never left in a slice has an infinite depth.
 #'
-#' @return A `net_landscape_surface` object. `print()` shows each state's
-#'   depth at the low and the high end of each measure and the range of
-#'   effective sequences per slice; `summary()` returns the tables below;
-#'   `plot()` draws one [graphics::persp()] surface per network and measure
-#'   on a shared depth scale, the most stable end of each measure in front
-#'   (for a measure with no stability direction, the low end) and the
-#'   surface shaded from green (deep) to orange (shallow). `print()` and
-#'   `plot()` return their input invisibly.
+#' @param x The network or sequences to trace. For `landscape_surface()`, pass
+#'   a transition network from [build_network()] with method `"relative"` or
+#'   `"frequency"` (or a cograph network of one), a grouped network, a `tna`
+#'   model, a `group_tna` model, or a wide sequence data frame or matrix. Grouped
+#'   input gives one landscape per group. The network must count one-step
+#'   transitions and carry its sequences; a window wider than one position is not
+#'   accepted, and another method such as `"glasso"` is not accepted. For
+#'   `print()` and `plot()`, pass a fitted surface object.
+#' @param measure The per-sequence measures to trace, one surface each. Supply
+#'   one or more numeric column names from [sequence_metrics()]; the default is
+#'   `"longitudinal_entropy"`. A non-numeric column name or a measure that is
+#'   constant across sequences is rejected.
+#' @param states Every state name, each listed once, in drawing order. The
+#'   default is `NULL`, which uses alphabetical order. Omitting, adding, or
+#'   repeating a state is rejected.
+#' @param k The number of nearest sequences weighted in each slice, at least
+#'   `5`. The default is `30`, capped at the number of usable sequences.
+#' @param n_grid The number of slices, at least `2`, spaced evenly between the
+#'   5th and 95th percentiles of `measure`. If those percentiles coincide for a
+#'   non-constant measure, the function uses the full range. The default is `25`.
+#' @param cols For a wide data frame, the columns that hold the sequence
+#'   positions. You need `cols` when the columns are not a numbered run such as
+#'   `T1`, `T2`, or when one column is named `action`; omitting it then raises an
+#'   error. The default is `NULL`.
+#' @param object For `summary()`, the fitted surface object to summarize.
+#' @param ends Controls what `summary()` returns. When `TRUE` (the default), it
+#'   compares the low and high ends of each measure; when `FALSE`, it returns
+#'   every slice.
+#' @param ... Ignored arguments.
+#' @param digits For `print()`, the number of decimal places to display. The
+#'   default is `2`.
+#' @param max_stay For `plot()`, the longest expected stay drawn, in steps, as
+#'   a number greater than `1`. Cups whose expected stay exceeds `max_stay`
+#'   (including states never left in a slice) are drawn at `log(max_stay)`, which
+#'   acts only as a display floor. The default is `50`.
+#' @param theta,phi For `plot()`, the viewing angles passed to
+#'   `graphics::persp()`. The defaults are `10` and `30`.
+#' @param ncol For `plot()`, the number of panels per row. The default is
+#'   `NULL`, which uses one column per measure and one row per network.
+#' @return
+#' A surface object. `print()` displays each state's depth at the low and high
+#' ends of each measure and the range of effective sequences per slice, then
+#' returns the input invisibly. `summary()` returns a data frame: with
+#' `ends = TRUE`, one row per network, measure, and state with `group`,
+#' `measure`, `state`, `low_value`, `depth_at_low`, `high_value`, and
+#' `depth_at_high`; with `ends = FALSE`, one row per network, measure, slice,
+#' and state with `group`, `measure`, `value`, `state`, `depth`, `dwell` (the
+#' expected stay in steps), and `effective_n`. `plot()` draws one perspective
+#' surface per network and measure on a shared depth scale, placing the most
+#' stable end in front (or the low end when no stability direction is defined)
+#' and shading from green (deep) to orange (shallow), then returns the input
+#' invisibly.
 #'
-#'   `summary()` returns a data frame. With `ends = TRUE`: one row per
-#'   network, measure and state, with `group`, `measure`, `state`,
-#'   `low_value`, `depth_at_low`, `high_value` and `depth_at_high`. With
-#'   `ends = FALSE`: one row per network, measure, slice and state, with
-#'   `group`, `measure`, `value`, `state`, `depth`, `dwell` and
-#'   `effective_n`.
+#' The object contains these fields:
 #'
-#'   The object's fields:
-#'   \describe{
-#'     \item{slices}{Every slice, as `summary(x, ends = FALSE)` returns it.}
-#'     \item{states}{The states, in drawing order.}
-#'     \item{measure, groups}{The measures traced and the network names
-#'       (`"network"` for a single one).}
-#'     \item{k}{The number of nearest sequences per slice.}
-#'   }
+#' * `slices`: Every slice, matching `summary(x, ends = FALSE)`.
+#' * `states`: The states, in drawing order.
+#' * `measure`, `groups`: The traced measures and the network names
+#'   (`"network"` for a single network).
+#' * `k`: The number of nearest sequences per slice.
+#' @references
+#' Cleveland, W. S. (1979). Robust locally weighted regression and smoothing
+#' scatterplots. _Journal of the American Statistical Association_, 74,
+#' 829-836.
 #'
-#' @section Errors:
-#' `nestimate_not_markov` for a network that is not a transition network;
-#' `nestimate_bad_input` for an unknown, non-numeric or constant `measure`,
-#' bad `states`, input without sequences, or a network whose weights cannot
-#' be rebuilt from its sequences (a scaled or thresholded one included);
-#' `nestimate_landscape_unestimable` for fewer than five usable sequences.
-#' Warning `nestimate_thin_slice` when slices rest on fewer than five
-#' effective sequences.
-#'
+#' Kramers, H. A. (1940). Brownian motion in a field of force and the diffusion
+#' model of chemical reactions. _Physica_, 7, 284-304.
+#' @seealso
+#' [stability_landscape()], [sequence_metrics()].
 #' @examples
 #' net <- build_network(trajectories, method = "relative")
 #' surf <- landscape_surface(net, measure = "longitudinal_entropy",
@@ -805,16 +807,6 @@ plot.net_landscape <- function(x, state_colors = NULL, ...) {
 #' \donttest{
 #' plot(surf)
 #' }
-#'
-#' @seealso \code{\link{stability_landscape}}, \code{\link{sequence_metrics}}
-#'
-#' @references
-#' Cleveland, W. S. (1979). Robust locally weighted regression and smoothing
-#' scatterplots. \emph{Journal of the American Statistical Association}, 74,
-#' 829--836.
-#'
-#' Kramers, H. A. (1940). Brownian motion in a field of force and the
-#' diffusion model of chemical reactions. \emph{Physica}, 7, 284--304.
 #'
 #' @export
 landscape_surface <- function(x, measure = "longitudinal_entropy",
@@ -1183,235 +1175,251 @@ plot.net_landscape_surface <- function(x, max_stay = 50, theta = 10, phi = 30,
 #' Trace a stability landscape along time, periods or a covariate
 #'
 #' @description
-#' `landscape_trend()` traces the landscape of [stability_landscape()] along
-#' a second axis and returns the height of every state, with a bootstrap
-#' interval, at each point of that axis. The axis is either time,
-#' `along = "phase"`: the landscape is estimated from the transitions
-#' inside a window of time steps that slides one step at a time, by default
-#' 20% of the sequence length (`window = 0.2`); or
-#' a numeric per-sequence covariate such as a grade, `along = "grade"`: at
-#' each value of the covariate it comes from the `k` nearest sequences,
-#' weighted by a tricube kernel (Cleveland 1979). `periods = "day"` uses the
-#' periods in the data instead: one landscape per day (week, session, ...),
-#' from the transitions inside it. Intervals come from
-#' resampling whole sequences (whole actors with `periods`), and the same
-#' resamples serve every window, slice or period. A grouped network gives one
-#' trend per group.
+#' `landscape_trend()` traces the landscape of [stability_landscape()] along a
+#' second axis. It returns the height of every state, together with a bootstrap
+#' interval, at each point of that axis.
 #'
-#' Two heights are available. `depth = "stay"` (default) is the depth of
-#' [stability_landscape()], the log of each state's expected stay,
-#' \eqn{-\log(1 - P_{ii})}; a window as long as the sequences gives that
-#' function's values. `depth = "occupancy"` is the quasi-potential
-#' \eqn{-\log \pi_i} of the stationary distribution, with ridges at
-#' \eqn{-\log} of the symmetrised probability flux
-#' \eqn{(\pi_i P_{ij} + \pi_j P_{ji}) / 2} between neighbouring states
-#' (Wang et al. 2008): a low cup is a state the process spends much of its
-#' time in, a high ridge a switch it rarely makes.
+#' The axis can be time, using `along = "phase"`. In that case, the function
+#' estimates the landscape from transitions inside a sliding window of time
+#' steps that moves one step at a time. By default, the window covers 20% of
+#' the sequence length (`window = 0.2`).
 #'
-#' Consecutive windows share all but one step and neighbouring slices most
-#' of their sequences, so neighbouring points are not independent. Along a
-#' covariate, each point describes the sequences with values near it; the
-#' trend is an association with the covariate, not its effect.
+#' The axis can also be a numeric covariate measured per sequence, such as
+#' `along = "grade"`. At each value of the covariate, the landscape uses the
+#' `k` nearest sequences, weighted by a tricube kernel (Cleveland 1979).
+#'
+#' Alternatively, `periods = "day"` uses the periods recorded in the data
+#' instead of `along`. It estimates one landscape per period (such as a day,
+#' week, or session) from the transitions inside that period. Bootstrap
+#' intervals resample whole sequences, or whole actors when `periods` is used,
+#' and the same resamples serve every window, slice, or period. A grouped
+#' network produces one trend per group.
+#'
+#' Two heights are available. `depth = "stay"` (the default) is the depth of
+#' [stability_landscape()], which is `-log(1 - P_ii)`, the log of the state's
+#' expected stay. A window as long as the sequences matches that function's
+#' values. `depth = "occupancy"` is the quasi-potential `-log(pi_i)` of the
+#' stationary distribution. Its ridges sit at
+#' `-log((pi_i * P_ij + pi_j * P_ji) / 2)` between neighbouring states (Wang et
+#' al. 2008). A low cup marks a state where the process spends much of its
+#' time, and a high ridge marks a switch it rarely makes.
+#'
+#' Consecutive windows share all but one step, and neighbouring slices share
+#' most of their sequences, so neighbouring points are not independent. Along a
+#' covariate, each point describes the sequences near that value, so the trend
+#' shows an association rather than an effect.
 #'
 #' @details
-#' Network input replays the network's per-sequence weighting, concatenation
-#' and boundary markers, and the concatenated sequences are the resampling
-#' units. With a covariate, its value must be constant within each
-#' concatenated unit. Scaled, thresholded or otherwise modified networks
+#' ## Network input and covariates
+#'
+#' Network input replays the network's per-sequence weighting, concatenation,
+#' and boundary markers, and the concatenated sequences serve as the resampling
+#' units. With a covariate, its value must stay constant within each
+#' concatenated sequence. Scaled, thresholded, or otherwise modified networks
 #' whose weights do not match their stored sequences are refused; pass the
-#' original sequences to estimate a new landscape. In a network built with
-#' `params = list(weighted = TRUE)`, the transitions of a phase window keep
-#' the weight of their whole sequence.
+#' original sequences to estimate a new landscape. In a weighted network built
+#' with `params = list(weighted = TRUE)`, transitions inside a phase window
+#' keep the weight of their whole sequence.
 #'
-#' With `depth = "stay"`, a window or slice in which a state is never left
-#' gives an infinite depth, and one in which it does not occur gives `NA`.
-#' With `depth = "occupancy"`, ridges join the states next to each other in
-#' `states` order and the last state to the first (one ridge with two
-#' states); a window whose chain has no unique stationary distribution
-#' (more than one closed class of states) is `NA` throughout, a state
-#' outside the closed class (transient) has an infinite potential, and a
-#' ridge never crossed is `NA`. Such points are kept
-#' in `summary()`, left out of the lines and the surface, and counted in a
-#' note under the plot. Interval bands are clipped at the panel edge, which is set
-#' by the estimates.
+#' A covariate is read from the network's metadata (which [build_network()]
+#' fills from numeric columns of a wide data frame) or from columns beside the
+#' positions in a data frame. With `periods`, every network must have more than
+#' one actor when `iter > 0`. With `along = "phase"` and `iter > 0`,
+#' single-sequence inputs are refused, and covariate slices require at least
+#' five usable sequences. Latency networks are refused in every case.
 #'
-#' Along a covariate, sequences without its value or with fewer than two
-#' observed positions are left out, and the kernel's half-width is the distance
-#' to the `k`-th nearest sequence, but at least 1/50 of the covariate's
-#' range; when the `k` nearest all lie at that distance (a covariate with
-#' few distinct values), they weigh equally.
+#' ## Estimation and missing states
 #'
-#' @param x The network or sequences: a transition network from
-#'   [build_network()] with method `"relative"` or `"frequency"` (or a bare
-#'   `cograph_network` of one), a grouped one (`netobject_group`), a `tna`
-#'   model or a `group_tna` (one landscape per group), or a wide sequence data frame. A covariate is read from the
-#'   network's metadata, which [build_network()] fills with the numeric
-#'   columns of a wide data frame, or from a data frame's columns beside the
-#'   positions. A network must count one-step transitions (a
-#'   window wider than one position raises an error) and carry its sequences; a network of another
-#'   method (for example `"glasso"`) raises an error of class
-#'   `nestimate_not_markov`. For the `print()` and `plot()` methods: a
-#'   `net_landscape_trend` object.
-#' @param object For the `summary()` method: a `net_landscape_trend` object.
-#' @param table For the `summary()` method: `"heights"` (default), the
-#'   heights described under Value; `"flows"`, the net movements between
-#'   states; `"circulation"`, the net flux of the stationary chain.
-#' @param along The axis: `"phase"` (default), or the name of a numeric
-#'   per-sequence covariate. A name that is not a numeric covariate of the
-#'   sequences, a covariate that is the same for every sequence, or one that
-#'   varies within a concatenated sequence raises an error of class
-#'   `nestimate_bad_input`.
-#' @param periods The column that holds the periods (days, weeks, semesters),
-#'   for a network built from an event log with `actor`. The column need not
-#'   be in `session`: each sequence is split by the period of every event,
-#'   and a transition from one period to the next is in neither. A column
-#'   the network does not hold raises an error of class
-#'   `nestimate_bad_input`. Each period
-#'   in the data is one point and one tick, labelled as in the data: numbers
-#'   and dates at their own place on the axis, factors in level order, labels
-#'   such as `"day 1"`, `"day 10"` by their number, other text sorted. An
-#'   actor's sequences in several periods are resampled together. It replaces
-#'   `along`; giving both raises an error. Default `NULL`.
-#' @param depth The height: `"stay"` (default) or `"occupancy"`, as described
-#'   above.
-#' @param states Every state, each named once, in drawing order; with
-#'   `depth = "occupancy"` it also sets which states share a ridge. Default
-#'   `NULL`, the alphabetical order. A vector that leaves out, adds or
-#'   repeats a state raises an error of class `nestimate_bad_input`.
-#' @param window With `along = "phase"`: the time steps per window. A number
-#'   between 0 and 1 is a share of the sequence length (of the shortest
-#'   group's, for a grouped network, so that every group has the same
-#'   windows), rounded half up and kept within `window_limits` and below the
-#'   length, so that at least two windows remain. A whole number of at least
-#'   2 is the number of time steps itself, used as given. Default `0.2`: 3
-#'   steps for 15, 10 for 50. A window longer than the sequences raises an
-#'   error of class `nestimate_bad_input`. Not used with a covariate, but
-#'   still checked.
-#' @param window_limits With a share `window`: the smallest and the largest
-#'   window, in time steps. Default `c(3, Inf)`: at least two transitions per
-#'   sequence in each window, and no upper limit beyond the length minus 1.
-#'   The smallest must be a whole number of at least 2. Not used with a
-#'   whole-number `window`.
-#' @param k With a covariate: the number of nearest sequences each slice is
-#'   weighted over, at least 5. Default `30`, capped at the number of usable
-#'   sequences. Not used with `along = "phase"`, but still checked.
-#' @param n_grid With a covariate: the number of slices, at least 2, between
-#'   its 5th and 95th percentile, with the full range used if these coincide.
-#'   Default `20`. Not used with `along = "phase"`, but still checked.
-#' @param iter The number of bootstrap resamples of sequences, a non-negative
-#'   whole number. Default `500`; `0` leaves the intervals `NA`.
-#' @param ci_level The interval level, a number between 0 and 1. Default
-#'   `0.95`.
-#' @param cols For a wide data frame: the columns holding the positions.
-#'   Needed when they are not a numbered run (`T1`, `T2`, ...) or one of them
-#'   is called `action`; such a frame without `cols` raises an error of class
-#'   `nestimate_bad_input`. Default `NULL`.
-#' @param seed A seed for the resampling. It applies to this call only: the
-#'   session's random state is restored afterwards. Default `NULL`.
-#' @param type For the `plot()` method: `"lines"` (default) draws one line
-#'   per state with its interval band, the states told apart by colour,
-#'   line type and a label at the right (a point with no estimable neighbour
-#'   is a dot);
-#'   `"surface"` draws a 3D [graphics::persp()] landscape with the states
-#'   across and the second axis in depth, one panel per network on a shared
-#'   height scale, ridges included with `depth = "occupancy"`.
-#'   Four views add the net movements between states (the `"flows"` table
-#'   of `summary()`), as straight arrows that are thick where they start and
-#'   thin at the tip, blue towards the last state of `states`, red towards
-#'   the first. An arrow's width at its start is the size of the net
-#'   movement, as a share of the transitions. `"timeline"` draws one row of blocks per state (the first
-#'   state at the bottom), a block per window or slice as thick as the
-#'   state's height, with the first and last value in a cap at each end;
-#'   `"rings"` draws the same on concentric rings, the first state inside,
-#'   clockwise from the top; `"wheel"` is a circular index plot, each wedge a
-#'   stack of touching blocks in which a block takes its state's share of
-#'   the wedge, with end caps beside the gap; `"circulation"` (an
-#'   occupancy trend only) draws the occupancy surface in grey with each
-#'   cup's floor traced over the second axis and the net circulation (the
-#'   `"circulation"` table) as arrows over the ridges between neighbouring
-#'   states. The block size is the cup depth for `depth = "stay"` and the
-#'   stationary share of time, \eqn{\pi = e^{-\mathrm{potential}}}, for
-#'   `depth = "occupancy"`. With more than 20 windows along time, the
-#'   timeline, rings and wheel draw at most 12 evenly spaced ones, windows
-#'   that do not overlap when that leaves at least 6, and a note under the
-#'   figure says so.
-#' @param theta,phi For `plot(type = "surface")` and
-#'   `plot(type = "circulation")`: the viewing angles. Defaults `10`
-#'   (`-35` for `"circulation"`) and `30`.
-#' @param arrows For the flow views (`"timeline"`, `"rings"`, `"wheel"`,
-#'   `"circulation"`): `"supported"` (default) draws the movements whose
-#'   interval excludes 0, none when `iter = 0`; `"all"` draws every
-#'   movement; `"none"` draws none.
-#' @param min_share For the `plot()` method with `along = "phase"`: windows at
-#'   the start or the end with fewer transitions than this share of the
-#'   fullest window's (within each network) are not drawn, and the figure
-#'   says how many. When sequences differ in length, the last windows rest on
-#'   the few longest ones. Default `0.1`; `0` draws every window. `summary()`
-#'   always returns them all. A value outside \[0, 1) raises an error of class
-#'   `nestimate_bad_input`.
-#' @param digits For the `print()` method: decimal places. Default `2`.
-#' @param ... Ignored.
+#' Under `depth = "stay"`, a window or slice where a state is never left yields
+#' an infinite depth, and one where the state does not occur yields `NA`. Under
+#' `depth = "occupancy"`, ridges connect adjacent states in `states` order plus
+#' the last state to the first (one ridge when there are two states). A window
+#' whose chain lacks a unique stationary distribution (more than one closed
+#' class of states), or in which some state has no transition out, is `NA`
+#' throughout, a transient state outside the closed class has infinite
+#' potential, and an uncrossed ridge is `NA`. These points stay in `summary()`,
+#' are omitted from lines and surfaces, and are counted in a note below the
+#' plot. Interval bands are clipped at the panel edge set by the estimates.
 #'
-#' @return A `net_landscape_trend` object. `print()` shows each state's
-#'   height at the first and the last window or slice and its range, and
-#'   counts the points that could not be estimated; `summary()` returns the
-#'   table below, or with `table =` the flows or circulation table;
-#'   `plot()` returns a `ggplot` with `type = "lines"`, `"timeline"`,
-#'   `"rings"` and `"wheel"`, and with `type = "surface"` or
-#'   `"circulation"` draws the landscape and returns its input invisibly.
-#'   `print()` returns its input invisibly.
+#' ## Covariate kernel
 #'
-#'   `summary()` returns a data frame with one row per network, position and
-#'   feature: `group`, `along` (with `periods`, its column), `value` (window
-#'   centre, covariate value, or the period's place on the axis),
-#'   `label` (window steps, value or period), `feature` (`"well"`, or `"ridge"` with
-#'   `depth = "occupancy"`), `state` (a state, or two for a ridge), the height
-#'   (`depth` for `"stay"`, `potential` for `"occupancy"`), `ci_lower`,
-#'   `ci_upper`, `n_from` (transitions out of the state in the window, or
-#'   their weighted sum in the slice; wells only) and `dwell` (`"stay"`
-#'   only).
+#' Along a covariate, sequences missing its value or having fewer than two
+#' observed positions are excluded. The kernel half-width is the distance to
+#' the `k`-th nearest sequence, but at least `1/50` of the covariate's range.
+#' When all `k` nearest sequences sit at that distance (as with few distinct
+#' values), they receive equal weight.
 #'
-#'   The object's fields:
-#'   \describe{
-#'     \item{table}{The table `summary()` returns.}
-#'     \item{states, groups}{The states in drawing order and the network
-#'       names (`"network"` for a single one).}
-#'     \item{along, periods, depth, window, k, iter, ci_level}{The settings
-#'       used (`periods` is `NULL` without periods, and `along` its column with);
-#'       `window` is the number of time steps the windows had.}
-#'     \item{window_share, n_positions}{The share `window` was given as
-#'       (`NA` for a whole number) and the sequence length it was taken of.}
-#'     \item{flows}{One row per network, position and pair of states, `from`
-#'       before `to` in `states`: `group`, `along`, `value`, `label`, `from`,
-#'       `to`, `net` (the share of the position's transitions that is net
-#'       movement from `from` to `to`, \eqn{(n_{ij} - n_{ji}) / N}; negative
-#'       when the movement runs the other way), `ci_lower`, `ci_upper` and
-#'       `excludes_zero` (`NA` when there is no interval, as with `iter = 0`)
-#'       and `resamples` (the resamples the interval rests on).
-#'       `summary(x, table = "flows")` returns it.}
-#'     \item{circulation}{The same columns for the net probability flux of
-#'       the stationary chain, \eqn{\pi_i P_{ij} - \pi_j P_{ji}} (Wang et
-#'       al. 2008), between neighbouring states in `states` order and the
-#'       last and the first: equal on every pair with three states, `NA` when
-#'       the chain has no unique stationary distribution or a state is
-#'       never left; `resamples` counts the resamples with a value, so an
-#'       interval resting on few of them shows. `summary(x, table =
-#'       "circulation")` returns it.}
-#'   }
+#' @param x Supplies the network or sequences to trace. It accepts a transition
+#'   network from [build_network()] with method `"relative"` or `"frequency"` (or
+#'   a bare network of one), a grouped network, a `tna` model or `group_tna` (one
+#'   landscape per group), or a wide sequence data frame. A network of another
+#'   method stops with an error. For `print()` and `plot()`, pass a fitted trend
+#'   object instead. A network must count one-step transitions and carry its
+#'   sequences; scaled, thresholded, or otherwise modified networks whose weights
+#'   do not match their stored sequences are rejected.
+#' @param along Names the axis to trace, defaulting to `"phase"`. You can pass
+#'   the name of a numeric covariate measured per sequence. The name must refer
+#'   to a numeric covariate that varies across sequences and stays constant
+#'   within each concatenated sequence.
+#' @param depth Chooses the height definition: `"stay"` (the default) or
+#'   `"occupancy"`, as described above.
+#' @param states Sets the drawing order of all states, each named once; with
+#'   `depth = "occupancy"`, it also decides which states share a ridge. The
+#'   default is `NULL`, which uses alphabetical order. Every state must appear
+#'   once without omissions or extras.
+#' @param window Controls the number of time steps per window when
+#'   `along = "phase"`. A number between `0` and `1` sets a share of the sequence
+#'   length (using the shortest group for a grouped network so all groups share
+#'   the same windows), rounded half up, kept within `window_limits`, and kept
+#'   below the length so at least two windows remain. A whole number of at least
+#'   `2` is used directly as the step count, and one longer than the sequences
+#'   stops with an error. The default is `0.2`, which gives `3` steps for length
+#'   `15` and `10` for length `50`. The argument is not used with a covariate,
+#'   but it is still checked.
+#' @param window_limits Sets the smallest and largest window sizes, in time
+#'   steps, when `window` is a share. The default is `c(3, Inf)`, meaning at
+#'   least two transitions per sequence in each window and no upper limit beyond
+#'   the sequence length minus `1`. The lower bound must be a whole number of at
+#'   least `2`, and the upper bound must be at least as large. The argument is
+#'   not used with a whole-number `window`.
+#' @param k Sets how many nearest sequences are weighted per slice along a
+#'   covariate, at least `5`. The default is `30`, capped at the number of usable
+#'   sequences. The argument is not used with `along = "phase"`, but it is still
+#'   checked.
+#' @param n_grid Sets how many slices to evaluate along a covariate, at least
+#'   `2`. The slices span the 5th to 95th percentile of the covariate, or the
+#'   full range if those percentiles coincide. The default is `20`. The argument
+#'   is not used with `along = "phase"`, but it is still checked.
+#' @param iter Sets the number of bootstrap resamples of sequences, as a
+#'   non-negative whole number. The default is `500`. Setting `0` leaves the
+#'   intervals as `NA`.
+#' @param ci_level Sets the interval level as a number strictly between `0` and
+#'   `1`. The default is `0.95`.
+#' @param seed Sets a random seed for resampling during this call only. The
+#'   session's random state is restored afterwards. The default is `NULL`.
+#' @param cols Names the columns holding sequence positions in a wide data
+#'   frame. Supply it when the columns are not a numbered run such as `T1`, `T2`,
+#'   or when one column is named `action`; such a frame without `cols` stops with
+#'   an error. The default is `NULL`.
+#' @param periods Names the column holding periods (such as days, weeks, or
+#'   semesters) for a network built from an event log with `actor`. The column
+#'   does not need to be in `session`, because each sequence splits by the period
+#'   of every event and transitions across periods belong to neither. It replaces
+#'   `along`, so supplying both is not allowed, and the column must exist in the
+#'   network. Each period becomes one point and one tick, ordered as numbers or
+#'   dates on the axis, by factor levels, numerically for labels like `"day 1"`
+#'   and `"day 10"`, or alphabetically for other text. An actor's sequences
+#'   across periods are resampled together. The default is `NULL`.
+#' @param object Supplies the fitted trend object to `summary()`.
+#' @param table Chooses which table `summary()` returns: `"heights"` (the
+#'   default), `"flows"` for net movements between states, or `"circulation"` for
+#'   net flux in the stationary chain.
+#' @param ... Ignored extra arguments.
+#' @param digits Sets the number of decimal places shown by `print()`,
+#'   defaulting to `2`.
+#' @param type Chooses the `plot()` view. `"lines"` (the default) draws one
+#'   line per state with an interval band, using colour, line type, and
+#'   right-hand labels (with dots for isolated estimable points). `"surface"`
+#'   draws a 3D perspective landscape with states across and the second axis in
+#'   depth, one panel per network on a shared height scale, including ridges
+#'   under `depth = "occupancy"`. Four views add net movements from the `"flows"`
+#'   table as straight arrows that start thick and taper to a tip, blue toward
+#'   the last state in `states` and red toward the first, with a starting width
+#'   that shows the net movement as a share of the transitions: `"timeline"`
+#'   draws one row of blocks per state (first state at the bottom), one block per
+#'   window or slice, with the first and last value in a cap at each end;
+#'   `"rings"` draws concentric rings (first state inside, clockwise from top) in
+#'   the same way; `"wheel"` draws a circular index plot of stacked wedges, in
+#'   which each block takes its state's share of the wedge, with end caps beside
+#'   the gap; `"circulation"` (for occupancy trends only) draws the grey surface,
+#'   cup floors along the axis, and ridge arrows from the `"circulation"` table.
+#'   Block size is cup depth for `"stay"` and stationary share `exp(-potential)`
+#'   for `"occupancy"`. With more than `20` time windows, `"timeline"`,
+#'   `"rings"`, and `"wheel"` show at most `12` evenly spaced windows
+#'   (non-overlapping when that leaves at least `6`), and a note below the figure
+#'   says so.
+#' @param theta,phi Set the viewing angles for `plot(type = "surface")` and
+#'   `plot(type = "circulation")`. `theta` defaults to `10` (`-35` for
+#'   `"circulation"`), and `phi` defaults to `30`.
+#' @param arrows Controls arrows in `"timeline"`, `"rings"`, `"wheel"`, and
+#'   `"circulation"`. `"supported"` (the default) draws movements whose interval
+#'   excludes `0` (none when `iter = 0`), `"all"` draws every movement, and
+#'   `"none"` draws none.
+#' @param state_colors Sets state colours for this figure only. A named vector
+#'   overrides the named states; an unnamed vector assigns colours in `states`
+#'   order. The default is `NULL`, which keeps the network's colours (set with
+#'   [set_state_colors()]) and fills any remaining states from the Okabe-Ito
+#'   palette.
+#' @param min_share Sets the minimum transition share relative to the fullest
+#'   window in the same network for drawing edge windows in `plot()` with
+#'   `along = "phase"`. Windows below this share are omitted and noted on the
+#'   figure; when sequences have unequal lengths, late windows rely on the few
+#'   longest sequences. The default is `0.1`; `0` draws all windows. Values must
+#'   be in `[0, 1)`. `summary()` always returns all windows.
+#' @return
+#' The fitted trend. `print()` shows each state's height at the first and last
+#' window or slice along with its range, and counts points that could not be
+#' estimated; it returns its input invisibly. `summary()` returns the heights
+#' table below, or the flows or circulation table when requested via `table`.
+#' `plot()` returns a `ggplot` for `"lines"`, `"timeline"`, `"rings"`, and
+#' `"wheel"`, and draws the landscape while returning its input invisibly for
+#' `"surface"` and `"circulation"`.
 #'
-#' @section Errors:
-#' `nestimate_latency_resampling` for a latency network (or a group holding
-#' one); `nestimate_single_sequence` along `"phase"` for a network or data
-#' resting on one sequence, and with `periods` for one resting on one actor,
-#' when `iter > 0`;
-#' `nestimate_not_markov` for a network that is not a transition network;
-#' `nestimate_bad_input` for an unknown, non-numeric or constant covariate,
-#' a covariate that varies within a concatenated sequence, bad `states`, a
-#' `window` longer than the sequences, input without sequences, or a network
-#' whose weights cannot be rebuilt from its sequences (a scaled or
-#' thresholded one included); `nestimate_landscape_unestimable` for fewer
-#' than five usable sequences along a covariate.
+#' `summary()` returns a data frame with one row per network, position, and
+#' feature:
 #'
+#' * `group`: Network or group name.
+#' * `along`: Name of the axis, or the `periods` column when periods are used.
+#' * `value`: Window centre, covariate value, or period position on the axis.
+#' * `label`: Window steps, covariate value, or period label.
+#' * `feature`: `"well"`, or `"ridge"` when `depth = "occupancy"`.
+#' * `state`: State name, or two states joined by `" | "` for a ridge.
+#' * `height`: Named `depth` for `"stay"` and `potential` for `"occupancy"`.
+#' * `ci_lower`: Lower bound of the bootstrap interval.
+#' * `ci_upper`: Upper bound of the bootstrap interval.
+#' * `n_from`: Outgoing transitions from the state in the window (or weighted
+#'   sum in the slice) for wells; `NA` for ridges.
+#' * `dwell`: Present for `"stay"` only, equal to `exp(depth)`.
+#'
+#' The object's fields are:
+#'
+#' * `table`: The heights data frame returned by `summary()`.
+#' * `states`: State names in drawing order.
+#' * `groups`: Network names (`"network"` for a single network).
+#' * `along`: Axis name used (or the `periods` column).
+#' * `periods`: Period column name, or `NULL` when not using periods.
+#' * `depth`: Height metric used (`"stay"` or `"occupancy"`).
+#' * `window`: Resolved window size in time steps.
+#' * `window_share`: Share passed to `window`, or `NA` when given as a whole
+#'   number.
+#' * `n_positions`: Sequence length used to resolve `window`.
+#' * `k`: Number of nearest sequences used for covariate slices.
+#' * `iter`: Number of bootstrap resamples performed.
+#' * `ci_level`: Interval level used.
+#' * `flows`: Data frame of net movements with columns `group`, `along`,
+#'   `value`, `label`, `from`, `to`, `net` (`(n_ij - n_ji) / N`, negative for
+#'   reverse movement), `ci_lower`, `ci_upper`, `excludes_zero` (`NA` when no
+#'   interval exists), and `resamples` (the number the interval rests on). One
+#'   row per network, position and pair of states, `from` before `to` in
+#'   `states`. Returned by `summary(x, table = "flows")`.
+#' * `circulation`: Data frame with the same columns for stationary net
+#'   probability flux `pi_i * P_ij - pi_j * P_ji` (Wang et al. 2008) between
+#'   neighbouring states in `states` order (plus last to first): equal across
+#'   pairs for three states, `NA` when no unique stationary distribution exists
+#'   or a state is never left, and `resamples` counts resamples with a value.
+#'   Returned by `summary(x, table = "circulation")`.
+#' @references
+#' Cleveland, W. S. (1979). Robust locally weighted regression and smoothing
+#' scatterplots. _Journal of the American Statistical Association_, 74,
+#' 829-836.
+#'
+#' Kramers, H. A. (1940). Brownian motion in a field of force and the diffusion
+#' model of chemical reactions. _Physica_, 7, 284-304.
+#'
+#' Wang, J., Xu, L., & Wang, E. (2008). Potential landscape and flux framework
+#' of nonequilibrium networks. _PNAS_, 105, 12271-12276.
+#' @seealso
+#' `stability_landscape`, `landscape_surface`
 #' @examples
 #' net <- build_network(trajectories, method = "relative")
 #' trend <- landscape_trend(net, along = "phase",
@@ -1430,19 +1438,6 @@ plot.net_landscape_surface <- function(x, max_stay = 50, theta = 10, phi = 30,
 #'   actor = "student", action = "action", session = "day")
 #' plot(landscape_trend(daily, periods = "day", iter = 20, seed = 1))
 #' }
-#'
-#' @seealso \code{\link{stability_landscape}}, \code{\link{landscape_surface}}
-#'
-#' @references
-#' Cleveland, W. S. (1979). Robust locally weighted regression and smoothing
-#' scatterplots. \emph{Journal of the American Statistical Association}, 74,
-#' 829--836.
-#'
-#' Kramers, H. A. (1940). Brownian motion in a field of force and the
-#' diffusion model of chemical reactions. \emph{Physica}, 7, 284--304.
-#'
-#' Wang, J., Xu, L., & Wang, E. (2008). Potential landscape and flux
-#' framework of nonequilibrium networks. \emph{PNAS}, 105, 12271--12276.
 #'
 #' @export
 landscape_trend <- function(x, along = "phase",
@@ -1705,12 +1700,6 @@ print.net_landscape_trend <- function(x, digits = 2, ...) {
   invisible(x)
 }
 
-#' @param state_colors For the `plot()` method: colours for the states, for
-#'   this figure only. Named, `c(state = "#0072B2")`, it overrides the states
-#'   it names; unnamed, it gives one colour per state in `states` order.
-#'   Default `NULL`: the colours of the network the result came from (set
-#'   with [set_state_colors()]), Okabe-Ito for the rest, as every figure of
-#'   that network draws them.
 #' @rdname landscape_trend
 #' @export
 plot.net_landscape_trend <- function(x, type = c("lines", "surface", "circulation",

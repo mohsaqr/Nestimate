@@ -39,265 +39,268 @@ landscape_trend(
 )
 }
 \arguments{
-\item{x}{The network or sequences: a transition network from
-\code{\link[=build_network]{build_network()}} with method \code{"relative"} or \code{"frequency"} (or a bare
-\code{cograph_network} of one), a grouped one (\code{netobject_group}), a \code{tna}
-model or a \code{group_tna} (one landscape per group), or a wide sequence data frame. A covariate is read from the
-network's metadata, which \code{\link[=build_network]{build_network()}} fills with the numeric
-columns of a wide data frame, or from a data frame's columns beside the
-positions. A network must count one-step transitions (a
-window wider than one position raises an error) and carry its sequences; a network of another
-method (for example \code{"glasso"}) raises an error of class
-\code{nestimate_not_markov}. For the \code{print()} and \code{plot()} methods: a
-\code{net_landscape_trend} object.}
+\item{x}{Supplies the network or sequences to trace. It accepts a transition
+network from \code{\link[=build_network]{build_network()}} with method \code{"relative"} or \code{"frequency"} (or
+a bare network of one), a grouped network, a \code{tna} model or \code{group_tna} (one
+landscape per group), or a wide sequence data frame. A network of another
+method stops with an error. For \code{print()} and \code{plot()}, pass a fitted trend
+object instead. A network must count one-step transitions and carry its
+sequences; scaled, thresholded, or otherwise modified networks whose weights
+do not match their stored sequences are rejected.}
 
-\item{along}{The axis: \code{"phase"} (default), or the name of a numeric
-per-sequence covariate. A name that is not a numeric covariate of the
-sequences, a covariate that is the same for every sequence, or one that
-varies within a concatenated sequence raises an error of class
-\code{nestimate_bad_input}.}
+\item{along}{Names the axis to trace, defaulting to \code{"phase"}. You can pass
+the name of a numeric covariate measured per sequence. The name must refer
+to a numeric covariate that varies across sequences and stays constant
+within each concatenated sequence.}
 
-\item{depth}{The height: \code{"stay"} (default) or \code{"occupancy"}, as described
-above.}
+\item{depth}{Chooses the height definition: \code{"stay"} (the default) or
+\code{"occupancy"}, as described above.}
 
-\item{states}{Every state, each named once, in drawing order; with
-\code{depth = "occupancy"} it also sets which states share a ridge. Default
-\code{NULL}, the alphabetical order. A vector that leaves out, adds or
-repeats a state raises an error of class \code{nestimate_bad_input}.}
+\item{states}{Sets the drawing order of all states, each named once; with
+\code{depth = "occupancy"}, it also decides which states share a ridge. The
+default is \code{NULL}, which uses alphabetical order. Every state must appear
+once without omissions or extras.}
 
-\item{window}{With \code{along = "phase"}: the time steps per window. A number
-between 0 and 1 is a share of the sequence length (of the shortest
-group's, for a grouped network, so that every group has the same
-windows), rounded half up and kept within \code{window_limits} and below the
-length, so that at least two windows remain. A whole number of at least
-2 is the number of time steps itself, used as given. Default \code{0.2}: 3
-steps for 15, 10 for 50. A window longer than the sequences raises an
-error of class \code{nestimate_bad_input}. Not used with a covariate, but
-still checked.}
+\item{window}{Controls the number of time steps per window when
+\code{along = "phase"}. A number between \code{0} and \code{1} sets a share of the sequence
+length (using the shortest group for a grouped network so all groups share
+the same windows), rounded half up, kept within \code{window_limits}, and kept
+below the length so at least two windows remain. A whole number of at least
+\code{2} is used directly as the step count, and one longer than the sequences
+stops with an error. The default is \code{0.2}, which gives \code{3} steps for length
+\code{15} and \code{10} for length \code{50}. The argument is not used with a covariate,
+but it is still checked.}
 
-\item{window_limits}{With a share \code{window}: the smallest and the largest
-window, in time steps. Default \code{c(3, Inf)}: at least two transitions per
-sequence in each window, and no upper limit beyond the length minus 1.
-The smallest must be a whole number of at least 2. Not used with a
-whole-number \code{window}.}
+\item{window_limits}{Sets the smallest and largest window sizes, in time
+steps, when \code{window} is a share. The default is \code{c(3, Inf)}, meaning at
+least two transitions per sequence in each window and no upper limit beyond
+the sequence length minus \code{1}. The lower bound must be a whole number of at
+least \code{2}, and the upper bound must be at least as large. The argument is
+not used with a whole-number \code{window}.}
 
-\item{k}{With a covariate: the number of nearest sequences each slice is
-weighted over, at least 5. Default \code{30}, capped at the number of usable
-sequences. Not used with \code{along = "phase"}, but still checked.}
+\item{k}{Sets how many nearest sequences are weighted per slice along a
+covariate, at least \code{5}. The default is \code{30}, capped at the number of usable
+sequences. The argument is not used with \code{along = "phase"}, but it is still
+checked.}
 
-\item{n_grid}{With a covariate: the number of slices, at least 2, between
-its 5th and 95th percentile, with the full range used if these coincide.
-Default \code{20}. Not used with \code{along = "phase"}, but still checked.}
+\item{n_grid}{Sets how many slices to evaluate along a covariate, at least
+\code{2}. The slices span the 5th to 95th percentile of the covariate, or the
+full range if those percentiles coincide. The default is \code{20}. The argument
+is not used with \code{along = "phase"}, but it is still checked.}
 
-\item{iter}{The number of bootstrap resamples of sequences, a non-negative
-whole number. Default \code{500}; \code{0} leaves the intervals \code{NA}.}
+\item{iter}{Sets the number of bootstrap resamples of sequences, as a
+non-negative whole number. The default is \code{500}. Setting \code{0} leaves the
+intervals as \code{NA}.}
 
-\item{ci_level}{The interval level, a number between 0 and 1. Default
-\code{0.95}.}
+\item{ci_level}{Sets the interval level as a number strictly between \code{0} and
+\code{1}. The default is \code{0.95}.}
 
-\item{seed}{A seed for the resampling. It applies to this call only: the
-session's random state is restored afterwards. Default \code{NULL}.}
+\item{seed}{Sets a random seed for resampling during this call only. The
+session's random state is restored afterwards. The default is \code{NULL}.}
 
-\item{cols}{For a wide data frame: the columns holding the positions.
-Needed when they are not a numbered run (\code{T1}, \code{T2}, ...) or one of them
-is called \code{action}; such a frame without \code{cols} raises an error of class
-\code{nestimate_bad_input}. Default \code{NULL}.}
+\item{cols}{Names the columns holding sequence positions in a wide data
+frame. Supply it when the columns are not a numbered run such as \code{T1}, \code{T2},
+or when one column is named \code{action}; such a frame without \code{cols} stops with
+an error. The default is \code{NULL}.}
 
-\item{periods}{The column that holds the periods (days, weeks, semesters),
-for a network built from an event log with \code{actor}. The column need not
-be in \code{session}: each sequence is split by the period of every event,
-and a transition from one period to the next is in neither. A column
-the network does not hold raises an error of class
-\code{nestimate_bad_input}. Each period
-in the data is one point and one tick, labelled as in the data: numbers
-and dates at their own place on the axis, factors in level order, labels
-such as \code{"day 1"}, \code{"day 10"} by their number, other text sorted. An
-actor's sequences in several periods are resampled together. It replaces
-\code{along}; giving both raises an error. Default \code{NULL}.}
+\item{periods}{Names the column holding periods (such as days, weeks, or
+semesters) for a network built from an event log with \code{actor}. The column
+does not need to be in \code{session}, because each sequence splits by the period
+of every event and transitions across periods belong to neither. It replaces
+\code{along}, so supplying both is not allowed, and the column must exist in the
+network. Each period becomes one point and one tick, ordered as numbers or
+dates on the axis, by factor levels, numerically for labels like \code{"day 1"}
+and \code{"day 10"}, or alphabetically for other text. An actor's sequences
+across periods are resampled together. The default is \code{NULL}.}
 
-\item{object}{For the \code{summary()} method: a \code{net_landscape_trend} object.}
+\item{object}{Supplies the fitted trend object to \code{summary()}.}
 
-\item{table}{For the \code{summary()} method: \code{"heights"} (default), the
-heights described under Value; \code{"flows"}, the net movements between
-states; \code{"circulation"}, the net flux of the stationary chain.}
+\item{table}{Chooses which table \code{summary()} returns: \code{"heights"} (the
+default), \code{"flows"} for net movements between states, or \code{"circulation"} for
+net flux in the stationary chain.}
 
-\item{...}{Ignored.}
+\item{...}{Ignored extra arguments.}
 
-\item{digits}{For the \code{print()} method: decimal places. Default \code{2}.}
+\item{digits}{Sets the number of decimal places shown by \code{print()},
+defaulting to \code{2}.}
 
-\item{type}{For the \code{plot()} method: \code{"lines"} (default) draws one line
-per state with its interval band, the states told apart by colour,
-line type and a label at the right (a point with no estimable neighbour
-is a dot);
-\code{"surface"} draws a 3D \code{\link[graphics:persp]{graphics::persp()}} landscape with the states
-across and the second axis in depth, one panel per network on a shared
-height scale, ridges included with \code{depth = "occupancy"}.
-Four views add the net movements between states (the \code{"flows"} table
-of \code{summary()}), as straight arrows that are thick where they start and
-thin at the tip, blue towards the last state of \code{states}, red towards
-the first. An arrow's width at its start is the size of the net
-movement, as a share of the transitions. \code{"timeline"} draws one row of blocks per state (the first
-state at the bottom), a block per window or slice as thick as the
-state's height, with the first and last value in a cap at each end;
-\code{"rings"} draws the same on concentric rings, the first state inside,
-clockwise from the top; \code{"wheel"} is a circular index plot, each wedge a
-stack of touching blocks in which a block takes its state's share of
-the wedge, with end caps beside the gap; \code{"circulation"} (an
-occupancy trend only) draws the occupancy surface in grey with each
-cup's floor traced over the second axis and the net circulation (the
-\code{"circulation"} table) as arrows over the ridges between neighbouring
-states. The block size is the cup depth for \code{depth = "stay"} and the
-stationary share of time, \eqn{\pi = e^{-\mathrm{potential}}}, for
-\code{depth = "occupancy"}. With more than 20 windows along time, the
-timeline, rings and wheel draw at most 12 evenly spaced ones, windows
-that do not overlap when that leaves at least 6, and a note under the
-figure says so.}
+\item{type}{Chooses the \code{plot()} view. \code{"lines"} (the default) draws one
+line per state with an interval band, using colour, line type, and
+right-hand labels (with dots for isolated estimable points). \code{"surface"}
+draws a 3D perspective landscape with states across and the second axis in
+depth, one panel per network on a shared height scale, including ridges
+under \code{depth = "occupancy"}. Four views add net movements from the \code{"flows"}
+table as straight arrows that start thick and taper to a tip, blue toward
+the last state in \code{states} and red toward the first, with a starting width
+that shows the net movement as a share of the transitions: \code{"timeline"}
+draws one row of blocks per state (first state at the bottom), one block per
+window or slice, with the first and last value in a cap at each end;
+\code{"rings"} draws concentric rings (first state inside, clockwise from top) in
+the same way; \code{"wheel"} draws a circular index plot of stacked wedges, in
+which each block takes its state's share of the wedge, with end caps beside
+the gap; \code{"circulation"} (for occupancy trends only) draws the grey surface,
+cup floors along the axis, and ridge arrows from the \code{"circulation"} table.
+Block size is cup depth for \code{"stay"} and stationary share \code{exp(-potential)}
+for \code{"occupancy"}. With more than \code{20} time windows, \code{"timeline"},
+\code{"rings"}, and \code{"wheel"} show at most \code{12} evenly spaced windows
+(non-overlapping when that leaves at least \code{6}), and a note below the figure
+says so.}
 
-\item{theta, phi}{For \code{plot(type = "surface")} and
-\code{plot(type = "circulation")}: the viewing angles. Defaults \code{10}
-(\code{-35} for \code{"circulation"}) and \code{30}.}
+\item{theta, phi}{Set the viewing angles for \code{plot(type = "surface")} and
+\code{plot(type = "circulation")}. \code{theta} defaults to \code{10} (\code{-35} for
+\code{"circulation"}), and \code{phi} defaults to \code{30}.}
 
-\item{arrows}{For the flow views (\code{"timeline"}, \code{"rings"}, \code{"wheel"},
-\code{"circulation"}): \code{"supported"} (default) draws the movements whose
-interval excludes 0, none when \code{iter = 0}; \code{"all"} draws every
-movement; \code{"none"} draws none.}
+\item{arrows}{Controls arrows in \code{"timeline"}, \code{"rings"}, \code{"wheel"}, and
+\code{"circulation"}. \code{"supported"} (the default) draws movements whose interval
+excludes \code{0} (none when \code{iter = 0}), \code{"all"} draws every movement, and
+\code{"none"} draws none.}
 
-\item{state_colors}{For the \code{plot()} method: colours for the states, for
-this figure only. Named, \code{c(state = "#0072B2")}, it overrides the states
-it names; unnamed, it gives one colour per state in \code{states} order.
-Default \code{NULL}: the colours of the network the result came from (set
-with \code{\link[=set_state_colors]{set_state_colors()}}), Okabe-Ito for the rest, as every figure of
-that network draws them.}
+\item{state_colors}{Sets state colours for this figure only. A named vector
+overrides the named states; an unnamed vector assigns colours in \code{states}
+order. The default is \code{NULL}, which keeps the network's colours (set with
+\code{\link[=set_state_colors]{set_state_colors()}}) and fills any remaining states from the Okabe-Ito
+palette.}
 
-\item{min_share}{For the \code{plot()} method with \code{along = "phase"}: windows at
-the start or the end with fewer transitions than this share of the
-fullest window's (within each network) are not drawn, and the figure
-says how many. When sequences differ in length, the last windows rest on
-the few longest ones. Default \code{0.1}; \code{0} draws every window. \code{summary()}
-always returns them all. A value outside [0, 1) raises an error of class
-\code{nestimate_bad_input}.}
+\item{min_share}{Sets the minimum transition share relative to the fullest
+window in the same network for drawing edge windows in \code{plot()} with
+\code{along = "phase"}. Windows below this share are omitted and noted on the
+figure; when sequences have unequal lengths, late windows rely on the few
+longest sequences. The default is \code{0.1}; \code{0} draws all windows. Values must
+be in \verb{[0, 1)}. \code{summary()} always returns all windows.}
 }
 \value{
-A \code{net_landscape_trend} object. \code{print()} shows each state's
-height at the first and the last window or slice and its range, and
-counts the points that could not be estimated; \code{summary()} returns the
-table below, or with \verb{table =} the flows or circulation table;
-\code{plot()} returns a \code{ggplot} with \code{type = "lines"}, \code{"timeline"},
-\code{"rings"} and \code{"wheel"}, and with \code{type = "surface"} or
-\code{"circulation"} draws the landscape and returns its input invisibly.
-\code{print()} returns its input invisibly.
+The fitted trend. \code{print()} shows each state's height at the first and last
+window or slice along with its range, and counts points that could not be
+estimated; it returns its input invisibly. \code{summary()} returns the heights
+table below, or the flows or circulation table when requested via \code{table}.
+\code{plot()} returns a \code{ggplot} for \code{"lines"}, \code{"timeline"}, \code{"rings"}, and
+\code{"wheel"}, and draws the landscape while returning its input invisibly for
+\code{"surface"} and \code{"circulation"}.
 
-\code{summary()} returns a data frame with one row per network, position and
-feature: \code{group}, \code{along} (with \code{periods}, its column), \code{value} (window
-centre, covariate value, or the period's place on the axis),
-\code{label} (window steps, value or period), \code{feature} (\code{"well"}, or \code{"ridge"} with
-\code{depth = "occupancy"}), \code{state} (a state, or two for a ridge), the height
-(\code{depth} for \code{"stay"}, \code{potential} for \code{"occupancy"}), \code{ci_lower},
-\code{ci_upper}, \code{n_from} (transitions out of the state in the window, or
-their weighted sum in the slice; wells only) and \code{dwell} (\code{"stay"}
-only).
+\code{summary()} returns a data frame with one row per network, position, and
+feature:
+\itemize{
+\item \code{group}: Network or group name.
+\item \code{along}: Name of the axis, or the \code{periods} column when periods are used.
+\item \code{value}: Window centre, covariate value, or period position on the axis.
+\item \code{label}: Window steps, covariate value, or period label.
+\item \code{feature}: \code{"well"}, or \code{"ridge"} when \code{depth = "occupancy"}.
+\item \code{state}: State name, or two states joined by \code{" | "} for a ridge.
+\item \code{height}: Named \code{depth} for \code{"stay"} and \code{potential} for \code{"occupancy"}.
+\item \code{ci_lower}: Lower bound of the bootstrap interval.
+\item \code{ci_upper}: Upper bound of the bootstrap interval.
+\item \code{n_from}: Outgoing transitions from the state in the window (or weighted
+sum in the slice) for wells; \code{NA} for ridges.
+\item \code{dwell}: Present for \code{"stay"} only, equal to \code{exp(depth)}.
+}
 
-The object's fields:
-\describe{
-\item{table}{The table \code{summary()} returns.}
-\item{states, groups}{The states in drawing order and the network
-names (\code{"network"} for a single one).}
-\item{along, periods, depth, window, k, iter, ci_level}{The settings
-used (\code{periods} is \code{NULL} without periods, and \code{along} its column with);
-\code{window} is the number of time steps the windows had.}
-\item{window_share, n_positions}{The share \code{window} was given as
-(\code{NA} for a whole number) and the sequence length it was taken of.}
-\item{flows}{One row per network, position and pair of states, \code{from}
-before \code{to} in \code{states}: \code{group}, \code{along}, \code{value}, \code{label}, \code{from},
-\code{to}, \code{net} (the share of the position's transitions that is net
-movement from \code{from} to \code{to}, \eqn{(n_{ij} - n_{ji}) / N}; negative
-when the movement runs the other way), \code{ci_lower}, \code{ci_upper} and
-\code{excludes_zero} (\code{NA} when there is no interval, as with \code{iter = 0})
-and \code{resamples} (the resamples the interval rests on).
-\code{summary(x, table = "flows")} returns it.}
-\item{circulation}{The same columns for the net probability flux of
-the stationary chain, \eqn{\pi_i P_{ij} - \pi_j P_{ji}} (Wang et
-al. 2008), between neighbouring states in \code{states} order and the
-last and the first: equal on every pair with three states, \code{NA} when
-the chain has no unique stationary distribution or a state is
-never left; \code{resamples} counts the resamples with a value, so an
-interval resting on few of them shows. \code{summary(x, table = "circulation")} returns it.}
+The object's fields are:
+\itemize{
+\item \code{table}: The heights data frame returned by \code{summary()}.
+\item \code{states}: State names in drawing order.
+\item \code{groups}: Network names (\code{"network"} for a single network).
+\item \code{along}: Axis name used (or the \code{periods} column).
+\item \code{periods}: Period column name, or \code{NULL} when not using periods.
+\item \code{depth}: Height metric used (\code{"stay"} or \code{"occupancy"}).
+\item \code{window}: Resolved window size in time steps.
+\item \code{window_share}: Share passed to \code{window}, or \code{NA} when given as a whole
+number.
+\item \code{n_positions}: Sequence length used to resolve \code{window}.
+\item \code{k}: Number of nearest sequences used for covariate slices.
+\item \code{iter}: Number of bootstrap resamples performed.
+\item \code{ci_level}: Interval level used.
+\item \code{flows}: Data frame of net movements with columns \code{group}, \code{along},
+\code{value}, \code{label}, \code{from}, \code{to}, \code{net} (\code{(n_ij - n_ji) / N}, negative for
+reverse movement), \code{ci_lower}, \code{ci_upper}, \code{excludes_zero} (\code{NA} when no
+interval exists), and \code{resamples} (the number the interval rests on). One
+row per network, position and pair of states, \code{from} before \code{to} in
+\code{states}. Returned by \code{summary(x, table = "flows")}.
+\item \code{circulation}: Data frame with the same columns for stationary net
+probability flux \code{pi_i * P_ij - pi_j * P_ji} (Wang et al. 2008) between
+neighbouring states in \code{states} order (plus last to first): equal across
+pairs for three states, \code{NA} when no unique stationary distribution exists
+or a state is never left, and \code{resamples} counts resamples with a value.
+Returned by \code{summary(x, table = "circulation")}.
 }
 }
 \description{
-\code{landscape_trend()} traces the landscape of \code{\link[=stability_landscape]{stability_landscape()}} along
-a second axis and returns the height of every state, with a bootstrap
-interval, at each point of that axis. The axis is either time,
-\code{along = "phase"}: the landscape is estimated from the transitions
-inside a window of time steps that slides one step at a time, by default
-20\% of the sequence length (\code{window = 0.2}); or
-a numeric per-sequence covariate such as a grade, \code{along = "grade"}: at
-each value of the covariate it comes from the \code{k} nearest sequences,
-weighted by a tricube kernel (Cleveland 1979). \code{periods = "day"} uses the
-periods in the data instead: one landscape per day (week, session, ...),
-from the transitions inside it. Intervals come from
-resampling whole sequences (whole actors with \code{periods}), and the same
-resamples serve every window, slice or period. A grouped network gives one
-trend per group.
+\code{landscape_trend()} traces the landscape of \code{\link[=stability_landscape]{stability_landscape()}} along a
+second axis. It returns the height of every state, together with a bootstrap
+interval, at each point of that axis.
 
-Two heights are available. \code{depth = "stay"} (default) is the depth of
-\code{\link[=stability_landscape]{stability_landscape()}}, the log of each state's expected stay,
-\eqn{-\log(1 - P_{ii})}; a window as long as the sequences gives that
-function's values. \code{depth = "occupancy"} is the quasi-potential
-\eqn{-\log \pi_i} of the stationary distribution, with ridges at
-\eqn{-\log} of the symmetrised probability flux
-\eqn{(\pi_i P_{ij} + \pi_j P_{ji}) / 2} between neighbouring states
-(Wang et al. 2008): a low cup is a state the process spends much of its
-time in, a high ridge a switch it rarely makes.
+The axis can be time, using \code{along = "phase"}. In that case, the function
+estimates the landscape from transitions inside a sliding window of time
+steps that moves one step at a time. By default, the window covers 20\% of
+the sequence length (\code{window = 0.2}).
 
-Consecutive windows share all but one step and neighbouring slices most
-of their sequences, so neighbouring points are not independent. Along a
-covariate, each point describes the sequences with values near it; the
-trend is an association with the covariate, not its effect.
+The axis can also be a numeric covariate measured per sequence, such as
+\code{along = "grade"}. At each value of the covariate, the landscape uses the
+\code{k} nearest sequences, weighted by a tricube kernel (Cleveland 1979).
+
+Alternatively, \code{periods = "day"} uses the periods recorded in the data
+instead of \code{along}. It estimates one landscape per period (such as a day,
+week, or session) from the transitions inside that period. Bootstrap
+intervals resample whole sequences, or whole actors when \code{periods} is used,
+and the same resamples serve every window, slice, or period. A grouped
+network produces one trend per group.
+
+Two heights are available. \code{depth = "stay"} (the default) is the depth of
+\code{\link[=stability_landscape]{stability_landscape()}}, which is \code{-log(1 - P_ii)}, the log of the state's
+expected stay. A window as long as the sequences matches that function's
+values. \code{depth = "occupancy"} is the quasi-potential \code{-log(pi_i)} of the
+stationary distribution. Its ridges sit at
+\code{-log((pi_i * P_ij + pi_j * P_ji) / 2)} between neighbouring states (Wang et
+al. 2008). A low cup marks a state where the process spends much of its
+time, and a high ridge marks a switch it rarely makes.
+
+Consecutive windows share all but one step, and neighbouring slices share
+most of their sequences, so neighbouring points are not independent. Along a
+covariate, each point describes the sequences near that value, so the trend
+shows an association rather than an effect.
 }
 \details{
-Network input replays the network's per-sequence weighting, concatenation
-and boundary markers, and the concatenated sequences are the resampling
-units. With a covariate, its value must be constant within each
-concatenated unit. Scaled, thresholded or otherwise modified networks
+\subsection{Network input and covariates}{
+
+Network input replays the network's per-sequence weighting, concatenation,
+and boundary markers, and the concatenated sequences serve as the resampling
+units. With a covariate, its value must stay constant within each
+concatenated sequence. Scaled, thresholded, or otherwise modified networks
 whose weights do not match their stored sequences are refused; pass the
-original sequences to estimate a new landscape. In a network built with
-\code{params = list(weighted = TRUE)}, the transitions of a phase window keep
-the weight of their whole sequence.
+original sequences to estimate a new landscape. In a weighted network built
+with \code{params = list(weighted = TRUE)}, transitions inside a phase window
+keep the weight of their whole sequence.
 
-With \code{depth = "stay"}, a window or slice in which a state is never left
-gives an infinite depth, and one in which it does not occur gives \code{NA}.
-With \code{depth = "occupancy"}, ridges join the states next to each other in
-\code{states} order and the last state to the first (one ridge with two
-states); a window whose chain has no unique stationary distribution
-(more than one closed class of states) is \code{NA} throughout, a state
-outside the closed class (transient) has an infinite potential, and a
-ridge never crossed is \code{NA}. Such points are kept
-in \code{summary()}, left out of the lines and the surface, and counted in a
-note under the plot. Interval bands are clipped at the panel edge, which is set
-by the estimates.
-
-Along a covariate, sequences without its value or with fewer than two
-observed positions are left out, and the kernel's half-width is the distance
-to the \code{k}-th nearest sequence, but at least 1/50 of the covariate's
-range; when the \code{k} nearest all lie at that distance (a covariate with
-few distinct values), they weigh equally.
-}
-\section{Errors}{
-
-\code{nestimate_latency_resampling} for a latency network (or a group holding
-one); \code{nestimate_single_sequence} along \code{"phase"} for a network or data
-resting on one sequence, and with \code{periods} for one resting on one actor,
-when \code{iter > 0};
-\code{nestimate_not_markov} for a network that is not a transition network;
-\code{nestimate_bad_input} for an unknown, non-numeric or constant covariate,
-a covariate that varies within a concatenated sequence, bad \code{states}, a
-\code{window} longer than the sequences, input without sequences, or a network
-whose weights cannot be rebuilt from its sequences (a scaled or
-thresholded one included); \code{nestimate_landscape_unestimable} for fewer
-than five usable sequences along a covariate.
+A covariate is read from the network's metadata (which \code{\link[=build_network]{build_network()}}
+fills from numeric columns of a wide data frame) or from columns beside the
+positions in a data frame. With \code{periods}, every network must have more than
+one actor when \code{iter > 0}. With \code{along = "phase"} and \code{iter > 0},
+single-sequence inputs are refused, and covariate slices require at least
+five usable sequences. Latency networks are refused in every case.
 }
 
+\subsection{Estimation and missing states}{
+
+Under \code{depth = "stay"}, a window or slice where a state is never left yields
+an infinite depth, and one where the state does not occur yields \code{NA}. Under
+\code{depth = "occupancy"}, ridges connect adjacent states in \code{states} order plus
+the last state to the first (one ridge when there are two states). A window
+whose chain lacks a unique stationary distribution (more than one closed
+class of states), or in which some state has no transition out, is \code{NA}
+throughout, a transient state outside the closed class has infinite
+potential, and an uncrossed ridge is \code{NA}. These points stay in \code{summary()},
+are omitted from lines and surfaces, and are counted in a note below the
+plot. Interval bands are clipped at the panel edge set by the estimates.
+}
+
+\subsection{Covariate kernel}{
+
+Along a covariate, sequences missing its value or having fewer than two
+observed positions are excluded. The kernel half-width is the distance to
+the \code{k}-th nearest sequence, but at least \code{1/50} of the covariate's range.
+When all \code{k} nearest sequences sit at that distance (as with few distinct
+values), they receive equal weight.
+}
+}
 \examples{
 net <- build_network(trajectories, method = "relative")
 trend <- landscape_trend(net, along = "phase",
@@ -321,14 +324,14 @@ plot(landscape_trend(daily, periods = "day", iter = 20, seed = 1))
 \references{
 Cleveland, W. S. (1979). Robust locally weighted regression and smoothing
 scatterplots. \emph{Journal of the American Statistical Association}, 74,
-829--836.
+829-836.
 
-Kramers, H. A. (1940). Brownian motion in a field of force and the
-diffusion model of chemical reactions. \emph{Physica}, 7, 284--304.
+Kramers, H. A. (1940). Brownian motion in a field of force and the diffusion
+model of chemical reactions. \emph{Physica}, 7, 284-304.
 
-Wang, J., Xu, L., & Wang, E. (2008). Potential landscape and flux
-framework of nonequilibrium networks. \emph{PNAS}, 105, 12271--12276.
+Wang, J., Xu, L., & Wang, E. (2008). Potential landscape and flux framework
+of nonequilibrium networks. \emph{PNAS}, 105, 12271-12276.
 }
 \seealso{
-\code{\link{stability_landscape}}, \code{\link{landscape_surface}}
+\code{stability_landscape}, \code{landscape_surface}
 }

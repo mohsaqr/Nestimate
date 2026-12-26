@@ -38,257 +38,247 @@ build_mmm(
 )
 }
 \arguments{
-\item{data}{The sequences: a data frame with one row per sequence and one
-column per position, a \code{netobject} or bare \code{cograph_network} built from
-sequences, or a \code{tna} model (whose stored states are decoded to their
-labels). Columns take the same roles as in \code{\link[=build_network]{build_network()}}: an id or a
-covariate is not a position, and the columns set aside are named in a
-message and kept as metadata. Association networks (\code{cor}, \code{pcor},
-\code{glasso}, \code{ising}, \code{mgm}) hold variables, not sequences, and raise an
-error of class \code{nestimate_bad_input}, as do other fitted objects (an
-\code{mcml}, a \code{group_tna}, a \code{netobject_group}).}
+\item{data}{The sequences to cluster. It can be a data frame with one row
+per sequence and one column per position, a network object or bare network
+built from sequences, or a \code{tna} model whose stored states are decoded to
+their labels (a windowed \code{tna} model, or one without its sequence data, is
+rejected). Columns take the same roles as in \code{\link[=build_network]{build_network()}}: an
+identifier or covariate column is not a position, and columns set aside are
+named in a message and kept as metadata. Association networks hold variables
+rather than sequences and are rejected, as are multi-network collections and
+other fitted objects.}
 
-\item{k}{The number of subgroups (mixture components), a whole number of
-at least 2. Default \code{2}.}
+\item{k}{The number of subgroups in the mixture, given as a whole finite
+number of at least \code{2}. The default is \code{2}.}
 
-\item{n_starts}{How many starting configurations to try, a positive whole
-number. More starts make it likelier that the best local maximum is
-found. Default \code{50}. On Unix the starts are screened in parallel on at
-most \code{getOption("mc.cores", 2L)} cores; the fit does not depend on the
-number of cores. A start whose EM stops with an error is left out with
-a warning of class \code{nestimate_mmm_start_failed} that counts them; when
-every start fails the error has class \code{nestimate_mmm_failed}.}
+\item{n_starts}{The number of starting configurations to try, given as a
+positive whole finite number. More starts make it more likely that the best
+local maximum is found. The default is \code{50}. On Unix systems, starts are
+screened in parallel on at most \code{getOption("mc.cores", 2L)} cores, and the
+fit does not depend on the number of cores. Starts that fail during
+screening are left out with a warning that counts them, and the function
+stops with an error when every start fails.}
 
-\item{max_iter}{The most EM iterations a start may run, a positive whole
-number. Default \code{200}.}
+\item{max_iter}{The maximum number of expectation-maximisation iterations a
+start may run, given as a positive whole finite number. The default is
+\code{200}.}
 
-\item{tol}{The convergence tolerance: EM stops when the log-likelihood
-changes by less than this between iterations (with \code{covariate_effect = "em"}, also when its relative change does). A finite positive number;
-default \code{1e-6}.}
+\item{tol}{The convergence tolerance for stopping iterations. Iterations
+stop when the log-likelihood changes by less than \code{tol} between steps, and
+under \code{covariate_effect = "em"} also when its relative change falls below
+\code{tol}. It must be a finite positive number, with default \code{1e-6}.}
 
-\item{smooth}{A pseudo-count added to every (posterior-weighted)
-transition count and every initial-state count of each subgroup before
-its transition matrix and initial-state probabilities are estimated, so
-a transition or first state unseen in a subgroup gets a small
-probability instead of zero. A finite non-negative number; default
-\code{0.01}.}
+\item{smooth}{A pseudo-count added to every posterior-weighted transition
+count and every initial-state count of each subgroup before estimating its
+transition matrix and initial-state probabilities. This gives a transition
+or first state unseen in a subgroup a small probability instead of zero. It
+must be a finite non-negative number, with default \code{0.01}.}
 
-\item{seed}{An integer that makes the random starts reproducible.
-Default \code{NULL}. The session's own random stream is left as it was.}
+\item{seed}{An integer that makes the random starts reproducible. The
+default is \code{NULL}, and the session's own random stream is left as it was.}
 
-\item{covariates}{Variables describing each sequence (such as a course or
-a grade), given as a column name, a character vector of names, a
-one-sided formula or a data frame, as in \code{\link[=build_clusters]{build_clusters()}}. For a
-\code{netobject}, names are looked up in its metadata first, so a typical call
-is \code{build_mmm(net, k = 3, covariates = "session_label")}. How they enter
-the model is set by \code{covariate_effect}. Default \code{NULL}.}
+\item{covariates}{Variables describing each sequence, such as a course or a
+grade. They can be a column name, a character vector of names, a one-sided
+formula, or a data frame, as in \code{\link[=build_clusters]{build_clusters()}}. For a network object,
+names are looked up in its metadata first, so a typical call is
+\code{build_mmm(net, k = 3, covariates = "session_label")}. How they enter the
+model is controlled by \code{covariate_effect}, and the default is \code{NULL}.}
 
-\item{covariate_effect}{How \code{covariates} enter the model. \code{"em"}
-(default) makes the mixing proportions depend on them during EM, so they
-shape the subgroups found and add \code{(k - 1) * p} parameters, where \code{p}
-counts the columns of the covariates' design matrix (a numeric
-covariate counts 1, a factor with L levels counts L - 1, and a
-collinear column or unused level counts 0); rows with a missing
-covariate are dropped first, with
-a warning. \code{"posthoc"} fits a plain mixture on every sequence and relates
-the covariates to the subgroups only afterwards, with a multinomial logit,
-so neither their values nor their missingness change the subgroups.
-Ignored without \code{covariates}.}
+\item{covariate_effect}{Controls how \code{covariates} enter the model. \code{"em"}
+(the default) makes the mixing proportions depend on the covariates during
+estimation, so they shape the subgroups found and add \code{(k - 1) * p}
+parameters, where \code{p} is the number of columns in the covariates' design
+matrix. In that count, a numeric covariate adds \code{1}, a factor with \code{L}
+levels adds \code{L - 1}, and a collinear column or unused level adds \code{0}; rows
+with a missing covariate are dropped first with a warning. \code{"posthoc"} fits
+a plain mixture on every sequence and relates the covariates to the
+subgroups afterwards with a multinomial logit, so neither their values nor
+their missingness change the subgroups. This argument is ignored when
+\code{covariates} is \code{NULL}.}
 
-\item{estimator}{How the after-fit multinomial logit is estimated; it never
-affects the EM. \code{"auto"} (default) uses Firth's penalised likelihood
-(\code{brglm2::brmultinom()}, finite under separation) when a cell of the
-subgroup-by-covariate table has fewer than 5 sequences, and
-\code{nnet::multinom()} otherwise. \code{"firth"} and \code{"multinom"} force one of
-them (\code{"multinom"} warns about separation risk), and \code{"chisq"} runs
-descriptive tests instead of a logit. \code{\link[=build_clusters]{build_clusters()}} has the details.
-Ignored without \code{covariates}.}
+\item{estimator}{Controls how the after-fit multinomial logit is estimated,
+without affecting the mixture estimation itself. \code{"auto"} (the default) uses
+Firth's penalised likelihood (\code{brglm2::brmultinom()}, finite under
+separation) when a cell in the subgroup-by-covariate table has fewer than
+\code{5} sequences, and a standard multinomial logit (\code{nnet::multinom()})
+otherwise. \code{"firth"} and \code{"multinom"} force their respective estimator, with
+\code{"multinom"} warning about separation risk, while \code{"chisq"} runs descriptive
+tests instead of a logit. See \code{\link[=build_clusters]{build_clusters()}} for details; this argument
+is ignored when \code{covariates} is \code{NULL}.}
 
-\item{x}{For the \code{print()} and \code{plot()} methods: a
-\code{net_mmm} fit, or the \code{net_mmm_clustering} attribute of the
-\code{netobject_group} built from one.}
+\item{x}{For the \code{print()} and \code{plot()} methods, a fitted model from
+\code{build_mmm()} or the clustering attribute of a grouped network built from
+one.}
 
-\item{digits}{For the \code{print()} methods: decimal places of the
-statistics. Default \code{3}.}
+\item{digits}{For the \code{print()} methods, the number of decimal places shown
+for statistics. Percentages always have one. The default is \code{3}.}
 
-\item{...}{For the \code{print()}, \code{summary()} and \code{plot()}
-methods: not used; any extra argument raises an error.}
+\item{...}{Not used by \code{print()}, \code{summary()}, and \code{plot()}; any extra
+argument raises an error.}
 
-\item{object}{For the \code{summary()} method: a \code{net_mmm} fit.}
+\item{object}{For the \code{summary()} method, a fitted model from \code{build_mmm()}.}
 
-\item{type}{For the \code{plot()} methods: \code{"posterior"} (default), a
-histogram of each sequence's largest posterior probability, coloured by
-cluster; or \code{"covariates"}, a forest plot of the covariate effects,
-for a model fitted with \code{covariates}. On a
-\code{net_mmm_clustering}, \code{"predictors"} is an alias of
-\code{"covariates"}.}
+\item{type}{For the \code{plot()} methods, \code{"posterior"} (the default) draws a
+histogram of each sequence's largest posterior probability coloured by
+cluster. \code{"covariates"} draws a forest plot of covariate effects for a model
+fitted with covariates, and \code{"predictors"} is an alias for \code{"covariates"} on
+the clustering attribute.}
 
-\item{combined}{For the \code{plot()} methods with
-\code{type = "covariates"}: \code{TRUE} (default) draws the forest panels
-as one faceted plot; \code{FALSE} returns a list of ggplots, one per
-cluster.}
+\item{combined}{For the \code{plot()} methods with \code{type = "covariates"}, \code{TRUE}
+(the default) draws the forest panels as one faceted plot. \code{FALSE} returns a
+list of plots, one per cluster.}
 }
 \value{
-A \code{net_mmm} object. \code{print()} shows the fit statistics,
-classification quality and subgroup sizes; \code{\link[=summary]{summary()}} prints the same
-and each subgroup's transition matrix, and returns a data frame with one
-row per subgroup and the columns \code{component} (the subgroup number),
-\code{prior} (its mixing proportion), \code{n_assigned} (the sequences assigned
-to it), and \code{mean_posterior} and \code{avepp}, which hold the same value: the
-mean posterior probability of this subgroup over the sequences assigned
-to it (\code{NA} for a subgroup with none); \code{plot()} draws
-the posterior probabilities or the covariate effects;
-\code{\link[=build_network]{build_network()}} turns the fit into one network per subgroup (a
-\code{netobject_group}); \code{\link[=cluster_diagnostics]{cluster_diagnostics()}} and \code{\link[=session_ids]{session_ids()}} give the
-classification and each sequence's subgroup. The object's fields:
-\describe{
-\item{data}{The full N-row sequence frame used for estimation.}
-\item{models}{List of \code{netobject}s, one per component. Each
-component carries the rows assigned to that component in its
-\code{$data} slot, while its transition matrix is the EM-estimated
-component transition matrix.}
-\item{k}{Number of components.}
-\item{mixing}{Numeric vector of mixing proportions, summing to 1 (with
-\code{covariate_effect = "em"}, the mean over the sequences of each
-sequence's covariate-dependent proportions).}
-\item{posterior}{N x k matrix of posterior probabilities
-\eqn{p_{im}}, the probability that sequence i belongs to subgroup
-m; each row sums to 1.}
-\item{assignments}{Integer vector of hard assignments (1..k): each
-sequence's most probable subgroup, the lowest-numbered one on a
-tie.}
-\item{quality}{List of the classification measures, for N sequences
-and k subgroups: \code{avepp}, per subgroup the mean of
-\eqn{p_{im}} over the sequences assigned to m (\code{NA} for an
-empty subgroup); \code{avepp_overall}, the mean over all sequences
-of their largest posterior; \code{entropy}, the normalised entropy
-\eqn{-\sum_i \sum_m p_{im} \log p_{im} / (N \log k)}, 0 when every
-sequence is assigned with certainty and 1 when all posteriors are
-equal; \code{relative_entropy}, \code{1 - entropy} (the form usually
-reported for latent class models, where 1 is a clean separation);
-\code{classification_error}, the mean over all sequences of one
-minus the largest posterior, which equals \code{1 - avepp_overall};
-and \code{class_entropy}, \eqn{-\sum_i \log p_{i, c_i}} for the
-assigned subgroup \eqn{c_i}, the term ICL adds.}
-\item{log_likelihood, BIC, AIC, ICL}{The log-likelihood \eqn{LL} of
-the retained fit (a sequence without an observed first state adds no
-initial-state term); \eqn{BIC = -2 LL + n_{params} \log N} with N the
-number of sequences fitted; \eqn{AIC = -2 LL + 2 n_{params}}; and
-\code{ICL = BIC + 2 * class_entropy} (Biernacki, Celeux & Govaert,
-2000). Lower is better for all three.}
-\item{n_params}{Number of free parameters behind BIC/AIC/ICL: for S
-states, \eqn{k S (S - 1)} transition probabilities, \eqn{k (S - 1)}
-initial-state probabilities and \eqn{k - 1} mixing proportions. With
-\code{covariate_effect = "em"} the mixing part is \eqn{(k - 1)} times
-the rank of the covariate design matrix with its intercept, so it
-grows by \code{(k - 1) * p} for \code{p} design columns (see
-\code{covariate_effect}). For example, k = 2 and S = 3 give
-\eqn{12 + 4 + 1 = 17}, and a four-level factor covariate under
-\code{"em"} adds 3.}
-\item{iterations, converged}{EM iterations used by the retained fit
-and whether it met \code{tol}.}
-\item{states}{Character vector of state names.}
-\item{n_sequences}{Number of sequences actually fitted (rows with
-missing covariates are dropped under
-\code{covariate_effect = "em"}).}
-\item{covariates}{The post-hoc covariate analysis (list), or NULL
-when \code{covariates = NULL}.}
-\item{network_method, build_args, htna_partition}{Provenance kept
-from \code{netobject} / HTNA input so per-cluster networks are of
-the same type; NULL otherwise.}
-\item{network_settings}{For \code{netobject} input, the network's
-\code{threshold} and \code{scaling} when they are not the defaults
-and its estimator settings in \code{params}, which
-\code{build_network(x, inherit = TRUE)} uses; NULL when there are
-none.}
-\item{metadata}{The \code{netobject}'s per-sequence metadata, one row
-per fitted sequence in the row order of \code{posterior}, so
-\code{\link{session_ids}} can name each sequence; NULL for other
-input.}
-}
+An object containing the fitted mixture and diagnostics. Its \code{print()}
+method shows fit statistics, classification quality, and subgroup sizes, and
+returns its input invisibly. Its \code{summary()} method prints the same summary
+plus each subgroup's transition matrix, and returns a data frame with one
+row per subgroup and columns \code{component} (the subgroup number), \code{prior} (its
+mixing proportion), \code{n_assigned} (the sequences assigned to it),
+\code{mean_posterior}, and \code{avepp} (\code{mean_posterior} and \code{avepp} hold the same
+value, the mean posterior probability of the subgroup over the sequences
+assigned to it, \code{NA} when no sequences are assigned). For a model with
+covariates, \code{summary()} also prints covariate profiles and effects and
+invisibly returns a data frame of effects with a \code{cluster_stats} attribute
+holding that per-subgroup table. It has one row per subgroup other than the
+reference and per predictor term, or one row per covariate test with
+\code{estimator = "chisq"}. Its \code{plot()} method draws the posterior probabilities
+or covariate effects and invisibly returns the plot (a \code{ggplot}), or
+invisibly and without printing returns a list of plots named by subgroup
+when \code{type = "covariates"} and \code{combined = FALSE}. \code{\link[=build_network]{build_network()}} turns
+the fit into one network per subgroup, and \code{\link[=cluster_diagnostics]{cluster_diagnostics()}} and
+\code{\link[=session_ids]{session_ids()}} give the classification and each sequence's subgroup.
 
-The \code{print()} methods return their input invisibly. For a model
-fitted with \code{covariates}, \code{summary()} also prints the covariate profiles
-and effects and returns, invisibly, a \code{tidy_covariates} data frame of
-the effects (one row per subgroup other than the reference and per
-predictor term, so a factor gives one row per non-reference level; one
-row per covariate test with \code{estimator = "chisq"}), with the
-per-subgroup table as its \code{cluster_stats} attribute. The \code{plot()}
-methods print the plot and return the \code{ggplot} invisibly; with
-\code{type = "covariates"} and \code{combined = FALSE} they return, invisibly and
-without printing, a list of \code{ggplot}s named by subgroup.
+The object contains the following fields:
+\itemize{
+\item \code{data}: The sequence data frame used for estimation, with rows in the
+fitted order.
+\item \code{models}: List of per-subgroup network objects, each holding the rows
+assigned to that subgroup in its data slot and the estimated component
+transition matrix.
+\item \code{k}: Number of subgroups.
+\item \code{mixing}: Numeric vector of mixing proportions summing to \code{1}; under
+\code{covariate_effect = "em"}, this is the mean over sequences of each
+sequence's covariate-dependent proportions.
+\item \code{posterior}: Matrix of posterior probabilities with \code{N} rows and \code{k}
+columns, where entry \verb{(i, m)} is the probability that sequence \code{i} belongs
+to subgroup \code{m} and each row sums to \code{1}.
+\item \code{assignments}: Integer vector of hard assignments in \verb{1..k}, giving each
+sequence's most probable subgroup with ties broken toward the lowest
+index.
+\item \code{quality}: List of classification measures for \code{N} sequences and \code{k}
+subgroups: \code{avepp} (per-subgroup mean posterior over assigned sequences,
+\code{NA} if empty), \code{avepp_overall} (mean of the largest posterior across all
+sequences), \code{entropy} (normalised entropy
+\verb{-sum_i sum_m p_im log(p_im) / (N log(k))}, where \code{p_im} is entry \verb{(i, m)}
+of \code{posterior}, \code{0} under certainty and \code{1} when equal),
+\code{relative_entropy} (\code{1 - entropy}), \code{classification_error}
+(\code{1 - avepp_overall}), and \code{class_entropy} (minus the sum over sequences
+of the log posterior probability of the assigned subgroup).
+\item \code{log_likelihood}, \code{BIC}, \code{AIC}, \code{ICL}: Log-likelihood \code{LL} of the retained
+fit (sequences without an observed first state contribute no initial-state
+term), \code{BIC = -2 * LL + n_params * log(N)},
+\code{AIC = -2 * LL + 2 * n_params}, and \code{ICL = BIC + 2 * class_entropy}
+(Biernacki, Celeux & Govaert, 2000), where \code{N} is the number of sequences
+fitted; lower values are better for all three.
+\item \code{n_params}: Number of free parameters used in the information criteria.
+For \code{S} states, this is \code{k * S * (S - 1)} transition probabilities,
+\code{k * (S - 1)} initial-state probabilities, and \code{k - 1} mixing proportions,
+or \code{(k - 1) * rank(X)} under \code{covariate_effect = "em"}, where \code{X} is the
+covariates' design matrix with its intercept. For example, \code{k = 2} and
+\code{S = 3} give \code{12 + 4 + 1 = 17}, and a four-level factor covariate under
+\code{"em"} adds \code{3}.
+\item \code{iterations}, \code{converged}: Number of expectation-maximisation iterations
+used by the retained fit and whether it met \code{tol}. For a start that was
+continued after screening, the screening iterations are not counted.
+\item \code{states}: Character vector of state names.
+\item \code{n_sequences}: Number of sequences actually fitted, after dropping rows
+with missing covariates under \code{covariate_effect = "em"}.
+\item \code{covariates}: List with the post-hoc covariate analysis, or \code{NULL} when
+\code{covariates} is \code{NULL}.
+\item \code{network_method}, \code{build_args}, \code{htna_partition}: Provenance kept from
+network or partitioned inputs so per-subgroup networks match their type,
+or \code{NULL} otherwise.
+\item \code{network_settings}: Non-default threshold, scaling, and estimator settings
+from a network input, used by \code{build_network(x, inherit = TRUE)}, or
+\code{NULL} when none apply.
+\item \code{metadata}: Per-sequence metadata from a network input, or the columns set
+aside from a data frame, one row per fitted sequence in \code{posterior} row
+order, or \code{NULL} otherwise.
+}
 }
 \description{
 \code{build_mmm()} fits a mixture of first-order Markov chains to a set of
-sequences by expectation-maximisation: it looks for \code{k} subgroups whose
-members move between states in different ways, each with its own
-transition matrix and initial-state distribution. Every sequence gets a
-posterior probability of belonging to each subgroup and is assigned to the
-most probable one. Covariates can shape the mixing proportions during
-estimation or be related to the subgroups afterwards (see
-\code{covariate_effect}).
+sequences by expectation-maximisation. It looks for \code{k} subgroups whose
+members move between states in different ways, each with its own transition
+matrix and initial-state distribution. Every sequence receives a posterior
+probability of belonging to each subgroup and is assigned to the most
+probable one. Covariates can shape the mixing proportions during estimation
+or be related to the subgroups afterwards.
 
-EM finds a local maximum, so the fit is started \code{n_starts} times (one
-start from k-means on the transition counts, the rest random). Each start
-is first screened with \code{min(25, max_iter)} EM iterations. The
-\code{max(3, n_starts \%/\% 10)} starts with the highest log-likelihood after
-screening, together with every start that already converged, are then
-continued from where they stopped for up to \code{max_iter} further
-iterations (a converged start is kept as it is, unless \code{covariate_effect = "em"}, whose screening runs without the covariates), and the one with
-the highest log-likelihood is kept. \code{print()} reports whether it converged within
-\code{max_iter}; a fit that did not is not a result. The information criteria
-(BIC, AIC, ICL) compare fits with different \code{k} -- \code{\link[=compare_mmm]{compare_mmm()}} fits a
-range of them -- while average posterior probability (AvePP), entropy and
-classification error describe how cleanly the sequences separate within
-one fit. None of them picks \code{k} alone: also check that the subgroups'
-transition matrices differ in ways that can be interpreted, and that
-each subgroup holds enough sequences to estimate its matrix.
+Because expectation-maximisation finds a local maximum, the fit runs from
+\code{n_starts} starting configurations. One start comes from k-means on the
+transition counts, and the rest are random. Each start is first screened
+with \code{min(25, max_iter)} iterations. The \code{max(3, n_starts \%/\% 10)} starts
+with the highest log-likelihood after screening, together with every start
+that already converged, then continue from where they stopped for up to
+\code{max_iter} further iterations. A start that already converged is kept as it
+is, unless \code{covariate_effect = "em"}, whose screening runs without the
+covariates. The function keeps the fit with the highest log-likelihood.
+
+The \code{print()} method reports when the fit did not converge within
+\code{max_iter}; such a fit is not a result. Information criteria (\code{BIC}, \code{AIC},
+and \code{ICL}) compare fits with different values of \code{k}, and \code{\link[=compare_mmm]{compare_mmm()}}
+fits a range of them. Average posterior probability, entropy, and
+classification error describe how cleanly the sequences separate within one
+fit. None of these measures picks \code{k} alone, so also check that the
+subgroups differ in interpretable ways and that each subgroup has enough
+sequences to estimate its matrix.
 }
-\section{Initial states}{
+\details{
+\subsection{Initial states}{
 
 Each sequence's initial state is the value in its first position column,
-read as it is: the function does not look ahead to the first observed
+read as it stands. The function does not scan forward to the first observed
 state, and it does not convert missing-value symbols as \code{\link[=build_clusters]{build_clusters()}}
-does. The states are the distinct non-missing values of all position
-columns, so a placeholder such as \code{"*"} or \code{"\%"} for an empty cell becomes
-a state, and a sequence starting with it starts in that state. Recode such
-placeholders to \code{NA} first: a missing first position gives the sequence
-no initial state, which leaves its subgroup to the transitions alone. Or
-trim leading empty cells so every first position holds an observed state.
+does. The states are the distinct non-missing values across all position
+columns, so a placeholder such as \code{"*"} or \code{"\%"} for an empty cell becomes a
+state. Recode such placeholders to \code{NA} first: a missing first position
+leaves the sequence without an initial state, so its subgroup comes from the
+transitions alone. You can also trim leading empty cells so every first
+position holds an observed state.
 
-A one-hot network is different: its units are windows of codes, not
-positions, so its initial state is the one code active in the first
-window, and none when that window holds several codes or none.
+A one-hot network works differently because its units are windows of codes
+rather than positions. Its initial state is the single code active in the
+first window, and none when that window holds several codes or none.
 }
 
-\section{Methods}{
+\subsection{Methods}{
 
-\code{print()} of a \code{net_mmm} shows a header with the numbers of sequences,
-subgroups and states, the log-likelihood and the information criteria; a
-quality line with the overall AvePP, the normalised entropy (0 when every
-sequence is classified with certainty, 1 when all posteriors are equal)
-and the classification error (the expected share of sequences
-misclassified when each is assigned to its most likely subgroup, the mean
-of one minus the largest posterior; Vermunt & Magidson, 2005); a line when the EM did not converge;
-and one row per subgroup with its size, mixing proportion and AvePP. For a
-model fitted with \code{covariates}, a last line names them, says whether they
-entered the EM (integrated) or were related post hoc, and gives their
-number. The layout follows \code{print()} of a \code{net_clustering} from
-\code{\link[=build_clusters]{build_clusters()}}, so dissimilarity-based and model-based clusterings read
-alike.
+Printing a fitted model shows a header with the counts of sequences,
+subgroups, and states, the log-likelihood, and the information criteria. It
+also shows a quality line with overall average posterior probability,
+normalised entropy (\code{0} when every sequence is classified with certainty,
+\code{1} when all posteriors are equal), and classification error (the expected
+share of misclassified sequences, equal to \code{1 - avepp_overall}; Vermunt &
+Magidson, 2005). If estimation did not converge, a status line reports the
+iteration count. A table then lists each subgroup's size, mixing proportion,
+and average posterior probability, followed for covariate models by a line
+naming the covariates, their count, and whether they entered estimation or
+were analysed post hoc. This layout matches \code{print()} for
+dissimilarity-based clusterings from \code{\link[=build_clusters]{build_clusters()}}.
 
-\code{\link[=build_network]{build_network()}} on a fit, and \code{\link[=cluster_network]{cluster_network()}} with
-\code{cluster_by = "mmm"}, return a \code{netobject_group} whose \code{"clustering"}
-attribute is a \code{net_mmm_clustering}: the fit without its
-subgroup networks. Its \code{print()} shows the same quality line,
-information criteria and subgroup table, without the state count, the
-log-likelihood or the convergence line, and its \code{plot()} draws the same
-two views as \code{plot()} of a \code{net_mmm}. The \code{"silhouette"}, \code{"mds"} and
-\code{"heatmap"} views of a dissimilarity-based clustering need a distance
-matrix, which an MMM clustering does not have, so asking for them raises
-an error.
+Building a grouped network from a fit with \code{\link[=build_network]{build_network()}}, or clustering
+a network with \code{\link[=cluster_network]{cluster_network()}} and \code{cluster_by = "mmm"}, attaches a
+clustering object (the attribute \code{"clustering"}) without the per-subgroup
+networks. Its \code{print()} method shows the same quality line, information
+criteria, and subgroup table, without the state count, log-likelihood, or
+non-convergence line. Its \code{plot()} method provides the same two views as
+\code{plot()} for a fitted model, while asking for the distance-based views
+\code{"silhouette"}, \code{"mds"}, and \code{"heatmap"} raises an error because the fit has
+no distance matrix.
 }
-
+}
 \examples{
 seqs <- data.frame(V1 = sample(c("A","B","C"), 30, TRUE),
                    V2 = sample(c("A","B","C"), 30, TRUE))
@@ -306,18 +296,18 @@ summary(mmm)
 
 }
 \references{
-Biernacki, C., Celeux, G., & Govaert, G. (2000). Assessing a mixture
-model for clustering with the integrated completed likelihood.
-\emph{IEEE Transactions on Pattern Analysis and Machine Intelligence},
-22(7), 719--725. \doi{10.1109/34.865189}
+Biernacki, C., Celeux, G., & Govaert, G. (2000). Assessing a mixture model
+for clustering with the integrated completed likelihood. \emph{IEEE Transactions
+on Pattern Analysis and Machine Intelligence}, 22(7), 719-725.
+\doi{10.1109/34.865189}
 
-Helske, S., & Helske, J. (2019). Mixture hidden Markov models for
-sequence data: The seqHMM package in R. \emph{Journal of Statistical
-Software}, 88(3), 1--32. \doi{10.18637/jss.v088.i03}
+Helske, S., & Helske, J. (2019). Mixture hidden Markov models for sequence
+data: The seqHMM package in R. \emph{Journal of Statistical Software}, 88(3),
+1-32. \doi{10.18637/jss.v088.i03}
 
-Vermunt, J. K., & Magidson, J. (2005). \emph{Latent GOLD 4.0 User's
-Guide}. Statistical Innovations.
+Vermunt, J. K., & Magidson, J. (2005). \emph{Latent GOLD 4.0 User's Guide}.
+Statistical Innovations.
 }
 \seealso{
-\code{\link{compare_mmm}}, \code{\link{build_network}}
+\code{compare_mmm}, \code{build_network}
 }

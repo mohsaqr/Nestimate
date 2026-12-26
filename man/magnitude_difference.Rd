@@ -31,122 +31,138 @@ magnitude_difference(
 )
 }
 \arguments{
-\item{data}{The event log (long format, with \code{action} set) or wide
-sequences, as a data frame.}
+\item{data}{A data frame containing either a long event log or wide
+sequences.}
 
-\item{actor, action, time}{The columns of a long event log, as in
-\code{\link[=build_network]{build_network()}}. Column names are not read: without \code{action} the
-data is read as wide sequences, and a frame whose roles cannot be told
-raises an error of class \code{nestimate_bad_input}, as does a name that is
-not a column of \code{data}. Default \code{NULL}.}
+\item{actor}{Column name for actors in a long event log, passed to
+\code{\link[=build_network]{build_network()}}. The default is \code{NULL}.}
 
-\item{metric}{The discrepancy metric, computed on the two scaled weight
-vectors. \code{"abs_diff"} (default) is the absolute difference;
-\code{"chord_dist"} the absolute difference after each vector is scaled to
-unit length (chord distance on the unit sphere); \code{"atanh_diff"} the
-absolute difference of the Fisher z (\code{atanh()}) transforms, with values
-capped at \code{1 - 1e-6}, so it needs weights in [0, 1) and is not
-meaningful with \code{scale = "none"}; \code{"geom_norm_diff"} the absolute
-difference after each vector is divided by its geometric mean (of the
-weights plus 0.001, so zeros are allowed), which enlarges small edges;
-and \code{"cv_inflation"} the absolute difference after each vector is
-divided by its standard deviation (at least 0.001).}
+\item{action}{Column name for actions in a long event log, passed to
+\code{\link[=build_network]{build_network()}}. The default is \code{NULL}, and omitting it with
+\code{format = "auto"} treats the input as wide sequences. Column names are not
+read, so a table whose roles cannot be told is refused, and so is a name
+that is not a column of \code{data}.}
 
-\item{scale}{How the two weight matrices are put on a common scale before
-differencing. \code{"tna_range"} (default) rescales the counts linearly into
-the \verb{[min, max]} range of the probabilities and leaves the probabilities
-as they are, so the difference is in probability units. \code{"rank_minmax"}
-replaces each matrix's values by their ranks scaled to [0, 1]
-(ordinal). \code{"minmax"} scales each matrix to [0, 1] separately, so the
-two maxima map to the same value although their native ranges differ.
-\code{"none"} uses the raw weights. A matrix whose weights are all equal has
-no range to rescale and maps to the middle of the target range (0.5,
-or for \code{"tna_range"} the middle of the probability range).}
+\item{time}{Column name for ordering events within a long event log, passed
+to \code{\link[=build_network]{build_network()}}. The default is \code{NULL}.}
 
-\item{format}{The input format passed to \code{\link[=build_network]{build_network()}}. \code{"auto"}
-(default) reads wide sequences when \code{action} is \code{NULL} and an event log
-otherwise; \code{"long"} and \code{"wide"} force a reading. \code{"long"} needs
-\code{action}; without it, an error of class \code{nestimate_bad_input} is
-raised.}
+\item{metric}{Discrepancy metric applied to the two scaled weight vectors.
+The default is \code{"abs_diff"} (absolute difference). \code{"chord_dist"} computes
+the absolute difference after scaling each vector to unit length.
+\code{"atanh_diff"} computes the absolute difference after applying \code{atanh()},
+the Fisher z transform. It caps values at \code{1 - 1e-6}, expects weights in
+\verb{[0, 1)}, and is not meaningful with \code{scale = "none"}. \code{"geom_norm_diff"}
+divides each vector by the geometric mean of its weights plus \code{0.001} before
+taking the absolute difference, which allows zeros and magnifies small
+edges. \code{"cv_inflation"} divides each vector by its standard deviation,
+floored at \code{0.001}, before taking the absolute difference.}
 
-\item{x}{For the \code{print()} and \code{plot()} methods: a \code{magnitude_difference}
-object.}
+\item{scale}{Rule used to align the two weight matrices before computing
+differences. The default is \code{"tna_range"}, which rescales the frequency
+weights linearly into the \verb{[min, max]} range of the probability weights
+while leaving the probability weights unscaled. \code{"rank_minmax"} replaces
+each matrix's entries with ranks scaled to \verb{[0, 1]}. \code{"minmax"} scales each
+matrix separately to \verb{[0, 1]}, so the two maxima map to the same value
+although their native ranges differ. \code{"none"} leaves both weight matrices
+unscaled.}
 
-\item{...}{For the \code{plot()} method: further settings of the drawing.
+\item{format}{Input layout passed to \code{\link[=build_network]{build_network()}}. The default is
+\code{"auto"}, which reads wide sequences when \code{action} is \code{NULL}, and reads a
+long event log otherwise. \code{"long"} requires \code{action}, and \code{"wide"} forces
+wide reading.}
+
+\item{x}{A fitted result passed to \code{print()} or \code{plot()}.}
+
+\item{...}{Additional arguments forwarded to the drawing backend in
+\code{plot()}, and ignored by \code{print()} and \code{summary()}.
 \itemize{
-\item \code{"stacked"}: \code{threshold} (the magnitude marked "small" in the colour key, default 10\% of the largest), the radii \code{r_inner}, \code{r_outer} and \code{gap_rad}, and the labels \code{label_offset}, \code{label_size} and \code{src_label_size};
-\item \code{"circular"}: \code{self_loops} (default \code{TRUE}), \code{label_offset} and \code{edge_curve}.
-}
+\item For \code{type = "stacked"}: \code{threshold} (the magnitude marked "small" in the
+colour key, by default 10\% of the largest), the radii \code{r_inner},
+\code{r_outer}, and \code{gap_rad}, and the label settings \code{label_offset},
+\code{label_size}, and \code{src_label_size}.
+\item For \code{type = "circular"}: \code{self_loops} (default \code{TRUE}), \code{label_offset},
+and \code{edge_curve}.
+}}
 
-The \code{print()} and \code{summary()} methods ignore it.}
+\item{object}{A fitted result passed to \code{summary()}.}
 
-\item{object}{For the \code{summary()} method: a \code{magnitude_difference}
-object.}
+\item{n}{Maximum number of edges returned by \code{summary()}, ordered from
+largest to smallest difference. The default is \code{NULL}, which returns all
+edges.}
 
-\item{n}{For the \code{summary()} method: the number of edges to return, the
-largest differences first. Default \code{NULL} returns every edge.}
+\item{type}{Plot layout for \code{plot()}. The default is \code{"stacked"}, which
+draws a polar portrait with one sector per source state and one wedge per
+edge, shaded grey up to the smaller scaled weight and coloured by the
+difference up to the larger. \code{"circular"} draws a chord-style diagram of
+\code{tna - ftna}, with colour for sign and width and opacity for magnitude.}
 
-\item{type}{For the \code{plot()} method: the kind of plot. \code{"stacked"}
-(default) is a polar portrait with one sector per source state and one
-wedge per edge, grey up to the smaller of the two scaled weights and
-coloured by the magnitude difference from there to the larger; edges
-absent from both views are left out. \code{"circular"} is a chord-style
-diagram of the signed difference (\code{tna - ftna}), its colour giving the
-sign and its width and opacity the magnitude.}
+\item{min_show}{Fraction of the largest difference below which edges are
+omitted when \code{type = "circular"}. The default is \code{0.01}.}
 
-\item{min_show}{For \code{type = "circular"}: edges whose magnitude difference
-is below this fraction of the largest are left out. Default \code{0.01}.}
+\item{title}{Plot title for \code{plot()}. The default is \code{NULL}, which names the
+metric and scaling rule.}
 
-\item{title}{For the \code{plot()} method: the plot title. Default \code{NULL},
-which names the metric and the scale.}
-
-\item{state_colors}{For the \code{plot()} method with \code{type = "stacked"}:
-colours for the source states, for this figure only, named
-(\code{c(state = "#0072B2")}) or one per state in \code{states} order. Default
-\code{NULL}: Okabe-Ito dealt in alphabetical order, as every figure deals
-them.}
+\item{state_colors}{Source-state colours for \code{plot()} when
+\code{type = "stacked"}, used for this figure only and either named, as in
+\code{c(state = "#0072B2")}, or ordered to match \code{states}. The default is \code{NULL},
+which uses Okabe-Ito colours in alphabetical order.}
 }
 \value{
-A \code{magnitude_difference} object. \code{print()} reports the metric,
-the scale, the states, the number of edges and the minimum, quartiles,
-mean and maximum of the magnitude differences; \code{summary()} returns the
-edges, largest difference first; \code{plot()} draws them.
-The object's fields:
-\describe{
-\item{edges}{One row per ordered pair of states (the self-transitions
-and absent edges included), with the columns \code{from}, \code{to}, \code{ftna} and
-\code{tna} (the scaled weights), \code{signed} (\code{tna - ftna}) and \code{value} (the
-chosen metric).}
-\item{metric, scale}{The metric and scale used.}
-\item{weights_ftna, weights_tna}{The two scaled weight matrices.}
-\item{states}{The state names.}
+A result object containing:
+\itemize{
+\item \code{edges}: Data frame with one row per ordered pair of states and columns
+\code{from}, \code{to}, \code{ftna}, \code{tna}, \code{signed} (\code{tna - ftna}), and \code{value}. The
+columns \code{ftna} and \code{tna} hold the scaled weights, and \code{value} holds the
+chosen metric.
+\item \code{metric}: Name of the discrepancy metric used.
+\item \code{scale}: Name of the scaling rule used.
+\item \code{weights_ftna}: Scaled frequency weight matrix.
+\item \code{weights_tna}: Scaled probability weight matrix.
+\item \code{states}: Character vector of state names.
 }
 
-For the \code{plot()} method: a \code{ggplot} object. The \code{print()} method
-returns \code{x} invisibly.
-
-For the \code{summary()} method: a data frame with one row per
-ordered pair of states and the columns \code{from}, \code{to}, \code{ftna}, \code{tna},
-\code{signed} and \code{value}, sorted by \code{value} from largest to smallest (ties
-by \code{from}, then \code{to}). A positive \code{signed} marks an edge the
-probability view makes larger than the count view.
+\code{summary()} returns a data frame with columns \code{from}, \code{to}, \code{ftna}, \code{tna},
+\code{signed}, and \code{value}, sorted by descending \code{value} with ties broken by
+\code{from} and \code{to}. Positive \code{signed} values indicate edges larger in the
+probability view than in the count view. \code{plot()} returns a \code{ggplot} object.
 }
 \description{
-\code{magnitude_difference()} measures, edge by edge, how far the two usual
-summaries of one set of sequences disagree: the raw transition counts
-(frequency network, FTNA, \code{build_network(method = "frequency")}) and the
-row-conditional probabilities (TNA, \code{build_network(method = "relative")}).
-It builds both networks from the same event log or wide sequences, puts
-the two weight matrices on a common scale and returns the per-edge
-discrepancy, the \emph{magnitude difference}, under one of five metrics.
+\code{magnitude_difference()} compares two network summaries built from the same
+sequence data: raw transition counts and row-conditional probabilities. In
+transition network analysis, the count network (FTNA) is built with
+\code{build_network(method = "frequency")}, and the probability network (TNA) is
+built with \code{build_network(method = "relative")}. The function places both
+weight matrices on a common scale and returns the discrepancy for each edge.
 
-The two matrices rank edges differently because row normalisation
-divides each count by its source state's total: an edge that is large in
-counts can be modest in probability when its source state is frequent,
-and an edge from a rare source state can dominate its row in
-probability. A large magnitude difference marks an edge whose importance
-depends on which view is reported; it says nothing about sampling
-uncertainty, which \code{\link[=bootstrap_network]{bootstrap_network()}} estimates for each view.
+The two views rank edges differently because probability networks divide
+each count by the total departures from its source state. A frequent source
+state can produce a large count with a modest probability, whereas a rare
+source state can produce a high probability from a small count. Large
+differences mark edges whose prominence depends on the view reported. They
+say nothing about sampling uncertainty, which \code{\link[=bootstrap_network]{bootstrap_network()}}
+estimates for each view.
+}
+\details{
+A single call to \code{magnitude_difference()} builds both views on the same
+data, aligns their weights, and tabulates every ordered pair of states,
+including self-transitions and pairs with zero weight.
+\subsection{Scaling and metrics}{
+
+\code{"tna_range"} rescales the frequency matrix into the range of the
+probability matrix while keeping the probability matrix unchanged. That puts
+the difference in probability units. The other scaling options transform
+both matrices by the same rule. A matrix whose weights are all equal has no
+range to rescale and maps to the middle of the target range. That is \code{0.5},
+or the middle of the probability range for \code{"tna_range"}.
+}
+
+\subsection{Plotting}{
+
+In \code{type = "stacked"}, edges whose scaled weight is \code{0} in both views are
+omitted from the drawing. In \code{print()}, the console summary reports the
+metric, scaling rule, states, edge count, and the minimum, quartiles, mean,
+and maximum of \code{edges$value}, then returns \code{x} invisibly.
+}
 }
 \examples{
 data(group_regulation_long, package = "Nestimate")

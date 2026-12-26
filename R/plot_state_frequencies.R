@@ -312,275 +312,237 @@
 #' Draw a mosaic plot of transition or co-occurrence counts
 #'
 #' @description
-#' `mosaic_plot()` draws a mosaic display of a contingency table and fills
-#' each tile with its standardised residual under independence: blue tiles
-#' hold more cases than independence predicts, red tiles fewer. It reads the
-#' transition or co-occurrence counts of a `netobject` or `htna` network, the
-#' state counts of each group of a `netobject_group`, the cluster-level or
-#' per-cluster counts of an `mcml`, or a `table` or count `matrix` given
-#' directly. A data frame in long form is drawn as a plain marimekko of
-#' shares instead, coloured by the stacked variable (or the `fill`
-#' column), without residuals.
+#' `mosaic_plot()` draws a mosaic display of a contingency table and fills each
+#' tile with its standardised residual under independence. Blue tiles hold more
+#' cases than independence predicts, and red tiles hold fewer. The function
+#' reads the transition or co-occurrence counts of a network object or an HTNA
+#' network (see [as_htna()]), the state counts of each group in a grouped
+#' network, the cluster-level or per-cluster counts of a multilevel cluster
+#' model from [build_mcml()], or a contingency table or count matrix passed
+#' directly. A data frame in long form is drawn as a plain marimekko chart of
+#' shares instead, coloured by the stacked variable or the fill column, without
+#' residuals.
 #'
-#' In a network's mosaic each column is a target state, its width
-#' proportional to the transitions into it, and its segments are the source
-#' states, stacked in proportion to their share of those transitions. For a
-#' `netobject_group` the columns are the groups and the segments the states,
-#' counted from each group's sequences, so the mosaic shows how the state
-#' mix differs between groups. For a `table` or `matrix`, its rows are the
-#' columns of the mosaic and its columns the stacked segments. An `htna`
-#' network has its states ordered by actor, with each state's label set in
-#' bold in its actor's colour.
+#' In a network mosaic, each column represents a target state with width
+#' proportional to the transitions into it. The segments inside each column
+#' represent the source states, stacked by their share of those transitions.
+#' For a grouped network, columns represent groups and segments represent
+#' states counted from each group's sequences, showing how the state mix
+#' differs between groups. For a table or matrix, rows form the columns of the
+#' mosaic and columns form the stacked segments. An HTNA network orders its
+#' states by actor, with each state label set in bold in its actor's colour.
 #'
-#' The residuals describe where the counts depart from independence; they
-#' are not tests of single cells. The default residuals treat every
-#' transition or state as an independent draw, but those of one sequence
-#' (or one student, or one team) are not. With `nested = TRUE` the
-#' residuals allow for that nesting; `report = TRUE` adds the overall test
-#' as the subtitle and prints it; see *Nested data*. To test edges or group
-#' differences, use [permutation()]; for a chi-square or Fisher test with
-#' Cram\enc{é}{e}r's V on two variables of a data frame, use
+#' The residuals show where counts depart from independence; they are not tests
+#' of single cells. By default, residuals treat every transition or state as an
+#' independent draw, even though transitions within one sequence, student, or
+#' team are not independent. Setting `nested = TRUE` accounts for that nesting,
+#' and `report = TRUE` adds the overall test to the subtitle and prints it. To
+#' test edges or group differences, use [permutation()]. For a chi-square or
+#' Fisher test with Cram\enc{é}{e}r's V on two variables of a data frame, use
 #' [mosaic_analysis()].
 #'
-#' @section Nested data:
-#' A network's counts are summed over sequences. With `nested = TRUE`
-#' the counts are taken sequence by sequence (as the network counted them),
-#' summed within the actors named by `actor` (each sequence on its own
-#' by default), and `nested_method` reads the table of each actor.
-#' With `report = TRUE` the subtitle names the test, its statistic, degrees
-#' of freedom and p-value, the number of actors, and the design effect or
-#' intracluster correlation where the method gives one. For a network,
-#' the source state is treated as the predictor and the target as the
-#' response; for a `netobject_group`, the group is the predictor and the
-#' state the response. The `nested_method` choices:
-#' \describe{
-#'   \item{`"rao_scott"` (default)}{Rao-Scott second-order corrected
-#'     chi-square, an F statistic on fractional degrees of freedom (as
-#'     `survey::svychisq()`).}
-#'   \item{`"donner_klar"`}{Pearson's chi-square divided by the
-#'     cluster-size inflation factor `1 + (m - 1) * rho`. Needs one variable
-#'     that is constant within every cluster, as the group of a
-#'     `netobject_group`.}
-#'   \item{`"cmh"`}{Generalised Cochran-Mantel-Haenszel test with each
-#'     cluster as a stratum. Needs both variables to vary within clusters,
-#'     as the states of a network.}
-#'   \item{`"gee"`}{Wald chi-square of a marginal model (identity link,
-#'     independence working correlation) with the cluster-robust
-#'     covariance.}
-#'   \item{`"glmm"`}{Wald chi-square on the interaction of a log-linear
-#'     Poisson mixed model with cluster random effects at every level of
-#'     `actor`; needs lme4.}
-#'   \item{`"gee_adjusted"`}{The `"gee"` Wald statistic with the bias-reduced
-#'     cluster-robust covariance, as an F statistic with estimated
-#'     denominator degrees of freedom.}
-#'   \item{`"permutation"`}{Pearson's chi-square referred to 10,000
-#'     shuffles of whole actors between the levels of the variable that is
-#'     constant within actors; `seed` fixes the shuffles.}
-#' }
-#' The methods and their residuals are described under *Nested data* in
-#' [mosaic_analysis()]. `nested = TRUE` needs per-sequence counts: a
-#' network built with `method = "relative"` or `"frequency"` that keeps its
-#' sequence data, or a `netobject_group` whose groups keep theirs. Other
-#' networks, and per-sequence counts that do not add up to the drawn table,
-#' raise an error of class `nestimate_bad_input`; a co-occurrence network
-#' raises one of class `nestimate_mosaic_undirected` (see Details). An
-#' `mcml` takes no `nested`. A `table` or
-#' `matrix` (or a plain array) takes it as a three-way table, rows x columns x actors (e.g.
-#' `table(var1, var2, actor)`); the mosaic draws the table summed over
-#' actors. A three-way table without `nested = TRUE`, or a two-way table
-#' with it, raises an error.
-#' Residuals a method leaves undefined are drawn at 0. For the tests as a
-#' table, all methods side by side, use [mosaic_test()].
-#'
 #' @details
-#' A mosaic needs counts, never probabilities. A network is drawn from the
-#' transition counts stored with it at estimation; failing that from its
-#' weights, when its method counts (such as `"frequency"`) and they are not
-#' scaled, thresholded or weighted; and failing that from first-order
-#' transitions recounted from its sequence data. A network that records no
-#' method is drawn from its weights if they are whole numbers. A
-#' `netobject_group` is counted from each group's sequences, or
-#' from the column sums of its weights when they are counts. A single
-#' network with none of these, such as an association network (`cor`,
-#' `pcor`, `glasso`, `ising`, `mgm`), raises an error.
+#' A mosaic display requires counts rather than probabilities. A network is
+#' read from the transition counts stored at estimation, or else from its
+#' weights when the method counts (such as `"frequency"`) without scaling,
+#' thresholding, or weighting, or else from first-order transitions recounted
+#' from its sequences. A network without a recorded method uses whole-number
+#' weights. A grouped network is counted from each group's sequences or from
+#' integer column sums of its weights. A single network lacking these counts,
+#' such as an association network (`cor`, `pcor`, `glasso`, `ising`, `mgm`),
+#' cannot be drawn.
 #'
-#' A co-occurrence network (`method = "co_occurrence"`) is undirected: it
-#' stores each unordered pair of positions in both mirrored cells and the
-#' same-state pairs once on the diagonal, so its matrix is not a table of
-#' row-by-column counts. The mosaic draws its table of pairs instead, each
-#' pair counted once and split equally between its two mirrored cells (so a
-#' cell can hold a half; Newman, 2003), and the residuals compare it with
-#' random pairing of the pair ends, which keeps how often each state ends a
-#' pair: `"permutation"` re-pairs the ends at random `n_perm` times, and
-#' `"asymptotic"` gives each unordered pair's multinomial residual under
-#' that null, as for genotypes under Hardy-Weinberg proportions (Guo &
-#' Thompson, 1992). The pairs of a sequence share its positions, so they
-#' are not independent counts, and `report = TRUE` or `nested = TRUE` on a
-#' co-occurrence network raises an error of class
-#' `nestimate_mosaic_undirected`. So does any mosaic of an undirected
-#' network whose diagonal holds each state's own occurrences rather than
-#' pairs: a windowed or one-hot co-occurrence network, `"wtna_cooccurrence"`
-#' and [cooccurrence()].
+#' A co-occurrence network (`method = "co_occurrence"`) is undirected and
+#' stores each unordered pair in mirrored cells plus same-state pairs on the
+#' diagonal. Its mosaic uses the table of unordered pairs, each pair counted
+#' once and split evenly across mirrored cells (so a cell can hold a half;
+#' Newman, 2003). Residuals compare observed pairs against random re-pairing of
+#' pair ends, which keeps how often each state ends a pair: `"permutation"`
+#' shuffles ends `n_perm` times, and `"asymptotic"` gives multinomial
+#' Hardy-Weinberg residuals (Guo & Thompson, 1992). Because pairs within a
+#' sequence share positions, `report = TRUE` or `nested = TRUE` is rejected, as
+#' is any mosaic of an undirected network whose diagonal stores state
+#' occurrences rather than pairs. These are windowed or one-hot co-occurrence
+#' networks, `"wtna_cooccurrence"`, and [cooccurrence()].
 #'
-#' A `netobject_group`
-#' must hold sequence networks: a group of association networks (`cor`,
-#' `pcor`, `glasso`, `ising`, `mgm`) raises an error of class
-#' `nestimate_bad_input`. An
-#' `mcml` is counted the same way as a network, layer by layer; a cluster
-#' with a single state has no table to draw: when it holds self-transitions
-#' it is left out of the per-cluster figure with a warning, and when it holds
-#' no transition at all the call stops with an error. When a row or
-#' column of the table is empty, its cells have no asymptotic residual and
-#' are drawn at 0; the other cells keep theirs. The geometry and the asymptotic
-#' residuals follow `tna::plot_mosaic()`; the function has its own name so
-#' the two packages can be attached together.
+#' A grouped network must contain sequence networks rather than association
+#' networks. A multilevel cluster model is counted layer by layer like a
+#' network; a single-state cluster is omitted from per-cluster panels with a
+#' warning, and every other cluster must hold at least one transition. Empty
+#' rows or columns have no asymptotic residuals and are drawn at `0`, while
+#' other cells keep theirs. Geometry and asymptotic residuals follow
+#' `tna::plot_mosaic()` under a distinct name so both packages can be attached.
 #'
-#' @param x The object to draw: a `netobject`, `netobject_group`, `mcml` or
-#'   `htna` network, a contingency `table` (two-way, or three-way with the
-#'   clusters as the third dimension), a numeric count `matrix`, or a data
-#'   frame in long form (see `x_var`, `y_var` and `weight`). A `tna` model or a
-#'   `group_tna` (package tna) is first rebuilt as a network from its own
-#'   sequences (see [as_netobject()]).
-#' @param x_var,y_var,weight For a data frame: the column whose levels form
-#'   the mosaic's columns (each as wide as its total `weight`), the column
-#'   whose levels are stacked within each column (in proportion to their
-#'   share), and the column holding each row's weight, such as a count.
-#'   Levels keep their factor order, or sort alphabetically. `x_var`,
-#'   `y_var`, `weight`, `fill`, `colors` and `show_labels` given with any
-#'   other input raise an error of class `nestimate_bad_input`, as does
-#'   `label_size` outside `style = "flat"`.
-#' @param fill For a data frame: `"y"` (default) colours the segments by
-#'   `y_var`; the name of another column maps that column to the fill
-#'   instead (the first value per cell).
-#' @param colors For a data frame with `fill = "y"`: fill colours, either an
-#'   unnamed vector in level order (at least one per level) or a named
-#'   lookup such as `c(plan = "#0072B2")` that sets the colours of the
-#'   levels it names. The levels it does not name are dealt the Okabe-Ito
-#'   colours afresh, in level order, skipping any colour given to a named
-#'   level, so they can differ from their default colours; name every level
-#'   whose colour must stay fixed. Default `NULL`, the Okabe-Ito palette,
-#'   recycled past its nine colours.
-#' @param show_labels,label_size For a data frame: whether to print each
-#'   segment's percentage inside it (default `TRUE`; segments under 4% stay
-#'   unlabelled), and the label size (default `3.5`). With
-#'   `style = "flat"`, `label_size` also sizes the flat mosaic's tile
-#'   labels.
-#' @param level For an `mcml`: `"macro"` (default) draws one mosaic of the
-#'   cluster-by-cluster counts; `"clusters"` draws one mosaic per cluster,
-#'   as panels of one plot that share the residual scale.
-#' @param xlab,ylab Axis titles. The network and `mcml` methods draw none
-#'   by default (`NULL`); the `table` and `matrix` methods default to
-#'   `"Row"` and `"Column"`; a data frame defaults to the `x_var` name and
-#'   `"Proportion"`. Not drawn with `style = "flat"`.
-#' @param range The lower and upper limits of the residual colour scale, two
-#'   increasing numbers; residuals beyond them take the end colours. Default
-#'   `NULL`, which fits the symmetric range `c(-M, M)`, with `M` the largest
-#'   absolute residual (at least 1), so no tile is clipped. `c(-4, 4)`
-#'   matches tna's display.
-#' @param top_angle,left_angle Rotation, in degrees, of the column labels on
-#'   top and the segment labels on the left. Default `NULL`: 90 when an axis
-#'   has more than three levels, 0 otherwise. Not used with `style = "flat"`
-#'   or for the per-cluster `mcml` panels.
-#' @param residuals How the standardised residuals are computed.
-#'   `"permutation"` (default) shuffles one variable's labels against the
-#'   other `n_perm` times, which keeps both margins, and gives each cell
-#'   `(observed - mean) / sd` over the shuffles; a cell that never varies
-#'   gets 0. It does not rely on large expected counts, so it suits sparse
-#'   tables. `"asymptotic"` gives the adjusted residuals of
-#'   [stats::chisq.test()], `(O - E) / sqrt(E (1 - p_row) (1 - p_col))`, as
-#'   vcd and tna do. Used when `nested = FALSE`; given with `nested = TRUE`
-#'   it is ignored with a warning of class `nestimate_ignored_argument`.
-#' @param nested Whether the counts are nested in actors (transitions in
-#'   sequences, sequences in students or teams) and the residuals should
-#'   allow for it. Default `FALSE`: every count is an independent draw, as
-#'   before. `TRUE` draws the residuals of `nested_method`; see *Nested
-#'   data*.
-#' @param report Whether to report the overall test: `TRUE` adds it as the
-#'   plot subtitle and prints it as a one-row data frame with the columns
-#'   of [mosaic_test()] but `note`. The test is `nested_method` with
-#'   `nested = TRUE`, Pearson's chi-square otherwise. Default `FALSE`. Not
-#'   available for an `mcml`.
-#' @param nested_method With `nested = TRUE`, the method: `"rao_scott"`
-#'   (default), `"donner_klar"`, `"cmh"`, `"gee"`, `"glmm"`,
-#'   `"permutation"` or `"gee_adjusted"`; see *Nested data*. A method that cannot run on the design raises an error of class
-#'   `nestimate_bad_input`.
-#' @param actor With `nested = TRUE`, on a network or `netobject_group`:
-#'   `NULL` (default) makes every sequence its own actor; the name of a
-#'   column of the network's metadata (such as `"Actor"` or a team column,
-#'   as `actor` in [permutation()] and [bootstrap_network()]) pools the
-#'   sequences that share its value; several names give nested levels,
-#'   outermost first, which `"glmm"` models level by level and the other
-#'   methods reduce to the outermost. A name that is not a column raises an
-#'   error of class `nestimate_actor_missing`. `nested_method` and `actor`
-#'   given with `nested = FALSE` are ignored with a warning of class
-#'   `nestimate_ignored_argument`.
-#' @param n_perm The number of shuffles for `residuals = "permutation"`, at
-#'   least 2. Default `500`; use 1000 or more for stable values in the
-#'   tails.
-#' @param seed A seed for the shuffles, so the residuals repeat exactly. The
-#'   session's own random stream is left as it was. Default `NULL`. Ignored with
-#'   `residuals = "asymptotic"`. Also fixes the shuffles of
+#' ## Nested data
+#'
+#' Without `nested = TRUE`, network counts are pooled across sequences. With
+#' `nested = TRUE`, the counts are taken sequence by sequence, as the network
+#' counted them, summed within `actor` groups (each sequence by default) and
+#' passed to `nested_method`. When `report = TRUE`, the subtitle reports the
+#' test name, statistic, degrees of freedom, p-value, actor count, and design
+#' effect or intracluster correlation when available. Source state acts as
+#' predictor and target as response for a network; group acts as predictor and
+#' state as response for a grouped network.
+#'
+#' * `"rao_scott"` (default): Rao-Scott second-order corrected chi-square as an
+#'   F statistic with fractional degrees of freedom (as in
+#'   `survey::svychisq()`).
+#' * `"donner_klar"`: Pearson's chi-square divided by the cluster-size
+#'   inflation factor `1 + (m - 1) * rho`, requiring one variable constant
+#'   within each cluster, as the group of a grouped network.
+#' * `"cmh"`: Generalised Cochran-Mantel-Haenszel test stratified by cluster,
+#'   requiring both variables to vary within clusters, as the states of a
+#'   network.
+#' * `"gee"`: Wald chi-square from a marginal model with identity link,
+#'   independence working correlation, and cluster-robust covariance.
+#' * `"glmm"`: Wald chi-square on the interaction of a log-linear Poisson mixed
+#'   model with cluster random effects at every `actor` level; requires `lme4`.
+#' * `"gee_adjusted"`: Bias-reduced cluster-robust Wald statistic expressed as
+#'   an F statistic with estimated denominator degrees of freedom.
+#' * `"permutation"`: Pearson's chi-square compared against `10,000` shuffles
+#'   of whole actors across levels of the cluster-constant variable, fixed by
+#'   `seed`.
+#'
+#' See Nested data in [mosaic_analysis()] for full method and residual details.
+#' `nested = TRUE` requires per-sequence counts from `"relative"` or
+#' `"frequency"` networks (or grouped networks) that sum to the drawn table;
+#' other cases are rejected, and multilevel cluster models do not accept
+#' `nested`. Tables, matrices, or arrays with three dimensions
+#' (`rows x columns x actors`) require `nested = TRUE` and draw the summed
+#' table; two-way tables with `nested = TRUE` are rejected. Undefined residuals
+#' are drawn at `0`, and [mosaic_test()] tabulates all methods side by side.
+#'
+#' @param x The object to draw, such as a network, grouped network, multilevel
+#'   cluster model, HTNA network, two-way contingency table, three-way table with
+#'   the actors as the third dimension, numeric count matrix, or long-form data
+#'   frame. A model or group model from the tna package is first rebuilt as a
+#'   network from its own sequences via [as_netobject()].
+#' @param ... Styling arguments forwarded when `style = "flat"` for a network,
+#'   table, or matrix; unknown names are rejected. For a data frame or a
+#'   multilevel cluster model with `style = "classic"`, unused arguments are
+#'   rejected; other methods ignore them with a warning.
+#' @param xlab,ylab Axis titles for the plot. Network and multilevel cluster
+#'   methods omit them by default (`NULL`), tables and matrices default to
+#'   `"Row"` and `"Column"`, and data frames default to `x_var` and
+#'   `"Proportion"`. They are not drawn when `style = "flat"`.
+#' @param range Two increasing numbers giving the lower and upper bounds of the
+#'   residual colour scale; values outside the range clamp to the end colours.
+#'   The default `NULL` uses a symmetric range from `-M` to `M`, where `M` is the
+#'   largest absolute residual (at least `1`), so no tile is clipped. Passing
+#'   `c(-4, 4)` matches the display in `tna`.
+#' @param top_angle,left_angle Rotation angles in degrees for column labels on
+#'   top and segment labels on the left. The default `NULL` uses `90` when an
+#'   axis has more than three levels and `0` otherwise. Neither is used with
+#'   `style = "flat"` or for per-cluster multilevel panels.
+#' @param residuals Method for computing standardised residuals.
+#'   `"permutation"` (default) shuffles one variable's labels against the other
+#'   `n_perm` times while keeping both margins fixed, returning
+#'   `(observed - mean) / sd` per cell (or `0` when a cell never varies), which
+#'   does not rely on large expected counts and so suits sparse tables.
+#'   `"asymptotic"` returns adjusted residuals from `stats::chisq.test()`,
+#'   `(O - E) / sqrt(E * (1 - p_row) * (1 - p_col))`, as in `vcd` and `tna`; it
+#'   applies only when `nested = FALSE` and is ignored with a warning when
+#'   `nested = TRUE`.
+#' @param n_perm Number of shuffles for `residuals = "permutation"`, at least
+#'   `2`. The default is `500`; use `1000` or more for stable tail values.
+#' @param seed Random seed for reproducible shuffles without altering the
+#'   session's random stream. The default is `NULL`; it is ignored with
+#'   `residuals = "asymptotic"` and also fixes shuffles for
 #'   `nested_method = "permutation"`.
-#' @param ncol For an `mcml` with `level = "clusters"`: the number of panel
-#'   columns. Default `2`. Accepted by the `netobject_group` method, whose
-#'   single mosaic does not use it.
-#' @param values Whether to print each tile's residual (one decimal) inside
-#'   it. Default `FALSE`. In the classic style the text is white on
-#'   strongly coloured tiles (absolute residual above 1.5) and dark grey
-#'   otherwise; with `style = "flat"` it is white on tiles whose absolute
-#'   residual exceeds 0.55 of the largest, and tiles too small for a label
-#'   stay blank.
-#' @param style `"classic"` (default) draws black-bordered tiles with axis
-#'   labels. `"flat"` draws the mosaic of [mosaic_analysis()]: white gutters
-#'   between tiles, labels beside them, no axes, and a ColorBrewer red-blue
-#'   residual ramp; `values = TRUE` then prints the residuals in the tiles,
-#'   and its styling arguments (`tile_label`, `col_label_side`,
-#'   `row_label_side`, `legend_position`, `legend_size`, `label_size`, ...)
-#'   go in `...`. An `mcml` with `level = "clusters"` and more than one
-#'   panel is drawn classic, with a message; an `htna` drawn flat loses its
-#'   actor-coloured labels, with a warning.
-#' @param ... With `style = "flat"`: styling arguments for the flat mosaic
-#'   of a network, table or matrix; an unknown name raises an error that
-#'   lists the valid ones. Raises `nestimate_bad_input` when the data-frame method, or the `mcml` method with `style = "classic"`, gets an argument it does not take; the other methods ignore such an argument with a warning.
-#'
-#' @return A `ggplot` object, one rectangle per cell (empty cells are left
-#'   out of the flat and data-frame mosaics), filled by the standardised
-#'   residual (by category for a data frame). Print it to draw
-#'   it, or add ggplot2 layers and themes. An `mcml` with
-#'   `level = "clusters"` gives one faceted `ggplot` with a panel per
-#'   cluster and one shared fill scale. An object of an unsupported class
-#'   raises an error.
+#' @param values Controls whether each tile's residual is printed inside it to
+#'   one decimal place (`FALSE` by default). In `"classic"` style, text is white
+#'   when the absolute residual exceeds `1.5` and dark grey otherwise. In
+#'   `"flat"` style, text is white above `0.55` of the largest absolute residual,
+#'   and tiles too small for a label stay blank.
+#' @param style Visual layout of the mosaic. `"classic"` (default) draws
+#'   black-bordered tiles with axis labels, whereas `"flat"` matches
+#'   [mosaic_analysis()] with white gutters, side labels, no axes, and a
+#'   ColorBrewer red-blue scale. It accepts styling options such as `tile_label`,
+#'   `col_label_side`, `row_label_side`, `legend_position`, `legend_size`, and
+#'   `label_size` in `...`. A multilevel cluster model with `level = "clusters"`
+#'   and multiple panels falls back to `"classic"` with a message, and an HTNA
+#'   network drawn in `"flat"` style loses actor-coloured labels with a warning.
+#' @param nested Indicates whether counts are nested within actors, such as
+#'   transitions in sequences or sequences in students or teams (`FALSE` by
+#'   default). When `TRUE`, residuals come from `nested_method`.
+#' @param nested_method Nesting adjustment used when `nested = TRUE`:
+#'   `"rao_scott"` (default), `"donner_klar"`, `"cmh"`, `"gee"`, `"glmm"`,
+#'   `"permutation"`, or `"gee_adjusted"`. Methods that cannot fit the design are
+#'   rejected.
+#' @param actor For a network or grouped network with `nested = TRUE`, `NULL`
+#'   (default) treats each sequence as its own actor. A column name from network
+#'   metadata (such as `"Actor"` or a team column) pools sequences sharing that
+#'   value, and multiple names define nested levels from outermost to innermost
+#'   (`"glmm"` models each level; other methods reduce to the outermost). Missing
+#'   column names are rejected, and both `actor` and `nested_method` are ignored
+#'   with a warning when `nested = FALSE`.
+#' @param report Controls whether the overall test is added as the plot
+#'   subtitle and printed as a one-row data frame matching [mosaic_test()]
+#'   without `note` (`FALSE` by default). It uses `nested_method` when
+#'   `nested = TRUE` and Pearson's chi-square otherwise, and is not available for
+#'   multilevel cluster models.
+#' @param level For a multilevel cluster model, `"macro"` (default) draws one
+#'   mosaic of cluster-by-cluster counts, while `"clusters"` draws a faceted
+#'   panel per cluster on a shared residual scale.
+#' @param ncol Number of panel columns when `level = "clusters"` for a
+#'   multilevel cluster model (`2` by default). The grouped network method
+#'   accepts it without using it for its single mosaic.
+#' @param x_var,y_var,weight For a data frame, the column defining column
+#'   widths, the column defining stacked segment shares, and the column holding
+#'   row weights such as counts. Factor levels keep their order, or characters
+#'   sort alphabetically; passing these (or `fill`, `colors`, `show_labels`, or
+#'   `label_size` outside `"flat"`) for other inputs is rejected.
+#' @param fill For a data frame, `"y"` (default) colours segments by `y_var`,
+#'   while another column name maps that column's first value per cell to the
+#'   fill.
+#' @param colors Fill colours for a data frame with `fill = "y"`, either an
+#'   unnamed vector of at least one colour per level or a named lookup such as
+#'   `c(plan = "#0072B2")`. Unnamed levels receive Okabe-Ito colours in level
+#'   order while skipping any colour already assigned to named levels, so name
+#'   every level whose colour must stay fixed; defaults to `NULL` (recycled
+#'   Okabe-Ito palette).
+#' @param show_labels,label_size For a data frame, `show_labels` prints each
+#'   segment's percentage inside it (`TRUE` by default; segments under `4%` stay
+#'   unlabelled), and `label_size` sets text size (`3.5` by default, also sizing
+#'   flat-mosaic tile labels).
+#' @return
+#' A `ggplot` object with one rectangle per cell (omitting empty cells in flat
+#' and data-frame mosaics), filled by standardised residual or by category for
+#' a data frame. Print it to render, or add `ggplot2` layers and themes. A
+#' multilevel cluster model with `level = "clusters"` returns one faceted
+#' `ggplot` sharing a fill scale. Other classes of input are not accepted.
 #' @references
 #' Friendly, M. (1994). Mosaic displays for multi-way contingency tables.
-#' \emph{Journal of the American Statistical Association}, 89(425),
-#' 190--200. \doi{10.1080/01621459.1994.10476460}
+#' _Journal of the American Statistical Association_, 89(425), 190-200.
+#' \doi{10.1080/01621459.1994.10476460}
 #'
 #' Guo, S. W., & Thompson, E. A. (1992). Performing the exact test of
-#' Hardy-Weinberg proportion for multiple alleles. \emph{Biometrics},
-#' 48(2), 361--372. \doi{10.2307/2532296}
+#' Hardy-Weinberg proportion for multiple alleles. _Biometrics_, 48(2),
+#' 361-372. \doi{10.2307/2532296}
 #'
-#' Newman, M. E. J. (2003). Mixing patterns in networks.
-#' \emph{Physical Review E}, 67(2), 026126.
-#' \doi{10.1103/PhysRevE.67.026126}
+#' Newman, M. E. J. (2003). Mixing patterns in networks. _Physical Review E_,
+#' 67(2), 026126. \doi{10.1103/PhysRevE.67.026126}
 #'
 #' Rao, J. N. K., & Scott, A. J. (1984). On chi-squared tests for multiway
-#' contingency tables with cell proportions estimated from survey data.
-#' \emph{The Annals of Statistics}, 12(1), 46--60.
-#' \doi{10.1214/aos/1176346391}
+#' contingency tables with cell proportions estimated from survey data. _The
+#' Annals of Statistics_, 12(1), 46-60. \doi{10.1214/aos/1176346391}
 #'
 #' Donner, A., & Klar, N. (1994). Methods for comparing event rates in
-#' intervention studies when the unit of allocation is a cluster.
-#' \emph{American Journal of Epidemiology}, 140(3), 279--289.
+#' intervention studies when the unit of allocation is a cluster. _American
+#' Journal of Epidemiology_, 140(3), 279-289.
 #' \doi{10.1093/oxfordjournals.aje.a117247}
 #'
 #' Landis, J. R., Heyman, E. R., & Koch, G. G. (1978). Average partial
 #' association in three-way contingency tables: A review and discussion of
-#' alternative tests. \emph{International Statistical Review}, 46(3),
-#' 237--254. \doi{10.2307/1402373}
+#' alternative tests. _International Statistical Review_, 46(3), 237-254.
+#' \doi{10.2307/1402373}
 #'
 #' Liang, K.-Y., & Zeger, S. L. (1986). Longitudinal data analysis using
-#' generalized linear models. \emph{Biometrika}, 73(1), 13--22.
+#' generalized linear models. _Biometrika_, 73(1), 13-22.
 #' \doi{10.1093/biomet/73.1.13}
+#' @seealso
+#' [mosaic_analysis()], [mosaic_test()], [permutation()],
+#' [bootstrap_network()], [as_netobject()]
 #' @export
 #' @examples
 #' data(group_regulation_long, package = "Nestimate")
@@ -2487,148 +2449,138 @@ knit_print.nestimate_facet_list <- function(x, ...) {
 #'
 #' @description
 #' `plot_state_frequencies()` counts how often each state occurs in the
-#' sequences behind a network and draws the shares, per group, as bars or
-#' treemaps; it returns the chart together with the table of counts. It
-#' takes a `netobject`, a `netobject_group` (one group per network), an
-#' `mcml` (one group per cluster) or an `htna` network (one group per
-#' actor). A single `netobject` is one group, `"all"`, unless it carries
-#' node groups, which then form the groups. Missing and empty cells are not
-#' counted.
+#' sequences behind a network and draws those shares per group as bars or
+#' treemaps. It returns the chart together with the table of counts. The
+#' function accepts a network object, a grouped network object with one group
+#' per network, a cluster model from [build_mcml()] with one group per cluster,
+#' or an `htna` network with one group per actor. A single network forms one
+#' group named `"all"`, unless it carries node groups that define the groups.
+#' Missing and empty cells are not counted.
 #'
-#' With `style = "stacked"` (default for a `netobject` and a
-#' `netobject_group`), each group is one thin bar, with its states stacked by
-#' their share in the same order and colours in every bar. The bars keep
-#' their proportions, so a larger figure does not make them thicker; a
-#' figure height of about 0.6 inch per group plus one inch for the legend
-#' leaves no empty space.
+#' With `style = "stacked"`, which is the default for a single network and a
+#' grouped network, each group appears as one thin bar. States stack by their
+#' share in the same order and colours across every bar. The bars keep their
+#' proportions, so a larger figure does not make them thicker. A figure height
+#' of about 0.6 inch per group plus one inch for the legend avoids empty space.
 #'
-#' With `style = "marimekko"` (default for an `htna` network and an `mcml`),
-#' each group is a treemap whose
-#' tiles have areas proportional to the states' shares within that group.
-#' The groups of a `netobject` or `netobject_group` are panels of one plot,
-#' with the states in the same order and colours in every panel. The actors
-#' of an `htna` network and the clusters of an `mcml` usually have states
-#' of their own, so each is drawn as a separate treemap with its own legend
-#' (`legend = "per_facet"`). An `mcml` drawn with any other legend is a
-#' single marimekko instead: one column per cluster, as wide as the
-#' cluster's share of all events, with its states stacked by their share
-#' within the cluster. With `style = "bars"`, each group is a panel of
-#' horizontal bars, one per state.
+#' With `style = "marimekko"`, which is the default for an `htna` network and a
+#' cluster model, each group forms a treemap whose tile areas match state
+#' shares within that group. Groups in a single or grouped network appear as
+#' panels of one plot with shared state order and colours. Actors in an `htna`
+#' network and clusters in a cluster model usually have their own states, so
+#' each receives a separate treemap and legend when `legend = "per_facet"`,
+#' their default. A cluster model drawn with any other legend becomes one
+#' combined marimekko, with one column per cluster scaled to its share of all
+#' events and its states stacked by their share within the cluster. With
+#' `style = "bars"`, each group becomes a panel of horizontal bars, one per
+#' state.
 #'
-#' The shares describe how often states occur, not how they follow each
-#' other. Two groups can have the same state mix and different
-#' transitions; compare the networks for that, with [permutation()].
-#' [mosaic_plot()] shows which cells of a `netobject_group`'s
-#' group-by-state table depart from independence.
+#' These shares describe how often states occur, not how they follow one
+#' another. Two groups can share the same state mix yet differ in transitions.
+#' Compare networks for transition differences with [permutation()], and
+#' inspect departures from independence in a grouped network's group-by-state
+#' table with [mosaic_plot()].
 #'
-#' @param x The object to count: a `netobject`, `netobject_group`, `mcml` or
-#'   `htna` network built from sequences. A `tna` model or a `group_tna`
-#'   (package tna) is first rebuilt as a network from its own sequences (see
-#'   [as_netobject()]). A network without sequence data raises an error; in a
-#'   `netobject_group` or `mcml`, groups without it are left out. For the
-#'   `print()` and `plot()` methods of the result: the `state_freq` object; for
-#'   the `print()` methods of a per-panel figure: an object of class
-#'   `nestimate_facet_plot` or `nestimate_facet_list`.
-#' @param style The chart. `"stacked"` (default for a `netobject` and a
-#'   `netobject_group`) draws one thin stacked bar per group; `"marimekko"`
-#'   (default for an `htna` network and an `mcml`) draws treemaps, or the
-#'   cluster marimekko for an `mcml` (see Description); `"bars"` draws
-#'   horizontal bars, the most frequent state on top when `sort_states =
-#'   "frequency"`, with one panel per group.
-#' @param metric For `style = "bars"`: what the bar length shows,
-#'   `"prop"` (default), the share within the group, or `"freq"`, the
-#'   count. Stacked bars, treemaps and marimekkos always show the share within the
-#'   group.
-#' @param label The text printed on each tile or bar, on one line:
-#'   `"prop"` (default) the share, as in `"66.0%"`; `"freq"` the count, as
-#'   in `"1,234"`; `"both"` the two, `"1,234 (66.0%)"`; `"state"` the state
-#'   name; `"all"` the name and share, `"Average (66.0%)"`; `"none"` no
-#'   text.
-#' @param legend Where the colour legend goes: `"bottom"`, `"top"`,
-#'   `"right"`, `"left"`, `"none"` or `"per_facet"`. `"auto"` (default)
-#'   resolves to `"none"` for bars, whose axis names the states, to
-#'   `"per_facet"` for `htna` and `mcml` treemaps, and to `"bottom"`
-#'   otherwise. `"per_facet"` draws each group as its own treemap with its
-#'   own legend (on the right with up to two panels, at the bottom with
-#'   more), and its colours restart in every panel; it falls back to
-#'   `"bottom"` when every group has the same states, and to a legend on
-#'   the right for bars. It returns a combined figure or a list of plots,
-#'   as `combine` sets.
-#' @param legend_dir The direction of the legend's keys: `"auto"`
-#'   (default) lays them out horizontally for a legend on top or bottom and
-#'   vertically on the left or right; `"horizontal"` and `"vertical"`
-#'   force one.
-#' @param legend_frame `"none"` (default) draws the legend unframed;
-#'   `"border"` draws a thin grey rectangle around it.
-#' @param sort_states The order of the states in the legend, the tiles and
-#'   the bars: `"frequency"` (default), the most frequent first;
-#'   `"alpha"`, alphabetical; or `"none"`, the order in which the states
-#'   first appear in the frequency table, which lists each group's states
-#'   from most to least frequent (so the first group's order, then states
-#'   new in later groups).
-#' @param state_colors Fill colours for the states, overriding the palette
-#'   attached to `x` with [set_state_colors()] for this chart: an unnamed
-#'   vector in state order (at least one per state) or a named lookup such
-#'   as `c(plan = "#0072B2")` that sets the colours of the states it names.
-#'   The states it does not name are dealt the Okabe-Ito colours afresh, in
-#'   the chart's state order, skipping any colour given to a named state, so
-#'   they can differ from their default colours; name every state whose
-#'   colour must stay fixed. Default
-#'   `NULL`: the attached palette, or else Okabe-Ito, as every figure of `x`
-#'   draws them.
-#' @param colors Deprecated name of `state_colors`; it still works, with a
-#'   warning of class `nestimate_deprecated`.
-#' @param label_size The size of the tile and bar labels; with
-#'   \pkg{ggfittext} installed, the largest size, as labels shrink to fit
-#'   their tiles. Default `3.5`.
-#' @param abbreviate Whether to shorten the state names with
-#'   [base::abbreviate()], which drops lower-case vowels and then letters
-#'   from the end until a name fits, keeping the names distinct. `FALSE`
-#'   (default) keeps the full names; `TRUE` shortens them to at least three
-#'   characters; a positive whole number sets that minimum length. It
-#'   applies to the labels, the legend and the returned table.
-#' @param include_macro For an `mcml`: whether to add a `"macro"` group in
-#'   front, holding the state counts over all clusters. Default `FALSE`.
-#'   Ignored for the other classes.
-#' @param combine With per-panel legends: `"auto"` (default) combines up
-#'   to three panels into one figure and returns a list of plots, one per
-#'   panel, for four or more, which knitr draws as separate figures at the
-#'   chunk's size. `TRUE` always combines them; `FALSE` always returns the
-#'   list. A combined figure, whether from `TRUE` or from `"auto"` with up
-#'   to three panels, needs \pkg{gridExtra} and raises an error without
-#'   it; `FALSE` does not.
-#' @param node_groups A named character vector that maps states to broader
-#'   groups, such as `c(plan = "Regulation", monitor = "Regulation")`. The
-#'   chart is then drawn and coloured by these groups, states not named
-#'   keeping their own name; the returned table keeps one row per state.
-#'   Default `NULL`.
-#' @param ncol For a combined figure with per-panel legends: the number of
-#'   columns. Default `NULL`: one column per panel with up to two panels,
-#'   two columns with more.
-#' @param ... Not used: the `netobject`, `netobject_group` and `htna`
-#'   methods ignore an argument they do not take with a warning of class
-#'   `nestimate_ignored_argument`; the `mcml` method raises an error for
-#'   it. For the `print()` and `plot()` methods of the result:
-#'   ignored.
+#' @details
+#' ## Working with the returned object
 #'
-#' @return A `state_freq` object. Printing it shows the event totals per
-#'   group and the share of each state within its group, then draws the
-#'   chart; `plot()` draws the chart alone. [state_distribution()] of the
-#'   result returns the table as drawn, one row per group and state;
-#'   [state_distribution()] of the network gives
-#'   the same counts, with the full state names and, for
-#'   an `mcml`, without the macro group unless `include_macro = TRUE`.
-#'   The object holds the chart (a
-#'   `ggplot`; with per-panel legends either a combined figure, a `gtable`
-#'   of class `nestimate_facet_plot`, or a list of `ggplot`s of class
-#'   `nestimate_facet_list`), the table (one row per group and state, with columns `group`,
-#'   `state`, `count` and `proportion`, the share within the group), and
-#'   the `style`, `metric` and source class of the call. The `print()`
-#'   methods return their input invisibly, `plot()` returns `NULL`
-#'   invisibly. A `tna` model, a `group_tna` or a bare `cograph_network` is
-#'   converted to a network first;
-#'   any other class raises an error of class `nestimate_bad_input`.
+#' In a `knitr` document, printing the returned object places the table in the
+#' text and renders the chart at the chunk's size. A list of per-panel plots
+#' produces one figure per panel.
 #'
+#' @param x The object whose sequence states are counted, such as a single
+#'   network, grouped network, cluster model, or `htna` network built from
+#'   sequences. A `tna` model or `group_tna` from the `tna` package is rebuilt as
+#'   a network from its sequences first; for the print and plot methods, `x` is
+#'   the returned frequency object or a per-panel figure object. A network
+#'   without sequence data raises an error, and so does a one-hot or association
+#'   network. Groups without sequence data are omitted in grouped networks and
+#'   cluster models.
+#' @param ... Extra arguments passed to methods. The methods for single,
+#'   grouped, and `htna` networks ignore unused arguments with a warning, whereas
+#'   the cluster model method rejects them; print and plot methods ignore them.
+#' @param style Controls the chart layout. Use `"stacked"` (default for single
+#'   and grouped networks) for one thin stacked bar per group, `"marimekko"`
+#'   (default for `htna` networks and cluster models) for treemaps or a cluster
+#'   marimekko, or `"bars"` for horizontal bars with the most frequent state on
+#'   top when `sort_states = "frequency"`.
+#' @param metric Controls bar length for `style = "bars"`, choosing `"prop"`
+#'   (default) for within-group share or `"freq"` for raw counts. Stacked bars,
+#'   treemaps, and marimekkos always display within-group shares.
+#' @param label Controls the single-line text printed on each tile or bar.
+#'   Accepted values are `"prop"` (default, such as `"66.0%"`), `"freq"`
+#'   (`"1,234"`), `"both"` (`"1,234 (66.0%)"`), `"state"` (state name), `"all"`
+#'   (`"Average (66.0%)"`), and `"none"` (no text). In a stacked bar, a segment
+#'   narrower than its text stays unlabelled.
+#' @param legend Controls where the colour legend is placed: `"bottom"`,
+#'   `"top"`, `"right"`, `"left"`, `"none"`, or `"per_facet"`. `"auto"` (default)
+#'   chooses `"none"` for bars, `"per_facet"` for `htna` and cluster treemaps,
+#'   and `"bottom"` otherwise. `"per_facet"` draws separate treemaps with
+#'   per-panel legends (on the right with up to two panels, at the bottom with
+#'   more) and restarted colours, falling back to `"bottom"` when all groups
+#'   share the same states or the bars are stacked, and to a right legend for
+#'   `style = "bars"`.
+#' @param legend_dir Controls the orientation of legend keys. `"auto"`
+#'   (default) uses horizontal layout for top or bottom legends and vertical
+#'   layout for left or right legends; `"horizontal"` and `"vertical"` force a
+#'   fixed direction.
+#' @param legend_frame Controls whether a border surrounds the legend. `"none"`
+#'   (default) leaves it unframed, and `"border"` draws a thin grey rectangle
+#'   around it.
+#' @param sort_states Controls state ordering across legends, tiles, and bars.
+#'   `"frequency"` (default) orders states from most to least frequent, `"alpha"`
+#'   sorts alphabetically, and `"none"` keeps first-appearance order from the
+#'   frequency table, which lists each group's states from most to least frequent
+#'   (alphabetically when `abbreviate` or `node_groups` is used).
+#' @param colors Deprecated alias for `state_colors` that remains supported
+#'   with a deprecation warning.
+#' @param label_size Sets the base text size for tile and bar labels,
+#'   defaulting to `3.5`. When `ggfittext` is installed, this acts as an upper
+#'   bound because labels shrink to fit inside their tiles.
+#' @param abbreviate Controls whether state names are shortened with
+#'   `base::abbreviate()`, which drops lowercase vowels and trailing letters
+#'   while preserving distinctness. `FALSE` (default) keeps full names, `TRUE`
+#'   uses a minimum length of three, and a positive integer sets that minimum
+#'   across labels, legends, and the returned table.
+#' @param include_macro For cluster models, prepends a `"macro"` group
+#'   containing state counts pooled across all clusters. Defaults to `FALSE` and
+#'   is ignored for other inputs.
+#' @param combine Controls layout when per-panel legends are used. `"auto"`
+#'   (default) combines up to three panels into one figure and returns a list for
+#'   four or more panels; `TRUE` always combines them, and `FALSE` always returns
+#'   a list. A combined figure needs `gridExtra` and raises an error without it;
+#'   a list does not.
+#' @param ncol Sets the column count for a combined per-panel figure. Defaults
+#'   to `NULL`, which uses one column per panel for up to two panels and two
+#'   columns for more.
+#' @param node_groups Maps states to broader categories using a named character
+#'   vector, such as `c(plan = "Regulation", monitor = "Regulation")`. The chart
+#'   is drawn and coloured by those categories while keeping unnamed states as
+#'   themselves, and the returned table keeps one row per state. Defaults to
+#'   `NULL`.
+#' @param state_colors Overrides the palette attached to `x` via
+#'   [set_state_colors()] for this chart only. Accepts an unnamed vector in state
+#'   order, at least one colour per state, or a named lookup such as
+#'   `c(plan = "#0072B2")`, filling unnamed states from the Okabe-Ito palette in
+#'   chart order after skipping named colours. Those states can then differ from
+#'   their usual colours, so name every state whose colour must stay fixed.
+#'   Defaults to `NULL`, which uses the attached palette or else Okabe-Ito.
+#' @param digits Sets the number of decimal places shown for percentages when
+#'   printing the result, defaulting to `1`.
+#' @param max_states Sets the maximum number of states printed per group before
+#'   folding the remainder into a `"(+k more)"` row, defaulting to `20`.
+#' @return
+#' Returns an object containing the chart, the frequency table (columns
+#' `group`, `state`, `count`, and `proportion`, the share within the group),
+#' and metadata (`style`, `metric`, and source class). The chart is a `ggplot`,
+#' or with per-panel legends a combined figure or a list of `ggplot`s. Printing
+#' it displays per-group event totals and within-group proportions before
+#' drawing the chart, returning the input invisibly; `plot()` draws only the
+#' chart and returns `NULL` invisibly. Calling [state_distribution()] on the
+#' result returns this table, whereas calling it on the network returns the
+#' counts with full state names and, for a cluster model, without a macro group
+#' unless `include_macro = TRUE`. A `tna` model, a `group_tna`, or a bare
+#' network is converted before counting, and any other class raises an error.
 #' @examples
 #' if (requireNamespace("ggplot2", quietly = TRUE)) {
 #'   data(group_regulation_long, package = "Nestimate")
@@ -3045,16 +2997,6 @@ state_distribution.default <- function(x, ...) {
   out
 }
 
-#' @section The state_freq object:
-#' In a knitr document, printing the object puts the table in the text and
-#' the chart in a figure of the chunk's size; a list of per-panel plots
-#' gives one figure per panel.
-#'
-#' @param digits For `print()` of the result: decimal places of the
-#'   percentages. Default `1`.
-#' @param max_states For `print()` of the result: the most states shown
-#'   per group (default `20`); the rest are folded into one `"(+k more)"`
-#'   row. [state_distribution()] gives the full table.
 #' @name state_freq
 #' @rdname plot_state_frequencies
 NULL

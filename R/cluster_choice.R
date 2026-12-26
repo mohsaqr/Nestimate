@@ -15,73 +15,126 @@
 #' Compare clusterings across k, dissimilarities and methods
 #'
 #' @description
-#' `cluster_choice()` clusters the same sequences under every combination of
-#' the cluster counts, dissimilarities and algorithms given, each with
-#' [build_clusters()], and returns one row per combination with its average
-#' silhouette width, mean within-cluster distance and cluster-size balance.
-#' It is the distance-based counterpart of [compare_mmm()], which compares
-#' mixtures of Markov chains across k. `"all"` expands `dissimilarity` or
-#' `method` to every supported option.
+#' `cluster_choice()` runs [build_clusters()] on the same sequences for every
+#' combination of cluster counts, dissimilarities, and clustering algorithms.
+#' It returns one row per fit with the average silhouette width, mean
+#' within-cluster distance, and cluster-size balance. This function is the
+#' distance-based counterpart to [compare_mmm()], which compares mixtures of
+#' Markov chains across cluster counts. Setting `dissimilarity = "all"` or
+#' `method = "all"` expands that argument to every supported option.
 #'
-#' The silhouette of a sequence (Rousseeuw, 1987) compares its mean distance
-#' to its own cluster with that to the nearest other cluster: near 1 it sits
-#' well inside its cluster, near 0 between two, and below 0 it is closer to
-#' another cluster. Rows that share a dissimilarity compare k and algorithms
-#' on one distance scale; across dissimilarities the silhouettes and
-#' within-cluster distances rest on different distances and compare less
-#' directly. The row with the highest silhouette is marked, but that is not
-#' a decision: also weigh the cluster sizes (`min_size`, `size_ratio`), as
-#' a high silhouette can come with a cluster of very few sequences; then
-#' fit the chosen configuration with [build_clusters()] and read it with its
-#' `summary()`, `plot()` and [cluster_diagnostics()].
+#' The silhouette (Rousseeuw, 1987) compares each sequence's mean distance to
+#' its own cluster with its mean distance to the nearest other cluster. Values
+#' near `1` mean the sequence sits well inside its cluster. Values near `0`
+#' mean it lies between two clusters, and values below `0` mean it is closer to
+#' another cluster. Rows that share a dissimilarity compare cluster counts and
+#' algorithms on one distance scale. Across different dissimilarities,
+#' silhouettes and within-cluster distances rest on different distances and
+#' compare less directly.
 #'
-#' @param data The sequences, passed to [build_clusters()] unchanged: any
-#'   input it takes, such as a wide data frame of sequences or a network
-#'   built from sequences.
-#' @param k The cluster counts to try. Default `2:5`. Each must be a whole
-#'   finite number, or an error is raised; [build_clusters()] also requires
-#'   each to be at least 2 and at most the number of sequences minus 1.
-#' @param dissimilarity The dissimilarity measures to try. Default
-#'   `"hamming"`. `"all"` expands to every supported measure: `"hamming"`,
-#'   `"osa"`, `"lv"`, `"dl"`, `"lcs"`, `"qgram"`, `"cosine"`, `"jaccard"`
-#'   and `"jw"`, and may stand beside named ones (each is fitted once).
-#' @param method The clustering algorithms to try. Default `"ward.D2"`
-#'   (where [build_clusters()] defaults to `"pam"`). `"all"` expands to every
-#'   supported algorithm: `"pam"`, `"ward.D2"`, `"ward.D"`, `"complete"`,
-#'   `"average"`, `"single"`, `"mcquitty"`, `"median"` and `"centroid"`.
-#' @param ... Further arguments of [build_clusters()], used for every
-#'   combination: `weighted`, `lambda`, `q`, `p`, `seed`, `na_syms`,
-#'   `covariates` and `estimator`; any other name raises an error.
-#'   `weighted = TRUE` works only with `dissimilarity = "hamming"` and is
-#'   refused before any fit when the sweep holds another measure. The
-#'   `print()`, `summary()` and `plot()` methods take no further arguments
-#'   and raise an error on any.
-#' @return A `cluster_choice` (a data frame subclass) with one row per
-#'   combination, `k` varying fastest, then `dissimilarity`, then `method`.
-#'   `print()` shows the table, with only the settings that vary as columns,
-#'   and flags the row with the highest silhouette in a `best` column;
-#'   `summary()` returns the full table as a plain data frame with a
-#'   character `best` column that holds `"silhouette"` on that row;
-#'   `plot()` draws the silhouette across the swept settings (see *Plot
-#'   types*) and returns the `ggplot` invisibly (with `type = "facet"` and
-#'   `combined = FALSE`, a named list of `ggplot`s, returned invisibly and
-#'   not drawn). The `print()` method returns its input invisibly. The
-#'   columns:
-#'   \describe{
-#'     \item{k, dissimilarity, method}{The configuration of the row.}
-#'     \item{silhouette}{The average silhouette width over all sequences,
-#'       computed by [build_clusters()] (from `cluster::pam()` for
-#'       `"pam"`, with `cluster::silhouette()` otherwise).}
-#'     \item{mean_within_dist}{The mean distance between members of the
-#'       same cluster, averaged over clusters weighted by their size (a
-#'       one-member cluster counts as 0), in the units of the row's
-#'       dissimilarity.}
-#'     \item{min_size, max_size, size_ratio}{The sizes of the smallest and
-#'       the largest cluster, and their ratio `max_size / min_size`.}
-#'   }
-#' @seealso \code{\link{build_clusters}}, \code{\link{compare_mmm}} for
-#'   the model-based equivalent, \code{\link{cluster_diagnostics}} for
-#'   the post-fit diagnostic surface on a single clustering.
+#' The table marks the row with the highest silhouette, but that mark is not a
+#' decision by itself. A high silhouette can accompany a cluster with very few
+#' sequences, so you should also check `min_size` and `size_ratio`. After
+#' choosing a configuration, fit it with [build_clusters()] and inspect it with
+#' `summary()`, `plot()`, and [cluster_diagnostics()].
+#'
+#' @details
+#' ## Grid order and swept axes
+#'
+#' The returned table varies `k` fastest, then `dissimilarity`, then `method`.
+#' The function records which of those three arguments have more than one value
+#' as the swept settings.
+#'
+#' ## Plot types
+#'
+#' Plots display the computed metrics only; they add no best marker and no
+#' recommendation. At least one of `k`, `dissimilarity`, or `method` must vary
+#' before `plot()` can draw anything.
+#'
+#' * `"auto"`: Chooses `"lines"` when `k` varies with at most one other
+#'   setting, `"bars"` when only `dissimilarity` or only `method` varies,
+#'   `"heatmap"` when both vary at one `k`, and `"facet"` when all three vary.
+#' * `"lines"`: Plots silhouette across `k` with one line per value of the
+#'   other swept setting. When only `k` varies, `mean_within_dist` appears as a
+#'   second line on the same axis; when all three vary, lines follow
+#'   `dissimilarity` and the methods share them, so use `"facet"` instead. It
+#'   needs `k` to vary.
+#' * `"bars"`: Draws horizontal bars of silhouette sorted by value, with
+#'   numeric labels, per value of the swept setting or per combination when
+#'   several vary.
+#' * `"heatmap"`: Draws tiles of silhouette over `dissimilarity` and `method`
+#'   with printed values. It needs both to vary and is intended for a single
+#'   `k`.
+#' * `"tradeoff"`: Plots silhouette against `size_ratio` and labels each point
+#'   with its swept settings.
+#' * `"facet"`: Plots silhouette across `k` with one line per dissimilarity and
+#'   one panel per method. It needs all three to vary.
+#'
+#' @param data The sequences passed unchanged to [build_clusters()]. It accepts
+#'   any input that [build_clusters()] accepts, such as a wide data frame of
+#'   sequences or a network built from sequences.
+#' @param k The cluster counts to evaluate, defaulting to `2:5`. Each entry
+#'   must be a finite whole number, and [build_clusters()] also requires each
+#'   count to be at least `2` and at most the number of sequences minus `1`.
+#' @param dissimilarity The dissimilarity measures to evaluate, defaulting to
+#'   `"hamming"`. Passing `"all"` expands to `"hamming"`, `"osa"`, `"lv"`,
+#'   `"dl"`, `"lcs"`, `"qgram"`, `"cosine"`, `"jaccard"`, and `"jw"`, and it can
+#'   appear alongside named measures without duplicating fits.
+#' @param method The clustering algorithms to evaluate, defaulting to
+#'   `"ward.D2"`, whereas [build_clusters()] defaults to `"pam"`. Passing `"all"`
+#'   expands to `"pam"`, `"ward.D2"`, `"ward.D"`, `"complete"`, `"average"`,
+#'   `"single"`, `"mcquitty"`, `"median"`, and `"centroid"`.
+#' @param ... Additional arguments forwarded to [build_clusters()] for every
+#'   fit: `weighted`, `lambda`, `q`, `p`, `seed`, `na_syms`, `covariates`, and
+#'   `estimator`. Any other name is refused. Setting `weighted = TRUE` works only
+#'   with `dissimilarity = "hamming"` and stops before fitting if any other
+#'   dissimilarity is in the sweep. The `print()`, `summary()`, and `plot()`
+#'   methods do not accept extra arguments.
+#' @param x A `cluster_choice()` result passed to `print()` or `plot()`.
+#' @param digits The number of decimal places shown for silhouette,
+#'   within-cluster distance, and size ratio in `print()`, defaulting to `3`. It
+#'   must be a single non-negative whole number.
+#' @param object A `cluster_choice()` result passed to `summary()`.
+#' @param type The plot layout for `plot()`, chosen from `"auto"` (default),
+#'   `"lines"`, `"bars"`, `"heatmap"`, `"tradeoff"`, and `"facet"`. A layout that
+#'   does not match the swept settings or a single-configuration table is
+#'   rejected.
+#' @param abbrev Whether `plot()` shortens dissimilarity and method labels on
+#'   axes, point labels, and legends, defaulting to `FALSE`. For example,
+#'   `"hamming"` becomes `"ham"` and `"ward.D2"` becomes `"wD2"`.
+#' @param combined Controls how `plot(type = "facet")` returns its panels,
+#'   defaulting to `TRUE`. When `TRUE`, it draws one panel per method in one
+#'   plot; when `FALSE`, it returns a named list of single-method plots instead,
+#'   and other plot types ignore it after checking that it is a single logical
+#'   value.
+#' @return
+#' The function returns a data frame with one row per combination. Calling
+#' `print()` prints the table with only the varying sweep columns, marks the
+#' highest silhouette row with `<-- best`, and returns `x` invisibly. Calling
+#' `summary()` returns the full table as a plain data frame with a character
+#' `best` column set to `"silhouette"` on that row. Calling `plot()` draws the
+#' requested `ggplot2` figure and returns it invisibly, except that
+#' `type = "facet"` with `combined = FALSE` returns the named list of plots
+#' invisibly without drawing.
+#'
+#' * `k`, `dissimilarity`, `method`: Identify the clustering configuration for
+#'   each row.
+#' * `silhouette`: Gives the average silhouette width across all sequences from
+#'   [build_clusters()] (computed by `cluster::pam()` for `"pam"` and by
+#'   `cluster::silhouette()` otherwise).
+#' * `mean_within_dist`: Gives the average within-cluster distance weighted by
+#'   cluster size, counting single-member clusters as `0`, in the row's
+#'   dissimilarity units.
+#' * `min_size`, `max_size`, `size_ratio`: Give the smallest cluster size, the
+#'   largest cluster size, and their ratio `max_size / min_size`.
+#' @references
+#' Rousseeuw, P. J. (1987). Silhouettes: A graphical aid to the interpretation
+#' and validation of cluster analysis. _Journal of Computational and Applied
+#' Mathematics_, 20, 53-65. \doi{10.1016/0377-0427(87)90125-7}
+#' @seealso
+#' `build_clusters`, `compare_mmm` for the model-based equivalent,
+#' `cluster_diagnostics` for the post-fit diagnostic surface on a single
+#' clustering.
 #' @examples
 #' seqs <- data.frame(V1 = sample(c("A","B","C"), 40, TRUE),
 #'                    V2 = sample(c("A","B","C"), 40, TRUE))
@@ -96,11 +149,6 @@
 #' # "all" sentinel
 #' cluster_choice(seqs, k = 3, dissimilarity = "all")
 #' }
-#' @references
-#' Rousseeuw, P. J. (1987). Silhouettes: A graphical aid to the
-#' interpretation and validation of cluster analysis. \emph{Journal of
-#' Computational and Applied Mathematics}, 20, 53--65.
-#' \doi{10.1016/0377-0427(87)90125-7}
 #' @export
 cluster_choice <- function(data,
                             k             = 2:5,
@@ -214,24 +262,6 @@ cluster_choice <- function(data,
 # ---------------------------------------------------------------------------
 
 #' @rdname cluster_choice
-#' @param x For the `print()` and `plot()` methods: a `cluster_choice`.
-#' @param digits For the `print()` method: the decimal places of the
-#'   silhouette, within-cluster distance and size ratio. Default `3`. Must
-#'   be a single non-negative whole number.
-#' @param object For the `summary()` method: a `cluster_choice`.
-#' @param type For the `plot()` method: the kind of plot, one of `"auto"`
-#'   (default), `"lines"`, `"bars"`, `"heatmap"`, `"tradeoff"` and
-#'   `"facet"` (see *Plot types*). A type the sweep cannot support raises
-#'   an error that names the alternatives, and so does a table with a
-#'   single configuration, which has nothing to compare.
-#' @param abbrev For the `plot()` method: whether to shorten the
-#'   dissimilarity and method names (e.g. `"hamming"` to `"ham"`,
-#'   `"ward.D2"` to `"wD2"`) on the axes, point labels and legend. Default
-#'   `FALSE`.
-#' @param combined For `plot(type = "facet")`: `TRUE` (default) draws one
-#'   panel per method in a single plot; `FALSE` returns a named list of
-#'   one-method plots instead. Ignored by the other types, but must still
-#'   be a single logical value.
 #' @export
 print.cluster_choice <- function(x, digits = 3L, ...) {
   .cluster_choice_check_unused_dots("print.cluster_choice", ...)
@@ -316,31 +346,6 @@ summary.cluster_choice <- function(object, ...) {
 }
 
 #' @rdname cluster_choice
-#' @section Plot types:
-#' The plots show the values only: they carry no "best" marker and no
-#' recommendation. `plot()` needs at least one swept setting.
-#' \describe{
-#'   \item{`"auto"`}{The default. Picks a type from the swept settings:
-#'     `"lines"` when k is swept with at most one other setting, `"bars"`
-#'     when only `dissimilarity` or only `method` is swept, `"heatmap"`
-#'     when both are swept at a single k, and `"facet"` when all three are
-#'     swept.}
-#'   \item{`"lines"`}{The silhouette across k, one line per value of the
-#'     other swept setting. When only k is swept, `mean_within_dist` is
-#'     drawn as a second line on the same axis. With all three swept, the
-#'     lines follow `dissimilarity` and the methods share them; use
-#'     `"facet"` instead. Needs k swept.}
-#'   \item{`"bars"`}{Horizontal bars of the silhouette per value of the
-#'     swept setting, or per combination when several are swept, sorted by
-#'     silhouette, with the values printed.}
-#'   \item{`"heatmap"`}{Tiles of the silhouette over `dissimilarity` and
-#'     `method`, with the values printed. Needs both swept, and is meant
-#'     for a single k.}
-#'   \item{`"tradeoff"`}{The silhouette against `size_ratio`, each point
-#'     labelled with its swept settings.}
-#'   \item{`"facet"`}{The silhouette across k, one line per dissimilarity
-#'     and one panel per method. Needs all three swept.}
-#' }
 #' @export
 plot.cluster_choice <- function(x,
                                  type   = c("auto", "lines", "bars",

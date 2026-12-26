@@ -22,150 +22,153 @@ predict_links(
 \method{summary}{net_link_prediction}(object, ...)
 }
 \arguments{
-\item{x}{The network: a \code{netobject}, a \code{cograph_network}, a \code{tna} model,
-or a numeric square weight matrix. A network keeps its own direction; a
-matrix or \code{tna} model is directed unless it is symmetric. A
-\code{netobject_group} or an \code{mcml} raises an error of class
-\code{nestimate_bad_input}: predict each network separately. For the \code{print()}
-method: a \code{predict_links()} result.}
+\item{x}{The input network, supplied as a network from \code{\link[=build_network]{build_network()}}, a
+cograph network, a \code{tna} model, or a numeric square weight matrix. A network
+keeps its own direction, while a matrix or \code{tna} model is treated as
+directed unless it is symmetric. A grouped network or a \code{\link[=build_mcml]{build_mcml()}}
+result is not accepted. Predict each of its networks separately. For
+\code{print()}, pass a result returned by \code{predict_links()}.}
 
-\item{methods}{The indices to compute, one or more of
-\code{"common_neighbors"}, \code{"resource_allocation"}, \code{"adamic_adar"},
-\code{"jaccard"}, \code{"preferential_attachment"} and \code{"katz"} (defined under
-\emph{Details}). By default all six.}
+\item{methods}{The similarity indices to calculate, chosen from
+\code{"common_neighbors"}, \code{"resource_allocation"}, \code{"adamic_adar"}, \code{"jaccard"},
+\code{"preferential_attachment"}, and \code{"katz"}. By default, all six indices are
+computed. Changing \code{methods} alters which scores appear in the output and
+disables the consensus table when only one index is requested.}
 
-\item{weighted}{Whether common neighbours, resource allocation,
-Adamic-Adar and Jaccard use the edge weights (\code{TRUE}, default) or the
-binary adjacency (\code{FALSE}). Preferential attachment, Katz and the degrees
-that resource allocation and Adamic-Adar divide by always use the binary
-adjacency.}
+\item{weighted}{Controls whether \code{common_neighbors}, \code{resource_allocation},
+\code{adamic_adar}, and \code{jaccard} use edge weights (\code{TRUE}, the default) or the
+binary adjacency matrix (\code{FALSE}). Preferential attachment, Katz, and the
+denominator degrees in resource allocation and Adamic-Adar always use the
+binary adjacency matrix. Setting \code{weighted = FALSE} ignores edge magnitude
+during scoring.}
 
-\item{top_n}{The number of predictions kept per index, the highest
-scores. Default \code{NULL} (every pair). The ranks are computed before the
-cut, so they stay the same.}
+\item{top_n}{The maximum number of highest-scoring predictions kept per
+index. The default is \code{NULL}, which keeps every pair. Ranks are computed
+before truncation, so remaining rows keep their original ranks.}
 
-\item{exclude_existing}{Whether pairs that already have an edge are left
-out of the predictions. Default \code{TRUE}.}
+\item{exclude_existing}{Controls whether node pairs that already have an
+edge are omitted from the predictions. The default is \code{TRUE}. Setting it to
+\code{FALSE} retains existing pairs and marks them in the output.}
 
-\item{include_self}{Whether self-pairs (a node with itself) are listed for
-a directed network; an undirected network never lists them. All indices
-score self-pairs 0. It also decides whether self-loops count in the
-number of existing edges. Default \code{FALSE}.}
+\item{include_self}{Controls whether self-pairs (a node paired with itself)
+are listed for a directed network; undirected networks never list
+self-pairs. The default is \code{FALSE}. All indices assign a score of \code{0} to
+self-pairs, and this setting also determines whether self-loops are
+subtracted when counting existing edges.}
 
-\item{katz_damping}{The attenuation factor \eqn{\beta} of the Katz index.
-Default \code{NULL}, which uses \eqn{0.9 / \rho(A)} for the spectral radius
-\eqn{\rho(A)} of the adjacency (\code{0.1} when it is 0). A value at or above
-\eqn{1 / \rho(A)}, where the series diverges, is replaced by
-\eqn{0.9 / \rho(A)} with a warning of class
-\code{nestimate_ignored_argument}. If the closed form cannot be solved, the
-scores are the first six terms of the series and a warning of class
-\code{nestimate_no_converge} says so.}
+\item{katz_damping}{The attenuation factor \code{beta} for the Katz index. The
+default is \code{NULL}, which uses \code{0.9 / rho(A)} based on the spectral radius
+\code{rho(A)} of the adjacency matrix, or \code{0.1} when \code{rho(A)} is \code{0}. Values at
+or above \code{1 / rho(A)} diverge and are replaced by \code{0.9 / rho(A)} with a
+warning; if matrix inversion fails, the function falls back to the first six
+terms of the series with a warning.}
 
-\item{...}{For the \code{print()} and \code{summary()} methods: not used.}
+\item{...}{Arguments passed to \code{print()} and \code{summary()}, which are not
+used.}
 
-\item{object}{For \code{summary()}: a \code{predict_links()} result.}
+\item{object}{For \code{summary()}, a result returned by \code{predict_links()}.}
 }
 \value{
-A \code{net_link_prediction} object. \code{print()} lists the top ten
-predicted links (by consensus rank with several indices, by score with
-one) and returns its input invisibly. \code{summary()} returns a data frame
-with one row per index: \code{method}, \code{n_predictions}, and the \code{score_mean},
-\code{score_sd}, \code{score_max} and \code{score_min} of its predictions; an index
-with no predictions (every possible link already exists) has
-\code{n_predictions = 0} and \code{NA} scores. \code{\link[=evaluate_links]{evaluate_links()}} scores the
-predictions against known edges, and \code{\link[=pathways]{pathways()}} writes them as pathway
-strings. The object's fields:
-\describe{
-\item{predictions}{Data frame, one row per node pair and index:
-\code{from}, \code{to}, \code{method}, \code{score}, \code{existing} (whether the pair already
-has an edge) and \code{rank} (pairs with the same score share the lowest
-of their ranks), sorted by score (highest first) within each index,
-tied pairs by name. An undirected network lists each pair once.}
-\item{consensus}{Data frame, one row per node pair: \code{from}, \code{to},
-\code{avg_rank} (the pair's mean rank over the indices that list it),
-\code{n_methods} (how many do) and \code{consensus_rank} (shared by equal
-\code{avg_rank}s), ordered by \code{avg_rank}.
-\code{NULL} when only one index was computed.}
-\item{scores}{Named list of score matrices, one per index.}
-\item{adjacency}{The 0/1 adjacency matrix of the input network.}
-\item{weights}{The weight matrix of the input network.}
-\item{methods}{The indices computed.}
-\item{nodes}{The node names.}
-\item{directed, weighted}{Whether the network was read as directed, and
-whether weights were used.}
-\item{n_nodes}{The number of nodes.}
-\item{n_existing}{The number of existing edges: non-zero cells of the
-adjacency matrix, each undirected edge counted once, self-loops
-counted only with \code{include_self = TRUE}.}
+A link prediction result object. Calling \code{print()} displays the top ten
+predicted links (by consensus rank when multiple indices are used, or by
+score for a single index) and returns the input invisibly. Calling
+\code{summary()} returns a data frame with one row per index containing \code{method},
+\code{n_predictions}, \code{score_mean}, \code{score_sd}, \code{score_max}, and \code{score_min};
+when no predictions remain, \code{n_predictions} is \code{0} and the score summaries
+are \code{NA}. Use \code{\link[=evaluate_links]{evaluate_links()}} to assess accuracy against known edges and
+\code{\link[=pathways]{pathways()}} to format pathway strings.
+\itemize{
+\item \code{predictions}: A data frame with one row per node pair and index,
+containing \code{from}, \code{to}, \code{method}, \code{score}, \code{existing} (whether the pair
+already has an edge), and \code{rank} (ties share the lowest rank), ordered by
+descending \code{score} within each index and then by node name; undirected
+pairs appear once.
+\item \code{consensus}: A data frame with one row per node pair containing \code{from},
+\code{to}, \code{avg_rank}, \code{n_methods}, and \code{consensus_rank} (ties share rank),
+ordered by \code{avg_rank}. The column \code{avg_rank} is the mean rank of the pair
+over the indices that list it, and \code{n_methods} is the number of these
+indices. The field is \code{NULL} when only one index is computed or when no
+pair is left to predict.
+\item \code{scores}: A named list of score matrices, one per index.
+\item \code{adjacency}: The binary \code{0/1} adjacency matrix of the input network.
+\item \code{weights}: The numeric weight matrix of the input network.
+\item \code{methods}: The character vector of computed indices.
+\item \code{nodes}: The node names.
+\item \code{directed}: Logical flag indicating whether the network was treated as
+directed.
+\item \code{weighted}: Logical flag indicating whether edge weights were used.
+\item \code{n_nodes}: The number of nodes.
+\item \code{n_existing}: The count of existing edges from non-zero adjacency entries,
+with each undirected edge counted once and self-loops excluded unless
+\code{include_self = TRUE}.
 }
 }
 \description{
-\code{predict_links()} scores every pair of nodes for how strongly the
-network's structure suggests a link between them, with one or more
-similarity indices: common neighbours, resource allocation, Adamic-Adar,
-Jaccard, preferential attachment and Katz (Liben-Nowell & Kleinberg,
-2007). It returns one row per pair and index, ranked within each index,
-and a consensus ranking across the indices. It takes a \code{netobject}, a
-\code{cograph_network}, a \code{tna} model or a square weight matrix, weighted or
-binary, directed or undirected.
+\code{predict_links()} scores every pair of nodes by how strongly the network
+structure suggests a link between them. It computes one or more similarity
+indices from Liben-Nowell and Kleinberg (2007): common neighbours, resource
+allocation, Adamic-Adar, Jaccard, preferential attachment, and Katz. The
+function returns one row per node pair and index, ranked within each index,
+together with a consensus ranking across indices. It accepts a network from
+\code{\link[=build_network]{build_network()}}, a cograph network, a \code{tna} model, or a square weight
+matrix, whether weighted or binary, directed or undirected.
 
-A high score says that a pair resembles linked pairs in the network's
-structure (shared neighbours, busy endpoints, many connecting paths), not
-that the link exists in the population or will form. The indices are
-heuristics and often disagree; the consensus rank shows the pairs on which
-they agree. How well an index recovers links is measured by scoring
-held-out edges with \code{\link[=evaluate_links]{evaluate_links()}}; \code{\link[=pathways]{pathways()}} writes the top
-predictions as pathway strings.
+A high score means the pair resembles linked pairs in the observed structure
+through shared neighbours, busy endpoints, or many connecting paths. It does
+not mean that the link exists in the population or will form. The indices
+are heuristics and often disagree, so the consensus ranking highlights pairs
+where multiple indices agree. Use \code{\link[=evaluate_links]{evaluate_links()}} to score predictions
+against held-out edges, and \code{\link[=pathways]{pathways()}} to format top predictions as
+pathway strings.
 }
 \details{
-\subsection{Methods}{
+All indices are calculated at once using matrix operations on the full
+network.
 
-\describe{
-\item{common_neighbors}{With \code{weighted = FALSE}, the number of shared
-neighbours. With \code{weighted = TRUE} (default), the sum over the shared
-neighbours z of the product of the two edge weights,
-\eqn{\sum_z w_{iz} w_{jz}}, so a pair joined through strong edges
-outranks a pair with as many shared neighbours joined through weak
-ones. For a directed network, shared out-neighbours plus shared
-in-neighbours, computed as \code{M \%*\% t(M) + t(M) \%*\% M} for the
-weight matrix (or the 0/1 adjacency) \code{M}.}
-\item{resource_allocation}{Zhou et al. (2009). Like common neighbours,
-but each shared neighbour z is divided by \code{degree(z)}, its number
-of neighbours in the binary adjacency (in- plus out-degree for a
-directed network): \eqn{\sum_z w_{iz} w_{zj} / \mathrm{degree}(z)}
-with \code{weighted = TRUE}, \eqn{\sum_z 1 / \mathrm{degree}(z)} with
-\code{weighted = FALSE}. It penalises hubs and rewards rare shared
-connections.}
-\item{adamic_adar}{Adamic & Adar (2003). Like resource allocation, but
-divided by \code{log(degree(z))}, a milder penalty; a neighbour of
-degree 1 adds nothing.}
-\item{jaccard}{Shared neighbours divided by all neighbours of the two
-nodes. With \code{weighted = TRUE} it is the weighted Jaccard (Ruzicka)
-index, \eqn{\sum_z \min(|w_{iz}|, |w_{jz}|) / \sum_z \max(|w_{iz}|,
-    |w_{jz}|)}, which equals the binary index on 0/1 weights and lies
-between 0 and 1. For a directed network, computed on the combined (out +
-in) neighbourhoods, each neighbour weighted by the larger of its two
-directions.}
-\item{preferential_attachment}{The source's out-degree times the
-target's in-degree (Barabasi & Albert, 1999): the "rich get richer"
-effect.}
-\item{katz}{Katz (1953). A sum over all paths between the two nodes,
-damped exponentially by path length, computed by matrix inversion as
-\code{(I - beta * A)^{-1} - I}. It reads the global structure. If the
-inversion fails, the series is truncated after six terms.}
+Consider a small undirected example with edges \code{A-C} (weight \code{3}), \code{B-C}
+(weight \code{2}), \code{A-D} (weight \code{0.5}), and \code{B-D} (weight \code{0.5}). Both \code{A-B} and
+\code{C-D} share two neighbours, so \code{weighted = FALSE} gives both a
+common-neighbours score of \code{2} and a tied rank of \code{1}. With
+\code{weighted = TRUE}, \code{A-B} scores \code{3 * 2 + 0.5 * 0.5 = 6.25} and \code{C-D} scores
+\code{3 * 0.5 + 2 * 0.5 = 2.5}, placing \code{A-B} first. Dividing each term by the
+shared neighbour's degree (\code{2}) for resource allocation yields \code{3.125} and
+\code{1.25}.
+\subsection{Local neighbourhood indices}{
+\itemize{
+\item \code{common_neighbors}: With \code{weighted = FALSE}, counts shared neighbours.
+With \code{weighted = TRUE}, sums \verb{w_\{iz\} * w_\{jz\}} over shared neighbours \code{z},
+so strong shared connections outrank weak ones. For directed networks, it
+adds shared out-neighbours and shared in-neighbours via
+\code{M \%*\% t(M) + t(M) \%*\% M}, where \code{M} is the weight matrix or, with
+\code{weighted = FALSE}, the binary adjacency matrix.
+\item \code{resource_allocation}: Following Zhou et al. (2009), divides each shared
+neighbour \code{z} by its binary degree (\code{degree(z)}, or in-degree plus
+out-degree for directed networks). It computes
+\verb{sum_z (w_\{iz\} * w_\{zj\}) / degree(z)} when weighted and
+\code{sum_z (1 / degree(z))} when unweighted, penalising high-degree hubs and
+rewarding rare shared connections.
+\item \code{adamic_adar}: Following Adamic and Adar (2003), divides by
+\code{log(degree(z))} instead of \code{degree(z)} for a milder hub penalty. A
+neighbour with degree \code{1} contributes \code{0}.
+\item \code{jaccard}: Divides shared neighbours by the combined neighbourhood of both
+nodes. With \code{weighted = TRUE}, it uses the Ruzicka weighted index
+\verb{sum_z min(|w_\{iz\}|, |w_\{jz\}|) / sum_z max(|w_\{iz\}|, |w_\{jz\}|)}, which
+lies between \code{0} and \code{1} and matches the binary index on \code{0/1} weights;
+directed networks combine out- and in-neighbourhoods using the larger
+directional weight per neighbour.
+}
 }
 
-Every index is computed with matrix operations on the whole network at
-once.
-
-A worked example of the weighting: in an undirected network with edges
-A-C (weight 3), B-C (2), A-D (0.5) and B-D (0.5), the pairs A-B and C-D
-each have two shared neighbours, so with \code{weighted = FALSE} both score 2
-on common neighbours and share rank 1. With \code{weighted = TRUE}, A-B scores
-\eqn{3 \times 2 + 0.5 \times 0.5 = 6.25} and C-D
-\eqn{3 \times 0.5 + 2 \times 0.5 = 2.5}, so A-B ranks first; resource
-allocation divides each term by the degree of the shared neighbour (2
-here), giving 3.125 and 1.25.
+\subsection{Global and degree indices}{
+\itemize{
+\item \code{preferential_attachment}: Multiplies the source node's out-degree by the
+target node's in-degree (Barabasi and Albert, 1999), the "rich get richer"
+effect.
+\item \code{katz}: Needs a weight matrix without missing values. Sums all paths
+between two nodes with exponential damping by path length (Katz, 1953),
+evaluated via \code{(I - beta * A)^{-1} - I}. If inversion fails, the series is
+truncated to six terms.
+}
 }
 }
 \examples{
@@ -182,29 +185,28 @@ summary(pred)
 }
 \references{
 Liben-Nowell, D. & Kleinberg, J. (2007). The link-prediction problem for
-social networks. \emph{JASIST}, 58(7), 1019--1031.
+social networks. \emph{JASIST}, 58(7), 1019-1031.
 
 Zhou, T., Lu, L. & Zhang, Y.-C. (2009). Network topology and link
-prediction. \emph{European Physical Journal B}, 71, 623--630.
+prediction. \emph{European Physical Journal B}, 71, 623-630.
 
-Adamic, L. A. & Adar, E. (2003). Friends and neighbors on the Web.
-\emph{Social Networks}, 25(3), 211--230.
+Adamic, L. A. & Adar, E. (2003). Friends and neighbors on the Web. \emph{Social
+Networks}, 25(3), 211-230.
 
 Katz, L. (1953). A new status index derived from sociometric analysis.
-\emph{Psychometrika}, 18(1), 39--43.
+\emph{Psychometrika}, 18(1), 39-43.
 
 Jaccard, P. (1901). Etude comparative de la distribution florale dans une
-portion des Alpes et des Jura. \emph{Bulletin de la Societe Vaudoise des
-Sciences Naturelles}, 37, 547--579.
+portion des Alpes et des Jura. \emph{Bulletin de la Societe Vaudoise des Sciences
+Naturelles}, 37, 547-579.
 
 Ioffe, S. (2010). Improved consistent sampling, weighted minhash and L1
-sketching. \emph{IEEE International Conference on Data Mining},
-246--255.
+sketching. \emph{IEEE International Conference on Data Mining}, 246-255.
 
 Barabasi, A.-L. & Albert, R. (1999). Emergence of scaling in random
-networks. \emph{Science}, 286(5439), 509--512.
+networks. \emph{Science}, 286(5439), 509-512.
 }
 \seealso{
-\code{\link{evaluate_links}} for prediction evaluation,
-\code{\link{build_network}} for network estimation.
+\code{evaluate_links} for prediction evaluation, \code{build_network} for network
+estimation.
 }

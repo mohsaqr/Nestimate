@@ -10,45 +10,50 @@
 \method{simulate}{net_transition_mixed}(object, nsim = 1, seed = NULL, ...)
 }
 \arguments{
-\item{object}{A \code{net_transition_regression} from \code{\link[=transition_regression]{transition_regression()}},
-or a \code{net_transition_mixed} (\code{mixed = TRUE}). For a mixed fit every copy
-draws new random intercepts for every actor, unit and next state from
-their fitted normal distributions (as \code{simulate()} does for an lme4 model
-by default), so the copies vary between actors as the model says. A
-covariate split by \code{within_between}, in either fit, is split for the state
-a simulated sequence is in: its between part is the actor's mean over its departures
-from that state, and a sequence stops in a state its actor never left in
-the data. The table must have the \code{position} column of
-\code{\link[=transition_data]{transition_data()}}.}
+\item{object}{A fitted transition regression model, either a fit from
+\code{\link[=transition_regression]{transition_regression()}} without random intercepts or a mixed fit created
+with \code{mixed = TRUE}. For a mixed fit, each copy draws new random intercepts
+for every actor, unit, and next state from their fitted normal
+distributions, so copies vary across actors as the model specifies. This is
+also what \code{simulate()} does for an lme4 model by default. When a covariate
+is split with \code{within_between}, in either fit, the between part uses the
+actor's mean over departures from the current state, and a sequence stops in
+a state its actor never left in the data. The fitted table must include the
+\code{position} column from \code{\link[=transition_data]{transition_data()}}.}
 
-\item{nsim}{Integer. Number of simulated copies of the data. Default \code{1}.}
+\item{nsim}{An integer giving how many simulated copies of the data to
+generate. The default is \code{1}.}
 
-\item{seed}{\code{NULL} (default) or an integer passed to \code{set.seed()}; the
-session's random state is restored afterwards.}
+\item{seed}{Either \code{NULL} (the default) or an integer passed to \code{set.seed()}
+before drawing. With an integer, the session's previous random state is
+restored when the function finishes.}
 
-\item{...}{Unused.}
+\item{...}{Unused extra arguments.}
 }
 \value{
-A data frame with one row per simulated transition: \code{sim} (the
-copy), \code{sequence} and \code{position} (as in the fit), the actor column, \code{from},
-\code{to} and the model's covariates. The attribute \code{seed} holds the random
-state the draws started from.
+A data frame with one row per simulated transition and the columns \code{sim}
+(copy index), \code{sequence}, \code{position}, the actor column, \code{from}, \code{to}, and
+the model's covariates. The \code{seed} attribute stores the random state from
+which the draws started.
 }
 \description{
-Draws new sequences from the fitted model. Every simulated sequence keeps
-the first state, the length and the covariate values of an observed
-sequence; each following state is drawn from the fitted probabilities of the
-state the simulated sequence is in, at the covariates of that step. The
-result is what the model says the data would look like, for comparing
-simulated with observed sequences and for simulation studies.
+\code{simulate()} draws new sequences from a fitted transition regression model.
+Researchers use it to check whether the fitted model reproduces observed
+sequence patterns and to run simulation studies. Each simulated sequence
+keeps the first state, length, and covariate values of an observed sequence,
+while later states are drawn from the fitted probabilities for the current
+state and step covariates.
 }
 \details{
-A sequence stops early when it reaches a state the model cannot leave: a
-state that was never left in the data, or a level of a categorical covariate
-that never occurred among the departures from that state. Its remaining
-steps are not returned. Where a sequence of the data has a gap, because a
-state is missing or its transition was left out, the simulated sequence
-starts again from the observed state after the gap.
+\subsection{Stopping and gaps}{
+
+A simulated sequence stops early when it reaches a state the model cannot
+leave, such as a state never left in the data or a categorical covariate
+level never seen among departures from that state. Its remaining steps are
+not returned. Where the observed data contain a gap from a missing state or
+an omitted transition, simulation starts again from the observed state after
+the gap.
+}
 }
 \examples{
 net <- build_ftna(group_regulation_long, action = "Action", actor = "Actor",

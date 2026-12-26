@@ -13,110 +13,125 @@
 #' Build a simplicial complex
 #'
 #' @description
-#' `build_simplicial()` builds a simplicial complex, the higher-order
-#' structure of a network: besides nodes (0-simplices) and edges
-#' (1-simplices) it holds filled triangles (2-simplices), tetrahedra and
-#' larger groups of nodes. Three constructions are available through `type`:
+#' `build_simplicial()` builds a simplicial complex to represent the
+#' higher-order structure of a network. In addition to nodes (0-simplices) and
+#' edges (1-simplices), the object stores filled triangles (2-simplices),
+#' tetrahedra, and larger groups of connected nodes.
 #'
-#' \itemize{
-#'   \item \strong{Clique complex} (`"clique"`): every clique of the network
-#'     whose edges reach `threshold` becomes a simplex, the standard bridge
-#'     from a graph to algebraic topology.
-#'   \item \strong{Pathway complex} (`"pathway"`): each pathway of a
-#'     `net_hon`, `net_hypa` or `net_mogen` (or of one built from a `tna`
-#'     model or `netobject`) contributes the set of its distinct states as a
-#'     simplex, so `A -> B -> A` gives the edge between A and B, and a pathway with
-#'     fewer than two distinct states (`A -> A`) gives none. The pathways
-#'     are the edges from higher-order nodes of a `net_hon`, the observed
-#'     anomalous paths of a `net_hypa`, and every transition of a
-#'     `net_mogen` at its selected order, which are plain transitions when
-#'     that order is 1.
-#'   \item \strong{Vietoris-Rips complex} (`"vr"`, alias `"rips"`): the input
-#'     is a non-negative distance matrix, every group of nodes whose pairwise
-#'     distances are all at most `max_scale` becomes a simplex, and each
-#'     simplex records the scale at which it enters (its largest pairwise
-#'     distance), so [persistent_homology()] can read the filtration.
-#' }
+#' Researchers can choose among three constructions through `type`. A clique
+#' complex fills every complete subgraph whose absolute edge weights reach
+#' `threshold`. A pathway complex builds simplices from observed sequences of
+#' states, and a Vietoris-Rips complex builds simplices from pairwise distances
+#' up to `max_scale`.
 #'
-#' A clique complex is fixed by the thresholded graph, since every clique is
-#' filled in; its Betti numbers count the holes that remain, such as cycles
-#' of edges that no triangles fill. Its shape depends on `threshold`, so
-#' read [betti_numbers()] at more than one threshold, or follow the features
-#' across all of them with [persistent_homology()]. A pathway complex is
-#' built from paths observed in the sequences, so its simplices say which
-#' states occur together on a path.
-#' [simplicial_degree()] and [q_analysis()] describe how the nodes take part
-#' in the complex.
+#' A clique complex is fixed by the thresholded network, and its Betti numbers
+#' count the holes that remain, such as cycles of edges that no triangles fill.
+#' It depends on the chosen cutoff, so inspect [betti_numbers()] across
+#' thresholds or trace features with [persistent_homology()]. A pathway complex
+#' shows which states appear together along a path. Use [simplicial_degree()]
+#' and [q_analysis()] to examine how nodes participate in the complex.
 #'
 #' @details
-#' For the clique and Vietoris-Rips complexes the weight matrix is made
-#' symmetric first (the larger absolute weight of the two directions for a
-#' clique complex, the larger distance for a Vietoris-Rips complex) and its
-#' diagonal is not read. Cliques are found with `igraph::cliques()` when
-#' \pkg{igraph} is installed, and by Bron-Kerbosch otherwise.
+#' For both clique and Vietoris-Rips complexes, the input matrix is made
+#' symmetric before building simplices. The function takes the larger absolute
+#' weight across directions for a clique complex and the larger distance for a
+#' Vietoris-Rips complex, while ignoring the diagonal. Cliques are detected
+#' with `igraph::cliques()` when `igraph` is available, and otherwise with the
+#' Bron-Kerbosch algorithm.
 #'
-#' @param x The network: a square weight matrix, a `tna` model, a
-#'   `netobject` or `cograph_network`, or a `net_hon`, `net_hypa` or
-#'   `net_mogen`. With `type = "vr"`, the matrix holds non-negative
-#'   distances. The clique and Vietoris-Rips constructions read the weight
-#'   matrix of any of these networks; with `type = "pathway"`, a bare
-#'   `cograph_network` or a matrix raises an error. For the `print()` and
-#'   `plot()` methods: a `simplicial_complex` object.
-#' @param type The construction: `"clique"` (default), `"pathway"` or
-#'   `"vr"` (alias `"rips"`, stored as `"vr"`).
-#' @param threshold For `type = "clique"`: the smallest absolute edge weight
-#'   an edge needs to enter (edges at exactly `threshold` are included). Zero
-#'   weights are never edges. Default `0`. Ignored for `"vr"`, which uses
-#'   `max_scale`, and for `"pathway"`.
-#' @param max_dim The highest simplex dimension built (a k-simplex has k + 1
-#'   nodes), a non-negative whole number. Default `10`. A larger clique is cut at this dimension and the complex is marked truncated; its top Betti number is then unreliable, and [betti_numbers()] warns with `nestimate_truncated_complex`. A pathway with more than `max_dim + 1` distinct
-#'   states is cut to its faces of that size, without the truncated mark.
-#' @param max_pathways For `type = "pathway"`, how many pathways to keep:
-#'   the most frequent higher-order paths for a `net_hon`, the most frequent
-#'   transitions of [mogen_transitions()] at the optimal order for a
-#'   `net_mogen` (the highest order fitted when the optimal one is 0), and
-#'   for a `net_hypa` the anomalous paths ranked by their observed /
-#'   expected ratio (see `anomaly`). Default `NULL` (all).
-#' @param anomaly For `type = "pathway"` on a `net_hypa`: which anomalous
-#'   paths become simplices: `"all"` (default), `"over"` or `"under"`.
-#'   Over-represented and `"all"` paths are ranked by the largest ratio,
-#'   under-represented ones by the smallest. Possible paths that never occur
-#'   are left out, since a pathway simplex is a set of states observed
-#'   together on a path.
-#' @param max_scale For `type = "vr"`: the largest distance at which an edge
-#'   enters; longer edges are left out. Default `NULL`, the largest finite
-#'   distance.
-#' @param ... For `type = "pathway"` on a `tna` model or `netobject`: `method`
-#'   (`"hon"`, the default, `"hypa"` or `"mogen"`) chooses the higher-order
-#'   model built from it, and the other arguments go to [build_hon()],
-#'   [build_hypa()] or [build_mogen()]. Other constructions ignore `...` with a warning. For the `print()` and `plot()` methods: ignored.
-#' @return A `simplicial_complex` object. `print()` shows the counts, the
-#'   density, the f-vector (simplices per dimension), the Euler
-#'   characteristic and the non-zero Betti numbers; `plot()` draws the
-#'   f-vector, the Betti numbers and the simplicial degree of each node;
-#'   [betti_numbers()], [euler_characteristic()], [simplicial_degree()],
-#'   [q_analysis()] and [persistent_homology()] read it. The object's
-#'   fields:
-#' \describe{
-#'   \item{simplices}{List of integer vectors, one per simplex, each holding
-#'     the sorted indices of the nodes it spans. Every face of every simplex
-#'     is present, as are all 0-simplices (isolated nodes included).}
-#'   \item{nodes}{Character vector of node labels, which `simplices` index.}
-#'   \item{n_nodes, n_simplices}{Counts of nodes and simplices.}
-#'   \item{dimension}{Highest simplex dimension present.}
-#'   \item{f_vector}{Named integer vector `dim_0`, `dim_1`, ...: the number
-#'     of simplices of each dimension.}
-#'   \item{density}{`n_simplices` divided by the number of simplices a
-#'     complete complex on `n_nodes` nodes would have up to `dimension`.}
-#'   \item{mean_dim}{Mean simplex dimension.}
-#'   \item{type}{`"clique"`, `"pathway"` or `"vr"`.}
-#'   \item{truncated}{For the clique and Vietoris-Rips complexes: whether
-#'     `max_dim` cut a larger clique.}
-#' }
-#'   A Vietoris-Rips complex also holds `filtration` (the scale at which each
-#'   simplex enters, in the order of `simplices`) and `max_scale` (the cap
-#'   used), which [persistent_homology()] reads.
+#' In a pathway complex, each pathway of a higher-order model (or of one built
+#' from a `tna` model or a network) contributes its set of distinct states as a
+#' simplex. Thus `A -> B -> A` yields the edge between `A` and `B`, and paths
+#' with fewer than two distinct states such as `A -> A` yield no simplex.
+#' Pathways come from the edges that leave higher-order nodes in a
+#' [build_hon()] model, the observed anomalous paths in a [build_hypa()] model,
+#' and every transition at the selected order in a [build_mogen()] model (plain
+#' transitions at order `1`).
 #'
+#' In a Vietoris-Rips complex, every group of nodes whose pairwise distances
+#' are at most `max_scale` forms a simplex. Each simplex records the largest
+#' pairwise distance among its nodes as its entry scale so
+#' [persistent_homology()] can read the filtration.
+#'
+#' @param x Provides the network or the fitted complex object. For
+#'   `build_simplicial()`, supply a square weight matrix, a `tna` model, a
+#'   network from [build_network()] or `cograph`, or a higher-order model from
+#'   [build_hon()], [build_hypa()], or [build_mogen()]. The clique and
+#'   Vietoris-Rips constructions read the weight matrix of any of these. With
+#'   `type = "vr"`, the matrix holds non-negative distances, and with
+#'   `type = "pathway"`, a `cograph` network or a matrix is rejected. For
+#'   `print()` and `plot()`, supply a fitted complex object.
+#' @param type Selects the construction rule, defaulting to `"clique"`. You can
+#'   also request `"pathway"` or `"vr"` (with `"rips"` accepted as an alias
+#'   stored as `"vr"`). Changing `type` changes how nodes and groups are combined
+#'   into simplices.
+#' @param threshold Sets the minimum absolute edge weight required for an edge
+#'   to enter a clique complex, defaulting to `0`. Edges equal to `threshold` are
+#'   included, while zero weights are never treated as edges. The function
+#'   requires a single non-negative number, and the argument is ignored for
+#'   `"vr"` and `"pathway"`.
+#' @param max_dim Sets the highest simplex dimension to build, where a
+#'   k-simplex contains `k + 1` nodes; the default is `10L` and must be a single
+#'   non-negative whole number. Larger cliques are cut at this dimension and
+#'   marked as truncated, which makes the top Betti number unreliable. Pathways
+#'   with more than `max_dim + 1` distinct states are cut to faces of that size
+#'   without the truncated mark.
+#' @param max_pathways Limits how many pathways are kept when
+#'   `type = "pathway"`, defaulting to `NULL` to keep all of them. For a
+#'   [build_hon()] model, it keeps the most frequent higher-order paths; for a
+#'   [build_mogen()] model, the most frequent transitions at the optimal order
+#'   (or highest fitted order when optimal is `0`); for a [build_hypa()] model,
+#'   the first anomalous paths ranked by observed-to-expected ratio (see
+#'   `anomaly`).
+#' @param anomaly Chooses which anomalous paths of a [build_hypa()] model
+#'   become simplices when `type = "pathway"`, with default `"all"` and options
+#'   `"over"` or `"under"`. Over-represented and `"all"` paths are ranked from
+#'   largest to smallest ratio, whereas under-represented paths are ranked from
+#'   smallest to largest. Unobserved paths are omitted because pathway simplices
+#'   require states observed together.
+#' @param max_scale Sets the largest distance at which an edge enters a
+#'   Vietoris-Rips complex, defaulting to `NULL` for the largest finite distance.
+#'   Longer distances are excluded from the complex.
+#' @param ... Passes extra arguments when `type = "pathway"` is used on a `tna`
+#'   model or a network from [build_network()]. Here `method` defaults to `"hon"`
+#'   (or `"hypa"` or `"mogen"`), and remaining arguments go to the matching
+#'   builder; other types ignore `...` with a warning, and `print()` and `plot()`
+#'   ignore it.
+#' @param combined Controls the layout of `plot()`, defaulting to `TRUE` to
+#'   arrange four panels (`f_vector`, `betti`, `degree`, `degree_heatmap`) in a 2
+#'   by 2 grid using `gridExtra`. Setting `combined = FALSE` returns the four
+#'   ggplot objects in a named list so you can print, save, or arrange them
+#'   separately. A complex with no edges (dimension `0`) cannot be plotted
+#'   because no simplicial degree exists.
+#' @return
+#' Returns a fitted complex object summarizing the simplices and topology.
+#' `print()` displays counts, density, the f-vector, the Euler characteristic,
+#' and non-zero Betti numbers, returning its input invisibly. `plot()` draws
+#' the f-vector, Betti numbers, simplicial degree per node, and degree by
+#' dimension, returning the combined grob invisibly when `combined = TRUE` or
+#' the named list of four plots when `combined = FALSE`.
+#'
+#' The returned object contains these fields:
+#'
+#' * `simplices`: List of integer vectors holding sorted node indices for each
+#'   simplex, including all faces and all 0-simplices.
+#' * `nodes`: Character vector of node labels indexed by `simplices`.
+#' * `n_nodes`: Number of nodes in the complex.
+#' * `n_simplices`: Total number of simplices in the complex.
+#' * `dimension`: Highest simplex dimension present in the complex.
+#' * `f_vector`: Named integer vector (`dim_0`, `dim_1`, ...) giving simplex
+#'   counts by dimension.
+#' * `density`: Ratio of `n_simplices` to the simplex count of a complete
+#'   complex on `n_nodes` nodes up to `dimension`.
+#' * `mean_dim`: Mean dimension across simplices.
+#' * `type`: Construction label (`"clique"`, `"pathway"`, or `"vr"`).
+#' * `truncated`: For the clique and Vietoris-Rips complexes, whether `max_dim`
+#'   cut a larger clique.
+#' * `filtration`, `max_scale`: For a Vietoris-Rips complex, the scale at which
+#'   each simplex enters, in the order of `simplices`, and the largest scale
+#'   used. [persistent_homology()] reads them.
+#' @seealso
+#' `betti_numbers`, `persistent_homology`, `simplicial_degree`, `q_analysis`
 #' @examples
 #' mat <- matrix(c(0,.6,.5,.6,0,.4,.5,.4,0), 3, 3)
 #' colnames(mat) <- rownames(mat) <- c("A","B","C")
@@ -128,9 +143,6 @@
 #' d <- 1 - mat
 #' diag(d) <- 0
 #' sc_vr <- build_simplicial(d, type = "vr", max_scale = 0.6)
-#'
-#' @seealso \code{\link{betti_numbers}}, \code{\link{persistent_homology}},
-#'   \code{\link{simplicial_degree}}, \code{\link{q_analysis}}
 #'
 #' @export
 build_simplicial <- function(x, type = "clique", threshold = 0,
@@ -1465,16 +1477,6 @@ print.net_simplicial_check <- function(x, ...) {
 # =========================================================================
 
 #' @rdname build_simplicial
-#' @param combined For the `plot()` method: `TRUE` (default) draws the four
-#'   panels (f-vector, Betti numbers, simplicial degree per node and degree
-#'   by dimension) as one 2 x 2 figure, which needs \pkg{gridExtra};
-#'   `FALSE` returns the four ggplots in a named list (`f_vector`, `betti`,
-#'   `degree`, `degree_heatmap`) to print, save or arrange separately. A
-#'   complex without edges (dimension 0) has no simplicial degree to draw
-#'   and raises an error of class `nestimate_bad_input`.
-#' @return The `print()` method returns its input invisibly. `plot()`
-#'   returns the drawn grid grob invisibly with `combined = TRUE`, and the
-#'   named list of four ggplots invisibly with `combined = FALSE`.
 #' @export
 print.simplicial_complex <- function(x, ...) {
   labels <- c("clique" = "Clique Complex",

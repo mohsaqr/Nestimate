@@ -25,141 +25,148 @@ transition_entropy(x, base = 2, normalize = TRUE)
 \method{plot}{net_transition_entropy}(x, title = "Transition Entropy", fill = "#0072B2", ...)
 }
 \arguments{
-\item{x}{The chain: a \code{netobject} or \code{cograph_network} with non-negative
-transition weights, a \code{tna} model, a numeric transition matrix, or wide
-sequence data (a data frame or a character matrix, one row per sequence)
-that holds a numbered run of positions (T1, T2, ...), from which a
-relative transition network is built; other columns are set aside with a
-message. For a frame without such a run, build the network with
-\code{\link[=build_network]{build_network()}} (\verb{state_cols =} or \verb{action =}) and pass that. A
-\code{netobject_group} gives one result per group. An association network
-(\code{cor}, \code{pcor}, \code{glasso}, \code{ising}, \code{mgm}) or a matrix with negative
-entries raises an error of class \code{nestimate_not_markov}. A \code{group_tna}
-(package tna) gives one result per group, as a \code{netobject_group} does. For
-the \code{print()} and \code{plot()} methods: a \code{transition_entropy()} result;
-\code{print()} also takes a group result.}
+\item{x}{Supply the chain to \code{transition_entropy()} as a transition network
+or a cograph network with non-negative weights, a \code{tna} model, a numeric
+transition matrix, or wide sequence data (a data frame or character matrix
+with one row per sequence and numbered position columns \code{T1}, \code{T2}, ...).
+For wide sequence data, a relative transition network is built and other
+columns are set aside with a message; if the data have no such numbered run,
+build the network first with \code{build_network(state_cols = )} or
+\code{build_network(action = )}. A grouped network or a \code{group_tna} model returns
+one result per group. Association networks (\code{cor}, \code{pcor}, \code{glasso},
+\code{ising}, \code{mgm}) and matrices with negative entries are rejected. For
+\code{print()} and \code{plot()}, pass a \code{transition_entropy()} result, and for
+\code{print()} you may also pass a grouped result.}
 
-\item{base}{The logarithm base, which sets the unit: \code{2} (default) for
-bits, \code{exp(1)} for nats, \code{10} for hartleys. Any finite number greater
-than 1; another value raises an error of class \code{nestimate_bad_input}.}
+\item{base}{Sets the logarithm base and measurement unit. The default is \code{2}
+(bits); \code{exp(1)} gives nats and \code{10} gives hartleys. Any finite number
+greater than \code{1} is accepted.}
 
-\item{normalize}{Whether rows that do not sum to 1 (a frequency network, a
-count matrix) are divided by their sums, with a warning. With \code{FALSE},
-such rows raise an error. Default \code{TRUE}. A state with no outgoing
-transitions (a row summing to zero) is an error either way.}
+\item{normalize}{Controls whether rows that do not sum to \code{1} (such as
+frequency networks or count matrices) are divided by their row sums. The
+default is \code{TRUE}, which rescales rows with a warning; setting \code{FALSE}
+rejects unnormalised rows. A row summing to \code{0} is rejected either way.}
 
-\item{digits}{For the \code{print()} methods: decimal places of the values.
-Default \code{3}. The normalised values always print with three decimals.}
+\item{digits}{Sets the number of decimal places shown by \code{print()} for raw
+values. The default is \code{3}. Normalised values are always printed with three
+decimal places. The print of a grouped result ignores \code{digits} and shows the
+entropy rates with four.}
 
-\item{...}{For the \code{print()}, \code{summary()} and \code{plot()} methods: not used.}
+\item{...}{Additional arguments passed to \code{print()}, \code{summary()}, or
+\code{plot()} are ignored.}
 
-\item{object}{For \code{summary()}: a \code{transition_entropy()} result.}
+\item{object}{Supply a \code{transition_entropy()} result to \code{summary()}.}
 
-\item{table}{For \code{summary()}: \code{"states"} (default), the per-state table,
-or \code{"chain"}, the chain-level quantities.}
+\item{table}{Chooses which table \code{summary()} returns. The default is
+\code{"states"} for the per-state table, or \code{"chain"} for chain-level quantities.}
 
-\item{title}{For \code{plot()}: the plot title. Default \code{"Transition Entropy"}.}
+\item{title}{Sets the title of the plot drawn by \code{plot()}. The default is
+\code{"Transition Entropy"}.}
 
-\item{fill}{For \code{plot()}: the bar fill colour. Default \code{"#0072B2"}, the
-Okabe-Ito blue.}
+\item{fill}{Sets the bar fill colour in \code{plot()}. The default is \code{"#0072B2"}
+(Okabe-Ito blue).}
 }
 \value{
-A \code{net_transition_entropy} object, or for a \code{netobject_group} a
-\code{net_transition_entropy_group}: a named list of them, one per group.
-\code{print()} shows the entropy rate, stationary entropy and redundancy, raw
-and normalised, and for a group the entropy rate of each group.
-\code{summary()} returns a data frame. With \code{table = "states"} (default),
-one row per state, sorted by contribution, largest first, with the
-columns \code{state}, \code{stationary} (\eqn{\pi_i}), \code{row_entropy} and
-\code{row_entropy_norm} (the branching entropy, raw and divided by
-\eqn{\log_b n}), \code{contribution} (\eqn{\pi_i H(P_{i\cdot})}, the
-state's additive share of the entropy rate, in \code{base} units) and
-\code{contribution_pct} (\code{contribution} as a percentage of the entropy rate;
-the column sums to 100, or is 0 throughout when the entropy rate is 0);
-for a group, with a \code{group} column first. With \code{table = "chain"}, four
-rows (entropy rate, stationary entropy, redundancy and the ceiling
-\eqn{\log_b n}) with the columns \code{quantity}, \code{raw}, \code{normalised} and
-\code{unit}; \code{normalised} is the value divided by the ceiling, except for
-the redundancy, whose \code{normalised} value is the relative redundancy
-(see \code{redundancy_norm}), and the ceiling, which is 1. For a group,
-\code{table = "chain"} gives one row per group (\code{group}, \code{n_states},
-\code{entropy_rate}, \code{entropy_rate_norm}, \code{stationary_entropy},
-\code{stationary_entropy_norm}, \code{redundancy} and \code{unit}). For a group, \code{plot()}
-draws the bar chart below in one panel per group.
-\code{plot()} returns a \code{ggplot} bar chart of each state's branching entropy,
-with bar widths proportional to the stationary probability (so a bar's
-area is proportional to the state's contribution), a dashed line at the
-entropy rate \eqn{h(P)} and a dotted line at the ceiling \eqn{\log_b n}
-(uniform branching). The \code{print()} methods return their input
-invisibly. The object's fields:
-\describe{
-\item{row_entropy}{Named numeric vector, one value per state: its branching entropy \deqn{H(P_{i\cdot}) = -\sum_j P_{ij} \log_b P_{ij}.}}
-\item{row_entropy_norm}{\code{row_entropy} divided by the ceiling
-\eqn{\log_b n}, in \eqn{[0, 1]}; all zeros when \eqn{n = 1}.}
-\item{stationary}{Named numeric vector: the stationary distribution
-\eqn{\pi}.}
-\item{stationary_entropy}{\eqn{H(\pi) = -\sum_i \pi_i \log_b \pi_i}, the
-entropy of \eqn{\pi} read as an independent draw each step; an upper
-bound on the entropy rate.}
-\item{stationary_entropy_norm}{\code{stationary_entropy} divided by the
-ceiling \eqn{\log_b n}.}
-\item{entropy_rate}{\eqn{h(P) = \sum_i \pi_i H(P_{i\cdot})}, the
-Shannon-McMillan-Breiman entropy rate.}
-\item{entropy_rate_norm}{\code{entropy_rate} divided by the ceiling
-\eqn{\log_b n}.}
-\item{redundancy}{\eqn{H(\pi) - h(P)}, the entropy deficit due to serial
-dependence; zero for an independent chain (every row of \eqn{P} equal
-to \eqn{\pi}).}
-\item{redundancy_norm}{The relative redundancy
-\eqn{(H(\pi) - h(P)) / H(\pi)}, the share of the stationary entropy
-that order-1 memory removes; \strong{not} \code{redundancy} divided by
-\eqn{\log_b n}. \code{0} when \eqn{H(\pi) = 0}.}
-\item{max_entropy}{The normalising ceiling \eqn{\log_b n}.}
-\item{base}{The logarithm base used.}
-\item{states}{Character vector of state names.}
+\code{transition_entropy()} returns a result object for a single chain, or a
+named list of results for a grouped input. \code{print()} prints the entropy
+rate, stationary entropy, and redundancy (raw and normalised), or only the
+entropy rate of each group for a grouped input, and returns its input
+invisibly. \code{summary()} returns a data frame:
+\itemize{
+\item With \code{table = "states"} (ungrouped): one row per state, sorted by
+\code{contribution_pct} descending, with columns \code{state}, \code{stationary},
+\code{row_entropy}, \code{row_entropy_norm}, \code{contribution}, and \code{contribution_pct}
+(summing to \code{100}, or \code{0} throughout when the entropy rate is \code{0}). The
+\code{contribution} is \code{stationary * row_entropy}, the additive share of the
+state in the entropy rate, in \code{base} units. The \code{contribution_pct} is the
+same share as a percentage of the entropy rate.
+\item With \code{table = "states"} (grouped): the same columns with \code{group} first.
+\item With \code{table = "chain"} (ungrouped): four rows (\verb{entropy_rate h(P)},
+\verb{stationary H(pi)}, \verb{redundancy H(pi)-h(P)}, and \verb{ceiling log_b(n)}) with
+columns \code{quantity}, \code{raw}, \code{normalised}, and \code{unit}. The \code{normalised}
+value is the raw value divided by the ceiling. For \code{redundancy}, it is
+\code{redundancy_norm} instead; for the ceiling, it is \code{1}.
+\item With \code{table = "chain"} (grouped): one row per group with columns \code{group},
+\code{n_states}, \code{entropy_rate}, \code{entropy_rate_norm}, \code{stationary_entropy},
+\code{stationary_entropy_norm}, \code{redundancy}, and \code{unit}.
+}
+
+\code{plot()} returns a \code{ggplot} bar chart of each state's branching entropy. Bar
+widths are proportional to stationary probability, so the area of a bar is
+proportional to the contribution of the state, with a dashed line at \code{h(P)}
+and a dotted line at \code{log_b(n)}. Grouped inputs facet by group.
+
+Object fields:
+\itemize{
+\item \code{row_entropy}: Named numeric vector of per-state branching entropies
+\verb{H(P_\{i.\}) = -sum_j P_\{ij\} * log_b(P_\{ij\})}.
+\item \code{row_entropy_norm}: \code{row_entropy} divided by \code{log_b(n)} in \verb{[0, 1]}, or
+\code{0} for all states when \code{n = 1}.
+\item \code{stationary}: Named numeric vector giving the stationary distribution
+\code{pi}.
+\item \code{stationary_entropy}: \verb{H(pi) = -sum_i pi_i * log_b(pi_i)}, the entropy of
+\code{pi} read as an independent draw at each step, and an upper bound on the
+entropy rate.
+\item \code{stationary_entropy_norm}: \code{stationary_entropy} divided by \code{log_b(n)}.
+\item \code{entropy_rate}: \verb{h(P) = sum_i pi_i * row_entropy}, the per-step entropy
+rate.
+\item \code{entropy_rate_norm}: \code{entropy_rate} divided by \code{log_b(n)}.
+\item \code{redundancy}: \code{H(pi) - h(P)}, the entropy deficit from serial dependence.
+It is \code{0} for an independent chain, in which every row of \code{P} equals \code{pi}.
+\item \code{redundancy_norm}: \code{(H(pi) - h(P)) / H(pi)} when \code{H(pi) > 0}, otherwise
+\code{0} (not divided by \code{log_b(n)}). It is the share of the stationary entropy
+that first-order memory removes.
+\item \code{max_entropy}: The ceiling \code{log_b(n)}.
+\item \code{base}: The logarithm base used.
+\item \code{states}: Character vector of state names.
 }
 }
 \description{
-\code{transition_entropy()} measures how uncertain a Markov chain's next step
-is, at three levels: the branching entropy of each state (how evenly its
-outgoing transitions spread), the entropy of the stationary distribution,
-and the chain's entropy rate, the average uncertainty per step. It takes a
-transition network, a \code{tna} model, a transition matrix or wide sequence
-data; a \code{netobject_group} gives one result per group. The entropy rate
-\deqn{h(P) = -\sum_i \pi_i \sum_j P_{ij} \log_b P_{ij},}
-with \eqn{\pi} the stationary distribution, is the per-step uncertainty of
-the chain's trajectories (Cover & Thomas, 2006, ch. 4). It was introduced
-to behavioural research as gaze transition entropy by Krejtz et al. (2015)
-and tracked in real time as mobile transition matrix entropy by Krejtz et
-al. (2025). The normalised values divide by \eqn{\log_b n}, the entropy of
-uniform branching among \eqn{n} states; they are the scale-free variants
-those papers report.
+\code{transition_entropy()} measures how uncertain the next step of a Markov
+chain is. It reports three levels: the branching entropy of each state (how
+evenly its outgoing transitions spread), the entropy of the stationary
+distribution, and the chain's entropy rate (the average uncertainty per
+step).
 
-An entropy rate near 0 means the current state almost fixes the next one;
-near the ceiling \eqn{\log_b n} (normalised 1), every next state is about
-equally likely. The redundancy \eqn{H(\pi) - h(P)} is the uncertainty that
-knowing the current state removes, zero when successive states are
-independent. All of these are point estimates from one transition matrix:
-\code{\link[=entropy_bayes]{entropy_bayes()}} gives their credible intervals, \code{\link[=entropy_network]{entropy_network()}}
-shows which transitions carry the entropy, and \code{\link[=entropy_trajectory]{entropy_trajectory()}} how
-it changes over time. A chain with more than one closed class has more
-than one stationary distribution; check its classes with
-\code{\link[=chain_structure]{chain_structure()}}.
+The function accepts a transition network, a \code{tna} model, a transition
+matrix, or wide sequence data. A grouped network returns one result per
+group. The entropy rate is
+\verb{h(P) = -sum_i pi_i * sum_j P_\{ij\} * log_b(P_\{ij\})}, where \code{pi} is the
+stationary distribution (Cover & Thomas, 2006, ch. 4). Behavioural research
+introduced this measure as gaze transition entropy (Krejtz et al., 2015) and
+later tracked it in real time as mobile transition matrix entropy (Krejtz et
+al., 2025). Normalised values divide by \code{log_b(n)}, the entropy of uniform
+branching among \code{n} states, matching the scale-free measures in those
+studies.
+
+An entropy rate near \code{0} means the current state almost fixes the next one.
+A value near \code{log_b(n)} (normalised \code{1}) means every next state is about
+equally likely. Redundancy, \code{H(pi) - h(P)}, measures the uncertainty that
+knowing the current state removes; it is \code{0} when successive states are
+independent. All outputs are point estimates from one transition matrix. For
+credible intervals, use \code{\link[=entropy_bayes]{entropy_bayes()}}. For edge-level decomposition, use
+\code{\link[=entropy_network]{entropy_network()}}. For changes over time, use \code{\link[=entropy_trajectory]{entropy_trajectory()}}. A
+chain with more than one closed class has more than one stationary
+distribution; check classes with \code{\link[=chain_structure]{chain_structure()}}.
 }
 \details{
-The convention \eqn{0 \log 0 = 0} applies, so an absorbing or
-deterministic row has zero branching entropy. The chain need not be
-irreducible: \eqn{\pi} is the eigenvector of \eqn{P^\top} for the
-eigenvalue closest to 1, as elsewhere in the package. For a chain with
-more than one closed class this is one stationary distribution among
-many; when some of
-its probabilities are zero, a warning says so, and they are set to machine
-epsilon and the distribution renormalised before the entropies are
-computed.
+\subsection{Zero weights and stationarity}{
 
-\eqn{h(P) \le H(\pi)} holds, with equality if and only if successive
-states are independent. The deficit \eqn{H(\pi) - h(P)} is reported as
-\code{redundancy}, a measure of how much memory the chain has at order 1.
+The convention \code{0 * log(0) = 0} is used, so an absorbing or deterministic
+row has zero branching entropy. The chain does not need to be irreducible.
+The stationary distribution \code{pi} is computed from the eigenvector of the
+transposed matrix closest to eigenvalue \code{1}. When a chain has more than one
+closed class, this yields one stationary distribution among several. If any
+entry of \code{pi} is zero, a warning is issued, those entries are set to machine
+epsilon, and \code{pi} is renormalised before computing entropies.
+}
+
+\subsection{Memory and redundancy}{
+
+The inequality \code{h(P) <= H(pi)} always holds, with equality if and only if
+successive states are independent. The difference \code{H(pi) - h(P)} is reported
+as \code{redundancy}, which reflects first-order serial dependence.
+}
 }
 \examples{
 net <- build_network(as.data.frame(trajectories), method = "relative")
@@ -170,25 +177,23 @@ plot(te)
 
 }
 \references{
-Cover, T.M. & Thomas, J.A. (2006). \emph{Elements of Information Theory},
-2nd ed., chapter 4. Wiley.
+Cover, T.M. & Thomas, J.A. (2006). \emph{Elements of Information Theory}, 2nd
+ed., chapter 4. Wiley.
 
 Krejtz, K., Duchowski, A., Szmidt, T., Krejtz, I., Gonzalez Perilli, F.,
 Pires, A., Vilaro, A., & Villalobos, N. (2015). Gaze transition entropy.
 \emph{ACM Transactions on Applied Perception}, 13(1), 4:1-4:20.
 \doi{10.1145/2834121}
 
-Krejtz, K., Hughes, C.J., Stasiak, I., Duchowski, A., & Krejtz, I.
-(2025). Real-time mobile transition matrix entropy based on eye and head
-movements. \emph{Proceedings of ETRA '25}. \doi{10.1145/3715669.3723128}
+Krejtz, K., Hughes, C.J., Stasiak, I., Duchowski, A., & Krejtz, I. (2025).
+Real-time mobile transition matrix entropy based on eye and head movements.
+\emph{Proceedings of ETRA '25}. \doi{10.1145/3715669.3723128}
 
-Shannon, C.E. (1948). A mathematical theory of communication.
-\emph{Bell System Technical Journal}, 27, 379-423.
+Shannon, C.E. (1948). A mathematical theory of communication. \emph{Bell System
+Technical Journal}, 27, 379-423.
 }
 \seealso{
-\code{\link{entropy_network}} for the edge-level decomposition,
-\code{\link{entropy_trajectory}} for the sliding-window version,
-\code{\link{entropy_bayes}} for credible intervals;
-\code{\link{markov_stability}}, \code{\link{passage_time}},
-\code{\link{markov_order_test}}, \code{\link{chain_structure}}
+\code{entropy_network} for the edge-level decomposition, \code{entropy_trajectory} for
+the sliding-window version, \code{entropy_bayes} for credible intervals;
+\code{markov_stability}, \code{passage_time}, \code{markov_order_test}, \code{chain_structure}
 }

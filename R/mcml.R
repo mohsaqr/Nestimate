@@ -226,116 +226,31 @@ net_aggregate_weights <- function(w, method = "sum", n_possible = NULL) {
 #'
 #' @description
 #' `cluster_summary()` aggregates a node-level weight matrix to clusters of
-#' nodes and returns an `mcml` object with two levels: a macro network whose
-#' entry (i, j) combines every edge from a node of cluster i to a node of
-#' cluster j (the diagonal combines the edges inside a cluster), and one
-#' within-cluster network per cluster, the submatrix of its nodes. It takes a
-#' weight matrix, a `netobject`, a bare `cograph_network` or a `tna` model,
-#' and the clusters as a membership vector, a node-to-cluster data frame or a
-#' named list. This is the matrix route of Multi-Cluster Multi-Level (MCML)
-#' analysis; [build_mcml()] calls it for matrix input.
+#' nodes. It returns an object with two levels: a macro network and one
+#' within-cluster network per cluster. Entry `(i, j)` of the macro network
+#' combines every edge from a node of cluster `i` to a node of cluster `j`, and
+#' the diagonal combines the edges inside a cluster. Each within-cluster
+#' network is the submatrix of its cluster's nodes.
 #'
-#' The macro weights are arithmetic aggregates (see `method`) of weights that
-#' already exist. They are not row-normalised and are not the transition
-#' probabilities of a process over clusters: the transitions between
-#' clusters can be counted only from the sequences, which [build_mcml()]
-#' does (its default `type = "tna"` gives transition probabilities between
-#' clusters). \code{\link[=as_tna]{as_tna()}} keeps the macro weights as
-#' they are and does not normalise them.
+#' Use `cluster_summary()` when you start from a weight matrix, a network
+#' object from [build_network()] or a bare network object, or a `tna` model. It
+#' also accepts an existing result of `cluster_summary()` or [build_mcml()] and
+#' returns it unchanged. This is the matrix route of Multi-Cluster Multi-Level
+#' analysis, and [build_mcml()] calls it for matrix input.
 #'
-#' @param x The node-level network: a numeric square matrix whose row and
-#'   column names (identical, in the same order) label the nodes, with
-#'   finite weights such as transition counts, co-occurrence frequencies or
-#'   probabilities; a `netobject` from [build_network()] or a bare
-#'   `cograph_network`, whose weight matrix is used; or a `tna` model, whose
-#'   weights are used. An `mcml` object is returned unchanged. A matrix
-#'   without names labels its nodes `"1"`, `"2"`, ....
-#' @param clusters The cluster of each node, required (`NULL`, the default,
-#'   raises an error; [build_mcml()] is the verb that reads clusters from a
-#'   `netobject`'s node table). Accepted forms:
-#'   \describe{
-#'     \item{membership vector}{One value per node, in the order of the
-#'       matrix rows, such as `c(1, 1, 2, 2, 3, 3)` or `c("A", "A", "B")`. A
-#'       named vector is matched to the nodes by name instead. Numeric values
-#'       give clusters in sorted order, character values in order of first
-#'       appearance.}
-#'     \item{data frame}{Node names in the first column, cluster names in the
-#'       second, such as
-#'       `data.frame(node = c("A", "B", "C"), group = c("G1", "G1", "G2"))`;
-#'       the clusters come in alphabetical order.}
-#'     \item{named list}{Cluster names mapped to their nodes, such as
-#'       `list(Alpha = c("A", "B"), Beta = c("C", "D"))`; the clusters keep
-#'       the list's order.}
-#'   }
-#'   Every node must belong to exactly one cluster: an unknown node, a node
-#'   listed twice, a node left out or an empty cluster raises an error.
-#' @param method How the edges between (or within) two clusters are combined
-#'   into one weight, with [net_aggregate_weights()]; zero edges are left out
-#'   first.
-#'   \describe{
-#'     \item{`"sum"`}{(default) The total weight, which keeps the total flow.
-#'       Suits counts such as transition frequencies.}
-#'     \item{`"mean"`}{The mean weight, so a cluster of 5 nodes does not get
-#'       5 times the weight of a cluster of 1. Suits a matrix of
-#'       probabilities (rows summing to 1), where a sum would grow with
-#'       cluster size.}
-#'     \item{`"median"`}{The median weight, less affected by a few extreme
-#'       weights.}
-#'     \item{`"max"`}{The strongest connection.}
-#'     \item{`"min"`}{The weakest connection.}
-#'     \item{`"density"`}{The total weight divided by the number of possible
-#'       edges between the two clusters (`n_i * n_j`). It equals `"mean"`
-#'       when the block has no zero edges and is smaller than it when it has
-#'       some.}
-#'     \item{`"geomean"`}{The geometric mean of the positive weights, for
-#'       multiplicative processes.}
-#'   }
-#' @param directed Whether the network is directed, so that A->B and B->A are
-#'   separate edges. Default `TRUE`. `FALSE` replaces the matrix by the mean
-#'   of it and its transpose before aggregating, which makes every layer
-#'   symmetric; each undirected edge then counts once, so a cluster's macro
-#'   self-loop aggregates the upper triangle of its block with the diagonal
-#'   (and `"density"` divides by its `n_i (n_i + 1) / 2` possible edges).
-#' @param compute_within Whether to build the within-cluster networks, one
-#'   n_i x n_i matrix per cluster. Default `TRUE`; `FALSE` skips them when
-#'   only the macro network is needed, and [summary()] then reports their
-#'   totals as `NA`.
-#'
-#' @return An `mcml` object. Print it for the aggregation method, the node
-#'   and cluster counts, the clusters and the macro weights; [summary()]
-#'   returns a data frame with one row per cluster with its size, total absolute
-#'   within-cluster weight and between-cluster weight sent and received
-#'   (described under [build_mcml()]);
-#'   \code{\link[=as_tna]{as_tna()}} turns the layers into a `netobject_group`;
-#'   [simplicial_features()] summarises the topology of each within-cluster
-#'   network. [macro_network()], which opens chosen clusters into their
-#'   states, needs an `mcml` built from sequences by [build_mcml()]; on this
-#'   result it raises an error of class `nestimate_no_expand_source`. The
-#'   object's fields:
-#'   \describe{
-#'     \item{macro}{The cluster-level layer (class `mcml_layer`): `weights`,
-#'       the k x k matrix of aggregated weights, diagonal included and rows
-#'       not normalised; `inits`, the column sums of that matrix normalised
-#'       to sum to 1 (equal shares when every weight is zero); `labels`, the
-#'       cluster names; and `data`, `NULL` on this route.}
-#'     \item{clusters}{A named list of one `mcml_layer` per cluster: the
-#'       n_i x n_i submatrix of its nodes, self-loops included, and its
-#'       normalised column sums as `inits` (1 for a single-node cluster).
-#'       `NULL` when `compute_within = FALSE`.}
-#'     \item{cluster_members}{A named list of each cluster's node labels,
-#'       such as `list(A = c("n1", "n2"), B = c("n3", "n4", "n5"))`.}
-#'     \item{edges}{`NULL`: a matrix carries no node-level transitions. The
-#'       sequence and edge-list routes of [build_mcml()] fill it.}
-#'     \item{meta}{A list with `type` (always `"aggregate"` here), `method`,
-#'       `directed`, `n_nodes`, `n_clusters`, `cluster_sizes` (a named
-#'       integer vector) and `source` (`"matrix"`).}
-#'   }
+#' The macro weights are arithmetic aggregates of existing weights, controlled
+#' by `method`. They are not row-normalised and are not transition
+#' probabilities over clusters. Transitions between clusters can be counted
+#' only from sequences, which [build_mcml()] does (its default `type = "tna"`
+#' gives transition probabilities between clusters). [as_tna()] keeps the macro
+#' weights as they are and does not normalise them.
 #'
 #' @details
 #' ## Workflow
 #'
-#' A typical MCML analysis:
-#' \preformatted{
+#' A typical Multi-Cluster Multi-Level analysis follows four steps:
+#'
+#' ```
 #' # 1. Create the node-level network
 #' net <- build_network(data, method = "relative")
 #'
@@ -348,40 +263,109 @@ net_aggregate_weights <- function(w, method = "sum", n_possible = NULL) {
 #'
 #' # 4. Promote the layers to netobjects for downstream verbs
 #' nets <- as_tna(cs)
-#' }
+#' ```
 #'
 #' ## The macro matrix
 #'
-#' The macro matrix has clusters as both rows and columns. An off-diagonal
-#' entry (i, j) is the aggregated weight from cluster i to cluster j; a
-#' diagonal entry (i, i) aggregates the edges inside cluster i.
+#' The macro matrix places clusters on both rows and columns. An off-diagonal
+#' entry `(i, j)` aggregates weights from cluster `i` to cluster `j`, and a
+#' diagonal entry `(i, i)` aggregates weights inside cluster `i`.
 #'
-#' Rows are not normalised: each entry is the aggregate `method` produces.
-#' Row-normalising an arithmetic aggregate here (the old `type = "tna"`
-#' combined with `method = "min"`, `"mean"` and so on) gave rows that sum to
-#' 1 but are not a probability distribution over any process, which is why
-#' `type` was removed from the matrix route. The sequence and edge-list
-#' routes of [build_mcml()] keep `type`: there the aggregate is always a
-#' count, and `type` chooses between well-defined network constructions.
+#' Rows are not normalised, so each entry is the aggregate `method` produces.
+#' Row-normalising an arithmetic aggregate (the old `type = "tna"`) previously
+#' produced rows summing to `1` that did not form a probability distribution,
+#' so `type` was removed from the matrix route. Sequence and edge-list routes
+#' in [build_mcml()] keep `type` because their aggregates are counts.
 #'
 #' ## Choosing method
 #'
-#' \tabular{lll}{
-#'   \strong{Input data} \tab \strong{Suggested method} \tab \strong{Reason} \cr
-#'   Edge counts \tab \code{"sum"} \tab Keeps the total flow between clusters \cr
-#'   Transition matrix \tab \code{"mean"} \tab Avoids cluster-size bias \cr
-#'   Correlation matrix \tab \code{"mean"} \tab Average correlations \cr
-#'   Dense weighted \tab \code{"max"} / \code{"median"} \tab Less sensitive to single weights \cr
-#' }
+#' * Edge counts: `"sum"` keeps the total flow between clusters.
+#' * Transition matrix: `"mean"` avoids cluster-size bias.
+#' * Correlation matrix: `"mean"` averages correlations.
+#' * Dense weighted: `"median"` reduces sensitivity to single weights, and
+#'   `"max"` keeps the strongest connection.
 #'
-#' @export
+#' @param x The node-level network. It can be a numeric square matrix with
+#'   finite weights (such as transition counts, co-occurrence frequencies, or
+#'   probabilities) whose identical row and column names label the nodes in the
+#'   same order. It can also be a network object from [build_network()], a bare
+#'   network object, or a `tna` model, in which case its weight matrix is used. A
+#'   matrix without names labels its nodes `"1"`, `"2"`, and so on, and an
+#'   existing result of `cluster_summary()` or [build_mcml()] is returned
+#'   unchanged.
+#' @param clusters The cluster assignment for each node, which is required: the
+#'   default `NULL` raises an error ([build_mcml()] reads clusters from a
+#'   network's node table instead). Every node must belong to exactly one
+#'   cluster, and an unknown node, a duplicate, an omission, or an empty cluster
+#'   raises an error. Accepted forms are:
+#'   * Membership vector: One value per node in matrix-row order, or a named
+#'     vector matched by name; numeric values sort clusters, while character
+#'     values follow first appearance.
+#'   * Data frame: Node names in the first column and cluster names in the
+#'     second, producing clusters in alphabetical order.
+#'   * Named list: Cluster names mapped to their node vectors, keeping the list's
+#'     order.
+#' @param method Controls how edges between or within two clusters are combined
+#'   into one weight, after leaving out zero edges. The default is `"sum"`.
+#'   * `"sum"`: Keeps the total weight and total flow, which fits counts such as
+#'     transition frequencies.
+#'   * `"mean"`: Computes the mean weight so a five-node cluster does not get
+#'     five times the weight of a one-node cluster, which fits probability
+#'     matrices.
+#'   * `"median"`: Computes the median weight to reduce the effect of extreme
+#'     weights.
+#'   * `"max"`: Takes the strongest connection.
+#'   * `"min"`: Takes the weakest connection.
+#'   * `"density"`: Divides the total weight by `n_i * n_j` possible edges,
+#'     matching `"mean"` with no zero edges and falling below it otherwise.
+#'   * `"geomean"`: Computes the geometric mean of positive weights for
+#'     multiplicative processes.
+#' @param directed Controls whether `A -> B` and `B -> A` are treated as
+#'   separate edges. The default is `TRUE`. Setting `FALSE` replaces the matrix
+#'   by the mean of itself and its transpose before aggregating, making each
+#'   layer symmetric so each undirected edge counts once: a cluster's macro
+#'   self-loop aggregates the upper triangle of its block with the diagonal, and
+#'   `"density"` divides it by `n_i * (n_i + 1) / 2`.
+#' @param compute_within Controls whether to build the `n_i x n_i`
+#'   within-cluster networks. The default is `TRUE`. Setting `FALSE` skips those
+#'   matrices when only the macro network is needed, and summary tables then
+#'   report their totals as `NA`.
+#' @return
+#' The function returns an object with the macro network and the within-cluster
+#' networks. Printing it shows the aggregation method, node and cluster counts,
+#' the clusters with their nodes, and the macro weights. Calling `summary()`
+#' returns a data frame with one row per cluster containing its size, total
+#' absolute within-cluster weight, and between-cluster weight sent and received
+#' (with `directed = FALSE`, the received weight is `NA`; described under
+#' [build_mcml()]). [as_tna()] converts the layers into a network group, and
+#' [simplicial_features()] summarises each within-cluster network's topology.
+#' Expanding a chosen cluster back into its states with [macro_network()]
+#' requires an object built from sequences by [build_mcml()]; on this result it
+#' raises an error.
+#'
+#' The object contains these fields:
+#'
+#' * `macro`: The cluster-level layer containing `weights` (the `k x k`
+#'   unnormalised matrix including the diagonal), `inits` (column sums
+#'   normalised to sum to `1`, or equal shares when their total is not
+#'   positive), `labels` (cluster names), and `data` (`NULL` on this route).
+#' * `clusters`: A named list with one layer per cluster, holding its
+#'   `n_i x n_i` submatrix including self-loops and its normalised column sums
+#'   as `inits` (`1` for a single-node cluster), or `NULL` when
+#'   `compute_within = FALSE`.
+#' * `cluster_members`: A named list mapping each cluster name to its node
+#'   labels.
+#' * `edges`: `NULL`, because a matrix carries no node-level transitions;
+#'   sequence and edge-list routes in [build_mcml()] populate it.
+#' * `meta`: A list containing `type` (always `"aggregate"` here), `method`,
+#'   `directed`, `n_nodes`, `n_clusters`, `cluster_sizes` (a named integer
+#'   vector), and `source` (`"matrix"`).
 #' @seealso
-#'   \code{\link{build_mcml}} to build an mcml from raw transitions instead
-#'   of a weight matrix,
-#'   \code{\link{as_tna}} to promote the layers to netobjects,
-#'   \code{\link{macro_network}} for the cluster-level network with one
-#'   cluster expanded back into its member states
-#'
+#' `build_mcml` to build the same kind of model from raw transitions instead of
+#' a weight matrix, `as_tna` to promote the layers to networks, `macro_network`
+#' for the cluster-level network with one cluster expanded back into its member
+#' states
+#' @export
 #' @examples
 #' # -----------------------------------------------------
 #' # Basic usage with matrix and cluster vector
@@ -814,248 +798,199 @@ cluster_summary <- function(x,
 #'
 #' @description
 #' `build_mcml()` builds a Multi-Cluster Multi-Level (MCML) model from
-#' transitions: it recodes every state to its cluster and counts the
-#' transitions that occur, which gives the Markov chain over clusters (the
-#' macro network) and one network per cluster of the transitions among its
-#' own states. It reads sequences (one row per sequence), event logs (with
-#' `action`), edge lists (with `from` and `to`), `tna` models and
-#' `netobject`s that carry their data, and it re-partitions an existing
-#' `mcml` (see `combine` and `expand`). A weight matrix has no transitions to
-#' count, so it is passed to [cluster_summary()], which aggregates the
-#' weights instead.
+#' transitions. It recodes every state to its cluster and counts the
+#' transitions that occur. This produces a Markov chain over clusters (the
+#' macro network) and one network per cluster for transitions among its own
+#' states.
 #'
-#' With the defaults (`type = "tna"`, `method = "sum"`), a macro edge is the
-#' probability that the
-#' next state lies in cluster j given that the current one lies in cluster i;
-#' its diagonal is the probability of staying in a cluster, whether in the
-#' same state or a different one. Both levels depend on the partition, which
-#' is the analyst's: compare a few partitions with `combine` and `expand`
-#' rather than reading one. The weights are point estimates;
-#' \code{\link[=as_tna]{as_tna()}}
-#' turns the levels into networks that carry their sequences, so
-#' [bootstrap_network()] can show how far each edge moves under resampling.
+#' The function reads sequences with one row per sequence, event logs with
+#' `action`, and edge lists with `from` and `to`. It also accepts `tna` models
+#' and network objects that carry their data, and it can re-partition an
+#' existing `mcml` through `combine` or `expand`. A weight matrix has no
+#' transitions to count, so `build_mcml()` passes it to [cluster_summary()] to
+#' aggregate the weights instead.
 #'
-#' @param x The data. Accepted forms:
-#'   \describe{
-#'     \item{data frame with `from` and `to` set}{An edge list: one row per
-#'       transition, with an optional `weight` column.}
-#'     \item{data frame with `action` set}{An event log, turned into
-#'       sequences by [prepare()].}
-#'     \item{data frame of positions}{Sequences, one row per sequence and one
-#'       column per time step: either a numbered run of columns (`T1`, `T2`,
-#'       ...) and nothing else, or the columns named in `cols`. Each pair of
-#'       adjacent columns (t, t + 1) whose two states are both observed is a
-#'       transition; a missing cell breaks the sequence.}
-#'     \item{`tna` model}{Its stored sequences are decoded and counted; a
-#'       model without data is passed to [cluster_summary()].}
-#'     \item{`netobject` or bare `cograph_network`}{A network of a counting
-#'       method (`relative`, `frequency`, `co_occurrence` and their aliases)
-#'       is re-counted from the data it carries. A network of another method
-#'       (such as an association or attention network), a one-hot network, or one
-#'       without data is passed to [cluster_summary()], which aggregates its
-#'       weights.}
-#'     \item{`mcml`}{Returned unchanged, unless `clusters`, `combine` or
-#'       `expand` changes its partition: it is then re-estimated from the
-#'       sequences it carries (see `combine`).}
-#'     \item{square numeric matrix}{Passed to [cluster_summary()].}
-#'     \item{non-square or character matrix}{Read as sequences.}
-#'   }
-#'   A data frame that declares no role and is not a numbered run of
-#'   positions, or whose columns hold only 0 and 1, raises an error of class
-#'   `nestimate_bad_input`. For the `print()` methods: an `mcml` object or
-#'   one of its layers (an `mcml_layer`).
-#' @param clusters The cluster of each state. Accepted forms:
-#'   \describe{
-#'     \item{named list}{Cluster names mapped to their states, such as
-#'       `list(A = c("N1", "N2"), B = c("N3", "N4"))`.}
-#'     \item{data frame}{State names in the first column, cluster names in
-#'       the second, such as
-#'       `data.frame(node = c("N1", "N2", "N3"), group = c("A", "A", "B"))`.}
-#'     \item{membership vector}{One cluster per state, such as
-#'       `c("A", "A", "B", "B")`, matched to the states of the data in
-#'       alphabetical order (a named vector is matched by name).}
-#'     \item{column name}{For an edge list only: a column holding each row's
-#'       cluster, given to both its endpoints. It suits edge lists whose
-#'       edges never cross clusters; a node that gets two clusters raises an
-#'       error, so pass a list or a data frame for any other edge list.}
-#'     \item{`NULL`}{(default) Read from a `netobject`'s node table (a
-#'       column `clusters`, `cluster`, `groups` or `group`) or from its
-#'       `node_groups` (aligned to the node table by label). The values are
-#'       then taken in the order of the node table, which must list the
-#'       states in the order [build_network()] gives them (alphabetical for
-#'       sequence data). Other input needs an explicit assignment and raises
-#'       an error without one.}
-#'   }
-#'   Every state must belong to exactly one cluster, the `end` state
-#'   included. On the sequence and edge-list routes the clusters of the
-#'   result come in alphabetical order.
-#' @param method How the transitions between (or within) two clusters are
-#'   combined into one weight, with [net_aggregate_weights()]: `"sum"`
-#'   (default), `"mean"`, `"median"`, `"max"`, `"min"`, `"density"` or
-#'   `"geomean"`. On sequences and event logs every transition weighs 1, so
-#'   only `"sum"` keeps the counts: `"mean"`, `"median"`, `"max"`, `"min"`
-#'   and `"geomean"` give 1 for every pair of clusters with a transition, and
-#'   `"density"` divides each count by `n_i * n_j`. The other methods suit
-#'   weighted edge lists and weight matrices, where each row is already a
-#'   measurement rather than one observation. On sequences and event logs the
-#'   within-cluster networks keep the counts under `"sum"` and `"density"`
-#'   (which is not divided by `n_i * n_j` there) and get 1 for each observed
-#'   pair of states under the other methods; on an edge list they hold the
-#'   aggregated weights.
-#' @param type How the aggregated counts are turned into weights:
-#'   \describe{
-#'     \item{`"tna"`}{(default) Each row is normalised to sum to 1, giving
-#'       first-order Markov transition probabilities.}
-#'     \item{`"raw"`}{The counts as they are.}
-#'     \item{`"frequency"`}{The same counts as `"raw"`, under the name
-#'       frequency networks use.}
-#'     \item{`"cooccurrence"`}{The mean of the count matrix and its
-#'       transpose (undirected co-occurrence); the result is recorded as
-#'       undirected.}
-#'   }
-#'   `"semi_markov"` raises an error: the package has no semi-Markov
-#'   (holding-time) construction. For input passed to [cluster_summary()]
-#'   (a weight matrix, a `tna` model or `netobject` without data, or a
-#'   `netobject` of a method that is not a count, such as `"attention"` or
-#'   `"glasso"`) `type` has no effect; setting it gives a warning for a
-#'   matrix, or for a `tna` model or `netobject` without data.
-#' @param directed Whether transitions are directed. Default `TRUE`. `FALSE`
-#'   replaces the counts by the mean of the count matrix and its transpose
-#'   before `type` is applied.
-#' @param compute_within Whether to build the within-cluster networks.
-#'   Default `TRUE`. An `mcml` built with `FALSE` keeps no per-cluster
-#'   sequences, so it cannot be re-partitioned (see `combine`).
-#' @param actor,action,time,order,session,time_threshold For an event log:
-#'   the columns and the session gap (in seconds, default `900`) passed to
-#'   [prepare()], which forms the sequences that are then counted, as
-#'   `prepare(...) |> build_network() |> build_mcml()` would. Setting
-#'   `action` declares the data an event log.
-#' @param exclude States to drop before anything is counted, such as a
-#'   technical marker. In an event log the matching events are removed
-#'   before sequences are formed, so a dropped state never takes a position;
-#'   in wide sequences the matching cells become missing. Default `NULL`.
-#'   Only for wide sequences and event logs: an edge list, a `netobject` or
-#'   a `tna` model raises an error. The same holds for `trim` and `end`. On
-#'   an existing `mcml` they raise an error together with a re-partition
-#'   (`clusters`, `combine` or `expand`); without one the `mcml` is returned
-#'   unchanged and they have no effect (see `combine`).
-#' @param trim How much of each sequence to keep. `NULL` (default) keeps
-#'   every time step. A fraction in (0, 1) keeps the columns up to that
-#'   quantile of the sequence lengths (the last observed position of each
-#'   row), so `trim = 0.95` cuts only the longest 5% of sequences; a value of
-#'   1 or more keeps that many leading columns (`trim = 10` keeps the first
-#'   10). It changes the data, so it only ever cuts the end of a sequence;
-#'   the fraction in [sequence_plot()]'s `trim` works differently because it
-#'   changes only the drawing.
-#' @param end A terminal state put in the cell after each sequence's last
-#'   observed state. `FALSE` (default) adds none, `TRUE` adds one labelled
-#'   `"End"`, and a single string adds one with that label; assign it to a
-#'   cluster in `clusters`. It is added after `trim`, so trimming never
+#' With the defaults (`type = "tna"` and `method = "sum"`), a macro edge is the
+#' probability that the next state lies in cluster j given that the current
+#' state lies in cluster i. Its diagonal is the probability of staying in a
+#' cluster, whether in the same state or a different one. Both levels depend on
+#' the analyst's partition, so compare a few partitions with `combine` and
+#' `expand` rather than reading one. The weights are point estimates, and
+#' [as_tna()] turns the levels into networks that carry their sequences so
+#' [bootstrap_network()] can show edge movement under resampling.
+#'
+#' @details
+#' ## Partitioning and re-estimation
+#'
+#' When you pass new input of any form, matrices included, `combine` and
+#' `expand` adjust `clusters` before weights are computed, so
+#' `build_mcml(data, clusters = cl, combine = c("A", "B"))` equals a build with
+#' `A` and `B` merged in `cl`. On an existing `mcml`, changing the partition
+#' re-estimates the macro network, within-cluster networks, and stored
+#' sequences using the original `type`, `method`, and `directed` settings
+#' unless you override them. Passing a new `clusters` does the same, and an
+#' unchanged partition returns an equal object. Any session split, `exclude`,
+#' `trim` or `end` applied at build time is already in the stored sequences.
+#'
+#' [sequence_plot()] takes `combine` and `expand` as display options. Its
+#' `combine` draws what it draws for `build_mcml(x, combine = )`, while its
+#' `expand` opens clusters in the `Summary` panel only and keeps one panel per
+#' cluster.
+#'
+#' @param x The input data, or an `mcml` or one of its layers for `print()`.
+#'   Accepted forms are:
+#'   * A data frame with `from` and `to` set: an edge list with one row per
+#'     transition and an optional `weight` column.
+#'   * A data frame with `action` set: an event log turned into sequences by
+#'     [prepare()].
+#'   * A data frame of positions: sequences with one row per sequence and one
+#'     column per time step, either a numbered run such as `T1`, `T2` alone or
+#'     the columns in `cols`. Each adjacent observed pair `(t, t + 1)` is a
+#'     transition, and a missing cell breaks the sequence.
+#'   * A `tna` model: its sequences are decoded and counted, or a model without
+#'     data is passed to [cluster_summary()].
+#'   * A network object: a counting network (`relative`, `frequency`,
+#'     `co_occurrence`, or aliases) with data is recounted; other methods,
+#'     one-hot networks, or objects without data go to [cluster_summary()].
+#'   * An existing `mcml`: returned unchanged unless `clusters`, `combine`, or
+#'     `expand` changes its partition, in which case it is re-estimated from
+#'     stored sequences.
+#'   * A square numeric matrix: passed to [cluster_summary()].
+#'   * A non-square or character matrix: read as sequences.
+#'   * A data frame with no declared role, not a numbered run of positions, or
+#'     with only `0` and `1` columns stops with an input error.
+#' @param clusters The cluster assignment for each state. Accepted forms are:
+#'   * A named list mapping cluster names to state vectors, such as
+#'     `list(A = c("N1", "N2"), B = c("N3", "N4"))`.
+#'   * A data frame with state names in column one and cluster names in column
+#'     two.
+#'   * A membership vector with one cluster per state, matched alphabetically or
+#'     by name if named.
+#'   * A column name for an edge list only, giving each row's cluster to both
+#'     endpoints; nodes with two clusters stop execution, so pass a list or a
+#'     data frame when edges cross clusters.
+#'   * `NULL` (default): read from a network object's node table (`clusters`,
+#'     `cluster`, `groups`, or `group`) or `node_groups` aligned by label. The
+#'     values are taken in the order of the node table, which must list the
+#'     states as [build_network()] does (alphabetically for sequence data). Other
+#'     inputs require an explicit assignment.
+#'   * Every state, including `end`, must belong to one cluster, and sequence and
+#'     edge-list clusters sort alphabetically.
+#' @param method How transitions between or within two clusters combine into
+#'   one weight via [net_aggregate_weights()]. Options are `"sum"` (default),
+#'   `"mean"`, `"median"`, `"max"`, `"min"`, `"density"`, and `"geomean"`. On
+#'   sequences and event logs each transition weighs `1`, so only `"sum"` keeps
+#'   counts; `"mean"`, `"median"`, `"max"`, `"min"`, and `"geomean"` return `1`
+#'   for any pair with a transition, and `"density"` divides by `n_i * n_j`.
+#'   Within-cluster networks on sequences and event logs keep counts for `"sum"`
+#'   and `"density"` (not divided by `n_i * n_j`) and return `1` for observed
+#'   pairs otherwise; on an edge list they hold the aggregated weights. The
+#'   methods other than `"sum"` suit weighted edge lists and weight matrices,
+#'   where each row is already a measurement rather than one observation.
+#' @param type How aggregated counts become weights. Options are `"tna"`
+#'   (default, rows normalized to sum to `1`), `"raw"` (counts as is),
+#'   `"frequency"` (same counts as `"raw"`), and `"cooccurrence"` (mean of the
+#'   count matrix and its transpose, recorded as undirected). `"semi_markov"` is
+#'   not supported and stops execution. For inputs sent to [cluster_summary()],
+#'   `type` has no effect and triggers a warning when set.
+#' @param directed Controls whether transitions are directed; defaults to
+#'   `TRUE`. Setting `FALSE` replaces counts with the mean of the count matrix
+#'   and its transpose before applying `type`.
+#' @param compute_within Controls whether within-cluster networks are built;
+#'   defaults to `TRUE`. Setting `FALSE` omits per-cluster sequences, so the
+#'   model cannot be re-partitioned later.
+#' @param actor,action,time,order,session,time_threshold Columns and session
+#'   gap (in seconds, default `900`) passed to [prepare()] for event logs.
+#'   Setting `action` marks the input as an event log.
+#' @param exclude States dropped before counting, such as technical markers;
+#'   defaults to `NULL`. Event logs remove matching events before forming
+#'   sequences, while wide sequences turn matching cells into missing values.
+#'   Allowed only for wide sequences and event logs, as are `trim` and `end`; an
+#'   edge list, a network or a `tna` model stops with an error.
+#' @param trim Portion of each sequence kept; `NULL` (default) keeps all steps.
+#'   Fractions in `(0, 1)` keep columns up to that quantile of sequence lengths
+#'   (the last observed position of each row), so `trim = 0.95` cuts only the
+#'   longest 5% of sequences, and values `>= 1` keep that many leading columns.
+#'   Unlike in [sequence_plot()], where `trim` changes only the drawing, trimming
+#'   alters the underlying data and only shortens sequence ends.
+#' @param end Terminal state placed after each sequence's last observed state.
+#'   `FALSE` (default) adds none, `TRUE` adds `"End"`, and a string uses that
+#'   label; assign it in `clusters`. Added after `trim`, so trimming never
 #'   removes it.
-#' @param end_by Columns grouping the terminal marker at a coarser unit than
-#'   the sequence: only the sequence holding each group's last event is
-#'   marked. For example,
-#'   `session = "AttemptID", end = "Conclude", end_by = "SkillID"`
-#'   closes each skill once, not each attempt. It needs
-#'   `end` and an event log, and raises an error otherwise. Default `NULL`
-#'   (every sequence is marked).
-#' @param from,to,weight The columns of an edge list: its source, its target
-#'   and an optional non-negative weight (each transition counts 1 without
-#'   it). Names give no role: a frame is read as an edge list only when
-#'   `from` and `to` are set, and setting them with `action` or `cols` raises
-#'   an error of class `nestimate_bad_input`.
-#' @param cols For a wide data frame: the columns holding the positions,
-#'   needed when the frame is anything but a numbered run (`T1`, `T2`, ...).
-#'   Default `NULL`.
-#' @param labels New display labels for the states of the within-cluster
-#'   networks, applied after estimation: a two-column data frame
-#'   (`name`, `label`), a named character vector `c(name = "label")` or a
-#'   named list. States not listed keep their names. The new labels also
-#'   replace the state names in the cluster membership and the edge table;
-#'   the macro network keeps its cluster names.
-#' @param combine,expand Change the partition. `combine` merges clusters into
-#'   one: a character vector merges one group, and a list merges several,
-#'   labelled by its names (default label `"A + B"`); the merged cluster
-#'   lists its states in cluster-name order. `expand` then splits the named
-#'   clusters (or every cluster, with `"all"` or `TRUE`) into one cluster per
-#'   state, named by the state. On new input they apply to `clusters` (in any
-#'   of its forms, auto-detection included) before estimation, so
-#'   `build_mcml(data, clusters = cl, combine = c("A", "B"))` equals a build
-#'   with `A` and `B` merged in `cl`; this works for every input, matrices
-#'   included. On an existing `mcml` they re-estimate the model (macro
-#'   network, within-cluster networks and stored sequences) from the
-#'   sequences it carries, with its original `type`, `method` and `directed`
-#'   unless these are passed; a new `clusters` does the same under that
-#'   partition, and an unchanged partition returns an equal object. With
-#'   none of `clusters`, `combine` and `expand` the `mcml` is returned as
-#'   it is, and a shaping argument passed with it is ignored with a warning
-#'   of class `nestimate_ignored_argument`. Any
-#'   session split, `exclude`, `trim` or `end` applied at build time is
-#'   already in those sequences, so passing one of them (or `actor`,
-#'   `action`, `time`, `order`, `session`, `time_threshold`, `end_by`,
-#'   `labels`, `from`, `to`, `weight`, `cols`) with a re-partition raises an
-#'   error, as does passing `clusters` together with `combine` or `expand`.
-#'   Raises `nestimate_mcml_no_sequences` on an `mcml` that keeps no sequences, such as one built from a matrix or an edge list. [sequence_plot()] takes the
-#'   same two arguments as display options: its `combine` draws what it
-#'   draws for `build_mcml(x, combine = )`, while its `expand` opens
-#'   clusters in the Summary panel only and keeps one panel per cluster.
-#' @param ... For the `print()` and `summary()` methods: not used; any extra
-#'   argument raises an error.
-#' @param object For `summary()`: an `mcml` object.
+#' @param end_by Grouping columns for placing `end` only on the sequence
+#'   holding each group's last event; defaults to `NULL` (every sequence).
+#'   Requires `end` and an event log. For example,
+#'   `session = "AttemptID", end = "Conclude", end_by = "SkillID"` closes each
+#'   skill once, not each attempt.
+#' @param labels New display labels for within-cluster states after estimation,
+#'   given as a two-column data frame (`name`, `label`), named character vector,
+#'   or named list. Unlisted states keep their names, and labels update
+#'   membership and edge tables while macro cluster names stay unchanged.
+#' @param combine,expand Partition changes applied before estimation on new
+#'   input or by re-estimating from the stored sequences of an existing `mcml`.
+#'   `combine` merges clusters (character vector for one group, list for several,
+#'   labelled by its names, default label `"A + B"`), and `expand` then splits
+#'   named clusters or all clusters (`"all"` or `TRUE`) into single-state
+#'   clusters named by the state. A merged cluster lists its states in
+#'   cluster-name order. On an existing `mcml` with none of `clusters`,
+#'   `combine`, or `expand`, the object is returned as is and shaping arguments
+#'   warn and are ignored. Re-partitioning an existing `mcml` stops with an error
+#'   when any of these shaping arguments (`actor`, `action`, `time`, `order`,
+#'   `session`, `time_threshold`, `exclude`, `trim`, `end`, `end_by`, `labels`,
+#'   `from`, `to`, `weight`, `cols`) is passed, when `clusters` comes together
+#'   with `combine` or `expand`, or when the `mcml` keeps no sequences, such as
+#'   one built from a matrix or an edge list or with `compute_within = FALSE`.
+#' @param from,to,weight Edge-list source, target, and optional non-negative
+#'   weight columns (default weight `1`). Setting `from` and `to` with `action`
+#'   or `cols` stops execution.
+#' @param cols Position column names for wide data frames when columns are not
+#'   a numbered run (`T1`, `T2`, ...); defaults to `NULL`.
+#' @param ... Unused extra arguments for `print()` and `summary()`; any
+#'   supplied argument stops execution.
+#' @param object An `mcml` passed to `summary()`.
+#' @return
+#' An `mcml` with the layout used by [cluster_summary()]. Printing it shows its
+#' type, method, node and cluster counts, cluster members, transition counts,
+#' and macro weights; printing one layer shows node and non-zero edge counts,
+#' weight range and mean, weight matrix, initial probabilities, and data size.
+#' `summary()` returns a data frame with one row per cluster and columns
+#' `cluster`, `size`, `within_total`, `between_out`, and `between_in`.
+#' `within_total` is the total absolute weight of the within-cluster network,
+#' each observation once as on the macro diagonal: an undirected edge of a
+#' weight matrix once, an undirected transition count as its two halves. It is
+#' `NA` when the network was not built. `between_out` and `between_in` are the
+#' absolute macro weight leaving and entering the cluster, diagonal excluded.
+#' For an undirected macro network, `between_out` is the total incident weight
+#' and `between_in` is `NA`.
 #'
-#' @return An `mcml` object with the layout described under
-#'   [cluster_summary()]. Print it for the type, the method, the node and
-#'   cluster counts, the clusters,
-#'   the number of transitions between and within clusters and the macro
-#'   weights; printing one layer (an `mcml_layer`) shows its node and edge
-#'   counts, weight range, weight matrix, initial probabilities and the size
-#'   of the data it carries. [summary()] returns a data frame with one row
-#'   per cluster, with
-#'   columns `cluster`, `size`, `within_total` (the total absolute weight of
-#'   the within-cluster network, each observation once as on the macro
-#'   diagonal: an undirected edge of a weight matrix once, an undirected
-#'   transition count as its two halves; `NA` when it was not built),
-#'   `between_out`
-#'   and `between_in` (the absolute macro weight leaving and entering the
-#'   cluster, diagonal excluded); for an undirected macro network, `between_out` is
-#'   the total incident weight and `between_in` is `NA`.
-#'   \code{\link[=as_tna]{as_tna()}} turns
-#'   the levels into a `netobject_group`, [as_htna()] rebuilds the
-#'   node-level network with its clusters, [macro_network()] opens chosen
-#'   clusters into their states, and [sequence_plot()] draws the sequences
-#'   by cluster. The `print()` methods return their input invisibly.
+#' On sequence and edge-list inputs, the returned object includes:
 #'
-#'   On the sequence and edge-list routes, the object differs from the
-#'   matrix route's in these fields:
-#'   \describe{
-#'     \item{edges}{A data frame with one row per observed node-level
-#'       transition and columns `from`, `to`, `weight`, `cluster_from`,
-#'       `cluster_to` and `type` (`"within"` or `"between"`).}
-#'     \item{macro}{Its `inits` are the shares of the clusters among the
-#'       first-column states (missing cells left out), or the normalised
-#'       column sums for an edge list; its `data` holds the sequences recoded to
-#'       cluster labels, or one `from`/`to` row per transition for an edge
-#'       list.}
-#'     \item{clusters}{Each layer counts only the transitions between states
-#'       of its own cluster. Its `inits` are the shares of its states among
-#'       the first-column states that belong to it (normalised column sums
-#'       for an edge list), and its `data` the sequences with the states of other
-#'       clusters set missing (for an edge list, its within-cluster
-#'       transitions).}
-#'     \item{meta}{`source` is `"transitions"`, `type` records the `type`
-#'       used, and `directed` whether the stored weights are directed
-#'       (`FALSE` for `type = "cooccurrence"`).}
-#'   }
-#'   Input passed to [cluster_summary()] gives its result: `source`
-#'   `"matrix"` in `meta`, and no edge table.
+#' * `edges`: Data frame of observed node-level transitions with columns
+#'   `from`, `to`, `weight`, `cluster_from`, `cluster_to`, and `type`
+#'   (`"within"` or `"between"`).
+#' * `macro`: Cluster-level layer whose `inits` are the cluster shares among
+#'   the first-column states, missing cells left out (or normalized column sums
+#'   for edge lists) and whose `data` holds recoded sequences or transition
+#'   rows.
+#' * `clusters`: Per-cluster layers counting only internal transitions, with
+#'   `inits` from the first-column states in that cluster (or normalized column
+#'   sums for edge lists) and `data` masking other clusters as missing (or the
+#'   within-cluster transitions of an edge list).
+#' * `meta`: Metadata with `source = "transitions"`, `type`, and `directed`
+#'   (`FALSE` for `"cooccurrence"`).
 #'
+#' Matrix inputs passed to [cluster_summary()] set `source = "matrix"` in
+#' `meta` and omit `edges`. [as_tna()] turns the levels into a group of
+#' networks, [as_htna()] rebuilds the node-level network with its clusters,
+#' [macro_network()] opens chosen clusters into their states, and
+#' [sequence_plot()] draws the sequences by cluster. `print()` returns its
+#' input invisibly.
+#' @seealso
+#' `cluster_summary` for matrix-based aggregation, `as_tna` to promote the
+#' layers to networks, `macro_network` for the cluster-level network with one
+#' cluster expanded
 #' @order 1
 #' @export
-#' @seealso \code{\link{cluster_summary}} for matrix-based aggregation,
-#'   \code{\link{as_tna}} to promote the layers to netobjects,
-#'   \code{\link{macro_network}} for the cluster-level network with one
-#'   cluster expanded
-#'
 #' @examples
 #' # Edge list with clusters: its columns are declared
 #' edges <- data.frame(
@@ -2446,87 +2381,71 @@ build_mcml <- function(x,
   raw_weights # nocov
 }
 
-#' Convert the layers of an MCML model to a group of networks
+#' Convert MCML layers to a group of networks
 #'
 #' @description
-#' `as_tna()` turns an `mcml` object into a `netobject_group`: one network
-#' for the cluster-level (macro) layer, followed by one per cluster for the
-#' within-cluster layers. The stored weights are carried over as they are --
-#' nothing is re-normalised -- so the networks hold the aggregation and
-#' `type` chosen when the `mcml` was built. Despite its name it returns
-#' Nestimate networks, not `tna` models; a `tna` model passed to it is
-#' returned unchanged.
-#'
-#' This is the step that lets an MCML result reach the verbs that take a
-#' group of networks: printing, the network metrics of [summary()],
-#' [bootstrap_network()] (for an `mcml` built from sequences, whose layers
-#' keep them; the layers of a [cluster_summary()] result carry none) and
-#' drawing with cograph.
-#'
-#' @param x An `mcml` object from [cluster_summary()] or [build_mcml()]. The
-#'   default method also takes a `tna` model.
-#' @param expand For the `mcml` method: clusters whose member states replace
-#'   the collapsed cluster node in the macro network, as in
-#'   [macro_network()]. Default `NULL` (the macro network stays fully
-#'   collapsed). The within-cluster networks are not affected. It needs an
-#'   `mcml` that [build_mcml()] built from a wide sequence frame, a sequence
-#'   matrix or an event log; one from [cluster_summary()], an edge list, a
-#'   `netobject` or a `tna` model raises an error of class
-#'   `nestimate_no_expand_source`.
-#' @param ... Not used.
-#'
-#' @return A `netobject_group`: a named list whose first element, `macro`, is
-#'   the k x k cluster-level network, followed by one network per cluster.
-#'   Print it for one row per layer (nodes, edges, weight range), call
-#'   [summary()] for the network metrics of each layer, and draw a layer
-#'   with `cograph::splot()`. Each
-#'   element is a `netobject` (class `c("netobject", "cograph_network")`)
-#'   with the layer's weights, initial probabilities, node and edge tables
-#'   and data, and records `method = "relative"` when the `mcml` holds
-#'   row-normalised weights (`type = "tna"`) and `method = "frequency"` for
-#'   counts (`type` `"raw"`, `"frequency"` or `"cooccurrence"`) and for the
-#'   aggregates of [cluster_summary()]. An undirected `mcml` (`type =
-#'   "cooccurrence"` or `directed = FALSE`) also records
-#'   `params$symmetrize = TRUE`, and one built from a weighted edge list
-#'   carries the edge weights in its data, so the resampling verbs recount
-#'   each layer as it was fitted. An `mcml` built with a `method` other
-#'   than `"sum"` records it as `params$aggregation`, so
-#'   [bootstrap_network()] combines the transitions of each resample the
-#'   same way. With
-#'   `expand`, the `macro` element is the mixed-resolution network of
-#'   [macro_network()] instead of the fully collapsed one. The default
-#'   method returns a `tna` model unchanged and raises an error for any
-#'   other class.
+#' `as_tna()` converts an MCML model into a group of networks for downstream
+#' analysis. It creates one network for the cluster-level macro layer, followed
+#' by one network for each within-cluster layer. The function keeps the stored
+#' weights as they are without re-normalising them, so the result preserves the
+#' aggregation and type chosen when the model was built. Despite its name, it
+#' returns Nestimate network objects rather than TNA models, and it returns a
+#' TNA model unchanged.
 #'
 #' @details
 #' ## Workflow
 #'
-#' \preformatted{
+#' Use `as_tna()` after fitting an MCML model so the layers can be passed to
+#' group-network functions. The layers keep their stored weights and, when
+#' built from sequences, the sequences needed by resampling functions such as
+#' [bootstrap_network()]. The layers of a [cluster_summary()] result carry no
+#' sequences. `cograph::splot()` draws a layer.
+#'
+#' ```
 #' # Full MCML workflow
 #' net <- build_network(data, method = "relative")
 #' cs   <- cluster_summary(net, clusters = group_assignments)
 #' nets <- as_tna(cs)
 #'
-#' # Every layer is an ordinary netobject
+#' # Every layer is an ordinary network object
 #' print(nets)      # one line per layer
 #' summary(nets)    # network metrics per layer
-#' }
+#' ```
 #'
 #' ## Sink nodes
 #'
-#' Every cluster is returned, whatever its row sums. A node with no outgoing
-#' weight is a legitimate sink (a terminal state), and its row stays all
-#' zero in the network, for `method = "relative"` and `"frequency"` alike:
-#' the stored weights are never re-normalised, so a sink row needs no
-#' special handling.
+#' Every cluster is returned regardless of its row sums. A node with no
+#' outgoing weight is a terminal sink state, and its row stays all zero for
+#' both `"relative"` and `"frequency"` weights. Because stored weights are
+#' never re-normalised, sink rows need no special adjustment.
 #'
-#' @export
+#' @param x An MCML model created by [cluster_summary()] or [build_mcml()]. The
+#'   default method also accepts a TNA model and returns it as is. Any other
+#'   input is rejected.
+#' @param ... Unused extra arguments passed to methods.
+#' @param expand Clusters whose member states replace the collapsed cluster
+#'   node in the macro network, matching [macro_network()]. The default is
+#'   `NULL`, which leaves the macro network fully collapsed and does not change
+#'   the within-cluster networks. Providing `expand` requires an MCML model built
+#'   from a wide sequence frame, a sequence matrix, or an event log.
+#' @return
+#' A named list of layer networks whose first element, `macro`, is the `k x k`
+#' cluster-level network, followed by one network per cluster. With `expand`,
+#' `macro` is the mixed-resolution network from [macro_network()] instead of
+#' the fully collapsed one. Each element holds the layer's weights, initial
+#' probabilities, node and edge tables, and underlying data.
+#'
+#' The returned layers record `"relative"` for row-normalised weights and
+#' `"frequency"` for counts or [cluster_summary()] aggregates. Undirected fits
+#' also record `params$symmetrize = TRUE`, weighted edge-list fits keep edge
+#' weights for recounting during resampling, and non-sum aggregations record
+#' `params$aggregation` for [bootstrap_network()], with `"density"` recorded
+#' only on the macro layer.
 #' @seealso
-#'   \code{\link{cluster_summary}} and \code{\link{build_mcml}} to create the
-#'   input object,
-#'   \code{\link{macro_network}} for a macro layer with one cluster expanded,
-#'   \code{\link{as_networks}} for the psychometric-network counterpart
-#'
+#' * [cluster_summary()] and [build_mcml()] to create the input object.
+#' * [macro_network()] for a macro layer with one cluster expanded.
+#' * [as_networks()] for the psychometric-network counterpart.
+#' @export
 #' @examples
 #' set.seed(1)
 #' mat <- matrix(runif(36), 6, 6)
@@ -2750,63 +2669,65 @@ as_tna.default <- function(x, ...) {
 #' Build a node-level network with clusters as node groups
 #'
 #' @description
-#' `as_htna()` builds the full node-level network from the original data
-#' with [build_network()] and attaches a cluster to every node, returning a
-#' single `htna` network: every state is a node, and the clusters group the
-#' nodes. It is the node-level counterpart of [build_mcml()]: where
-#' `build_mcml()` collapses the network to a cluster-level (macro) summary,
-#' `as_htna()` keeps every node and every transition, including the
-#' between-cluster transitions an `mcml` keeps only in aggregate. It takes
-#' data with a clustering, an `mcml` (which supplies the clustering, and
-#' often the data), or a fitted `net_mmm`.
+#' `as_htna()` builds a single node-level network from your data and attaches a
+#' cluster label to each node. Researchers use it when they want to keep every
+#' state and every transition, including transitions between clusters, rather
+#' than collapsing the network to cluster-level summaries as [build_mcml()]
+#' does. You can pass data with a clustering, a [build_mcml()] result that
+#' already holds cluster assignments, or a mixture fitted by [cluster_mmm()].
+#' The returned network works with the package's inference and plotting
+#' functions, including [bootstrap_network()], [net_centrality()],
+#' [permutation()], and `cograph::plot_htna()`.
 #'
-#' The result is an ordinary `netobject`, so the inference verbs apply to it
-#' ([bootstrap_network()], [net_centrality()], [permutation()]), and `cograph::plot_htna()` draws it as a grouped network.
-#'
-#' @param x The data, in any form [build_network()] accepts (a sequence data
-#'   frame, an event log, an edge list, a transition matrix, a `netobject`
-#'   or a `tna` model); or an `mcml` object, which provides the cluster
-#'   membership and, when it was built from a wide sequence frame or an
-#'   event log, the data as well (see `data`); or a `net_mmm` fitted by
-#'   [cluster_mmm()] on an HTNA network, which is materialised into one HTNA
-#'   per sequence cluster using its preserved actor partition.
-#' @param clusters The cluster of each node: a named list of node-name
-#'   vectors, a membership vector with one value per node (in the order of
-#'   the built network's nodes, alphabetical for sequence data, or named by
-#'   node), or a two-column data frame of node and cluster names. Default `NULL`, under which the
-#'   node groups of the network (`node_groups` with `node` and `group`
-#'   columns) or an `mcml`'s clusters are used; with neither, an error is
-#'   raised. Every node must belong to a cluster, and unassigned nodes are
-#'   named in an error. A fitted `net_mmm` takes no `clusters`: passing them
-#'   raises an error.
-#' @param method The estimator passed to [build_network()]. Default
-#'   `"relative"` (row-normalised transitions).
-#' @param ... Further arguments for [build_network()], such as `actor`,
-#'   `action` and `time` for an event log. A `group` argument raises an
-#'   error, because a single network is expected.
-#' @return For data and `mcml` input, a single `htna` network (class
-#'   `c("htna", "netobject", "cograph_network")`) over all nodes. Print it for
-#'   an overview, call [summary()] for its network metrics, and draw it with
-#'   `cograph::plot_htna()`. The clusters are stored as a factor in the
-#'   `groups` column of the node table and as character values in the
-#'   `group` column of `node_groups`; `actor_levels` records their order and
-#'   is also attached to `node_groups`, so the partition survives a round
-#'   trip. For compatibility, the node table also keeps a `cluster` column,
-#'   and the membership is kept in the `"cluster_members"` attribute. A
-#'   fitted `net_mmm` returns an `htna_group`, one HTNA network per sequence
-#'   cluster, with the MMM diagnostics kept; a `net_mmm` fitted on data
-#'   without an HTNA actor partition raises an error.
 #' @details
 #' ## Why it rebuilds from data
 #'
-#' It rebuilds from data because an `mcml` holds no faithful node-level
-#' network: its macro sequences are recoded to cluster labels, and its
-#' per-cluster data keep only that cluster's states, so the node-level
-#' transitions between clusters survive only in the original data. An
-#' `mcml` therefore supplies the cluster membership, and either the source
-#' it retained or the `data` passed supplies the transitions.
-#' @seealso \code{\link{build_mcml}}, \code{\link{build_network}}; plot with
-#'   \code{cograph::plot_htna()}.
+#' A [build_mcml()] result does not preserve a complete node-level network
+#' because its macro sequences are recoded to cluster labels and its
+#' per-cluster data keep only states within each cluster. As a result,
+#' transitions between states in different clusters remain only in the original
+#' data. `as_htna()` takes the cluster membership from the [build_mcml()]
+#' result and rebuilds the transitions from the retained source or from `data`.
+#'
+#' @param x Supplies the input to convert into a node-level network. It accepts
+#'   data that [build_network()] reads (a sequence data frame, an event log, or a
+#'   transition matrix), a [build_mcml()] result, or a mixture fitted by
+#'   [cluster_mmm()] on an HTNA network. A [build_mcml()] result provides the
+#'   cluster of each node and, when it keeps its source, the data as well. When
+#'   `x` is a fitted mixture, the function materialises one HTNA network per
+#'   sequence cluster using its preserved actor partition.
+#' @param clusters Defines which cluster each node belongs to. By default
+#'   (`NULL`), the function uses the clusters stored in a [build_mcml()] result.
+#'   For any other data, `clusters` is required. You can supply a named list of
+#'   node-name vectors, a membership vector with one value per node, in the node
+#'   order of the network (alphabetical for sequence data) or named by node, or a
+#'   two-column data frame of node and cluster names; every node must be
+#'   assigned, and a fitted mixture does not accept `clusters`.
+#' @param method Sets the network estimator passed to [build_network()]. The
+#'   default is `"relative"`, which computes row-normalised transitions.
+#' @param ... Passes additional arguments to [build_network()], such as
+#'   `actor`, `action`, and `time` for an event log. Supplying a `group` argument
+#'   is not supported because `as_htna()` expects a single network.
+#' @param data Provides the original data when `x` is a [build_mcml()] result.
+#'   The default is `NULL`. The argument is optional when `x` was built from a
+#'   wide sequence frame, a character sequence matrix, or an event log, because
+#'   that source is kept on the object. It is required when `x` was built from a
+#'   transition matrix, an edge list, a network, or a `tna` model. The data you
+#'   pass must be of a kind that `x` accepts, such as the original sequences.
+#' @return
+#' For data and [build_mcml()] results, `as_htna()` returns a single HTNA
+#' network over all nodes. Printing the object shows an overview, `summary()`
+#' reports network metrics, and `cograph::plot_htna()` draws the grouped
+#' network. Cluster labels are stored as a factor in the `groups` column of the
+#' node table and as character values in `group` inside `node_groups`, with
+#' `actor_levels` recording their order on both the object and `node_groups`.
+#' For backward compatibility, the node table also includes a `cluster` column,
+#' and membership is stored in the `"cluster_members"` attribute. For a fitted
+#' mixture, the function returns a group containing one HTNA network per
+#' sequence cluster along with the mixture diagnostics, provided the model
+#' carries an HTNA actor partition.
+#' @seealso
+#' `build_mcml`, `build_network`; plot with `cograph::plot_htna()`.
 #' @export
 #' @examples
 #' seqs <- data.frame(
@@ -2822,16 +2743,6 @@ as_htna <- function(x, clusters = NULL, method = "relative", ...) {
 }
 
 #' @rdname as_htna
-#' @param data For the `mcml` method: the original data the `mcml` was built
-#'   from. Optional when it was built from a wide sequence frame, a
-#'   character sequence matrix, or an event log (which
-#'   `build_mcml()` turns into sequences first): that source is kept on the
-#'   object, so `as_htna(mcml)` works on its own, except for an `mcml` built
-#'   with `labels`, whose kept source holds the original state names (pass
-#'   `clusters` with those names then). Required for
-#'   an `mcml` built from a matrix, an edge list, a `netobject` or a `tna`
-#'   model, which keep no usable node-level source; without it an error is
-#'   raised. Default `NULL`.
 #' @export
 as_htna.mcml <- function(x, clusters = NULL, method = "relative",
                          data = NULL, ...) {

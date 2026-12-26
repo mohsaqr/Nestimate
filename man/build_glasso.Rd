@@ -22,103 +22,112 @@ build_glasso(
 )
 }
 \arguments{
-\item{data}{The variables: a data frame with one row per observation and
-one column per variable, or a square symmetric correlation or
-covariance matrix, which needs the sample size in \code{params} (as in
-\code{params = list(n = 250)}). Non-numeric columns and a column named
-\code{rid} are left out of the variables and dropped (the network keeps no
-metadata); a frame of two or more character or factor columns and
-fewer than two numeric ones is read as sequences and turned into
-per-row state counts first. Columns with non-syntactic names,
-all-missing and constant columns, and rows with a missing value are
-dropped, each with a message; fewer than 2 variables or 3 complete rows
-raise an error. A numeric id column that is not named in \code{actor} or
-\code{metadata_cols} is read as a variable.}
+\item{data}{Supplies the numeric variables as a data frame with one row per
+observation and one column per variable, or as a square symmetric
+correlation or covariance matrix. If you supply a matrix, pass the sample
+size in \code{params}, such as \code{params = list(n = 250)}. Non-numeric columns and
+a column named \code{rid} are excluded and dropped because the network stores no
+metadata, while a data frame with at least two character or factor columns
+and fewer than two numeric columns is read as sequences and converted to
+per-row state counts first. Columns with non-syntactic names, all-missing
+columns, constant columns, and rows with missing values are dropped with a
+message, and fewer than two variables or three complete rows stops
+execution. A numeric ID column that is not listed in \code{actor} or
+\code{metadata_cols} is treated as a variable.}
 
-\item{actor}{The id column naming whose observation each row is (a
-person). With \code{level}, the decomposition groups by it; without, it is
-left out of the variables and dropped, not modelled. Default \code{NULL}.}
+\item{actor}{Names the column that identifies the person or unit behind each
+row. The default is \code{NULL}. When paired with \code{level}, it defines the
+grouping for decomposition; without \code{level}, it is excluded from the
+variables and dropped without being modelled.}
 
-\item{level}{Multilevel decomposition, with \code{actor}: \code{"between"}
-estimates the network of person means, \code{"within"} the network of
-deviations from them, and \code{"both"} returns the two as a
-\code{netobject_ml}. Default \code{NULL} (no decomposition).}
+\item{level}{Controls multilevel decomposition when \code{actor} is supplied. The
+default is \code{NULL}, which performs no decomposition. Setting \code{"between"}
+estimates the network of person means, \code{"within"} estimates the network of
+deviations from those means, and \code{"both"} returns both networks together.
+Persons with a single row are left out of the within network, with a
+message.}
 
-\item{...}{Further arguments for \code{\link[=build_network]{build_network()}}. \code{method} cannot be
-given (error of class \code{nestimate_bad_input}).}
+\item{...}{Passes additional arguments to \code{\link[=build_network]{build_network()}}. Supplying
+\code{method} is not allowed.}
 
-\item{gamma}{The EBIC hyperparameter: larger values give sparser
-networks. Default \code{0.5}.}
+\item{gamma}{Sets the EBIC hyperparameter that governs sparsity. The default
+is \code{0.5}. Larger values produce sparser networks.}
 
-\item{nlambda}{The number of penalties tried. Default \code{100}.}
+\item{nlambda}{Sets how many penalty values are evaluated along the path.
+The default is \code{100}. Changing it alters the grid resolution used to select
+the final penalty.}
 
-\item{cor_method}{\code{"pearson"} (default), \code{"spearman"} or \code{"kendall"},
-passed to \code{\link[stats:cor]{stats::cor()}}.}
+\item{cor_method}{Chooses the correlation method passed to \code{stats::cor()}.
+The options are \code{"pearson"} (default), \code{"spearman"}, and \code{"kendall"}.}
 
-\item{predictability}{Whether to compute each node's predictability (the
-R-squared of the node on its neighbours). It is stored on the network,
-and \code{cograph::splot()} draws it as a ring around each node. Default
-\code{TRUE}.}
+\item{predictability}{Controls whether each node's predictability, defined
+as the R-squared of predicting the node from its neighbours before
+\code{threshold} is applied, is computed and stored. The default is \code{TRUE}. When
+enabled, \code{cograph::splot()} draws this value as a ring around each node.}
 
-\item{metadata_cols}{Columns left out of the variables. Association
-networks keep no metadata, so these columns are dropped: the network's
-\code{metadata} is \code{NULL}. Default \code{NULL}.}
+\item{metadata_cols}{Lists columns to exclude from the variables. The
+default is \code{NULL}. Because association networks keep no metadata, these
+columns are dropped and stored metadata is \code{NULL}.}
 
-\item{group}{A column to split the data by: one network per value,
-returned as a \code{netobject_group}. Default \code{NULL}.}
+\item{group}{Names a column used to split the data and fit one network per
+value. The default is \code{NULL}. Supplying it returns a grouped network object
+instead of a single network.}
 
-\item{scaling}{Rescaling applied to the weights after estimation, in the
-order given: \code{"minmax"} rescales the weights to run from 0 to 1, over
-every cell for the transition methods (tna's rule, so with no zero cell
-the smallest weight becomes 0) and over the non-zero weights, into
-(0, 1], for the other methods, \code{"max"} divides by the largest absolute
-weight, \code{"rank"} replaces the non-zero weights by their ranks (1 for
-the smallest; tied weights share the average of their ranks), and
-\code{"normalize"} makes each row's absolute weights sum to 1; an undirected
-network whose matrix it makes asymmetric becomes directed, so both of
-a pair's values are kept as edges. Zero weights stay zero under every
-option. \code{"minmax"} and \code{"rank"} read the signed weight, so on a network
-with negative edges (\code{cor}, \code{pcor}, \code{glasso}, \code{ising}, \code{mgm}) every
-weight comes out positive and the most negative edge gets the lowest
-value: a partial correlation of -0.10 among positive ones becomes a
-small positive weight. \code{"max"} and \code{"normalize"} keep the signs.
-Combine them as in \code{c("rank", "minmax")}. Default \code{NULL} (none).}
+\item{scaling}{Applies post-estimation weight rescaling in the order listed.
+The default is \code{NULL}, which leaves weights unscaled.
+\itemize{
+\item \code{"minmax"}: Rescales weights to \verb{[0, 1]} across all cells for transition
+methods, or across non-zero weights into \verb{(0, 1]} for other methods.
+\item \code{"max"}: Divides weights by the largest absolute weight while keeping
+signs.
+\item \code{"rank"}: Replaces non-zero weights with their ranks, starting at \code{1} for
+the smallest with ties averaged.
+\item \code{"normalize"}: Scales each row so absolute weights sum to \code{1}, while
+keeping their signs. When the matrix becomes asymmetric, the network
+becomes directed, so both of a pair's values are kept.
+}
 
-\item{threshold}{Weights whose absolute value is below this are set to
-zero. The comparison is made after \code{scaling}, on the scaled weights:
-with \code{scaling = "max"} and \code{threshold = 0.5}, every edge under half the
-largest weight is removed. Default \code{0} (none).}
+Zero weights remain zero under every option, and options can be combined, as
+in \code{c("rank", "minmax")}. \code{"minmax"} and \code{"rank"} read signed weights, so on
+a network with negative edges (\code{cor}, \code{pcor}, \code{glasso}, \code{ising}, \code{mgm})
+every weight comes out positive and the most negative edge gets the lowest
+value. A partial correlation of \code{-0.10} among positive ones becomes a small
+positive weight.}
 
-\item{labels}{New display labels for the nodes, applied after estimation:
-a two-column data frame (\code{name}, \code{label}), a named character vector
-\code{c(name = "label")} or a named list. It rewrites \code{nodes$label}, the
-weight matrix's dimnames, the states in \code{data} and the names of
-\code{initial}; \code{nodes$name} keeps the original names, and nodes not listed
-keep their names everywhere. Default \code{NULL}.}
+\item{threshold}{Sets edge weights whose absolute value is below this cutoff
+to zero. The default is \code{0}, which removes no edges. Filtering runs after
+\code{scaling}, so \code{scaling = "max"} with \code{threshold = 0.5} removes edges below
+half the largest weight.}
 
-\item{params}{Settings for the estimator, as a named list:
-\code{lambda.min.ratio} (default \code{0.01}), \code{penalize.diagonal} (default
-\code{FALSE}), \code{refit} (default \code{FALSE}; \code{TRUE} re-estimates the selected
-edges without the penalty), and \code{n}, the sample size when \code{data} is a
-correlation or covariance matrix. The network stores them, so the
-resampling verbs re-estimate with the same settings. Default \code{list()}.}
+\item{labels}{Supplies replacement display labels applied after estimation
+as a two-column data frame (\code{name}, \code{label}), a named character vector, or a
+named list. The default is \code{NULL}. It updates node display labels, weight
+matrix dimension names, state names in the data, and initial names while
+keeping original names and unlisted entries unchanged.}
+
+\item{params}{Supplies estimator options as a named list. The default is
+\code{list()}. Supported entries are \code{lambda.min.ratio} (default \code{0.01}),
+\code{penalize.diagonal} (default \code{FALSE}), \code{refit} (default \code{FALSE}, which
+re-estimates selected edges without penalty when \code{TRUE}), and \code{n}, the
+sample size when \code{data} is a correlation or covariance matrix. The network
+stores these settings, so the resampling functions re-estimate with them.}
 }
 \value{
-A \code{netobject} (a \code{netobject_group} with \code{group}, a \code{netobject_ml}
-with \code{level = "both"}), as \code{\link[=build_network]{build_network()}} returns it.
+Returns a network object as produced by \code{\link[=build_network]{build_network()}}, or a grouped or
+multilevel network object when \code{group} or \code{level = "both"} is requested.
 }
 \description{
-\code{build_network(method = "glasso")}, or for short \code{build_glasso()},
-estimates an EBIC graphical lasso network, a Gaussian graphical model,
-from numeric variables. The edge between two variables is their partial
-correlation given all the others, shrunk by the graphical lasso, with the
-penalty chosen by EBIC (Friedman et al., 2008; Foygel & Drton, 2010).
+\code{build_glasso()} estimates an EBIC graphical lasso network from numeric
+variables. It is a shorthand for calling \code{\link[=build_network]{build_network()}} with
+\code{method = "glasso"}. The model is a Gaussian graphical model in which an
+edge between two variables represents their partial correlation given all
+other variables, shrunk by the graphical lasso.
 
-The penalty is chosen along a path of \code{nlambda} values; an L1 penalty
-sets small partial correlations to exactly zero. An absent edge means the
-penalty removed it at the selected lambda, not that the two variables are
-shown to be independent. Check the stability of the edges and
-centralities with \code{\link[=boot_glasso]{boot_glasso()}}.
+An L1 penalty sets small partial correlations to exactly zero. EBIC chooses
+the penalty along a path of \code{nlambda} values (Friedman et al., 2008; Foygel
+& Drton, 2010). A missing edge means the penalty removed it at the chosen
+penalty level, not that the two variables are shown to be independent. You
+can check the stability of edges and centralities with \code{\link[=boot_glasso]{boot_glasso()}}.
 }
 \examples{
 build_network(srl_strategies, method = "glasso")
@@ -127,15 +136,15 @@ build_glasso(srl_strategies)
 build_glasso(srl_strategies, gamma = 0.75)
 }
 \references{
-Friedman, J., Hastie, T., & Tibshirani, R. (2008). Sparse inverse
-covariance estimation with the graphical lasso. \emph{Biostatistics},
-9(3), 432--441. \doi{10.1093/biostatistics/kxm045}
+Friedman, J., Hastie, T., & Tibshirani, R. (2008). Sparse inverse covariance
+estimation with the graphical lasso. \emph{Biostatistics}, 9(3), 432-441.
+\doi{10.1093/biostatistics/kxm045}
 
-Foygel, R., & Drton, M. (2010). Extended Bayesian information criteria
-for Gaussian graphical models. \emph{Advances in Neural Information
-Processing Systems}, 23, 604--612.
+Foygel, R., & Drton, M. (2010). Extended Bayesian information criteria for
+Gaussian graphical models. \emph{Advances in Neural Information Processing
+Systems}, 23, 604-612.
 }
 \seealso{
-\code{\link[=build_network]{build_network()}} for every method; \code{\link[=build_pcor]{build_pcor()}} for the
-unregularised network; \code{\link[=boot_glasso]{boot_glasso()}} and \code{\link[=nct]{nct()}} for inference.
+\code{\link[=build_network]{build_network()}} for every method, \code{\link[=build_pcor]{build_pcor()}} for the unregularised
+network, and \code{\link[=boot_glasso]{boot_glasso()}} and \code{\link[=nct]{nct()}} for inference.
 }

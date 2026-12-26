@@ -31,207 +31,204 @@ mosaic_analysis(
 \method{summary}{mosaic_analysis}(object, ...)
 }
 \arguments{
-\item{data}{A data frame holding the two variables. Rows missing either
-of them (or an \code{actor} column) are left out; a \code{var1} or \code{var2} that
-is not a column of \code{data}, or no complete rows, raises an error.}
+\item{data}{A data frame containing \code{var1} and \code{var2}. Rows missing values
+on either variable (or on \code{actor} columns) are removed before filtering. The
+function stops if \code{var1} or \code{var2} is missing from \code{data} or if no complete
+rows remain.}
 
-\item{var1}{The name of the first variable, drawn as the mosaic's columns
-(column width is its marginal share).}
+\item{var1}{The name of the first variable, drawn as the columns of the
+mosaic. Column width reflects its marginal share in the filtered table.}
 
 \item{var2}{The name of the second variable, stacked within each column.}
 
-\item{min_count}{The smallest number of rows a category must have to be
-kept. Categories of either variable with fewer rows in the full table
-are dropped, in one pass, before the test. Default \code{10}. If fewer than
-two categories of either variable remain, an error is raised.}
+\item{min_count}{The minimum number of rows required to keep a category.
+Categories of either variable below this count in the full complete-case
+table are dropped in one pass before testing, with default \code{10L}. If fewer
+than two categories remain on either axis, the function stops.}
 
-\item{test}{The test reported: \code{"chisq"} (default) for Pearson's
-chi-square test, or \code{"fisher"} for Fisher's exact test: exact for a
-2 x 2 table, and otherwise with a p-value simulated from 10,000 tables
-(so it changes with the random seed and cannot fall below 1/10,001).
-Cramer's V and the residuals come from Pearson's chi-square (V from
-the statistic without Yates' correction). Used
-when \code{nested = FALSE}; given with \code{nested = TRUE} it is ignored with a
-warning of class \code{nestimate_ignored_argument}.}
+\item{test}{The test reported when \code{nested = FALSE}, defaulting to \code{"chisq"}
+for Pearson's chi-square test. \code{"fisher"} requests Fisher's exact test,
+which is exact for 2 by 2 tables and uses 10,000 simulated tables otherwise
+(so the p-value depends on the random seed and cannot fall below
+\code{1 / 10001}). Cramer's V and the residuals always come from Pearson's
+chi-square without Yates' continuity correction; the chi-square test
+reported for a 2 by 2 table keeps the correction. Supplying \code{test} when
+\code{nested = TRUE} triggers a warning and is ignored.}
 
-\item{percentage_base}{What the \code{pct} column and the \code{"percent"} tile
-label are a percentage of: \code{"total"} (default) the whole table, \code{"row"}
-each level of \code{var1}, \code{"column"} each level of \code{var2}.}
+\item{percentage_base}{Controls the denominator for \code{pct} in \code{counts} and
+for \code{"percent"} tile labels. \code{"total"} (default) uses the full filtered
+table, \code{"row"} uses each level of \code{var1}, and \code{"column"} uses each level of
+\code{var2}.}
 
-\item{tile_label}{What to print inside each tile: \code{"count"} (default),
-\code{"percent"}, \code{"residual"}, \code{"category"} (the \code{var2} level) or \code{"none"}.}
+\item{tile_label}{Controls the text printed inside each mosaic tile. Options
+are \code{"count"} (default), \code{"percent"}, \code{"residual"}, \code{"category"} (the \code{var2}
+level), and \code{"none"}.}
 
-\item{title}{The plot title. Default \code{""} (none).}
+\item{title}{The plot title, defaulting to \code{""} for no title.}
 
-\item{...}{Further styling for the flat mosaic:
+\item{...}{Extra styling options for the flat mosaic or for \code{plot()}.
+Accepted names are:
 \itemize{
-\item labels: \code{col_label_side}, \code{row_label_side}, \code{col_label_angle}, \code{row_label_angle}, \code{label_size}, \code{min_label_h} and \code{min_label_w};
-\item legend: \code{show_legend}, \code{legend_position}, \code{legend_size} and \code{legend_title};
-\item fill: \code{range} and \code{palette} (default the ColorBrewer RdBu ramp);
-\item \code{pct_base}, which overrides \code{percentage_base} in the plot only.
-}
+\item Labels: \code{col_label_side}, \code{row_label_side}, \code{col_label_angle},
+\code{row_label_angle}, \code{label_size}, \code{min_label_h}, \code{min_label_w}
+\item Legend: \code{show_legend}, \code{legend_position}, \code{legend_size}, \code{legend_title}
+\item Fill: \code{range}, \code{palette} (defaulting to the ColorBrewer RdBu ramp)
+\item Override: \code{pct_base}, which overrides \code{percentage_base} in the plot only
+Column labels rotate vertically when more than six columns are present,
+and \code{col_label_angle} sets a custom angle. Any other name in \code{...} stops
+the call. In \code{plot()}, these options, \code{title}, and \code{tile_label} override
+stored settings; in \code{print()} and \code{summary()}, they are ignored.
+}}
 
-Column labels turn
-vertical when there are more than 6 columns; \code{col_label_angle} sets an
-angle. Any other name raises an error. For the \code{plot()} method: the
-same styling and \code{title}, overriding what the fit stored; for the
-\code{print()} and \code{summary()} methods: ignored.}
+\item{nested}{Controls whether rows are treated as clustered within actors
+(\code{TRUE}) or as independent observations (\code{FALSE}, default). Setting
+\code{nested = TRUE} switches the reported test to \code{nested_method} and requires
+\code{actor}.}
 
-\item{nested}{Whether the rows are nested in actors and the test should
-allow for it. Default \code{FALSE}: every row is independent, as before.
-\code{TRUE} reports \code{nested_method} and needs \code{actor}; see \emph{Nested data}.}
+\item{nested_method}{Selects the clustered test when \code{nested = TRUE}:
+\code{"rao_scott"} (default), \code{"donner_klar"}, \code{"cmh"}, \code{"gee"}, \code{"glmm"},
+\code{"permutation"}, or \code{"gee_adjusted"}. \code{"glmm"} requires the \code{lme4} package.
+If a method cannot run on the design, the call stops.}
 
-\item{nested_method}{With \code{nested = TRUE}, the test: \code{"rao_scott"}
-(default), \code{"donner_klar"}, \code{"cmh"}, \code{"gee"}, \code{"glmm"},
-\code{"permutation"} or \code{"gee_adjusted"}. A test that cannot run on the design raises
-\code{nestimate_bad_input}; \code{"glmm"} needs the lme4 package.}
+\item{actor}{Column name or character vector of column names identifying
+clusters when \code{nested = TRUE}, ordered from outermost to innermost (for
+example, \code{c("Group", "Actor")}). Supplying \code{actor} or \code{nested_method} when
+\code{nested = FALSE} triggers a warning and ignores them.}
 
-\item{actor}{With \code{nested = TRUE} (required then): the name of the
-column whose values identify the actors, or several names for nested
-levels, outermost first (e.g. \code{c("Group", "Actor")}). \code{nested_method}
-and \code{actor} given with \code{nested = FALSE} are ignored with a warning of
-class \code{nestimate_ignored_argument}.}
+\item{report}{Controls whether the test summary is added as the plot
+subtitle and printed during construction as a one-row data frame with the
+columns of \code{\link[=mosaic_test]{mosaic_test()}} except \code{note} (\code{TRUE} or \code{FALSE}, default). The
+test always appears in \code{stats} and in \code{print()}.}
 
-\item{report}{Whether to report the test: \code{TRUE} draws it as the plot
-subtitle and prints it as a one-row data frame with the columns of
-\code{\link[=mosaic_test]{mosaic_test()}} but \code{note}. Default \code{FALSE}. The test is always in
-the \code{stats} table and in \code{print()}.}
+\item{x}{A fitted result object passed to \code{plot()} or \code{print()}.}
 
-\item{x}{For the \code{plot()} and \code{print()} methods: a \code{mosaic_analysis}.}
-
-\item{object}{For the \code{summary()} method: a \code{mosaic_analysis}.}
+\item{object}{A fitted result object passed to \code{summary()}.}
 }
 \value{
-A \code{mosaic_analysis} object. \code{print()} shows the sample size, the
-test, Cramer's V with its label and the dropped categories, and returns
-the object invisibly; \code{summary()} returns the per-cell data frame (the
-\code{counts} table below) with the one-row test summary attached as the
-attribute \code{"stats"}; \code{plot()} draws the mosaic on the active device,
-with new styling if given, and returns the \code{ggplot} invisibly. The
-object is a list with:
-\describe{
-\item{plot}{The flat mosaic, a \code{ggplot}. Building the object does not
-draw it.}
-\item{counts}{A data frame with one row per (\code{var1}, \code{var2}) cell: the
-two variables (named after them), \code{observed}, \code{expected}, \code{residual}
-(the standardised residual, or the nested test's residual, \code{NA}
-where it is undefined and drawn at 0) and \code{pct} (on
-\code{percentage_base}); \code{expected} and \code{residual} are rounded to 3
-decimals, \code{pct} to 2.}
-\item{stats}{A one-row data frame: \code{test}, \code{statistic}, \code{df},
-\code{p_value}, \code{cramers_v}, \code{effect_size} and \code{n}, rounded (\code{statistic}
-and \code{cramers_v} to 3 decimals, \code{p_value} to 4 significant digits).
-\code{statistic} and \code{df} are \code{NA} for Fisher's test. With
-\code{nested = TRUE} the table also has \code{df2} after \code{df} (the denominator
-degrees of freedom of the Rao-Scott F, rounded to 1 decimal, \code{NA}
-where the test has none) and \code{clusters}, \code{design_effect} and \code{icc}
-(rounded to 3 decimals) after \code{n}, and \code{df} is rounded to 3
-decimals; without it these four columns are absent.}
-\item{test}{The \code{htest} object of the test reported; \code{NULL} for a
-nested test.}
-\item{actor}{With \code{nested = TRUE} only: the \code{actor} column names.}
-\item{cramers_v, effect_size}{Cramer's V, unrounded, and its label.
-V is computed from Pearson's chi-square without Yates' continuity
-correction, as Cramer defined it, so a perfect 2 x 2 association
-gives 1; the 2 x 2 test reported keeps the correction.}
-\item{table}{The filtered contingency table.}
-\item{removed}{The dropped categories, as a list with \code{var1} and
-\code{var2}.}
-\item{n_original, n_filtered}{The number of complete rows before and
-after the sparse categories are dropped.}
-\item{vars}{The two variable names, as \code{c(var1 = , var2 = )}.}
-\item{plot_parts, plot_args}{The residual matrix, the table, the test
-line drawn as the subtitle with \code{report = TRUE}, and the styling,
-kept so \code{plot()} can redraw without testing again.}
+A result object containing the mosaic, tables, and test metadata. Calling
+\code{print()} displays the sample size, test summary, Cramer's V with its label,
+and dropped categories, then returns the object invisibly. Calling
+\code{summary()} returns \code{counts} with a one-row test summary attached as the
+\code{"stats"} attribute. Calling \code{plot()} draws the mosaic with any supplied
+overrides and returns the plot invisibly.
+\itemize{
+\item \code{plot}: The flat mosaic plot. Building the object does not draw it.
+\item \code{counts}: A data frame with one row per \verb{(var1, var2)} cell containing the
+two variable columns, \code{observed}, \code{expected} (rounded to 3 decimals),
+\code{residual} (the standardised residual, or the nested test's residual,
+rounded to 3 decimals, \code{NA} where undefined and drawn at \code{0}), and \code{pct}
+(rounded to 2 decimals on \code{percentage_base}).
+\item \code{stats}: A one-row data frame with \code{test}, \code{statistic} (rounded to 3
+decimals), \code{df}, \code{p_value} (4 significant digits), \code{cramers_v} (rounded to
+3 decimals), \code{effect_size}, and \code{n}. For Fisher's exact test, \code{statistic}
+and \code{df} are \code{NA}. When \code{nested = TRUE}, \code{df} is rounded to 3 decimals,
+\code{df2} (the denominator degrees of freedom of an F statistic, rounded to 1
+decimal, \code{NA} for the other tests) follows \code{df}, and \code{clusters},
+\code{design_effect}, and \code{icc} (rounded to 3 decimals) follow \code{n}; when
+\code{nested = FALSE}, those four columns are absent.
+\item \code{test}: The test result object for unnested tests, or \code{NULL} for nested
+tests.
+\item \code{actor}: Present only when \code{nested = TRUE}, holding the \code{actor} column
+names.
+\item \code{cramers_v}, \code{effect_size}: Unrounded Cramer's V (from uncorrected Pearson
+chi-square so a perfect 2 by 2 table equals \code{1}) and its effect-size
+label.
+\item \code{table}: The filtered contingency table.
+\item \code{removed}: A list with \code{var1} and \code{var2} naming the dropped categories.
+\item \code{n_original}, \code{n_filtered}: Complete-case row counts before and after
+dropping sparse categories.
+\item \code{vars}: Named character vector of the two variable names.
+\item \code{plot_parts}, \code{plot_args}: Stored residual matrix, table, optional
+subtitle, and styling arguments used by \code{plot()}.
 }
 }
 \description{
-\code{mosaic_analysis()} tests the association between two categorical columns
-of a data frame and draws it as a mosaic. It builds their contingency
-table, drops sparse categories (fewer than \code{min_count} rows), runs a
-Pearson chi-square test (or Fisher's exact test), computes Cramer's V
-with an effect-size label, and draws a flat ggplot2 mosaic in which tile
-area is the cell count and the fill is the cell's standardised
-residual. The per-cell results come as a data frame, one row per cell.
+\code{mosaic_analysis()} tests whether two categorical columns of a data frame
+are associated and draws the result as a mosaic. It builds a contingency
+table of the two variables, drops categories with fewer than \code{min_count}
+rows, and runs a test of independence. For unnested data, it runs a Pearson
+chi-square test or a Fisher exact test. It computes Cramer's V with an
+effect-size label, and builds a flat mosaic in which tile area shows cell
+count and tile fill shows the standardised residual. It also returns a
+per-cell data frame with one row per cell.
 
 The p-value tests the null hypothesis that the two variables are
-independent; with large samples almost any departure is significant, so
-read Cramer's V for the size of the association. The label follows
-Cohen's (1988) thresholds for \eqn{k - 1}, where \eqn{k} is the smaller
-of the numbers of rows and columns of the table after the categories
-below \code{min_count} are dropped (this is not the test's \code{df}, which is
-\eqn{(rows - 1)(columns - 1)}): 0.10 / 0.30 / 0.50 for small /
-medium / large at 1, 0.07 / 0.21 / 0.35 at 2, 0.06 / 0.17 / 0.29 at 3,
-and 0.05 / 0.15 / 0.25 above (Cohen's w divided by the square root of
-\eqn{k - 1}); a V below the small threshold is labelled
-\code{"negligible"}. The residuals are \code{chisq.test()}'s standardised
-residuals, roughly standard normal under independence, so one beyond
-about +-2 marks a cell that holds more (or fewer) rows than independence
-predicts; with many cells, some pass that line by chance.
-}
-\section{Nested data}{
-
-Pearson's test treats every row as an independent observation. When rows
-are nested in actors (events within students, students within classes),
-set \code{nested = TRUE} and name the actor column(s) in \code{actor} (as in
-\code{\link[=permutation]{permutation()}}). The test is then \code{nested_method}, one of seven that
-allow for the nesting; each gives a test and its own residual per cell,
-which fills the mosaic.
-\describe{
-\item{\code{"rao_scott"} (default)}{Rao-Scott second-order corrected chi-square,
-reported as an F statistic on fractional degrees of freedom (as
-\code{survey::svychisq()}). \code{design_effect} is the mean generalised design
-effect. Residual: the standardised residual divided by the square
-root of the cell's design effect.}
-\item{\code{"donner_klar"}}{Pearson's chi-square divided, group by group, by
-the inflation factor \code{1 + (m - 1) * rho}, where \code{rho} (\code{icc}) is the
-ANOVA intracluster correlation of \code{var2}. Needs one variable that is
-constant within each cluster. Residual: the standardised residual
-divided by the square root of its group's factor.}
-\item{\code{"cmh"}}{Generalised Cochran-Mantel-Haenszel test with each
-cluster as a stratum. Needs both variables to vary within clusters.
-Residual: summed observed minus expected over the square root of the
-summed hypergeometric variances.}
-\item{\code{"gee"}}{Marginal model for \code{var2} given \code{var1} with an identity
-link and independence working correlation; Wald chi-square with the
-cluster-robust (sandwich) covariance, on \code{(rows - 1) (columns - 1)}
-degrees of freedom. Residual: the share of \code{var2} within the level
-of \code{var1} minus the pooled share, over its cluster-robust standard
-error.}
-\item{\code{"glmm"}}{Log-linear Poisson mixed model of the cluster-by-cell
-counts with random intercepts for cluster-by-\code{var1} and
-cluster-by-\code{var2} at every level of \code{actor}; Wald chi-square on the
-interaction. Fitted by \code{lme4::glmer(nAGQ = 0)}; needs lme4. Residual:
-observed minus expected count under independence, over its
-cluster-robust standard error.}
-\item{\code{"gee_adjusted"}}{The \code{"gee"} Wald statistic with the bias-reduced
-("CR2") cluster-robust covariance of Bell and McCaffrey (2002),
-reported as an F statistic with estimated denominator degrees of
-freedom (Pustejovsky and Tipton 2018). Residual: as \code{"gee"}.}
-\item{\code{"permutation"}}{Pearson's chi-square referred to 10,000
-shuffles of whole actors between the levels of the variable that is
-constant within actors. \code{df} is \code{NA}; \code{design_effect} is the mean
-shuffled statistic over \code{(rows - 1) (columns - 1)}. Residual: the
-cell count minus its mean over the shuffles, over their standard
-deviation.}
-}
-With several \code{actor} columns, the tests other than \code{"glmm"} use the
-outermost (the first). A test that cannot run on the design raises an
-error of class \code{nestimate_bad_input}. Cramer's V is the pooled-table
-effect size whatever the test.
-}
-
-\section{Methods}{
-
+independent. In large samples, almost any departure reaches statistical
+significance, so read Cramer's V to judge the size of the association. The
+label uses Cohen's (1988) thresholds for \code{k - 1} (Cohen's w divided by the
+square root of \code{k - 1}), where \code{k} is the smaller of the row and column
+counts after dropping sparse categories (not the test degrees of freedom
+\code{(rows - 1) * (columns - 1)}):
 \itemize{
-\item \code{plot.mosaic_analysis()} redraws the flat mosaic from the stored
-contingency table and residuals, so the styling can change without the
-test being run again. Any flat-mosaic styling argument (\code{tile_label},
-\code{pct_base}, \code{col_label_side}, \code{legend_size}, ...) can be overridden
-through \code{...}.
-}
+\item \code{0.10}, \code{0.30}, and \code{0.50} for small, medium, and large when \code{k - 1 = 1}
+\item \code{0.07}, \code{0.21}, and \code{0.35} when \code{k - 1 = 2}
+\item \code{0.06}, \code{0.17}, and \code{0.29} when \code{k - 1 = 3}
+\item \code{0.05}, \code{0.15}, and \code{0.25} when \code{k - 1} is \code{4} or more
 }
 
+A value below the small threshold receives the label \code{"negligible"}.
+Standardised residuals are roughly standard normal under independence, so
+values beyond about plus or minus \code{2} mark cells with more or fewer rows
+than independence predicts. With many cells, some residuals cross that
+threshold by chance.
+}
+\details{
+\subsection{Nested data}{
+
+Standard Pearson tests assume every row is independent. When observations
+repeat inside learners, classrooms, or other clusters, set \code{nested = TRUE}
+and supply \code{actor}. Each method below computes a cluster-aware test and a
+residual matrix used to fill the mosaic.
+\itemize{
+\item \code{"rao_scott"}: Applies Rao-Scott second-order adjustment to chi-square,
+reported as an F statistic with fractional degrees of freedom (as
+\code{survey::svychisq()}). \code{design_effect} is the mean generalised design
+effect, and each cell residual is the standardised residual divided by the
+square root of that cell's design effect.
+\item \code{"donner_klar"}: Divides Pearson's chi-square within each group by
+\code{1 + (m - 1) * rho}, where \code{m} is the cluster size and \code{rho} (\code{icc}) is
+the ANOVA intracluster correlation of the variable that varies within
+clusters. One variable must be constant within each cluster, and residuals
+divide the standardised residual by the square root of the group factor.
+\item \code{"cmh"}: Runs a generalised Cochran-Mantel-Haenszel test that treats each
+cluster as a stratum. Both variables must vary within clusters, and
+residuals equal summed observed minus expected counts over the square root
+of summed hypergeometric variances.
+\item \code{"gee"}: Fits a marginal model for \code{var2} given \code{var1} with an identity
+link and independence working correlation, using a cluster-robust sandwich
+covariance and Wald chi-square on \code{(rows - 1) * (columns - 1)} degrees of
+freedom. Residuals divide the share of \code{var2} within a \code{var1} level minus
+the pooled share by its cluster-robust standard error.
+\item \code{"glmm"}: Fits a log-linear Poisson mixed model of cluster-by-cell counts
+with random intercepts for cluster-by-\code{var1} and cluster-by-\code{var2} at
+every \code{actor} level (\code{lme4::glmer(nAGQ = 0)}), reporting a Wald chi-square
+on the interaction. Residuals divide observed minus expected counts under
+independence by their cluster-robust standard error.
+\item \code{"gee_adjusted"}: Applies the bias-reduced (\code{CR2}) cluster-robust
+covariance of Bell and McCaffrey (2002) to the \code{"gee"} test, reported as
+an F statistic with estimated denominator degrees of freedom (Pustejovsky
+and Tipton 2018). Residuals match \code{"gee"}.
+\item \code{"permutation"}: Compares Pearson's chi-square against 10,000 permutations
+of whole actors across levels of the variable that is constant within
+actors, so the p-value depends on the random seed. \code{df} is \code{NA},
+\code{design_effect} is the mean permuted statistic divided by
+\code{(rows - 1) * (columns - 1)}, and residuals are each cell count minus its
+permutation mean, divided by its permutation standard deviation.
+}
+
+When \code{actor} has multiple columns, methods other than \code{"glmm"} use the first
+(outermost) column. Regardless of the test chosen, Cramer's V stays the
+pooled-table effect size.
+}
+
+\subsection{Plotting and redrawing}{
+
+Constructing the object builds the plot without drawing it on the active
+device. \code{plot()} redraws the flat mosaic from the stored table and residuals
+so you can change styling arguments without re-running the test. Undefined
+clustered residuals are replaced by \code{0} when drawn.
+}
+}
 \examples{
 data(group_regulation_long, package = "Nestimate")
 res <- mosaic_analysis(group_regulation_long, "Course", "Action",
@@ -248,31 +245,30 @@ nested
 }
 }
 \references{
-Cohen, J. (1988). \emph{Statistical power analysis for the behavioral
-sciences} (2nd ed.). Lawrence Erlbaum.
+Cohen, J. (1988). \emph{Statistical power analysis for the behavioral sciences}
+(2nd ed.). Lawrence Erlbaum.
 
 Rao, J. N. K., & Scott, A. J. (1984). On chi-squared tests for multiway
-contingency tables with cell proportions estimated from survey data.
-\emph{The Annals of Statistics}, 12(1), 46--60.
-\doi{10.1214/aos/1176346391}
+contingency tables with cell proportions estimated from survey data. \emph{The
+Annals of Statistics}, 12(1), 46-60. \doi{10.1214/aos/1176346391}
 
 Donner, A., & Klar, N. (1994). Methods for comparing event rates in
-intervention studies when the unit of allocation is a cluster.
-\emph{American Journal of Epidemiology}, 140(3), 279--289.
+intervention studies when the unit of allocation is a cluster. \emph{American
+Journal of Epidemiology}, 140(3), 279-289.
 \doi{10.1093/oxfordjournals.aje.a117247}
 
-Gail, M. H., Mark, S. D., Carroll, R. J., Green, S. B., & Pee, D. (1996).
-On design considerations and randomization-based inference for community
-intervention trials. \emph{Statistics in Medicine}, 15(11), 1069--1092.
+Gail, M. H., Mark, S. D., Carroll, R. J., Green, S. B., & Pee, D. (1996). On
+design considerations and randomization-based inference for community
+intervention trials. \emph{Statistics in Medicine}, 15(11), 1069-1092.
 
 Bell, R. M., & McCaffrey, D. F. (2002). Bias reduction in standard errors
-for linear regression with multi-stage samples. \emph{Survey
-Methodology}, 28(2), 169--181.
+for linear regression with multi-stage samples. \emph{Survey Methodology}, 28(2),
+169-181.
 
 Pustejovsky, J. E., & Tipton, E. (2018). Small-sample methods for
-cluster-robust variance estimation and hypothesis testing in fixed
-effects models. \emph{Journal of Business & Economic Statistics}, 36(4),
-672--683. \doi{10.1080/07350015.2016.1247004}
+cluster-robust variance estimation and hypothesis testing in fixed effects
+models. \emph{Journal of Business & Economic Statistics}, 36(4), 672-683.
+\doi{10.1080/07350015.2016.1247004}
 
 Phipson, B., & Smyth, G. K. (2010). Permutation p-values should never be
 zero: Calculating exact p-values when permutations are randomly drawn.
@@ -281,18 +277,18 @@ Article 39. \doi{10.2202/1544-6115.1585}
 
 Landis, J. R., Heyman, E. R., & Koch, G. G. (1978). Average partial
 association in three-way contingency tables: A review and discussion of
-alternative tests. \emph{International Statistical Review}, 46(3),
-237--254. \doi{10.2307/1402373}
+alternative tests. \emph{International Statistical Review}, 46(3), 237-254.
+\doi{10.2307/1402373}
 
 Liang, K.-Y., & Zeger, S. L. (1986). Longitudinal data analysis using
-generalized linear models. \emph{Biometrika}, 73(1), 13--22.
+generalized linear models. \emph{Biometrika}, 73(1), 13-22.
 \doi{10.1093/biomet/73.1.13}
 
 Agresti, A. (2013). \emph{Categorical data analysis} (3rd ed.), chapter
 13. Wiley.
 }
 \seealso{
-\code{\link{mosaic_plot}} for the network/table mosaic (which also
-accepts \code{style = "flat"}); \code{\link{mosaic_test}} for every
-test, clustered or not, side by side in one table.
+\code{mosaic_plot} for the network/table mosaic (which also accepts
+\code{style = "flat"}); \code{mosaic_test} for every test, clustered or not, side by
+side in one table.
 }

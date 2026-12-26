@@ -38,243 +38,216 @@ build_clusters(
 \method{print}{tidy_covariates}(x, ...)
 }
 \arguments{
-\item{data}{The sequences: a data frame or matrix with one row per
-sequence and one column per position, holding state names; a
-\code{netobject} or bare \code{cograph_network} built from sequences with method
-\code{"relative"}, \code{"frequency"}, \code{"co_occurrence"} or \code{"attention"}, whose
-stored sequences are used; or a \code{tna} model, whose integer-coded
-sequences are decoded to their labels. Columns of a data frame take the
-same roles as in \code{\link[=build_network]{build_network()}}: an id or a covariate is not a
-position, and the columns set aside are named in a message and kept as
-metadata. A one-hot network needs an \code{actor} or \code{session} to define its
-units. A one-hot network without one, and a network of any other
-method, raise an error of class \code{nestimate_bad_input}.}
+\item{data}{The sequences to cluster. Supply a data frame or matrix with one
+row per sequence and one column per position holding state names, a network
+object built from sequences with method \code{"relative"}, \code{"frequency"},
+\code{"co_occurrence"}, \code{"attention"}, \code{"ngram"}, \code{"gap"}, \code{"reverse"}, or
+\code{"latency"}, or a tna model whose integer-coded sequences are decoded to
+their labels. Columns of a data frame take the same roles as in
+\code{\link[=build_network]{build_network()}}: an id or a covariate is not a position, and the set-aside
+columns are named in a message and kept as metadata. A one-hot network needs
+an \code{actor} or \code{session} to define its units, and a \code{"wtna"} network is not
+accepted.}
 
-\item{k}{The number of clusters, a whole number from 2 to one less than
-the number of sequences. Required.}
+\item{k}{The number of clusters, a whole number from 2 to one less than the
+number of sequences. Required.}
 
-\item{dissimilarity}{How two sequences are compared. \code{"hamming"}
-(default) counts the positions where they differ. \code{"lv"} (Levenshtein)
-counts the insertions, deletions and substitutions that turn one into
-the other; \code{"osa"} (optimal string alignment) and \code{"dl"}
-(Damerau-Levenshtein) also count a swap of two adjacent states as one
-edit; \code{"lcs"} counts the states left unpaired by their longest common
-subsequence. \code{"qgram"}, \code{"cosine"} and \code{"jaccard"} compare the runs of
-\code{q} consecutive states (q-grams) the sequences contain: the summed
-absolute difference of their counts, one minus the cosine similarity of
-the counts, and one minus the share of distinct q-grams they have in
-common. \code{"jw"} is the Jaro-Winkler distance, which weighs agreement in
-the first states more (see \code{p}).}
+\item{dissimilarity}{How two sequences are compared. \code{"hamming"} (the
+default) counts the positions where they differ. Edit-based options are
+\code{"lv"} (Levenshtein insertions, deletions, and substitutions), \code{"osa"} and
+\code{"dl"} (which also count a swap of two adjacent states as one edit), and
+\code{"lcs"} (states left unpaired by the longest common subsequence). Gram-based
+options compare runs of \code{q} consecutive states: \code{"qgram"} (summed absolute
+count difference), \code{"cosine"} (one minus cosine similarity), and \code{"jaccard"}
+(one minus the share of distinct q-grams in common). \code{"jw"} is the
+Jaro-Winkler distance, which weighs agreement in the first states more (see
+\code{p}).}
 
-\item{method}{The clustering algorithm. \code{"pam"} (default) partitions
-around medoids: it chooses \code{k} sequences as centres and assigns every
+\item{method}{The clustering algorithm. \code{"pam"} (the default) partitions
+around medoids by choosing \code{k} sequences as centres and assigning each
 sequence to the nearest one (Kaufman & Rousseeuw, 1990). \code{"ward.D2"},
-\code{"ward.D"}, \code{"complete"}, \code{"average"}, \code{"single"}, \code{"mcquitty"},
-\code{"median"} and \code{"centroid"} build a tree with \code{\link[stats:hclust]{stats::hclust()}} using
-that linkage and cut it into \code{k} groups.}
+\code{"ward.D"}, \code{"complete"}, \code{"average"}, \code{"single"}, \code{"mcquitty"}, \code{"median"},
+and \code{"centroid"} build a tree with that linkage and cut it into \code{k} groups.}
 
-\item{na_syms}{The symbols read as missing values, besides \code{NA}. Default
-\code{c("*", "\%")}. A missing cell is not dropped from a comparison: it is
-treated as one more state, so two missing cells at the same position
-match and a missing cell against an observed state is a mismatch (a
-distance of 1 for Hamming). This is the usual rule for aligned
-sequences, because dropping missing cells pair by pair would change
-each pair's effective length and break the metric. For every
-dissimilarity except Hamming, a sequence ends at its last observed
-state, so trailing missing cells are not compared. To treat missing
-cells differently, drop or recode them before the call.}
+\item{na_syms}{Symbols read as missing values besides \code{NA}, defaulting to
+\code{c("*", "\%")}. A missing cell is treated as one more state, so two missing
+cells at the same position match and a missing cell against an observed
+state is a mismatch (a distance of 1 for Hamming). This is the usual rule
+for aligned sequences, because dropping missing cells pair by pair would
+change each pair's effective length and break the metric. For every
+dissimilarity except Hamming, a sequence ends at its last observed state, so
+trailing missing cells are not compared. Drop or recode missing cells before
+the call to handle them differently.}
 
-\item{weighted}{Whether to weight the Hamming distance by position, so
-that a difference early in the sequences counts more than a late one
-(see \code{lambda}). Default \code{FALSE}. With any dissimilarity other than
-\code{"hamming"}, \code{TRUE} raises an error.}
+\item{weighted}{Whether to weight the Hamming distance by position so early
+differences count more than late ones (see \code{lambda}). The default is
+\code{FALSE}, and setting \code{TRUE} with any dissimilarity other than \code{"hamming"} is
+not allowed.}
 
-\item{lambda}{The decay rate of the position weights when
-\code{weighted = TRUE}: position \eqn{t} gets weight
-\eqn{e^{-\lambda (t - 1)}}{exp(-lambda * (t - 1))}, so a larger value
-puts more of the distance on the earlier positions. A finite
-non-negative number; default \code{1}. Ignored, and stored as \code{0}, when
-\code{weighted = FALSE}.}
+\item{lambda}{The decay rate of the position weights when \code{weighted = TRUE},
+where position \code{t} receives weight \code{exp(-lambda * (t - 1))}. A larger value
+puts more of the distance on the earlier positions. It must be a finite
+non-negative number, defaulting to \code{1}. When \code{weighted = FALSE}, it is
+ignored and stored as \code{0}.}
 
-\item{seed}{An integer used as the random seed for clustering; the
-session's own random stream is left as it was. Default \code{NULL}. PAM and the
-hierarchical methods are deterministic, so it does not change the
-clusters; it is stored with the result.}
+\item{seed}{An integer used as the random seed for clustering while leaving
+the session's random stream as it was, defaulting to \code{NULL}. PAM and the
+hierarchical methods are deterministic, so the seed does not change the
+clusters, and it is stored with the result.}
 
-\item{q}{The length of the q-grams compared by \code{"qgram"}, \code{"cosine"} and
-\code{"jaccard"}, a positive whole number. Default \code{2}. Ignored by the other
-dissimilarities.}
+\item{q}{The length of the q-grams compared by \code{"qgram"}, \code{"cosine"}, and
+\code{"jaccard"}, as a positive whole number. The default is \code{2}, and it is
+ignored by other dissimilarities.}
 
-\item{p}{The Winkler prefix weight of \code{"jw"}: how much agreement in the
-first states (up to four) lowers the Jaro distance, from 0 (the plain
-Jaro distance) to 0.25. Default \code{0.1}. Ignored by the other
-dissimilarities.}
+\item{p}{The Winkler prefix weight for \code{"jw"}, controlling how much
+agreement in the first states (up to four) lowers the Jaro distance. Valid
+values run from \code{0} (plain Jaro distance) to \code{0.25}, with default \code{0.1}, and
+other dissimilarities ignore it.}
 
-\item{covariates}{Variables describing each sequence (such as an
-achievement level or a course), related to the clusters after they are
-found; they never change the assignments. Give a column name, a
-character vector of names, a one-sided formula such as
-\code{~ Age + Gender} (or the string \code{"Age + Gender"}), or a data frame with
-one row per sequence, all of whose columns are used. For a \code{netobject}
-or \code{cograph_network}, names are looked up in its metadata first and
-then among the columns of its data, so a typical call is
-\code{build_clusters(net, k = 3, covariates = "Achiever")}; for a data frame
-or matrix, among its columns. A \code{tna} model takes only the data-frame
-form. Named covariate columns are taken out of the sequence data before
-the distances are computed, and so are the columns of a supplied data
-frame that match a sequence column in name and values; a sequence
-column that shares only a name is kept. For a network, a name found in
-its metadata leaves a same-named data column in place as a sequence
-position. Rows with a missing covariate
-are left out of the analysis with a warning, and a constant covariate
-raises an error. How the analysis is run is set by \code{estimator}.
-Default \code{NULL} (none).}
+\item{covariates}{Variables describing each sequence that are related to the
+clusters after they are found without changing assignments. Supply a column
+name, a character vector of names, a one-sided formula such as
+\code{~ Age + Gender} (or \code{"Age + Gender"}), or a data frame with one row per
+sequence, all of whose columns are used. For a network object, names are
+checked in metadata first and then in data columns; for a data frame or
+matrix, in its columns; a tna model accepts only a data frame. Named
+covariate columns are removed from the sequence data before distances are
+computed, and so are the sequence columns that match a column of a covariate
+data frame in both name and values. For a network, a name found in its
+metadata leaves a same-named data column in place as a position. Rows with a
+missing covariate are excluded with a warning, and a constant covariate is
+not allowed. The default is \code{NULL}.}
 
-\item{estimator}{How the relation between the covariates and the
-clusters is estimated; it never affects the clustering. \code{"auto"}
-(default) fits a multinomial logit of cluster membership on the
-covariates. When a cell of the cluster-by-covariate table of a categorical covariate holds fewer than 5 sequences, it uses Firth's bias-reduced penalised likelihood (package brglm2), which stays finite under quasi-complete separation; otherwise it uses maximum likelihood (package nnet).
-\code{"firth"} forces the Firth fit, which is about 200 times slower on
-well-conditioned data. \code{"multinom"} forces classical maximum likelihood
-and warns that rare cells can give extreme odds ratios with degenerate
-confidence intervals. \code{"chisq"} runs descriptive tests instead of a
-logit, as WeightedCluster does: for each categorical covariate a
-chi-square test with Cramer's V and standardised adjusted residuals,
-for each numeric one a Kruskal-Wallis test with eta-squared. Ignored
-without \code{covariates}.}
+\item{estimator}{How the relation between covariates and clusters is
+estimated after clustering, without affecting assignments. \code{"auto"} (the
+default) fits a multinomial logit of cluster membership on the covariates.
+It uses Firth's bias-reduced penalised likelihood (package brglm2), which
+stays finite under quasi-complete separation, when any cell of a categorical
+covariate's cluster table has fewer than 5 sequences, and maximum likelihood
+(package nnet) otherwise. \code{"firth"} forces Firth's estimator, which is about
+200 times slower on well-conditioned data; \code{"multinom"} forces maximum
+likelihood and warns that rare cells can yield extreme odds ratios with
+degenerate confidence intervals; \code{"chisq"} runs descriptive tests instead of
+a logit, as WeightedCluster does (chi-square with Cramer's V and
+standardised adjusted residuals for categorical covariates; Kruskal-Wallis
+with eta-squared for numeric ones). Ignored when \code{covariates} is \code{NULL}.}
 
-\item{...}{Not used: an extra argument raises an error, here and in the
-\code{print()}, \code{summary()} and \code{plot()} methods for a \code{net_clustering}.
-\code{print()} of a \code{tidy_covariates} table ignores it.}
+\item{...}{Not used. Extra arguments are not accepted, except by \code{print()}
+of a covariate table, which ignores them.}
 
-\item{x}{For the \code{print()} and \code{plot()} methods: a \code{net_clustering}; for
-\code{print()}, also the \code{tidy_covariates} table that \code{summary()} returns.}
+\item{x}{For \code{print()} and \code{plot()}, a clustering result; for \code{print()},
+also the covariate table returned by \code{summary()}.}
 
-\item{digits}{For \code{print()} of a \code{net_clustering}: decimal places of the
-silhouette width and the within-cluster distances, a non-negative whole
-number. Default \code{3}.}
+\item{digits}{Decimal places for silhouette width and within-cluster
+distances in \code{print()}, as a non-negative whole number. The default is \code{3}.}
 
-\item{object}{For \code{summary()}: a \code{net_clustering}.}
+\item{object}{A clustering result for \code{summary()}.}
 
-\item{type}{For \code{plot()}: the view. \code{"silhouette"} (default) draws each
-sequence's silhouette width as a bar, grouped by cluster, with the
-average as a dashed line; \code{"mds"} places the sequences on the first two
-dimensions of a classical multidimensional scaling of the distances,
-coloured by cluster; \code{"heatmap"} draws the distance matrix with the
-sequences ordered by cluster; \code{"predictors"} draws a forest plot of the
-covariates' odds ratios (log scale) for each cluster against the
-reference cluster. \code{"predictors"} needs a fit with \code{covariates} and a
-logit estimator; with \code{estimator = "chisq"}, which has no odds ratios,
-it raises an error that points to \code{\link[=summary]{summary()}} for the tests.}
+\item{type}{The \code{plot()} view: \code{"silhouette"} (default) draws bars per
+sequence grouped by cluster with a dashed average line; \code{"mds"} plots
+sequences on the first two classical multidimensional scaling dimensions
+coloured and shaped by cluster; \code{"heatmap"} draws the distance matrix
+ordered by cluster; \code{"predictors"} draws a forest plot of the covariates'
+odds ratios, on a log scale, for each cluster against the reference cluster.
+It needs covariates fitted with a logit estimator; for \code{"chisq"},
+\code{summary()} shows the tests.}
 
-\item{combined}{For \code{plot()} with \code{type = "predictors"}: \code{TRUE} (default)
-draws one plot with a panel per non-reference cluster; \code{FALSE} returns
-a list of plots, one per non-reference cluster. Ignored by the other
-views.}
+\item{combined}{For \code{plot()} with \code{type = "predictors"}, \code{TRUE} (default)
+draws one plot with a panel per non-reference cluster, while \code{FALSE} returns
+a list of plots, one per non-reference cluster. Other views ignore it.}
 }
 \value{
-A \code{net_clustering} object. \code{print()} shows the method,
-dissimilarity and average silhouette width, then one row per cluster
-with its size (count and percentage), mean within-cluster distance (the
-mean dissimilarity between pairs of its members, in the units of
-\code{dissimilarity}; 0 for a one-member cluster, which has no pairs, so a 0
-does not mean a tight cluster) and, for PAM, its medoid (the row number
-of its central sequence); after a covariate analysis it adds a line
-naming the covariates. \code{\link[=summary]{summary()}} prints the method, dissimilarity and
-average silhouette width and a per-cluster table of sizes and mean
-within-cluster distances, followed by the covariate analysis when there
-is one, and returns a per-cluster table, or the covariate table after a
-covariate analysis (see the methods' return value below). \code{plot()} draws
-the silhouette widths, a map of the distances, the distance matrix or
-the covariate effects. \code{\link[=build_network]{build_network()}} turns the clustering into one
-network per cluster (a \code{netobject_group}), and
-\code{\link[=cluster_diagnostics]{cluster_diagnostics()}} and \code{\link[=session_ids]{session_ids()}} give the classification
-quality and each sequence's cluster. The object's fields:
-\describe{
-\item{data}{The sequence positions that were clustered, one row per
-sequence: covariates and set-aside columns are removed, and a
-one-hot network gives one row per unit.}
-\item{k}{Number of clusters.}
-\item{assignments}{Integer vector of cluster memberships (1 to
-\code{k}), one per sequence in row order.}
-\item{silhouette}{Average silhouette width over all sequences.}
-\item{sizes}{Named integer vector of cluster sizes.}
-\item{method}{Clustering method used.}
-\item{dissimilarity}{Dissimilarity used.}
-\item{distance}{The pairwise dissimilarities, a \code{dist} object.}
-\item{medoids}{For PAM, the row numbers of the \code{k} medoid
-sequences; NULL for the hierarchical methods.}
-\item{seed}{Seed given (or NULL).}
-\item{weighted}{Whether weighted Hamming was used.}
-\item{lambda}{Decay rate used (0 when not weighted).}
-\item{covariates}{The covariate analysis (a list; see
-\code{estimator}), or NULL when \code{covariates = NULL}.}
-\item{network_method, build_args}{For \code{netobject} input, the
-source network's method and the arguments that read its data, so
-per-cluster networks are of the same type. NULL otherwise. For a
-one-hot network, \code{build_args} holds only the settings that make
-its type in \code{params} (such as a co-occurrence network's
-\code{type}), or is NULL when it has none.}
-\item{network_settings}{For \code{netobject} input, the source
-network's \code{threshold} and \code{scaling} when they are not the
-defaults and its estimator settings in \code{params}, which
-\code{build_network(x, inherit = TRUE)} uses; NULL when there are
-none.}
-\item{metadata}{For \code{netobject} input, its per-sequence metadata,
-one row per clustered sequence, so \code{\link{session_ids}} can name
-each sequence. For a data frame, the columns set aside as covariates
-(see \code{data}). NULL otherwise, and for a one-hot network.}
-\item{htna_partition}{For HTNA input, the preserved node-to-actor
-partition used to restore HTNA children when networks are built.}
+A clustering result object. \code{print()} shows the method, dissimilarity,
+average silhouette width, and one row per cluster with size (count and
+percentage), mean within-cluster distance (the mean dissimilarity between
+pairs of its members, in the units of \code{dissimilarity}; a one-member cluster
+has \code{0} because it has no pairs, not because it is tight), and for PAM its
+medoid row number; after a covariate analysis it also names the covariates.
+\code{summary()} prints the method, dissimilarity, silhouette width, per-cluster
+table, and any covariate profiles and tables, and \code{plot()} draws the
+requested view.
+
+The object contains these fields:
+\itemize{
+\item \code{data}: Sequence positions that were clustered, with one row per sequence
+and covariates or set-aside columns removed (one row per unit for a
+one-hot network).
+\item \code{k}: Number of clusters.
+\item \code{assignments}: Integer vector of cluster memberships from \code{1} to \code{k} in
+row order.
+\item \code{silhouette}: Average silhouette width over all sequences.
+\item \code{sizes}: Named integer vector of cluster sizes.
+\item \code{method}: Clustering method used.
+\item \code{dissimilarity}: Dissimilarity used.
+\item \code{distance}: Pairwise dissimilarities as a distance object.
+\item \code{medoids}: For PAM, row numbers of the \code{k} medoid sequences; \code{NULL} for
+hierarchical methods.
+\item \code{seed}: Seed given, or \code{NULL}.
+\item \code{weighted}: Whether weighted Hamming was used.
+\item \code{lambda}: Decay rate used (\code{0} when not weighted).
+\item \code{covariates}: Covariate analysis result, or \code{NULL} when \code{covariates} is
+\code{NULL}.
+\item \code{network_method}, \code{build_args}: For a network object, the source network's
+method and data-reading arguments used to rebuild per-cluster networks of
+the same type; for a one-hot network, \code{build_args} holds only the settings
+that define its type (or \code{NULL}); \code{NULL} otherwise.
+\item \code{network_settings}: For a network object, non-default threshold and
+scaling plus estimator settings used when rebuilding with
+\code{inherit = TRUE}; \code{NULL} when none apply.
+\item \code{metadata}: For a network object, per-sequence metadata with one row per
+clustered sequence; for a data frame, columns set aside as covariates.
+\code{\link[=session_ids]{session_ids()}} uses it to name each sequence. It is \code{NULL} otherwise and
+for a one-hot network.
+\item \code{htna_partition}: Preserved node-to-actor partition for restoring children
+when building networks from hierarchical transition inputs.
 }
 
-For the \code{print()} methods: the input, invisibly. \code{print()} of a
-\code{tidy_covariates} table prints a header naming the estimator, then the
-table. For \code{summary()}: a data frame with one row per cluster and
-columns \code{cluster}, \code{size} and \code{mean_within_dist}, returned visibly
-after the printed summary. For a clustering fitted with \code{covariates},
-the printed summary adds the covariate profiles and the logit or test
-tables, and a \code{tidy_covariates} data frame is returned invisibly
-instead: one row per cluster and predictor (\code{cluster}, \code{predictor},
-\code{OR}, \code{CI_low}, \code{CI_high}, \code{p}, \code{sig}) for a logit, or one row per
-covariate (\code{variable}, \code{type}, \code{statistic}, \code{df}, \code{p}, \code{effect},
-\code{effect_kind}, \code{sig}) for \code{estimator = "chisq"}, with the per-cluster
-table, fit statistics and profiles attached as attributes. For
-\code{plot()}: a \code{ggplot} object, drawn and returned invisibly; with
-\code{type = "predictors"} and \code{combined = FALSE}, a list of \code{ggplot}
-objects, one per non-reference cluster and named by it, returned
-invisibly without drawing.
+For return values of the methods: \code{print()} returns its input invisibly, and
+printing a covariate table prints a header naming the estimator before the
+table. \code{summary()} returns a data frame with \code{cluster}, \code{size}, and
+\code{mean_within_dist} visibly when there are no covariates, or invisibly
+returns a covariate table when covariates are present, with the per-cluster
+table, fit statistics and profiles attached as attributes. That table has
+one row per cluster and predictor for a logit and one row per covariate for
+\code{"chisq"} (columns \code{cluster}, \code{predictor}, \code{OR}, \code{CI_low}, \code{CI_high}, \code{p},
+\code{sig} for a logit, or \code{variable}, \code{type}, \code{statistic}, \code{df}, \code{p}, \code{effect},
+\code{effect_kind}, \code{sig} for \code{"chisq"}). \code{plot()} draws and invisibly returns a
+plot object, or with \code{type = "predictors"} and \code{combined = FALSE} invisibly
+returns a named list of plots without drawing.
 }
 \description{
 \code{build_clusters()} splits a set of sequences into \code{k} groups of similar
-sequences. It computes the dissimilarity between every pair of sequences
-(the Hamming distance, an edit distance, a q-gram distance or the
-Jaro-Winkler distance) and partitions that matrix with PAM (partitioning
-around medoids) or a hierarchical method. It takes wide sequence data, a
-\code{netobject} or bare \code{cograph_network} built from sequences, or a \code{tna}
-model. A one-hot network built with \code{"relative"}, \code{"frequency"} or
-\code{"co_occurrence"} is clustered by unit, each actor's or session's windows
-forming one sequence; a \code{wtna} network is refused (see \code{data}).
-Covariates can be related to the clusters after the fit (see
-\code{covariates}); they never change the assignments.
+sequences. The function computes the dissimilarity between every pair of
+sequences and partitions that matrix with PAM (partitioning around medoids)
+or a hierarchical method.
+
+You can pass wide sequence data, a network object built from sequences, or a
+model from the tna package. A one-hot network built with \code{"relative"},
+\code{"frequency"}, or \code{"co_occurrence"} is clustered by unit, with each actor's
+or session's windows forming one sequence. Covariates can be related to the
+clusters after the fit, and they never change the assignments.
 
 Every dissimilarity and method returns \code{k} groups, whether or not the
-sequences fall into groups. The average silhouette width (Rousseeuw,
-1987), which \code{print()} reports, compares each sequence's mean
-dissimilarity to its own cluster with that to the nearest other cluster:
-it runs from -1 to 1, values near 1 meaning well-separated clusters and
-values near 0 overlapping ones. It describes one solution and is not a
-test. Compare values of \code{k}, dissimilarities and methods with
-\code{\link[=cluster_choice]{cluster_choice()}}, check the classification with \code{\link[=cluster_diagnostics]{cluster_diagnostics()}},
-and build one network per cluster with \code{\link[=build_network]{build_network()}} (or
-\code{\link[=cluster_network]{cluster_network()}} in one call) to see how the groups differ.
+sequences fall into groups. The average silhouette width (Rousseeuw, 1987),
+which \code{print()} reports, compares each sequence's mean dissimilarity to its
+own cluster with that to the nearest other cluster. It runs from -1 to 1,
+with values near 1 meaning well-separated clusters and values near 0 meaning
+overlapping ones. It describes one solution and is not a test.
+
+To choose among settings, compare values of \code{k}, dissimilarities, and
+methods with \code{\link[=cluster_choice]{cluster_choice()}}. Check the classification with
+\code{\link[=cluster_diagnostics]{cluster_diagnostics()}}, and build one network per cluster with
+\code{\link[=build_network]{build_network()}} or \code{\link[=cluster_network]{cluster_network()}} in one call to see how the groups
+differ.
 }
 \details{
-With the \pkg{stringdist} package installed, the distances are computed
-by \code{stringdist::stringdistmatrix()} in C, many times faster than the base
-R implementation for the edit distances. The base R implementation is
-used when \pkg{stringdist} is absent, for weighted Hamming, and when the
-data hold 62 or more states.
+\subsection{Fast distance calculation}{
+
+With the \code{stringdist} package installed, distances are computed in C, which
+is much faster than the base R implementation for edit distances. The base R
+implementation is used when \code{stringdist} is absent, for weighted Hamming,
+and when the data hold 62 or more states.
+}
 }
 \examples{
 seqs <- data.frame(V1 = c("A","B","C","A","B"), V2 = c("B","C","A","B","A"),
@@ -296,8 +269,11 @@ summary(cl)
 Kaufman, L., & Rousseeuw, P. J. (1990). \emph{Finding Groups in Data: An
 Introduction to Cluster Analysis}. Wiley.
 
-Rousseeuw, P. J. (1987). Silhouettes: A graphical aid to the
-interpretation and validation of cluster analysis. \emph{Journal of
-Computational and Applied Mathematics}, 20, 53--65.
-\doi{10.1016/0377-0427(87)90125-7}
+Rousseeuw, P. J. (1987). Silhouettes: A graphical aid to the interpretation
+and validation of cluster analysis. \emph{Journal of Computational and Applied
+Mathematics}, 20, 53-65. \doi{10.1016/0377-0427(87)90125-7}
+}
+\seealso{
+\code{\link[=cluster_choice]{cluster_choice()}}, \code{\link[=cluster_diagnostics]{cluster_diagnostics()}}, \code{\link[=build_network]{build_network()}},
+\code{\link[=cluster_network]{cluster_network()}}, \code{\link[=session_ids]{session_ids()}}
 }

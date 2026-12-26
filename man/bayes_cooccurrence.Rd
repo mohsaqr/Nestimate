@@ -31,154 +31,193 @@ bayes_cooccurrence(
 \method{plot}{net_bayes_cooc}(x, significant_only = TRUE, title = NULL, state_colors = NULL, ...)
 }
 \arguments{
-\item{data}{The units, either a long data frame with one row per event
-(\code{field} the state column, \code{by} the unit column), or a 0/1 data frame
-with one row per unit (\code{field} the state columns, \code{by = NULL}).}
+\item{data}{The input units, provided either as a long data frame with one
+row per event or as a 0/1 data frame with one row per unit. In long data,
+\code{field} names the state column and \code{by} names the unit column. In 0/1 data,
+\code{field} names the state columns and \code{by} is \code{NULL}.}
 
-\item{field}{The column holding the states (long data), or the state
-columns (0/1 data).}
+\item{field}{The name of the column holding states in long data, or the
+names of the state columns in 0/1 data.}
 
-\item{by}{Long data: the column identifying the unit (for example
-\code{"message_id"}). \code{NULL} for 0/1 data.}
+\item{by}{For long data, the column that identifies each unit, such as
+\code{"message_id"}. Set this argument to \code{NULL} for 0/1 data.}
 
-\item{group}{The column giving each unit's group (two values, constant
-within a unit), or for 0/1 data a vector with one value per row. The
-first group (\code{x}) is the first factor level, or the first value in
-sorted order.}
+\item{group}{The column giving each unit's group in long data, or a vector
+with one value per row for 0/1 data. There must be exactly two groups, and
+the value must be constant within each unit. The first group (\code{x}) is the
+first factor level, or the first value in sorted order.}
 
-\item{actor}{Optional: the column giving the actor each unit belongs to
-(constant within a unit), for example a student or session, when units
-are nested in actors. Default \code{NULL}: every unit treated as independent.}
+\item{actor}{An optional column giving the actor that each unit belongs to,
+such as a student or session, which must be constant within a unit. The
+default is \code{NULL}, which treats every unit as independent.}
 
-\item{size}{The size of each unit: \code{"events"} (default for long data, the
-number of rows of the unit), \code{"states"} (the number of distinct states;
-the default for 0/1 data), or the name of a numeric column.}
+\item{size}{How unit size is measured. Use \code{"events"} for the number of rows
+in a unit (the default for long data), \code{"states"} for the number of distinct
+states (the default for 0/1 data), or the name of a numeric column.}
 
-\item{prior}{The prior's weight, in expected co-occurrences added to the
-"both" cell of every size. Default \code{0.5}.}
+\item{prior}{The prior weight, measured in expected co-occurrences added to
+the "both" cell of every unit size. The default is \code{0.5}.}
 
-\item{min_size}{Units smaller than this are left out. Default \code{2}.}
+\item{min_size}{The smallest unit size kept in the comparison; smaller units
+are left out. The default is \code{2}.}
 
-\item{min_units}{Units are compared with units of the same size. Sizes
-with fewer than this many units, in either group, are combined with
-neighbouring sizes until they reach it. Default \code{30}.}
+\item{min_units}{The minimum number of units required for a size to be
+judged on its own. Sizes with fewer units in either group are combined with
+neighbouring sizes until they reach this count. The default is \code{30}.}
 
-\item{ratio_threshold}{The lift ratio a pair must be beyond to be flagged.
-Default \code{1.1}.}
+\item{ratio_threshold}{The lift ratio cutoff a pair must pass to be flagged.
+The default is \code{1.1}.}
 
-\item{min_pair}{The fewest units containing the pair, in each group, for
-it to be flagged (rarer pairs are reported with \code{rare = TRUE}).
-Default \code{20}.}
+\item{min_pair}{The fewest units containing the pair in each group needed
+for the pair to be flagged. Rarer pairs are kept in the output with
+\code{rare = TRUE}. The default is \code{20}.}
 
-\item{draws}{Posterior (or, with \code{actor}, bootstrap) draws, at least
-100. Default \code{4000}.}
+\item{draws}{The number of posterior draws, or bootstrap draws when \code{actor}
+is supplied, which must be at least \code{100}. The default is \code{4000}.}
 
-\item{ci}{The mass of the credible interval. Default \code{0.95}.}
+\item{ci}{The probability mass contained in the credible interval. The
+default is \code{0.95}.}
 
-\item{seed}{An integer that makes the draws reproducible. Default \code{NULL}.}
+\item{seed}{An optional integer that makes the draws reproducible. The
+default is \code{NULL}.}
 
-\item{x}{A \code{net_bayes_cooc} object.}
+\item{x}{A result of \code{bayes_cooccurrence()} passed to \code{print()} or \code{plot()}.}
 
-\item{...}{Ignored, or for \code{plot(type = "network")} passed to
-\code{cograph::splot()}.}
+\item{...}{Extra arguments that are ignored, or passed to \code{cograph::splot()}
+when \code{plot()} draws a network.}
 
-\item{object}{A \code{net_bayes_cooc} object.}
+\item{object}{A result of \code{bayes_cooccurrence()} passed to \code{summary()}.}
 
-\item{what}{For \code{summary()}: \code{"pairs"} (default) or \code{"prevalence"}.}
+\item{what}{The table returned by \code{summary()}, either \code{"pairs"} (the
+default) or \code{"prevalence"}.}
 
-\item{significant_only}{For \code{plot()}: only the flagged pairs. Default \code{TRUE}.}
+\item{significant_only}{Controls whether \code{plot()} draws only the flagged
+pairs. The default is \code{TRUE}.}
 
-\item{title}{For \code{plot()}: the title.}
+\item{title}{An optional plot title for \code{plot()}.}
 
-\item{state_colors}{For \code{plot()}: colours for the states, a named vector
-as in \code{\link[=set_state_colors]{set_state_colors()}}. Default \code{NULL}: the package's default state
-colours (Okabe-Ito, dealt in alphabetical order of the states), the
-colours the same states have in a network built from the same data.
-Nodes are filled with them; a state whose prevalence ratio is flagged
-shows its prevalence ratio (first group / second) under its name.}
+\item{state_colors}{Optional colours for the states in \code{plot()}, given as a
+named vector like \code{\link[=set_state_colors]{set_state_colors()}}. The default is \code{NULL}, which uses
+the package's Okabe-Ito palette in alphabetical order of states, matching a
+network built from the same data. Nodes are filled with these colours, and a
+state with a flagged prevalence ratio shows its ratio (\code{x / y}) under its
+name.}
 }
 \value{
-A \code{net_bayes_cooc} object, a list with
-\describe{
-\item{results}{One row per pair of states \code{a}, \code{b}: \code{both_x} and
-\code{both_y} (units with both), \code{share_x} and \code{share_y} (the share of units
-with both), \code{lift_x} and \code{lift_y} (the size-adjusted lifts, posterior
-medians; with \code{actor}, medians over the bootstrap draws), \code{ratio},
-\code{ratio_lower} and \code{ratio_upper} (the median lift ratio \code{x / y} and its
-interval), \code{p_difference} (the probability of direction: the share of
-draws on the more probable side of a ratio of 1), \code{n_sizes} (the size
-groups with enough data, below), \code{consistent}, \code{rare} (fewer than
-\code{min_pair} units with both in either group) and \code{sig}. A size group
-has enough data when each group holds at least 2 units of that size
-and at least 5 of them contain the pair; \code{consistent} is \code{TRUE} when
-at least 2 size groups have enough data and the crude lift ratio of
-every one of them lies on the same side of 1 as \code{ratio}, and \code{FALSE}
-otherwise. With \code{actor}, also \code{pooled_lower}, \code{pooled_upper} and
-\code{width_ratio} (see \emph{Details}).}
-\item{prevalence}{One row per state: \code{share_x} and \code{share_y} (its
-observed share of units in each group), \code{ratio}, \code{ratio_lower} and
-\code{ratio_upper} (the posterior median share ratio \code{x / y} and its
-interval; with \code{actor}, over the bootstrap draws) and \code{sig} (the
-interval excludes 1 and the ratio is beyond \code{ratio_threshold}).}
-\item{ratio, ratio_lower, ratio_upper, sig, diff, p_values}{Symmetric
-state x state matrices of the same, with \code{diff} the log lift ratio and
-\code{p_values} the two-sided p-equivalent \code{2 * (1 - p_difference)}, which
-is not a p-value.}
-\item{groups, n_units, n_dropped, sizes, size_range, settings}{The two
-group labels, units per group, units left out for being too small, the
-labels of the size groups used (\code{"3"} or \code{"13-20"}), the smallest and
-largest unit size kept, and the settings.}
-\item{actor, n_actors}{The \code{actor} column and the actors per group
-(\code{NULL} without \code{actor}).}
-\item{units, args}{The parsed units (a units x states presence matrix
-\code{P}, the group indicator \code{g}, the size group \code{size} and the actor
-\code{cluster}) and the call's arguments, which \code{\link[=bayes_sensitivity]{bayes_sensitivity()}}
-reruns.}
+The function returns a list with these elements:
+\itemize{
+\item \code{results}: A data frame with one row per state pair (\code{a} and \code{b}).
+\itemize{
+\item \code{both_x}, \code{both_y}: Counts of units in each group that contain both
+states.
+\item \code{share_x}, \code{share_y}: Shares of units in each group that contain both
+states.
+\item \code{lift_x}, \code{lift_y}: Size-adjusted lifts, given as posterior medians (or
+medians over bootstrap draws when \code{actor} is used).
+\item \code{ratio}, \code{ratio_lower}, \code{ratio_upper}: The median lift ratio \code{x / y} and
+its credible interval.
+\item \code{p_difference}: The probability of direction, defined as the share of
+draws on the more probable side of a ratio of \code{1}.
+\item \code{n_sizes}: The number of size groups with enough data for the
+consistency check.
+\item \code{consistent}: Logical flag that is \code{TRUE} when at least \code{2} size groups
+have enough data and every one of their crude lift ratios lies on the
+same side of \code{1} as \code{ratio}, and \code{FALSE} otherwise. A size group has
+enough data when each group holds at least \code{2} units of that size and at
+least \code{5} of them contain both states.
+\item \code{rare}: Logical flag indicating fewer than \code{min_pair} units with both
+states in either group.
+\item \code{sig}: Logical flag indicating whether the pair is flagged.
+\item \code{pooled_lower}, \code{pooled_upper}, \code{width_ratio}: Included when \code{actor} is
+supplied, giving the independent-unit interval bounds and the
+nested-to-pooled width ratio.
 }
-\code{print()} summarises it, \code{summary()} returns \code{results}, \code{plot()} draws the
-difference network, and
+\item \code{prevalence}: A data frame with one row per state.
+\itemize{
+\item \code{state}: The state label.
+\item \code{share_x}, \code{share_y}: Observed share of units in each group containing
+the state.
+\item \code{ratio}, \code{ratio_lower}, \code{ratio_upper}: Posterior median share ratio
+\code{x / y} and its credible interval (from bootstrap draws when \code{actor} is
+used).
+\item \code{sig}: Logical flag that is \code{TRUE} when the interval excludes \code{1} and
+\code{abs(log(ratio)) > log(ratio_threshold)}.
+}
+\item \code{ratio}, \code{ratio_lower}, \code{ratio_upper}, \code{sig}, \code{diff}, \code{p_values}:
+Symmetric state-by-state matrices matching the pair results. \code{diff} holds
+\code{log(ratio)}, and \code{p_values} holds \code{2 * (1 - p_difference)}, which is not
+a p-value.
+\item \code{groups}: The two group labels.
+\item \code{n_units}: Counts of units kept per group.
+\item \code{n_dropped}: Counts of units excluded for being smaller than \code{min_size}
+per group.
+\item \code{sizes}: Labels of the size groups used, such as \code{"3"} or \code{"13-20"}.
+\item \code{size_range}: The smallest and largest unit sizes kept.
+\item \code{settings}: A list of the settings used in the fit (\code{prior}, \code{min_size},
+\code{min_units}, \code{ratio_threshold}, \code{min_pair}, \code{draws}, \code{ci}, and \code{size}).
+\item \code{actor}: The \code{actor} column name, or \code{NULL} when omitted.
+\item \code{n_actors}: Counts of actors per group, or \code{NULL} when \code{actor} is omitted.
+\item \code{units}: A list with the parsed units (\code{P}, the units-by-states presence
+matrix; \code{g}, the group indicator; \code{size}, the size group; and \code{cluster},
+the actor IDs).
+\item \code{args}: A list of the call's arguments, which \code{\link[=bayes_sensitivity]{bayes_sensitivity()}}
+reruns.
+}
+
+\code{print()} summarises the object, \code{summary()} returns \code{results} or
+\code{prevalence}, \code{plot()} draws the difference network, and
 \code{\link[=cooccurrence_pair]{cooccurrence_pair()}} breaks one pair down into its parts.
 }
 \description{
-\code{bayes_cooccurrence()} compares how often pairs of states appear together
-in the same unit (a message, a day, a session) between two groups, beyond
-what chance predicts from how common each state is. For each pair it
-returns the lift in each group (1 = the two appear together as often as
-chance predicts), the ratio of the two lifts with a credible interval, and
-whether the pair is flagged. How common each state is, the
-node-level difference, is reported separately.
+\code{bayes_cooccurrence()} compares how often pairs of states appear together in
+the same unit between two groups, beyond what chance predicts from how
+common each state is. A unit can be a message, a day, or a session. For each
+pair, the function returns the lift in each group, the ratio of the two
+lifts with a credible interval, and whether the pair is flagged. A lift of
+\code{1} means the two states appear together as often as chance predicts.
+Node-level prevalence differences are reported separately.
 
-The comparison adjusts for unit size: a unit with more events contains
-more states, so any two states are more likely to appear in it together by
-chance. Chance is therefore judged among units of the same size, and the
-sizes are combined with the same weights in both groups. Sizes too rare to
-judge on their own (fewer than \code{min_units} units in a group) are combined
-with neighbouring sizes, so units can be messages of 2 codes or sequences
-of 100 events. Units with fewer
-than \code{min_size} events (with the default 2, units holding a single state)
-cannot contain a pair and are left out.
+The comparison adjusts for unit size because a unit with more events holds
+more states, which raises the chance that two states appear together. Chance
+is therefore judged among units of the same size, and the sizes are combined
+with the same weights in both groups. Sizes with fewer than \code{min_units}
+units in a group are combined with neighbouring sizes, so units can be
+messages of two codes or sequences of 100 events. Units smaller than
+\code{min_size} are left out. With the default \code{2}, these units hold at most one
+state and cannot contain a pair.
 }
 \details{
-For a pair \eqn{a, b}, group \eqn{g} and unit size \eqn{s}, the counts of
-units with both, \eqn{a} only, \eqn{b} only and neither are multinomial
-with probabilities \eqn{\theta_{gs}}{theta_gs}, with prior
-\eqn{\mathrm{Dirichlet}(c\,m)}{Dirichlet(c m)}, where \eqn{m} is the table
-expected if \eqn{a} and \eqn{b} were unrelated (from their shares in that
-size) and \eqn{c} is set so the "both" cell receives \code{prior} units. The
-lift is standardised over sizes with \eqn{w_s} the pooled share of units of
-size \eqn{s}:
-\deqn{L_g = \frac{\sum_s w_s \theta_{gs,11}}{\sum_s w_s \pi_{gs,a}\pi_{gs,b}}.}{L_g = sum_s w_s theta_gs11 / sum_s w_s pi_gsa pi_gsb.}
-A pair is flagged when the interval of \eqn{L_x / L_y} excludes 1, the
-ratio is beyond \code{ratio_threshold} (or below its inverse), and both groups
-have at least \code{min_pair} units containing the pair.
+\subsection{Model and flagging}{
 
-Without \code{actor}, the interval comes from the Dirichlet posteriors, which
-treat units as independent. With \code{actor}, it comes from a Bayesian
-bootstrap over actors: whole actors are reweighted on each draw, so the
-interval reflects how much actors differ. The interval that treats units
-as independent is kept in the result for comparison (\code{pooled_lower},
-\code{pooled_upper}, and \code{width_ratio}, the nested interval's width over the
-independent one's).
+For a pair of states \code{a} and \code{b}, a group \code{g}, and a unit size \code{s}, the
+counts of units with both states, \code{a} only, \code{b} only, and neither follow a
+multinomial distribution with probabilities \code{theta_gs}. The prior is
+Dirichlet(\code{c * m}), where \code{m} is the expected table if \code{a} and \code{b} were
+unrelated (computed from their shares at size \code{s}), and \code{c} is chosen so the
+"both" cell receives \code{prior} units. The lift is standardised across sizes
+using \code{w_s}, the pooled share of units of size \code{s}:
+
+\if{html}{\out{<div class="sourceCode">}}\preformatted{L_g = sum_s(w_s * theta_gs11) / sum_s(w_s * pi_gsa * pi_gsb)
+}\if{html}{\out{</div>}}
+
+Here \code{theta_gs11} is the probability of both states, and \code{pi_gsa} and
+\code{pi_gsb} are the probabilities of \code{a} and of \code{b}.
+
+A pair is flagged when the credible interval for \code{L_x / L_y} excludes \code{1},
+the ratio is above \code{ratio_threshold} or below \code{1 / ratio_threshold}, and
+both groups have at least \code{min_pair} units containing both states.
+}
+
+\subsection{Accounting for actors}{
+
+Without \code{actor}, the credible interval comes from the Dirichlet posteriors,
+which treat units as independent. With \code{actor}, the interval comes from a
+Bayesian bootstrap over actors that reweights whole actors on each draw, so
+the interval reflects between-actor variation. The independent-unit interval
+is still stored for comparison as \code{pooled_lower} and \code{pooled_upper},
+together with \code{width_ratio} (the nested interval's width divided by the
+independent interval's width).
+}
 }
 \examples{
 \donttest{
@@ -213,10 +252,10 @@ Noren, G. N., Hopstadius, J., & Bate, A. (2013). Shrinkage
 observed-to-expected ratios for robust and transparent large-scale pattern
 discovery. \emph{Statistical Methods in Medical Research}, 22(1), 57-69.
 
-Rubin, D. B. (1981). The Bayesian bootstrap. \emph{The Annals of
-Statistics}, 9(1), 130-134.
+Rubin, D. B. (1981). The Bayesian bootstrap. \emph{The Annals of Statistics},
+9(1), 130-134.
 }
 \seealso{
-\code{\link[=cooccurrence]{cooccurrence()}} to build a co-occurrence network;
-\code{\link[=bayes_compare]{bayes_compare()}} for transition networks.
+\code{\link[=cooccurrence]{cooccurrence()}} to build a co-occurrence network; \code{\link[=bayes_compare]{bayes_compare()}} for
+transition networks.
 }

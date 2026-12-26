@@ -13,123 +13,127 @@ entropy_network(
 )
 }
 \arguments{
-\item{x}{The chain: a \code{netobject} or \code{cograph_network} with non-negative
-transition weights, a \code{tna} model, a numeric transition matrix, or wide
-sequence data (a data frame or a character matrix, one row per sequence)
-that holds a numbered run of positions (T1, T2, ...), from which a
-relative transition network is built; other columns are set aside with
-a message. For a frame without such a run, build the network with
-\code{\link[=build_network]{build_network()}} (\verb{state_cols =} or \verb{action =}) and pass that. An association network (\code{cor}, \code{pcor}, \code{glasso}, \code{ising}, \code{mgm})
-or a matrix with negative entries raises an error of class
-\code{nestimate_not_markov}. A \code{netobject_group} is not accepted; pass one
-network at a time.}
+\item{x}{Supplies the chain to decompose. It accepts a network object with
+non-negative transition weights, a \code{tna} model, a numeric transition matrix,
+or wide sequence data (a data frame or a character or logical matrix with
+one row per sequence). A data frame or matrix is converted into a relative
+transition network; a data frame must hold a numbered run of positions
+(\code{T1}, \code{T2}, ...), and its other columns are set aside with a message. For a
+frame without such a run, build the network first with \code{\link[=build_network]{build_network()}}
+(\code{state_cols} or \code{action}). Association networks (\code{cor}, \code{pcor}, \code{glasso},
+\code{ising}, \code{mgm}) and matrices with negative entries are rejected, and group
+network objects are not accepted.}
 
-\item{base}{The logarithm base, which sets the unit: \code{2} (default) for
-bits, \code{exp(1)} for nats, \code{10} for hartleys. Any finite number greater
-than 1; another value raises an error of class \code{nestimate_bad_input}.}
+\item{base}{Sets the logarithm base and therefore the measurement unit of
+the entropy quantities. The default is \code{2} (bits); \code{exp(1)} gives nats and
+\code{10} gives hartleys. Any finite number greater than \code{1} is accepted.}
 
-\item{weight}{What each edge's weight measures:
-\describe{
-\item{\code{"contribution"}}{(default) \eqn{\pi_i P_{ij} \log_b(1/P_{ij})},
-the edge's additive share of the entropy rate; all edge weights sum
-exactly to \eqn{h(P)}. Heavy edges are transitions that are both
-frequent \emph{and} unpredictable.}
-\item{\code{"surprisal"}}{\eqn{\log_b(1/P_{ij})}, the information content of
-observing the transition, ignoring how often it occurs. Heavy edges
-are rare, surprising transitions; a low surprisal marks an expected
-transition, which is the edge-level reading of predictability.}
-\item{\code{"production"}}{\eqn{F_{ij} \log_b(F_{ij}/F_{ji})} with
-\eqn{F_{ij} = \pi_i P_{ij}}, the edge's contribution to the entropy
+\item{weight}{Chooses what each edge's weight measures. The default is
+\code{"contribution"}, which computes \code{pi_i * P_ij * log_b(1 / P_ij)} so edge
+weights sum to \code{h(P)} and highlight transitions that are both frequent and
+unpredictable.
+\itemize{
+\item \code{"contribution"}: Computes \code{pi_i * P_ij * log_b(1 / P_ij)}, the additive
+share of the entropy rate.
+\item \code{"surprisal"}: Computes \code{log_b(1 / P_ij)}, the information content of
+observing the transition without weighting by frequency; low values mark
+expected transitions.
+\item \code{"production"}: Computes \code{F_ij * log_b(F_ij / F_ji)} with
+\code{F_ij = pi_i * P_ij}, measuring each edge's contribution to the entropy
 production rate (irreversibility). It is positive on the dominant
-direction of a pair and negative on the reverse, and the two always
-sum to \eqn{(F_{ij}-F_{ji}) \log_b(F_{ij}/F_{ji}) \ge 0}. A pair with
-flow in one direction only has infinite production and is left out
-(weight 0); the number of such pairs is stored with the network's
-parameters. The total over the included pairs is the production rate.
-It is \code{0} for a reversible chain (detailed balance); when one-way
-pairs were left out, a total of 0 does not show reversibility, since
-such pairs mean the chain is not reversible.}
+direction of a pair and negative on the reverse, and the two sum to
+\code{(F_ij - F_ji) * log_b(F_ij / F_ji) >= 0}. One-way pairs have infinite
+production and receive weight \code{0}; their count is stored in the network
+parameters. The sum over included pairs gives the production rate, which
+is \code{0} for a reversible chain (detailed balance), though a total of \code{0}
+after omitting one-way pairs does not show reversibility, because such
+pairs mean that the chain is not reversible.
 }}
 
-\item{scaling}{How the weights are expressed. \code{"none"} (default) keeps
-them in \code{base} units. \code{"share"} (contribution only) gives each edge as a
-\emph{percentage} of the entropy rate: the weights sum to 100, each one
-reads "this transition holds x\% of the process's unpredictability", and
-they compare across networks whatever the number of states or the base.
-\code{"chance"} (surprisal only) divides by \eqn{\log_b n}, the surprisal of a
-transition when all \eqn{n} next states are equally likely: \code{1} is chance
-level, below 1 an expected transition, above 1 one rarer than chance.
-\code{"share"} with another weight, or \code{"chance"} with another weight, raises
-an error.}
+\item{scaling}{Controls how edge weights are expressed. The default is
+\code{"none"}, which leaves weights in the units set by \code{base}.
+\itemize{
+\item \code{"none"}: Keeps weights in \code{base} units.
+\item \code{"share"}: Allowed only with \code{weight = "contribution"}; expresses each
+edge as a percentage of the entropy rate so weights sum to \code{100} and
+compare across networks regardless of state count or \code{base}.
+\item \code{"chance"}: Allowed only with \code{weight = "surprisal"}; divides by
+\code{log_b(n)} for \code{n} states so \code{1} marks chance level, values below \code{1} mark
+expected transitions, and values above \code{1} mark transitions rarer than
+chance.
+}}
 
-\item{normalize}{Whether rows that do not sum to 1 (a frequency network, a
-count matrix) are divided by their sums, with a warning. With \code{FALSE},
-such rows raise an error. Default \code{TRUE}. A state with no outgoing
-transitions (a row summing to zero) is an error either way.}
+\item{normalize}{Controls whether rows that do not sum to \code{1} are divided by
+their row sums. The default is \code{TRUE}, which rescales non-unit rows (such as
+frequency networks or count matrices) and warns; \code{FALSE} rejects them. A
+state with no outgoing transitions (a row summing to \code{0}) is rejected under
+either setting.}
 }
 \value{
-A \code{netobject} (class \code{c("netobject", "cograph_network")}, also
-for a bare \code{cograph_network} input) with
-method \code{"entropy"}, whose weights are the per-edge entropy quantities.
-Print it for an overview; \code{summary()} (see \code{\link[=build_network]{build_network()}}) gives its
-network metrics,
-\code{\link[=extract_edges]{extract_edges()}} one row per edge, and \code{cograph::splot()} draws it.
-When \code{x} is a network (or sequence data, from which a relative network
-is built), the result is that network with the entropy weights swapped
-in: its initial probabilities, metadata, node groups and node
-coordinates are kept, so it plots with the same TNA styling and layout
-as its source. A bare \code{cograph_network} is first converted to a
-\code{netobject}, which keeps its nodes, data, metadata, node groups and
-parameters but no other field (its \code{inits}, for one, is dropped). The
-stored parameters are \code{base}, \code{weight}, \code{scaling},
-the entropy rate \code{entropy_rate} (whatever the weight) and the stationary
-distribution \code{stationary}, plus \code{production_rate} and \code{n_oneway_pairs}
-when \code{weight = "production"}.
+Returns a network object with method \code{"entropy"} whose edge weights hold the
+selected entropy quantities. Printing it gives an overview, \code{summary()} (see
+\code{\link[=build_network]{build_network()}}) reports network metrics, \code{\link[=extract_edges]{extract_edges()}} returns one
+row per edge, and \code{cograph::splot()} draws it. When \code{x} is a network or
+sequence data, the returned object keeps the source network's initial
+probabilities, metadata, node groups, and node coordinates so it plots with
+the same styling and layout. When \code{x} is a network made by the \code{cograph}
+package, conversion to a network object keeps nodes, data, metadata, node
+groups, and parameters, while dropping other fields such as initial
+probabilities.
 
-The object also declares the entropy house style through its
-\code{meta$splot} producer contract (honoured by cograph >= 2.4.4): no
-minimum-weight pruning (bit values are smaller than probabilities), edge
-labels with 2 digits (1 for \code{"share"}), vermilion edges, node rings
-showing the stationary distribution, and TNA rather than psychometric
-geometry. The production weights are signed, so they keep cograph's
-positive and negative edge colours instead of the vermilion. With
-\code{weight = "surprisal"} and \code{scaling = "chance"}, the edges are drawn and
-sized by the transition probabilities, transitions likelier than chance
-in blues (darker for likelier) and those at or below chance dashed grey.
-Because the contract states the styling outright, cograph needs no
-knowledge of the \code{"entropy"} method: \code{cograph::splot(ent)} renders it
-with no arguments, and any argument given overrides the contract.
+Stored parameters include:
+\itemize{
+\item \code{base}: The logarithm base used.
+\item \code{weight}: The selected edge-weight definition.
+\item \code{scaling}: The selected scaling rule.
+\item \code{entropy_rate}: The chain's entropy rate, regardless of \code{weight}.
+\item \code{stationary}: The stationary distribution vector.
+\item \code{production_rate}: Included when \code{weight = "production"}, equal to the sum
+of the edge weights.
+\item \code{n_oneway_pairs}: Included when \code{weight = "production"}, counting directed
+pairs with flow in only one direction.
+}
+
+The object also declares a plotting contract in \code{meta$splot} (honoured by
+\code{cograph} version \verb{2.4.4} or later). It turns off minimum-weight pruning,
+formats edge labels to \code{2} decimal places (\code{1} for \code{"share"}), uses
+vermilion edges for non-production weights, draws node rings from the
+stationary distribution, and requests \code{tna} styling rather than psychometric
+styling. Production weights keep signed positive and negative edge colours.
+For \code{weight = "surprisal"} and \code{scaling = "chance"}, edges are drawn and
+sized by transition probabilities, with transitions more likely than chance
+in blues (darker for higher probability) and transitions at or below chance
+as dashed grey. Calling \code{cograph::splot(ent)} without extra arguments uses
+this contract, and explicit arguments override it.
 }
 \description{
-\code{entropy_network()} splits a chain's entropy rate into one term per
-transition and returns the terms as a network. The entropy rate
-\eqn{h(P) = -\sum_{ij} \pi_i P_{ij} \log_b P_{ij}}
-(\code{\link[=transition_entropy]{transition_entropy()}}; Krejtz et al., 2015, 2025) is a sum over
-transitions, so every edge \eqn{i \to j} owns the exact term
-\eqn{\pi_i P_{ij} \log_b(1/P_{ij})} of the chain-level uncertainty. No new
-quantity is estimated: the network places the summands of the
-entropy-rate equation on the transition graph, which shows where in the
-process the uncertainty lies. Two other edge weights are available: each
-transition's surprisal, and its contribution to the entropy production
-rate (irreversibility). The result is a regular \code{netobject}, so it prints,
-summarises and plots (\code{cograph::splot()}) like any other Nestimate
-network.
+\code{entropy_network()} splits a Markov chain's entropy rate into one term per
+transition and returns those terms as a network. The entropy rate
+\code{h(P) = -sum_ij(pi_i * P_ij * log_b(P_ij))} (see \code{\link[=transition_entropy]{transition_entropy()}};
+Krejtz et al., 2015, 2025) is a sum over transitions, so each directed edge
+from state \code{i} to state \code{j} carries the exact term
+\code{pi_i * P_ij * log_b(1 / P_ij)} of the chain-level uncertainty. The function
+estimates no new quantity; instead, it places the terms of the entropy-rate
+equation on the transition graph so you can see where uncertainty sits in
+the process.
 
-Under the default weight, a heavy edge is a transition that is both
-frequent and unpredictable; under \code{"surprisal"}, a heavy edge is a rare
-one, whatever its frequency. The weights are computed from one estimated
-transition matrix, so an edge that rests on a few observations can carry a
-large weight by chance: \code{\link[=entropy_bayes]{entropy_bayes()}} gives each contribution a
-credible interval and keeps only the edges that credibly hold a share of
-the entropy rate.
+Two alternative edge weights are available: each transition's surprisal and
+its contribution to the entropy production rate (irreversibility). Under the
+default weight, a heavy edge is a transition that is both frequent and
+unpredictable; under \code{"surprisal"}, a heavy edge is a rare one, a transition
+seldom taken from its state, however often that state is visited. Because
+the weights come from a single estimated transition matrix, an edge
+supported by few observations can appear heavy by chance. Use
+\code{\link[=entropy_bayes]{entropy_bayes()}} for credible intervals on each contribution and to keep
+only edges that credibly hold a share of the entropy rate.
 }
 \details{
-An impossible transition (\eqn{P_{ij} = 0}) gets weight \code{0} under every
-definition (the \eqn{0 \log 0 = 0} convention), so the entropy network has
-no edge the transition network lacks. Self-loops are kept like any other
-edge; their production weight is always 0. A deterministic transition
-(\eqn{P_{ij} = 1}) also gets contribution and surprisal \code{0}: observing the
-inevitable carries no information.
+An impossible transition (\code{P_ij = 0}) receives weight \code{0} under every option
+(using \code{0 * log(0) = 0}), so no new edges appear beyond the transition
+network. Self-loops remain in the network like other edges and always have
+production weight \code{0}. A deterministic transition (\code{P_ij = 1}) receives
+contribution and surprisal \code{0} because an inevitable outcome carries no
+information.
 }
 \examples{
 net <- build_network(group_regulation_long,
@@ -145,20 +149,19 @@ if (requireNamespace("cograph", quietly = TRUE)) {
 
 }
 \references{
-Cover, T.M. & Thomas, J.A. (2006). \emph{Elements of Information Theory},
-2nd ed., chapter 4. Wiley.
+Cover, T.M. & Thomas, J.A. (2006). \emph{Elements of Information Theory}, 2nd
+ed., chapter 4. Wiley.
 
 Krejtz, K., Duchowski, A., Szmidt, T., Krejtz, I., Gonzalez Perilli, F.,
 Pires, A., Vilaro, A., & Villalobos, N. (2015). Gaze transition entropy.
 \emph{ACM Transactions on Applied Perception}, 13(1), 4:1-4:20.
 \doi{10.1145/2834121}
 
-Krejtz, K., Hughes, C.J., Stasiak, I., Duchowski, A., & Krejtz, I.
-(2025). Real-time mobile transition matrix entropy based on eye and head
-movements. \emph{Proceedings of ETRA '25}. \doi{10.1145/3715669.3723128}
+Krejtz, K., Hughes, C.J., Stasiak, I., Duchowski, A., & Krejtz, I. (2025).
+Real-time mobile transition matrix entropy based on eye and head movements.
+\emph{Proceedings of ETRA '25}. \doi{10.1145/3715669.3723128}
 }
 \seealso{
-\code{\link{transition_entropy}} for the chain- and state-level
-summary, \code{\link{entropy_bayes}} for credible intervals on the
-decomposition, \code{\link{build_network}}.
+\code{transition_entropy} for the chain- and state-level summary, \code{entropy_bayes}
+for credible intervals on the decomposition, \code{build_network}.
 }

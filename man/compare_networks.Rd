@@ -40,302 +40,282 @@ compare_networks(
 )
 }
 \arguments{
-\item{...}{The networks, two or more, in any mix of \code{netobject},
-\code{netobject_group} (its members are compared individually and keep their
-names), \code{cograph_network}, \code{psychnet}, \code{mcml}, \code{tna}, \code{group_tna},
-square numeric matrices, or one unnamed list of these. Name the
-arguments to name the networks, as in \verb{early = a, late = b}; an unnamed network is named after its method. Any other input raises an error. For the \code{plot()} method: passed to
-\code{cograph::splot()} in the \code{"networks"} and \code{"difference"} views (such as
-\code{layout}, \code{node_size} or \code{minimum}) and ignored by the other views; the
-\code{print()} method ignores it.}
+\item{...}{Two or more networks to compare, supplied as a mix of networks
+from \code{\link[=build_network]{build_network()}}, network groups (compared individually while keeping
+their names), networks from the cograph and psychnets packages,
+\code{\link[=build_mcml]{build_mcml()}} models, models and group models from the tna package, square
+numeric matrices, or one unnamed list of these inputs. Name arguments to
+label the networks, as in \verb{early = a, late = b}; an unnamed network takes
+its estimation method as a name, and an unnamed matrix is called
+\code{network_1}, \code{network_2} and so on by its position. For \code{plot()}, extra
+arguments are passed to \code{cograph::splot()} in the \code{"networks"} and
+\code{"difference"} views (such as \code{layout}, \code{node_size}, or \code{minimum}) and
+ignored elsewhere; \code{print()} ignores them.}
 
-\item{reference}{The network every other one is compared against, by name
-or index; it is always \code{network_a} of its pairs, so
-\code{diff = reference - other}. Default \code{NULL}, which compares all pairs. A
-name or index that matches no network raises an error of class
-\code{nestimate_compare_reference_unknown}.}
+\item{reference}{The network against which every other network is compared,
+given by name or index. It always serves as \code{network_a} in its pairs, so
+\code{diff = reference - other}. The default is \code{NULL}, which compares all pairs.}
 
-\item{scaling}{A rescaling applied to every weight matrix before the
-comparison. \code{"none"} (default) keeps the weights as estimated;
-\code{"minmax"}, \code{"max"}, \code{"rank"}, \code{"zscore"}, \code{"robust"} (median and MAD),
-\code{"log"}, \code{"log1p"}, \code{"softmax"} and \code{"quantile"} (empirical percentile)
-transform all cells of a matrix together; \code{"frobenius"} divides by the
-Frobenius norm and \code{"row"} makes each row's absolute weights sum to 1.
-\code{"log"} needs strictly positive weights and \code{"log1p"} weights of at least
--1, otherwise an error of class \code{nestimate_compare_scaling_domain} is
-raised. The tests are defined on the networks as estimated, so any other
-value than \code{"none"} with \code{test} raises an error of class
-\code{nestimate_compare_scaling_inference}. See \emph{Networks on different
-scales}.}
+\item{scaling}{A rescaling applied to every weight matrix before comparison.
+\code{"none"} (the default) keeps the weights as estimated. \code{"minmax"}, \code{"max"},
+\code{"rank"}, \code{"zscore"}, \code{"robust"} (median and median absolute deviation),
+\code{"log"}, \code{"log1p"}, \code{"softmax"}, and \code{"quantile"} (empirical percentile)
+transform all cells of a matrix together. \code{"frobenius"} divides by the
+Frobenius norm, and \code{"row"} scales each row so absolute weights sum to \code{1}.
+\code{"log"} requires strictly positive weights, and \code{"log1p"} requires weights
+of at least \code{-1}. Statistical tests are defined on unscaled estimates, so
+\code{scaling} must remain \code{"none"} when \code{test} is used. See \emph{Networks on
+different scales}.}
 
-\item{measures}{The centrality measures compared in the node table.
-Default \code{c("InStrength", "OutStrength", "Betweenness")}. Any of
-\code{"OutStrength"}, \code{"InStrength"}, \code{"ClosenessIn"}, \code{"ClosenessOut"},
-\code{"Closeness"}, \code{"Betweenness"}, \code{"BetweennessRSP"}, \code{"Diffusion"} and
-\code{"Clustering"}, or \code{"all"} for these nine (see \code{\link[=net_centrality]{net_centrality()}}).
-\code{NULL} or \code{character(0)} skips the node table. Unknown names are dropped
-with a warning of class \code{nestimate_compare_unknown_measure}.}
+\item{measures}{Centrality measures included in the node table, defaulting
+to \code{c("InStrength", "OutStrength", "Betweenness")}. You may supply any
+subset of \code{"OutStrength"}, \code{"InStrength"}, \code{"ClosenessIn"},
+\code{"ClosenessOut"}, \code{"Closeness"}, \code{"Betweenness"}, \code{"BetweennessRSP"},
+\code{"Diffusion"}, and \code{"Clustering"}, or \code{"all"} for all nine. \code{NULL} or
+\code{character(0)} skips the node table, and unknown names are dropped with a
+warning.}
 
-\item{labels}{Names for the networks, one per network after groups are
-expanded; they replace the argument names. Default \code{NULL}. A vector of
-the wrong length raises an error of class
-\code{nestimate_compare_labels_length}. For the \code{plot()} method: whether to
-print the signed difference on the edge and node views and the p-values
-on the inference view. Default \code{TRUE}; the heatmap always prints its
-values.}
+\item{labels}{Replacement names for the networks, one per network after
+expanding groups, overriding argument names. The default is \code{NULL}. In
+\code{plot()}, \code{labels} controls whether the edge and node views print signed
+differences and the inference view prints p-values (default \code{TRUE});
+heatmaps always print their values.}
 
-\item{test}{The inference to add, one or more of \code{"none"} (default),
-\code{"permutation"}, \code{"bayes"} and \code{"bootstrap"}. Each fills the columns it
-supports (see \emph{Details}). The permutation and Bayesian tests need
-networks that carry their data and share one estimation method, and the
-Bayesian test needs \code{"relative"} or \code{"frequency"} networks; otherwise the call raises \code{nestimate_compare_test_unsupported}. The permutation and bootstrap tests raise \code{nestimate_latency_resampling} on a latency network.}
+\item{test}{Inference methods to add, chosen from \code{"none"} (default),
+\code{"permutation"}, \code{"bayes"}, and \code{"bootstrap"}. Each method populates its own
+columns (see \emph{Details}). Permutation and Bayesian tests require networks
+that carry their underlying data and share one estimation method, and the
+Bayesian test requires \code{"relative"} or \code{"frequency"} networks. Permutation
+and bootstrap tests are not allowed on latency networks.}
 
-\item{iter}{The number of permutations, posterior draws or bootstrap
-replicates per pair, at least 2. Default \code{1000}.}
+\item{iter}{The number of permutations, posterior draws, or bootstrap
+replicates per pair, at least \code{2}. The default is \code{1000L}.}
 
-\item{alpha}{The significance level of the permutation and bootstrap
-tests, a number between 0 and 1; the Bayesian credible interval covers
-\code{1 - alpha}. Default \code{0.05}.}
+\item{alpha}{The significance level for permutation and bootstrap tests,
+strictly between \code{0} and \code{1} (default \code{0.05}). Bayesian credible intervals
+cover \code{1 - alpha}.}
 
-\item{adjust}{The multiplicity correction for the permutation p-values, any method of \link[stats:p.adjust]{p.adjust()}, applied within each pair and separately
-to the edge and node tables, as \code{\link[=permutation]{permutation()}} does. Default
-\code{"none"}.}
+\item{adjust}{The multiplicity adjustment for permutation p-values,
+accepting any method supported by \code{p.adjust()} (default \code{"none"}). It is
+applied within each pair and separately to the edge and node tables.}
 
-\item{paired}{Whether the networks hold paired observations, so the
-permutation test swaps the two members of each pair instead of
-shuffling all labels; the networks then need the same number of
-sequences. It cannot be combined with \code{actor} (an error of class
-\code{nestimate_bad_actor}). Default \code{FALSE}.}
+\item{paired}{Whether networks contain paired observations so permutations
+swap members within each pair instead of shuffling all labels (default
+\code{FALSE}). Paired networks must have the same number of sequences, and
+\code{paired = TRUE} cannot be combined with \code{actor}.}
 
 \item{rope}{The half-width of a region of practical equivalence on the
-difference scale, for the Bayesian test. It adds \code{bayes_p_rope} and
-\code{bayes_decision} to the edge table (see \emph{Details}). Default \code{NULL}
-(none).}
+difference scale for the Bayesian test (default \code{NULL}). When set, it adds
+\code{bayes_p_rope} and \code{bayes_decision} to the edge table.}
 
-\item{seed}{An integer that makes the tests reproducible. It is passed
-unchanged to the test of every pair, so \code{test = "permutation"} gives
-the p-values of \code{\link[=permutation]{permutation()}} called with the same \code{seed}, and
-likewise for \code{\link[=bayes_compare]{bayes_compare()}} and \code{\link[=vertex_compare]{vertex_compare()}}.
-Default \code{NULL}.}
+\item{seed}{An integer seed passed unchanged to every pairwise test for
+reproducibility (default \code{NULL}). The results are those of \code{\link[=permutation]{permutation()}},
+\code{\link[=bayes_compare]{bayes_compare()}} and \code{\link[=vertex_compare]{vertex_compare()}} called with the same seed.}
 
-\item{actor}{The column identifying the actor each sequence belongs to
-(such as \code{"student_id"} when sessions are nested in students, or
-\code{"Group"} for students nested in teams). It is passed to \code{\link[=permutation]{permutation()}},
-which then shuffles whole actors; see its sections \emph{Nested data and
-actor} and \emph{ICC and design effect}. The ICC and design effects are added
-to the global table under the category \code{"Nesting"}. Set it when the
-networks come from groups made of different actors (each student in
-one group): shuffling single sequences is then too liberal. When the
-groups vary within the same actors (pre- and post-test sessions of the
-same students), \code{actor} shuffles within each actor and the plain test
-is also valid; see \emph{Nested data and actor} in \code{\link[=permutation]{permutation()}}. It needs
-\code{test = "permutation"}, otherwise an error of class
-\code{nestimate_compare_actor_needs_permutation} is raised. Several column
-names, outermost first (\code{c("Group", "Student")}), are nested levels:
-labels are shuffled at the level where they are assigned, within the
-units above it, and the ICC is that of the innermost level. Default
-\code{NULL}.}
+\item{actor}{Column name or nested hierarchy of column names identifying the
+actor for each sequence, such as \code{"student_id"} or \code{c("Group", "Student")}
+from outermost to innermost (default \code{NULL}). It requires
+\code{test = "permutation"} and shuffles whole actors or nested units;
+see \emph{Nested data and actor} and \emph{ICC and design effect} in the permutation
+documentation. Use it when groups contain distinct actors so shuffling
+sequences is not too liberal; when the groups vary within the same actors,
+such as pre-test and post-test sessions of the same students, \code{actor}
+shuffles within each actor and the plain test is also valid. With several
+columns, labels are shuffled at the level where they are assigned, within
+the units above it, and the ICC is that of the innermost level.}
 
-\item{x}{For the \code{print()} and \code{plot()} methods: a
-\code{net_network_comparison} object.}
+\item{x}{A comparison object returned by \code{compare_networks()}, passed to
+\code{print()} and \code{plot()}.}
 
-\item{digits}{For the \code{print()} and \code{plot()} methods: the decimals shown
-in printed values. Default \code{2}.}
+\item{digits}{The number of decimal places shown in printed and plotted
+values (default \code{2L}).}
 
-\item{type}{For the \code{plot()} method: the view to draw, one per call.
-\code{"networks"} (default) draws each network once with \code{cograph::splot()};
-\code{"difference"} draws the signed difference network of each pair; with
-\code{test = "permutation"} it is the graph of that pair's \code{\link[=permutation]{permutation()}}
-result (significant differences, starred);
-\code{"edges"} is a ranked dumbbell of the largest edge differences, and
-\code{"nodes"} the same for the centralities; \code{"global"} shows the 22
-comparison metrics as points, plus the inference rows with their
-p-values (and bootstrap intervals) when \code{test} was run; \code{"heatmap"} the
-signed difference matrix;
-\code{"scatter"} the weights of one network against the other's; and
-\code{"inference"} a forest of the edge differences on the difference scale,
-with the credible intervals when the Bayesian test ran and the p-value
-printed per edge. \code{"inference"} needs \code{test}, otherwise an error of class
-\code{nestimate_compare_no_test} is raised.}
+\item{type}{The plot view to draw, one per call.
+\itemize{
+\item \code{"networks"} (default): Draws each network once.
+\item \code{"difference"}: Draws the signed difference network of each pair. With
+\code{test = "permutation"}, it draws the graph of that pair's \code{\link[=permutation]{permutation()}}
+result, with the significant differences starred.
+\item \code{"edges"}: Draws a ranked dumbbell of the largest edge differences.
+\item \code{"nodes"}: Draws the same dumbbell for the centralities.
+\item \code{"global"}: Shows the 22 comparison metrics as points, plus the inference
+rows when \code{test} was run. Bootstrap intervals are drawn, and p-values are
+printed when one pair is shown.
+\item \code{"heatmap"}: Draws the signed difference matrix.
+\item \code{"scatter"}: Plots the weights of one network against those of the other.
+\item \code{"inference"}: Draws a forest of the edge differences, with credible
+intervals when the Bayesian test ran and the p-value printed per edge. It
+requires \code{test} to have been run.
+}}
 
-\item{pair}{For the \code{plot()} method: the comparisons to draw. Default
-\code{NULL}, all of them. Give the pair names as printed (\code{"A vs B"}), the
-two network names in either order (\code{c("A", "B")}), one network name
-(\code{"A"}, every pair it takes part in), or indices into the pair table
-(\code{1}, \code{c(1, 3)}). For \code{type = "networks"}, it selects the networks
-taking part in the chosen pairs. A selection that matches no comparison
-raises an error of class \code{nestimate_compare_unknown_pair}.}
+\item{pair}{Which pairwise comparisons to plot (default \code{NULL} for all
+pairs). You can pass pair labels such as \code{"A vs B"}, two network names in
+either order such as \code{c("A", "B")}, one network name to select all pairs
+containing it, or pair indices; for \code{"networks"}, this selects the
+participating networks.}
 
-\item{combined}{For the \code{plot()} method: whether a view of several pairs
-is one figure. With \code{TRUE} (default), the \code{ggplot} views facet by pair
-and the \code{"networks"} and \code{"difference"} views draw all panels on one
-base-graphics page. With \code{FALSE}, the \code{ggplot} views return a named list
-of single-pair plots, for iterating over or saving, and the
-base-graphics views draw one panel per page.}
+\item{combined}{Whether multi-pair views appear in one figure (default
+\code{TRUE}, faceting ggplot views and tiling base plots on one page). When
+\code{FALSE}, ggplot views return a named list of single-pair plots and base
+views draw one panel per page.}
 
-\item{top_n}{For the \code{plot()} method: the number of edges shown per pair
-in the \code{"edges"} and \code{"inference"} views, largest absolute difference
-first. Default \code{20}.}
+\item{top_n}{The number of edges shown per pair in \code{"edges"} and
+\code{"inference"} plots, ordered by largest absolute difference (default \code{20L}).}
 
-\item{measure}{For the \code{plot()} method: the centrality measures shown in
-the \code{"nodes"} view. Default \code{NULL}, all measures of the comparison; a
-measure the object does not carry raises an error of class
-\code{nestimate_compare_unknown_measure}.}
+\item{measure}{Centrality measures shown in the \code{"nodes"} plot (default
+\code{NULL}, meaning all measures present in the comparison object).}
 
-\item{what}{Deprecated alias for \code{type}, kept so existing calls keep
-working.}
+\item{what}{Deprecated alias for \code{type}, kept for backward compatibility.}
 }
 \value{
-A \code{net_network_comparison} object. \code{print()} shows one line per
-pair (Pearson correlation, mean and largest absolute difference, the
-largest change) and returns \code{x} invisibly; \code{\link[=summary]{summary()}} returns one row
-per pair; the verbs of \link{comparison_tables} return the full tables; \code{plot()} draws one view per call. The
-object's fields:
+The function returns a comparison object. \code{print()} prints one line per pair
+(Pearson correlation, mean and maximum absolute difference, and largest
+change) and returns the object invisibly. \code{summary()} returns one row per
+pair, \code{\link[=edge_differences]{edge_differences()}}, \code{\link[=node_differences]{node_differences()}}, \code{\link[=global_differences]{global_differences()}} and
+\code{\link[=network_metrics]{network_metrics()}} return the full tables, and \code{plot()} draws one view per
+call. The object contains:
 \itemize{
-\item \code{networks}: the input networks as \code{netobject}s, with scaled weights;
-\item \code{matrices}: the scaled weight matrices;
-\item \code{pairs}: one row per comparison, with \code{pair}, \code{network_a} and
-\code{network_b};
-\item \code{edges}: one row per pair and cell: \code{pair}, \code{network_a}, \code{network_b},
+\item \code{networks}: Input networks converted to network objects with scaled
+weights.
+\item \code{matrices}: Scaled weight matrices.
+\item \code{pairs}: Pair metadata with \code{pair}, \code{network_a}, and \code{network_b}.
+\item \code{edges}: Edge comparison rows with \code{pair}, \code{network_a}, \code{network_b},
 \code{from}, \code{to}, \code{weight_a}, \code{weight_b}, \code{diff}, \code{abs_diff}, \code{rel_diff},
-\code{ratio}, \code{log_ratio}, \code{rank_a}, \code{rank_b} (the cell's rank among the
-pair's cells in its own network, 1 for the smallest weight, ties
-averaged), \code{rank_diff} (\code{rank_a - rank_b}), \code{percentile_diff} (the
-cell's empirical percentile among the cells of \code{a} minus that in \code{b}),
-\code{status} (\code{both}, \code{only_a}, \code{only_b} or \code{neither}, a weight counting as
-absent when its absolute value is at most \code{sqrt(.Machine$double.eps)}),
-\code{higher} (the name of the higher network, or \code{equal}), and the
-inference columns;
-\item \code{nodes}: one row per pair, node and measure: \code{pair}, \code{network_a},
-\code{network_b}, \code{node}, \code{measure}, \code{value_a}, \code{value_b}, \code{diff},
-\code{abs_diff}, \code{rank_a}, \code{rank_b} (the node's rank on the measure among
-the nodes of its network, 1 for the smallest value, ties averaged),
-\code{higher}, and the inference columns; \code{NULL} without \code{measures};
-\item \code{global}: one row per pair and metric (22 descriptive metrics in five
-categories, and the inference rows): \code{pair}, \code{network_a}, \code{network_b},
-\code{category}, \code{metric}, \code{key}, \code{value}, and the inference columns;
-\item \code{network_metrics}: one row per network and structural metric:
-\code{network}, \code{metric}, \code{value};
-\item \code{differences}: one \code{netdifference} object per pair (from
-\code{\link[=subtract_networks]{subtract_networks()}});
-\item \code{permutations}: with \code{test = "permutation"}, the \code{\link[=permutation]{permutation()}} result
-of each pair, named by pair;
-\item the settings \code{scaling}, \code{reference}, \code{measures}, \code{test}, \code{iter},
-\code{alpha}, \code{adjust}, \code{paired}, \code{rope} and \code{actor}, with \code{directed} (one
-logical per network), \code{n_networks} and \code{n_pairs}.
+\code{ratio}, \code{log_ratio}, \code{rank_a}, \code{rank_b} (within-network cell rank,
+smallest \code{1}, ties averaged), \code{rank_diff} (\code{rank_a - rank_b}),
+\code{percentile_diff} (the cell's empirical percentile among the cells of \code{a}
+minus that in \code{b}), \code{status} (\code{"both"}, \code{"only_a"}, \code{"only_b"}, or
+\code{"neither"}, a weight counting as absent when its absolute value is at
+most \code{sqrt(.Machine$double.eps)}), \code{higher} (the name of the higher
+network, or \code{"equal"}), and inference columns.
+\item \code{nodes}: Node centrality comparison rows with \code{pair}, \code{network_a},
+\code{network_b}, \code{node}, \code{measure}, \code{value_a}, \code{value_b}, \code{diff}, \code{abs_diff},
+\code{rank_a}, \code{rank_b} (the node's rank on the measure within its network,
+smallest \code{1}, ties averaged), \code{higher}, and inference columns, or \code{NULL}
+when \code{measures} is empty.
+\item \code{global}: Pairwise global metrics (22 descriptive metrics across five
+categories plus inference rows) with \code{pair}, \code{network_a}, \code{network_b},
+\code{category}, \code{metric}, \code{key}, \code{value}, and inference columns.
+\item \code{network_metrics}: Per-network structural metrics with \code{network},
+\code{metric}, and \code{value}.
+\item \code{differences}: Pairwise difference objects from \code{\link[=subtract_networks]{subtract_networks()}}, one
+per pair.
+\item \code{permutations}: Pairwise permutation outputs, named by pair, when
+\code{test = "permutation"}.
+\item Settings fields: \code{scaling}, \code{reference}, \code{measures}, \code{test}, \code{iter},
+\code{alpha}, \code{adjust}, \code{paired}, \code{rope}, \code{actor}, \code{directed}, \code{n_networks},
+and \code{n_pairs}.
 }
 
-For the \code{plot()} method: a \code{ggplot} for the \code{"edges"}, \code{"nodes"},
-\code{"global"}, \code{"heatmap"}, \code{"scatter"} and \code{"inference"} views, or, with
-\code{combined = FALSE}, a named list of them, one per pair, returned
-invisibly. The \code{"networks"} and \code{"difference"} views draw in base
-graphics (with \code{cograph::splot()} when cograph is installed, otherwise
-with a built-in circular drawer that ignores \code{...}) and return \code{NULL}
-invisibly.
+For \code{plot()}, ggplot views (\code{"edges"}, \code{"nodes"}, \code{"global"}, \code{"heatmap"},
+\code{"scatter"}, \code{"inference"}) return a plot or, with \code{combined = FALSE}, an
+invisible named list of single-pair plots. Base graphics views (\code{"networks"}
+and \code{"difference"}) draw with \code{cograph::splot()} when cograph is installed,
+and otherwise with a built-in circular drawer that ignores \code{...}. They
+return \code{NULL} invisibly.
 }
 \description{
 \code{compare_networks()} compares two or more networks cell by cell, node by
-node and on global metrics, and returns one \code{net_network_comparison}
-object. It compares every pair of networks, or every network against one
-\code{reference}, and takes any mix of \code{netobject}s, groups of them, \code{tna}
-models and square weight matrices, as long as they share the same nodes in
-the same order. Each table carries a \code{pair} column, so one call to a named
-verb returns it for every pair. The comparison is descriptive by default;
-\code{test} adds permutation, Bayesian and bootstrap evidence to the same
+node, and across global metrics. It returns a comparison object that holds
+every pairwise result in one place. You can compare every pair of networks,
+or compare every network against one reference. The function accepts any mix
+of network objects, groups of networks, transition network models, and
+square weight matrices, provided they share the same nodes in the same
+order. Each table includes a \code{pair} column, so one call to a table helper
+returns results for every pair. By default, the comparison is descriptive.
+Setting \code{test} adds permutation, Bayesian, or bootstrap evidence to the same
 tables.
 
-Every difference is \code{diff = a - b}, network \code{a} minus network \code{b} of a
-pair, between two sets of point estimates. The similarity metrics
-(Pearson, cosine, Jaccard and the others in the global table) describe
-how alike the two weight matrices are; neither they nor a large \code{diff}
-say whether a difference is larger than sampling variation would produce.
-For that, rerun with \code{test = "permutation"} (or \code{"bayes"} for relative or
-frequency networks) and read the \code{sig} column, and use \code{adjust} when many
-edges are read at once. \code{plot()} draws one view of the comparison per call.
+Every difference is \code{diff = a - b}, subtracting network \code{b} from network \code{a}
+in a pair of point estimates. Similarity metrics such as Pearson, cosine,
+and Jaccard in the global table show how alike two weight matrices are.
+Neither a similarity metric nor a large \code{diff} shows whether a difference
+exceeds sampling variation. To test that, rerun with \code{test = "permutation"}
+(or \code{test = "bayes"} for relative or frequency networks) and read the \code{sig}
+column. Use \code{adjust} when you read many edges at once. \code{plot()} draws one
+view of the comparison per call.
 }
 \details{
-\strong{Cells.} Every cell of the weight matrix is a row of the edge table,
-the diagonal and the edges absent from one network (weight 0) included;
-when both networks are undirected only the cells with \code{from <= to} are
-kept. A difference smaller than \code{sqrt(.Machine$double.eps)} counts as no
-difference (\code{higher = "equal"}).
+\subsection{Cells and guarding}{
 
-\strong{Guarding.} Ratios are never \code{Inf} or \code{NaN}, and no pseudo-counts are
-added: \code{ratio} is \code{NA} when \code{weight_b} is 0, \code{rel_diff}
-(\code{abs(diff) / (abs(a) + abs(b))}) is \code{NA} when both weights are 0, and
-\code{log_ratio = log1p(a) - log1p(b)} is \code{NA} when either weight is negative.
+Every cell of the weight matrix becomes a row in the edge table, including
+the diagonal and absent edges with weight \code{0}. When both networks in a pair
+are undirected, only cells with \code{from <= to} are kept. Any difference
+smaller than \code{sqrt(.Machine$double.eps)} is treated as no difference
+(\code{higher = "equal"}).
 
-\strong{Inference.} \code{"permutation"} runs \code{\link[=permutation]{permutation()}} per pair and adds
-\code{perm_effect}, \code{perm_p} and \code{perm_sig} to the edge and node tables, and
-two rows to the global table with permutation p-values: \code{M}, the sum of
-the absolute differences over all cells, and \code{S}, the largest absolute
-difference. With \code{actor}, whole actors are shuffled and the global table
-also gains the rows \code{"ICC"}, \code{"Design effect (edges)"} and
-\code{"Design effect (M)"}. \code{"bayes"} runs \code{\link[=bayes_compare]{bayes_compare()}} per pair (prior
-\code{0.5}, \code{iter} draws) and adds to the edge table \code{bayes_diff} (posterior
-mean difference), \code{bayes_ci_lower}, \code{bayes_ci_upper}, \code{bayes_pd}
-(probability of direction), \code{bayes_p} (\code{2 * (1 - pd)}) and \code{bayes_sig},
-the credibility flag of \code{\link[=bayes_compare]{bayes_compare()}} at its default thresholds (for
-relative networks: the interval excludes 0, the absolute posterior mean
-difference exceeds 0.01 and the bound nearest 0 exceeds 0.001 in absolute
-value; for frequency networks its rate-ratio rules). With \code{rope}, also
-\code{bayes_p_rope}, the posterior probability that the difference lies inside
-between \code{-rope} and \code{rope}, from a normal distribution with the posterior mean and
-SD of the difference, and \code{bayes_decision}, read from the credible
-interval: \code{"different"} when it lies wholly outside the region,
-\code{"equivalent"} when it lies wholly inside, \code{"undecided"} otherwise.
-\code{"bootstrap"} runs the
-vertex bootstrap of \code{\link[=vertex_compare]{vertex_compare()}} per pair and adds structural rows
-(density, mean weight, centralization and, for directed networks,
-reciprocity) to the global table,
-with \code{boot_observed_a}, \code{boot_observed_b}, \code{boot_se}, \code{boot_ci_lower},
-\code{boot_ci_upper}, \code{boot_z}, \code{boot_p} and \code{boot_sig}. It reads only the
-weights, so plain matrices support it; the other two tests need
-\code{\link[=build_network]{build_network()}} output with data, or \code{tna} models, which are rebuilt
-from their sequences when these reproduce the weights. The \code{sig} and
-\code{evidence} columns take the permutation result when it was run (edge and
-node tables), and otherwise the Bayesian one (edge table only).
-}
-\section{Networks on different scales}{
-
-The weights are compared as estimated unless \code{scaling} is set. A message of
-class \code{nestimate_different_scales} says that the difference measures are
-not reliable when the networks hold different kinds of weight (counts
-against probabilities, probabilities against correlations); when they hold
-raw counts or co-occurrence whose sums differ, because such weights grow
-with the amount of data; or when the largest weights of matrices of
-unknown origin differ more than tenfold. Compare networks built with the
-same normalised method, such as \code{"relative"}, or use \code{scaling = "row"} for
-transition counts (the differences are then those of relative networks) and
-\code{"frobenius"} for co-occurrence, which keeps the matrix symmetric.
+Ratios are guarded against \code{Inf} and \code{NaN} without adding pseudo-counts.
+\code{ratio} is \code{NA} when \code{weight_b} is \code{0}. \code{rel_diff}, computed as
+\code{abs(diff) / (abs(a) + abs(b))}, is \code{NA} when both weights are \code{0}.
+\code{log_ratio}, computed as \code{log1p(a) - log1p(b)}, is \code{NA} when either weight
+is negative.
 }
 
-\section{Errors}{
-
-Every error that \code{compare_networks()} and its verbs raise has the class \code{nestimate_compare_error}, so one handler catches them all. The one met most often is \code{nestimate_compare_node_mismatch}, raised when the networks do not share the same nodes in the same order.
-
-Plain argument-type checks raise unclassed errors, and errors from
-\code{\link[=permutation]{permutation()}}, \code{\link[=bayes_compare]{bayes_compare()}} and \code{\link[=vertex_compare]{vertex_compare()}} keep their own
-classes (for example \code{nestimate_bad_actor} for \code{paired = TRUE} with
-\code{actor}).
-
-An unknown name in \code{measures} is dropped with a \code{nestimate_compare_warning}.
+\subsection{Inference}{
+\itemize{
+\item \code{"permutation"}: Runs pairwise permutation tests and adds \code{perm_effect},
+\code{perm_p}, and \code{perm_sig} to the edge and node tables. It also adds two
+global rows with permutation p-values: \code{M} (sum of absolute differences
+across all cells) and \code{S} (largest absolute difference). With \code{actor},
+whole actors are shuffled and the global table gains \code{"ICC"},
+\code{"Design effect (edges)"}, and \code{"Design effect (M)"} under the category
+\code{"Nesting"}.
+\item \code{"bayes"}: Runs pairwise Bayesian comparisons with prior \code{0.5} and \code{iter}
+draws, adding \code{bayes_diff} (the posterior mean difference),
+\code{bayes_ci_lower}, \code{bayes_ci_upper}, \code{bayes_pd} (the probability of
+direction), \code{bayes_p} (\code{2 * (1 - pd)}), and \code{bayes_sig} to the edge table.
+For frequency networks, \code{bayes_diff} is the posterior median log rate
+ratio, and its interval and \code{rope} are on that scale. For relative
+networks, \code{bayes_sig} requires the credible interval to exclude \code{0}, the
+absolute posterior mean difference to exceed \code{0.01}, and the bound nearest
+\code{0} to exceed \code{0.001} in absolute value; frequency networks use rate-ratio
+rules. With \code{rope}, it also adds \code{bayes_p_rope} (normal-approximation
+probability inside \verb{[-rope, rope]}) and \code{bayes_decision}, which is
+\code{"different"} when the credible interval lies wholly outside the region,
+\code{"equivalent"} when it lies wholly inside, and \code{"undecided"} otherwise.
+\item \code{"bootstrap"}: Runs pairwise vertex bootstraps and adds structural rows
+(density, mean weight, centralization, and reciprocity for directed
+networks) to the global table with \code{boot_observed_a}, \code{boot_observed_b},
+\code{boot_se}, \code{boot_ci_lower}, \code{boot_ci_upper}, \code{boot_z}, \code{boot_p}, and
+\code{boot_sig}. Bootstrap uses weights only, so plain matrices work, whereas
+permutation and Bayesian tests require networks from \code{\link[=build_network]{build_network()}}
+that keep their data, or tna models. A tna model is rebuilt from its
+sequences when these reproduce its weights.
+\item Summary columns: \code{sig} and \code{evidence} take permutation results when
+available (edge and node tables), and otherwise Bayesian results (edge
+table only).
+}
 }
 
-\section{Reading the figures}{
+\subsection{Networks on different scales}{
 
-One colour contract holds in every view and every backend: \code{"#4A6FE3"}
-marks \code{network_a} (the reference, when one is set) as the higher of the
-two, \code{"#D33F6A"} marks \code{network_b}, and grey marks no difference; the
-plotted quantity is always \code{diff = a - b}. Colour never carries the sign
-alone: a solid line and a circular marker repeat "\code{a} higher", a dashed
-line and a square marker repeat "\code{b} higher", and the printed value
-carries its sign. When \code{test} was run, evidence is shown by opacity and a
-starred (edge and node views; \verb{**} for p below 0.01, \verb{***} below 0.001,
-as on the graph of \code{\link[=permutation]{permutation()}}) or annotated (inference view) label: a
-non-significant difference is faded, never deleted.
+Weights are compared as estimated unless \code{scaling} is set. A message notes
+that differences are unreliable when networks mix weight types (counts
+versus probabilities, or probabilities versus correlations), hold raw counts
+or co-occurrences with different totals, or, for weights of unknown origin,
+differ more than tenfold in maximum weight. Raw counts grow with the amount
+of data. Prefer networks built with the same normalization such as
+\code{"relative"}, or use \code{scaling = "row"} for transition counts, which gives
+the differences of relative networks, and \code{scaling = "frobenius"} for
+co-occurrence, which keeps the matrix symmetric.
 }
 
+\subsection{Reading the figures}{
+
+Every view that shows a difference follows one colour contract: \code{"#4A6FE3"}
+marks \code{network_a} (the reference when set) as higher, \code{"#D33F6A"} marks
+\code{network_b} as higher, and grey marks no difference, always plotting
+\code{diff = a - b}. Line style repeats the sign on the edge, node and inference
+views: solid lines mean \code{a} is higher and dashed lines mean \code{b} is higher.
+Printed labels keep their signs. On the edge and node views, a circle marks
+the value of \code{a} and a square the value of \code{b}. When a permutation or
+Bayesian test is run, these three views fade non-significant differences
+rather than deleting them. Significant differences are starred on the edge
+and node views (\verb{**} for \code{p < 0.01}, \verb{***} for \code{p < 0.001}, \code{*} otherwise)
+and carry their p-values on the inference view. The heatmap outlines
+non-significant cells with a dotted border.
+}
+}
 \examples{
 # Regulation networks for the three courses, compared pairwise.
 courses <- build_network(group_regulation_long, method = "relative",

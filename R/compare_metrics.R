@@ -7,143 +7,161 @@
               "mean_spell_duration", "longitudinal_entropy",
               "complexity_index")
 
-#' Compare sequence metrics between groups, across periods, or both
+#' Compare sequence metrics across groups or periods
 #'
 #' @description
-#' `compare_metrics()` computes the [sequence_metrics()] of every sequence and
-#' tests whether they differ between groups of people (`group`), between
-#' periods of the same people (`period`), or both, with the interaction of the
-#' two. `print()` shows a table of means and tests, `plot()` draws them over
-#' the distributions, and `summary()` returns the tables.
+#' `compare_metrics()` computes the sequence metrics from [sequence_metrics()]
+#' for each sequence and tests whether those metrics differ between groups of
+#' people, across periods of the same people, or both with their interaction.
+#' The `print()` method shows a table of means and test results, `plot()` draws
+#' those results over the distributions, and `summary()` returns the underlying
+#' tables.
 #'
-#' The unit of analysis is the actor. An actor with several sequences in one
-#' period (several sessions in a week) enters with their mean, so a person
-#' with many sequences does not count many times.
+#' The unit of analysis is the actor. When an actor has several sequences in
+#' one period, such as several sessions in a week, that actor enters with their
+#' mean so one person with many sequences does not count multiple times.
 #'
-#' @section Tests:
-#' \describe{
-#'   \item{Groups}{Welch's analysis of variance, which does not assume equal
-#'     variances; with two groups it is Welch's t test squared.}
-#'   \item{Periods}{Repeated-measures analysis of variance: each person is
-#'     compared with themselves. With three or more periods the degrees of
-#'     freedom carry the Greenhouse-Geisser correction (column `epsilon`).
-#'     People missing from some periods contribute the periods they have;
-#'     `epsilon` is estimated from those present in all, and is its lower
-#'     bound, `1 / (periods - 1)`, when there are none to estimate it from.}
-#'   \item{Both}{A mixed design. The group effect is tested between people, on
-#'     the mean over the periods of each person present in all of them: a mean
-#'     over some periods would mix the group with the periods it covers. The
-#'     period effect, tested before the interaction enters, and the
-#'     interaction are tested within people. The interaction asks whether the
-#'     groups change differently.}
-#' }
-#' `eta_squared` is the share of variance an effect accounts for: between
-#' people for the group effect, and partial (of the effect and its error) for
-#' the period effect and the interaction. `p_adj` corrects each effect for the
-#' number of metrics tested. The pairwise table compares two groups with
-#' Welch's t test and two periods with the paired t test, with Holm's
-#' correction within each metric; with both factors the groups are compared
-#' within each period and the periods within each group. `hedges_g` is
-#' `(mean_b - mean_a) / s_pooled` times the small-sample correction
-#' `1 - 3 / (4 * (n_a + n_b) - 9)`, with the same sign as `difference`;
-#' `s_pooled` is the pooled standard deviation of the two sets of values,
-#' for periods too (the pairing is ignored), so that it is comparable between
-#' the two designs.
+#' @details
+#' ## Statistical tests
 #'
-#' Clusters found from the sequences themselves differ by construction, so
-#' their F and p describe the clusters and are not evidence that they exist.
+#' * Groups: Welch's analysis of variance tests between-group differences
+#'   without assuming equal variances. With two groups, it equals the squared
+#'   Welch's `t` test.
+#' * Periods: Repeated-measures analysis of variance compares each person
+#'   against themselves. With three or more periods, degrees of freedom receive
+#'   the Greenhouse-Geisser correction (`epsilon`). People missing from some
+#'   periods contribute the periods they have; `epsilon` is estimated from
+#'   those present in all periods, or set to the lower bound
+#'   `1 / (periods - 1)` when there are too few of them to estimate it.
+#' * Both: A mixed design tests the group effect between people using the mean
+#'   across periods for people present in all periods. Averaging over only some
+#'   periods would mix the group with the periods covered. The period effect,
+#'   tested before the interaction enters, and the interaction are tested
+#'   within people. The interaction asks whether groups change differently
+#'   across periods.
 #'
-#' The period and interaction tests pool the variation of all groups, as every
-#' mixed analysis of variance does, and so assume that the groups vary to a
-#' similar degree. Where they do not, the interaction is affected most: it is
-#' found too often when a smaller group varies more, too rarely when a larger
-#' one does, and somewhat too often when one of several groups of equal size
-#' varies far more than the others.
+#' `eta_squared` gives the share of variance explained by an effect. For the
+#' group effect, it is a share of the between-person variance; for the period
+#' effect and interaction, it is partial, a share of the variance of the effect
+#' and its error. `p_adj` adjusts each effect across the metrics tested.
+#' Pairwise comparisons use Welch's `t` test for two groups and the paired `t`
+#' test for two periods, with Holm's correction within each metric. With both
+#' factors, groups are compared within each period and periods within each
+#' group.
 #'
-#' The tests compare means. A metric of very short sequences takes few
-#' distinct values; look at its boxplot before reading its F. Most metrics also
-#' depend on the length of the sequence (a longer one has room for more
-#' states), so periods or groups with sequences of different length can differ
-#' for that reason alone;
-#' `print()` shows the mean steps per period, and `valid_n` can be compared
-#' as a metric.
+#' `hedges_g` equals `(mean_b - mean_a) / s_pooled` times the small-sample
+#' correction `1 - 3 / (4 * (n_a + n_b) - 9)`, keeping the sign of
+#' `difference`. Here `s_pooled` is the pooled standard deviation of both sets
+#' of values, ignoring pairing for periods so values remain comparable across
+#' designs.
 #'
-#' @param x The sequences: a network or a group of networks, an event log
-#'   (with `actor`, `action` and usually `time`) or a wide table.
-#' @param group The column holding each person's group (a condition, an
-#'   achievement level). It must be the same in all sequences of a person.
-#'   Default `NULL`.
+#' ## Interpretation notes
+#'
+#' Clusters formed from the sequences themselves differ by construction. Their
+#' `F` and `p` values describe those clusters and are not evidence that they
+#' exist.
+#'
+#' Period and interaction tests pool variation across all groups, assuming
+#' similar variance across groups. Unequal variances affect the interaction
+#' most: it appears too often when a smaller group varies more, too rarely when
+#' a larger group varies more, and somewhat too often when one of several
+#' equal-sized groups varies far more than the others.
+#'
+#' The tests compare means. Very short sequences produce few distinct values on
+#' a metric, so inspect the boxplot before reading `F`. Most metrics also
+#' depend on sequence length because longer sequences allow more states. Groups
+#' or periods with different lengths can differ for that reason alone.
+#' `print()` shows mean steps per period, and `valid_n` can be compared as a
+#' metric.
+#'
+#' @param x The sequences to compare. It can be a network, a group of networks,
+#'   an event log with actor, action, and usually time columns, or a wide table.
+#' @param group The column holding each person's group, such as a condition or
+#'   achievement level. The value must be the same in all sequences of a person,
+#'   and the default is `NULL`.
 #' @param period The column holding the period of each sequence, such as
-#'   `"phase"` from [mark_phases()]. An event log is split by it. Default
-#'   `NULL`. With neither `group` nor `period`, a grouped network (or a
-#'   `group_tna`) is compared by its own groups: as periods when the same
-#'   people are in several of them, as groups otherwise. One grouped by two
-#'   columns, a group and a period, is compared by both.
-#' @param indices The numeric metrics to compare, by name, or `"all"`. Default
-#'   `NULL`, which takes `dominant_proportion`, `transition_rate`,
-#'   `mean_spell_duration`, `longitudinal_entropy` and `complexity_index`, and
-#'   without `period` also `valid_n`, the number of observed positions.
-#' @param actor The column identifying the person. Default `NULL`: the actor
-#'   the network was built with, or every sequence its own person when there
-#'   is none. `period` needs one. Name a team here to count each team once:
-#'   the sequences of its members are averaged. An event log is cut into
-#'   sequences by `actor`, so there the member goes in `session`, otherwise
-#'   the events of a team are read as one sequence.
-#' @param action,time The action and timestamp columns of an event log.
-#'   Default `NULL`.
-#' @param cols The state columns of a wide table. Default `NULL`.
-#' @param adjust The method of [stats::p.adjust()] for `p_adj`. Default
-#'   `"BH"`.
-#' @param ... For `compare_metrics()`: further arguments of
-#'   [sequence_metrics()], such as `burn_in` or `favorable`. Ignored by the
-#'   methods.
+#'   `"phase"` from [mark_phases()]. An event log is split by this column, and
+#'   the default is `NULL`. When both `group` and `period` are `NULL`, a grouped
+#'   network, also one from the tna package, is compared by its own groups: as
+#'   periods when the same people appear in several of them, and as groups
+#'   otherwise. A network grouped by two columns, one for group and one for
+#'   period, is compared by both.
+#' @param indices Names of the numeric metrics to compare, or `"all"`. The
+#'   default is `NULL`, which selects `dominant_proportion`, `transition_rate`,
+#'   `mean_spell_duration`, `longitudinal_entropy`, and `complexity_index`, plus
+#'   `valid_n` when `period` is `NULL`.
+#' @param actor The column identifying the person. The default is `NULL`, which
+#'   uses the actor from the network or treats each sequence as its own person
+#'   when there is none. Comparing periods requires an actor column. Naming a
+#'   team here counts each team once by averaging its members' sequences. An
+#'   event log is cut into sequences by `actor`, so team members should go in
+#'   `session`; otherwise the team's events are read as one sequence.
+#' @param action The action column of an event log. The default is `NULL`.
+#' @param time The timestamp column of an event log. The default is `NULL`.
+#' @param cols The state columns of a wide table. The default is `NULL`.
+#' @param adjust The method passed to `stats::p.adjust()` for `p_adj`. The
+#'   default is `"BH"`.
+#' @param ... For `compare_metrics()`, extra arguments passed to
+#'   [sequence_metrics()], such as `burn_in` or `favorable`. The methods ignore
+#'   these arguments.
+#' @param digits For `print()` and the `"report"` table, the number of decimal
+#'   places for means and `F` statistics. The default is `2`.
+#' @param object For `summary()`, the result returned by `compare_metrics()`.
+#' @param table For `summary()`, which table to return: `"tests"` (default),
+#'   `"means"`, `"pairs"`, `"report"`, `"data"`, `"raw"`, or `"meta"`. See Value
+#'   for details.
+#' @param type For `plot()`, the chart style. `"anova"` (default) plots
+#'   distributions with the mean beside them, the `F` test above, and brackets
+#'   over differing pairs (Holm-adjusted `p` below `0.05`, up to six per metric);
+#'   with both factors it draws an interaction plot connecting group means across
+#'   periods. `"box"` draws boxplots across people with the mean as a white
+#'   point. `"bar"` draws bars for the means. Intervals are 95%.
+#' @param ncol For `plot()`, the number of panel columns. The default is `3`.
+#' @return
+#' An object holding the tables below as `x$tests`, `x$means`, and so on.
+#' `summary(x, table = )` returns one table as a data frame. The object also
+#' stores `metrics`, `group`, `period`, `actor`, `adjust`, and `steps` (the
+#' mean observed positions per sequence in each period, or `NULL` without
+#' `period`).
 #'
-#' @return An object of class `net_metric_comparison`. It holds the tables
-#'   below, as `x$tests`, `x$means` and so on; `summary(x, table = )` returns
-#'   one as a plain data frame. Beside them it keeps the settings `metrics`
-#'   (the metrics compared), `group`, `period`, `actor` and `adjust`, and
-#'   `steps`, the mean number of observed positions per sequence in each
-#'   period (`NULL` without `period`). The tables:
-#'   \describe{
-#'     \item{`"tests"`}{One row per metric and effect: `metric`, `effect`
-#'       (`"group"`, `"period"` or `"group:period"`), `statistic` (F), `df1`,
-#'       `df2`, `epsilon`, `p_value`, `p_adj` and `eta_squared`. A metric that
-#'       does not vary has `NA`.}
-#'     \item{`"means"`}{One row per metric and cell: `group` and `period` (those
-#'       compared), `n` (people), `mean`, `sd`, `median`, and the 95% interval
-#'       `ci_lower`, `ci_upper`. With `period` the interval is the within-person
-#'       one (Morey 2008), which suits comparisons between periods; its width
-#'       comes from the people present in every period.}
-#'     \item{`"pairs"`}{One row per metric and pair. With both factors
-#'       `comparison` says whether groups or periods are compared and `within`
-#'       the period or group they are compared in. Then `a`, `b`, `difference`
-#'       (`b - a`), `ci_lower`, `ci_upper`, `statistic` (t), `df`, `p_value`,
-#'       `p_adj` and `hedges_g`.}
-#'     \item{`"report"`}{The printed table of tests, formatted as text, ready
-#'       for `knitr::kable()`. With one factor it includes the mean (SD) of
-#'       every level; with both the means are in `"means"`.}
-#'     \item{`"data"`}{The values tested: one row per person, and per period
-#'       with `period`, with `id`, the `group` and `period` compared and a
-#'       column per metric.}
-#'     \item{`"raw"`}{One row per sequence, before any averaging: its
-#'       covariates and then every metric of [sequence_metrics()], also those
-#'       not compared.}
-#'     \item{`"meta"`}{The covariates of the sequences alone (actor, session,
-#'       group, metadata), in the rows of `"raw"`.}
-#'   }
-#'   `plot()` returns a ggplot.
+#' * `"tests"`: One row per metric and effect, with columns `metric`, `effect`
+#'   (`"group"`, `"period"`, or `"group:period"`), `statistic` (`F`), `df1`,
+#'   `df2`, `epsilon`, `p_value`, `p_adj`, and `eta_squared`. A metric with no
+#'   variation has `NA`.
+#' * `"means"`: One row per metric and cell, with `group`, `period`, `n`
+#'   (people), `mean`, `sd`, `median`, and 95% bounds `ci_lower` and
+#'   `ci_upper`. With `period`, the interval is the within-person interval
+#'   (Morey, 2008), which suits comparisons between periods and whose width
+#'   uses people present in every period.
+#' * `"pairs"`: One row per metric and pair. With both factors, `comparison`
+#'   names whether groups or periods are compared, and `within` names the
+#'   period or group held fixed. Also includes `a`, `b`, `difference`
+#'   (`b - a`), `ci_lower`, `ci_upper`, `statistic` (`t`), `df`, `p_value`,
+#'   `p_adj`, and `hedges_g`.
+#' * `"report"`: The printed test table as text, ready for `knitr::kable()`.
+#'   With one factor it includes each level's mean (SD); with both factors the
+#'   means are in `"means"`.
+#' * `"data"`: The tested values, one row per person (and per period with
+#'   `period`), with `id`, `group`, `period`, and one column per metric.
+#' * `"raw"`: One row per sequence before averaging, containing covariates and
+#'   every metric from [sequence_metrics()], including metrics not compared.
+#' * `"meta"`: Sequence covariates alone (`actor`, `session`, `group`,
+#'   metadata) aligned to the rows of `"raw"`.
 #'
+#' `plot()` returns a ggplot object.
 #' @references
 #' Welch, B. L. (1951). On the comparison of several mean values: an
-#' alternative approach. \emph{Biometrika}, 38(3/4), 330-336.
+#' alternative approach. _Biometrika_, 38(3/4), 330-336.
 #'
 #' Greenhouse, S. W., & Geisser, S. (1959). On methods in the analysis of
-#' profile data. \emph{Psychometrika}, 24(2), 95-112.
+#' profile data. _Psychometrika_, 24(2), 95-112.
 #'
-#' Morey, R. D. (2008). Confidence intervals from normalized data: A
-#' correction to Cousineau (2005). \emph{Tutorials in Quantitative Methods for
-#' Psychology}, 4(2), 61-64.
-#'
+#' Morey, R. D. (2008). Confidence intervals from normalized data: A correction
+#' to Cousineau (2005). _Tutorials in Quantitative Methods for Psychology_,
+#' 4(2), 61-64.
+#' @seealso
+#' [sequence_metrics()] for the metrics and their permutation comparison,
+#' [mark_phases()] for periods.
 #' @examples
 #' # groups of people
 #' groups <- compare_metrics(group_regulation_long, group = "Achiever",
@@ -167,8 +185,6 @@
 #' summary(both, table = "pairs")
 #' plot(both, type = "bar")
 #'
-#' @seealso [sequence_metrics()] for the metrics and their permutation
-#'   comparison, [mark_phases()] for periods.
 #' @export
 compare_metrics <- function(x, group = NULL, period = NULL, indices = NULL,
                             actor = NULL, action = NULL, time = NULL,
@@ -697,8 +713,6 @@ compare_metrics <- function(x, group = NULL, period = NULL, indices = NULL,
 }
 
 #' @rdname compare_metrics
-#' @param digits For `print()` and the `"report"` table: the decimals of means
-#'   and F values. Default `2`.
 #' @export
 print.net_metric_comparison <- function(x, digits = 2L, ...) {
   by_group <- !is.null(x$group)
@@ -738,9 +752,6 @@ print.net_metric_comparison <- function(x, digits = 2L, ...) {
 }
 
 #' @rdname compare_metrics
-#' @param object For `summary()`: the result of `compare_metrics()`.
-#' @param table For `summary()`: `"tests"` (default), `"means"`, `"pairs"`,
-#'   `"report"`, `"data"`, `"raw"` or `"meta"`; see *Value*.
 #' @export
 summary.net_metric_comparison <- function(object,
                                           table = c("tests", "means", "pairs",
@@ -759,14 +770,6 @@ summary.net_metric_comparison <- function(object,
 }
 
 #' @rdname compare_metrics
-#' @param type For `plot()`. `"anova"` (default) draws, for groups or
-#'   periods, the distribution with the mean written beside it, the F test
-#'   above it and a bracket over each pair that differs (Holm-adjusted p below
-#'   0.05, at most six); with both factors it is the interaction plot, the
-#'   means of each group connected over the periods. `"box"` draws the
-#'   distribution over people as boxplots, with the mean as a white point.
-#'   `"bar"` draws the means as bars. Intervals are 95%.
-#' @param ncol For `plot()`: the number of columns of panels. Default `3`.
 #' @export
 plot.net_metric_comparison <- function(x, type = c("anova", "box", "bar"),
                                        ncol = 3L, ...) {

@@ -18,87 +18,121 @@ bayes_sensitivity(x, ..., seed = 1L)
 \arguments{
 \item{x}{A result of \code{\link[=bayes_compare]{bayes_compare()}} that holds one comparison (two
 networks, or a grouped network with two groups) or of
-\code{\link[=bayes_cooccurrence]{bayes_cooccurrence()}}.}
+\code{\link[=bayes_cooccurrence]{bayes_cooccurrence()}}. Edge-betweenness comparisons are not supported.}
 
-\item{...}{The settings to vary, each a vector of values, for example
-\code{prior = c(0.1, 1, 2)}.}
+\item{...}{The settings to vary, each a vector of values, such as
+\code{prior = c(0.1, 1, 2)}. At least one named setting is required.}
 
-\item{seed}{An integer set before every run, the original refit
-included, so all runs use the same random draws. Default \code{1}.}
+\item{seed}{An integer set before every run, including the original refit,
+so all runs use the same random draws. The default is \code{1}.}
 
-\item{object}{A \code{net_bayes_sensitivity} object.}
+\item{object}{A sensitivity result object returned by \code{bayes_sensitivity()}.}
 
-\item{what}{For \code{summary()}: \code{"runs"} (default) or \code{"edges"}.}
+\item{what}{For \code{summary()}, either \code{"runs"} (the default) or \code{"edges"}.}
 
-\item{run}{For \code{summary()} and \code{plot()}: one run, by its name in
-\code{x$runs$run} (for example \code{"ci = 0.9"}) or its number, to see that run's
-own comparison: \code{summary()} returns its edge (or pair) table, with
-\code{sig_original} giving the decision under the original settings beside
-\code{sig}, and \code{plot()} draws its difference network. Default
-\code{NULL}: the overview of all runs.}
+\item{run}{For \code{summary()} and \code{plot()}, one run selected by its name in
+\code{x$runs$run} (such as \code{"ci = 0.9"}) or by its number. It returns that run's
+own comparison: \code{summary()} returns its edge or pair table with
+\code{sig_original}, the decision under the original settings, beside \code{sig}, and
+\code{plot()} draws its difference network. The default is \code{NULL}, which gives
+the overview of all runs.}
 
-\item{type}{For \code{plot()}: \code{"summary"} (default), one bar per run showing
-how many edges are flagged under the original settings only (left) and
-how many under the changed setting only (right); or \code{"edges"}, a grid
-of every edge flagged in any run against every run.}
+\item{type}{For \code{plot()}, either \code{"summary"} (the default) or \code{"edges"}. The
+summary plot draws one bar per run showing how many edges are flagged under
+the original settings only (on the left) and how many under the changed
+setting only (on the right). The edges plot draws a grid of every edge
+flagged in any run against every run.}
 
-\item{title}{For \code{plot()}: the title.}
+\item{title}{For \code{plot()}, the plot title.}
 }
 \value{
-A \code{net_bayes_sensitivity} object, a list with
-\describe{
-\item{runs}{One row per run: \code{run} (its name), \code{setting} and \code{value}
-(the setting changed and its value; \code{"original"} for the first run),
-\code{flagged} (edges flagged in the run), \code{retained} (edges flagged under
-the original settings and flagged again in the same direction),
-\code{removed} (edges flagged under the original settings that are no
-longer flagged, or flagged in the other direction), \code{added} (edges
-flagged in the run but not under the original settings), \code{original}
-(\code{TRUE} for the first run) and \code{original_value} (the value the setting
-had in the original comparison).}
-\item{edges}{One row per edge flagged in any run: \code{edge},
-\code{flagged_original} (flagged under the original settings),
-\code{runs_flagged} (in how many runs it is flagged), \code{runs} (the number of
-runs) and \code{robust} (flagged in every run).}
-\item{decisions}{Edges x runs: \code{1} flagged higher in the first group,
-\code{-1} flagged lower, \code{0} not flagged.}
-\item{fits}{Every run's full comparison, named as in \code{runs$run}
-(\code{"original"}, \code{"ci = 0.9"}, ...): each is the result
-\code{\link[=bayes_compare]{bayes_compare()}} or \code{\link[=bayes_cooccurrence]{bayes_cooccurrence()}} would give with that
-setting, so it prints, summarises and plots the same way.}
+A list containing the sensitivity results for all runs.
+\subsection{Tables and objects}{
+\itemize{
+\item \code{runs}: One row per run, including the refitted original run.
+\item \code{edges}: One row per edge flagged in any run, ordered by \code{runs_flagged}
+descending and then \code{edge}.
+\item \code{decisions}: A matrix of the edges flagged in any run by runs, with \code{1}
+for flagged higher in the first group, \code{-1} for flagged lower, and \code{0} for
+not flagged.
+\item \code{fits}: A named list of every run's full comparison, matching \code{runs$run}
+(such as \code{"original"} and \code{"ci = 0.9"}). Each entry is the object that
+\code{\link[=bayes_compare]{bayes_compare()}} or \code{\link[=bayes_cooccurrence]{bayes_cooccurrence()}} would return for that setting,
+so it prints, summarises, and plots in the same way.
 }
-\code{print()} summarises it, \code{summary()} returns \code{runs} (or \code{edges} with
-\code{what = "edges"}), and \code{plot()} shows how many flagged edges each change
-removes or adds (\code{type = "edges"}: which edges, as a grid).
+}
+
+\subsection{Columns of \code{runs}}{
+\itemize{
+\item \code{run}: The run label.
+\item \code{setting}: The name of the setting that changed, or \code{"original"} for the
+first run.
+\item \code{value}: The value used in the run, or \code{"original"} for the first run.
+\item \code{flagged}: The number of edges flagged in the run.
+\item \code{retained}: The number of edges flagged under the original settings and
+flagged again in the same direction.
+\item \code{removed}: The number of edges flagged under the original settings that
+are no longer flagged, or that are flagged in the other direction.
+\item \code{added}: The number of edges flagged in the run that were not flagged
+under the original settings.
+\item \code{original}: \code{TRUE} for the first run and \code{FALSE} otherwise.
+\item \code{original_value}: The value the setting had in the original comparison
+(\code{""} for the first run).
+}
+}
+
+\subsection{Columns of \code{edges}}{
+\itemize{
+\item \code{edge}: The edge or pair label.
+\item \code{flagged_original}: Whether the edge was flagged under the original
+settings.
+\item \code{runs_flagged}: The number of runs in which the edge was flagged.
+\item \code{runs}: The total number of runs.
+\item \code{robust}: Whether the edge was flagged in every run.
+}
+}
+
+\subsection{Methods}{
+
+\code{print()} summarises the sensitivity analysis, \code{summary()} returns \code{runs}
+(or \code{edges} when \code{what = "edges"}), and \code{plot()} shows how many flagged
+edges each change removes or adds (or which edges as a grid when
+\code{type = "edges"}).
+}
 }
 \description{
 \code{bayes_sensitivity()} reruns a comparison from \code{\link[=bayes_compare]{bayes_compare()}} or
-\code{\link[=bayes_cooccurrence]{bayes_cooccurrence()}} with one setting changed at a time, for example the
-prior or the size of difference worth reporting, and shows which edges are
-flagged under each. Edges flagged under every setting are robust; edges
-that come and go depend on the choice and deserve a more careful reading.
+\code{\link[=bayes_cooccurrence]{bayes_cooccurrence()}} with one setting changed at a time. You can vary
+choices such as the prior or the size of difference worth reporting, and see
+which edges are flagged under each setting. Edges flagged under every
+setting are robust. Edges that come and go depend on the choice and deserve
+a more careful reading.
 }
 \details{
-Each setting named in \code{...} is changed on its own, with every other
-setting kept as in the original comparison. The original comparison is
-refitted with \code{seed}, as is every run, so all runs share the same random
-draws and differ only in the setting. That refit (the \code{"original"} run)
-can differ from \code{x} in its Monte Carlo parts when \code{x} was fitted with
-another seed or none; the comparisons are made against the refit.
+Each setting named in \code{...} changes on its own, while every other setting
+stays as in the original comparison. The function refits the original
+comparison with \code{seed}, and it uses \code{seed} for every changed run as well.
+Because all runs share the same random draws, they differ only in the
+setting that changed.
 
-Settings that can be varied, as named in the comparison function:
-\describe{
-\item{Both}{\code{prior}, \code{ci}, \code{draws}, and \code{actor} (give \code{NA} for a
-comparison that treats every sequence or unit as independent).}
-\item{\code{\link[=bayes_compare]{bayes_compare()}}}{\code{mean_threshold}, \code{bound_threshold} (relative
-networks); \code{ratio_threshold}, \code{ratio_bound}, \code{min_count}, \code{exposure}
-(frequency networks); \code{min_actors}, \code{prior_icc}, \code{prior_spread} (when
-the original comparison was fitted with \code{actor}).}
-\item{\code{\link[=bayes_cooccurrence]{bayes_cooccurrence()}}}{\code{ratio_threshold}, \code{min_pair},
-\code{min_size}, \code{min_units}, \code{size}.}
+That refit is the \code{"original"} run. It can differ from \code{x} in its Monte
+Carlo parts when \code{x} used another seed or no seed. Later comparisons in the
+sensitivity check are made against this refit, not against \code{x}.
+\subsection{Settings you can vary}{
+\itemize{
+\item Shared settings: \code{prior}, \code{ci}, \code{draws}, and \code{actor} (pass \code{NA} for a
+comparison that treats every sequence or unit as independent).
+\item \code{\link[=bayes_compare]{bayes_compare()}} settings: \code{mean_threshold} and \code{bound_threshold} for
+relative networks; \code{ratio_threshold}, \code{ratio_bound}, \code{min_count}, and
+\code{exposure} for frequency networks; \code{min_actors}, \code{prior_icc}, and
+\code{prior_spread} when the original comparison used \code{actor}.
+\item \code{\link[=bayes_cooccurrence]{bayes_cooccurrence()}} settings: \code{ratio_threshold}, \code{min_pair},
+\code{min_size}, \code{min_units}, and \code{size}.
 }
-Any other name raises an error of class \code{nestimate_bad_input} that lists
-the settings the comparison accepts.
+
+No other name is accepted. The message for a wrong name lists the settings
+that the comparison accepts.
+}
 }
 \examples{
 \donttest{

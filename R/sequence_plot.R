@@ -107,407 +107,331 @@
 #' Draw a sequence index plot, heatmap or distribution plot
 #'
 #' @description
-#' `sequence_plot()` draws categorical sequences: one row per sequence and
-#' one coloured cell per time point, or the share of sequences in each state
-#' at every time point. Three views share one call:
-#' \itemize{
-#'   \item `type = "heatmap"` (default): a dense carpet, rows ordered by
-#'     `sort` or a dendrogram, with one panel per group (`group`, or the
-#'     groups of a grouped network).
-#'   \item `type = "index"`: the same layout with optional thin gaps between
-#'     rows and no dendrogram, split into one panel per group (`group`, or
-#'     the clusters of a clustering) on an `ncol` x `nrow` grid.
-#'   \item `type = "distribution"`: the stacked state distribution over
-#'     time, drawn by [distribution_plot()].
-#' }
-#' It reads wide sequences, event logs (with `action`), networks built from
-#' sequences, clusterings, mixture fits and `tna` models; `periods` gives one
-#' row per actor with the time axis split into days, weeks or another
-#' period. An `mcml` from [build_mcml()] gets a multichannel figure instead:
-#' a macro `Summary` panel and one panel per cluster (see the section
-#' *Multichannel view of an mcml*). That figure is drawn with ggplot2 and
-#' takes only `type`, `trim`, `state_colors`, `na_color`, `main`,
-#' `time_label` (or `xlab`) and the mcml options (`normalize`, `na`,
-#' `panel`, `expand`, `combine`, `rest`, `rest_label`); `na_color` colours
-#' the missing band of the distribution view only, and the heatmap and index
-#' views of an `mcml` ignore it. Any other argument
-#' given with an `mcml` is ignored with a warning of class
-#' `nestimate_ignored_argument`. Every other figure is drawn with base
-#' graphics.
+#' `sequence_plot()` draws categorical sequences as one row per sequence and
+#' one coloured cell per time point, or as the share of sequences in each state
+#' at each time point. Three views share one call.
 #'
-#' The plot describes the sequences; it does not model them. The row order
-#' of a heatmap comes from `sort` and is a display choice, so blocks of
-#' similar rows are a reason to cluster the sequences with
-#' [build_clusters()], not a clustering in themselves. `trim` changes only
-#' what is drawn, never the data.
+#' * `type = "heatmap"` (default): a dense carpet with rows ordered by `sort`
+#'   or a dendrogram, using one panel per group (`group`, or the groups of a
+#'   grouped network).
+#' * `type = "index"`: the same layout with optional thin gaps between rows and
+#'   no dendrogram, split into one panel per group (`group`, or the clusters of
+#'   a clustering) on an `ncol` by `nrow` grid.
+#' * `type = "distribution"`: the stacked state distribution over time, drawn
+#'   by [distribution_plot()].
 #'
-#' @param x The sequences to draw:
-#'   \describe{
-#'     \item{event log}{A data frame with one row per action and `action`
-#'       naming the action column (with `actor`, `time` and `order` as
-#'       needed). It is converted with [prepare()]: one row per actor, or
-#'       per actor-period with `periods`.}
-#'     \item{data frame or matrix}{One row per sequence, one column per
-#'       time point; for a data frame, `cols` names the position columns
-#'       when they are not a numbered run.}
-#'     \item{netobject}{A network built from sequences; its sequence data is
-#'       drawn. A network without its sequence data (built from a matrix)
-#'       raises an error, and a one-hot or association network raises an
-#'       error of class `nestimate_bad_input`.}
-#'     \item{net_clustering}{From [build_clusters()]: its sequences, with
-#'       the cluster assignments as groups and its distance matrix as the
-#'       heatmap's dendrogram.}
-#'     \item{netobject_group}{From [cluster_network()] or [build_network()]
-#'       on a clustering: the full sequences and assignments carried by the
-#'       clustering, or, for a plain group split, the groups' sequences
-#'       stacked and labelled by group.}
-#'     \item{net_mmm}{From [build_mmm()]: its sequences (or, when the fit
-#'       stores none, those of its first component model), with the hard
-#'       assignments as groups.}
-#'     \item{tna}{A `tna` model; its integer-coded sequences are decoded to
-#'       their state labels. A `group_tna` is drawn as the group of networks
-#'       it converts to (see [as_netobject()]), one panel per group.}
-#'     \item{mcml}{From [build_mcml()], built from sequences (an `mcml`
-#'       built from a matrix carries none and raises an error). It gives
-#'       the multichannel figure: one panel per cluster plus a macro
-#'       `Summary` panel. `type = "heatmap"` and `"index"` draw the carpet
-#'       (each channel's own states solid, the other clusters a faded
-#'       wash); `type = "distribution"` draws the stacked distribution (add
-#'       `normalize = TRUE` for a TraMineR-style `seqdplot`, where each time
-#'       point sums to 1).}
-#'   }
-#'   For the `print()` method: an `mcml_sequence_plot`.
-#' @param type The view: `"heatmap"` (default), `"index"` or
-#'   `"distribution"`.
-#' @param sort How rows are ordered, in the heatmap and within each panel of
-#'   the index view. `"lcs"` (default) orders them by a Ward (`ward.D2`)
-#'   hierarchical clustering of their longest-common-subsequence distances,
-#'   and any other [build_clusters()] distance (`"hamming"`, `"osa"`,
-#'   `"lv"`, `"dl"`, `"qgram"`, `"cosine"`, `"jaccard"`, `"jw"`) does the
-#'   same with that distance. `"frequency"` clusters the rows by how often
-#'   each state occurs in them. `"start"` sorts the rows alphabetically by
-#'   their states from the first time point on, `"end"` from the last time
-#'   point back; these two draw no dendrogram. A clustering input (a
-#'   `net_clustering`, or a `netobject_group` from [cluster_network()])
-#'   orders the heatmap by a hierarchical clustering of its own distance
-#'   matrix, using its linkage when it was clustered hierarchically and
-#'   `ward.D2` otherwise (for example with the default `pam`), unless `tree`
-#'   is given.
-#' @param tree A `hclust`, `dendrogram` or `agnes` object that gives the row
-#'   order of the heatmap and is drawn beside it; it overrides `sort`. It
-#'   must have one leaf per row. Default `NULL`.
-#' @param group The groups to draw in separate panels, one value per
-#'   sequence (`nrow(x)` values). `NULL` (default) uses the groups of a
-#'   `netobject_group` or `group_tna` and the cluster assignments of a
-#'   `net_clustering` or `net_mmm`, and draws one panel otherwise. The
-#'   heatmap orders each panel by its own dendrogram; a clustering with a
-#'   distance matrix (from [build_clusters()] or [cluster_network()]) and
-#'   any input with a `tree` stay one carpet, because that dendrogram spans
-#'   all rows, unless `group` is given (`group` with `tree` raises an error
-#'   of class `nestimate_bad_input`). Panels are titled by their group; a
-#'   bare number reads `"Cluster <number>"`. With `periods`, `group` instead
-#'   names a column of the event log (or of the network's metadata) that is
-#'   constant within actor, such as a class or a condition: one panel per
-#'   value, one row per actor, all panels on the same period axis. With an
-#'   event log it works only together with `periods`; otherwise it raises an
-#'   error of class `nestimate_bad_input`.
-#' @param periods The column that splits each actor's sequence into periods
-#'   (days, weeks, ...): a column of the event log, or of the network's
-#'   metadata. `x` must be an event log with `actor` and `action`, or a
-#'   network built from one with `actor`; a network not built with
-#'   `session = periods` has its sequences split by the period of every
-#'   event. Each actor-period pair must hold one sequence; anything else
-#'   raises an error of class `nestimate_bad_input`. A grouped network (`build_network(group =
-#'   )`), and a clustering or mixture fit of such a network, gives one panel
-#'   per group or cluster; an actor with periods in several of them has a
-#'   row in each. The plot then has one row per actor and
-#'   the time axis is split into equal-width blocks, one per period. A
-#'   `Date` column gives one block per calendar day and a whole-number
-#'   column (a day or week counter) one block per number, from the first to
-#'   the last, so a period in which nobody acted is an empty block; factor
-#'   levels give their order (an unused level is an empty block); labels
-#'   that end in a number after the same text (`"day 1"`, `"day 10"`) go by
-#'   the number, and other columns are sorted. Ticks mark the period boundaries and each label
-#'   sits under its block; `tick` thins the labels, and the x-axis label
-#'   defaults to the column name. Heatmap and index views only (the
-#'   distribution view raises an error of class `nestimate_bad_input`).
-#'   `trim` then counts periods, not time points. Default `NULL` plots the
-#'   sequences as they are.
-#' @param period_unit The length of one block: `"day"` (default), `"week"`
-#'   (weeks starting on Monday, labelled by their Monday) or `"month"`
-#'   (labelled by their first day). `"day"` uses the `periods` column as it
-#'   is: a `Date` column gives one block per calendar day from the first to
-#'   the last, but a `POSIXct` column gives one block per distinct
-#'   date-time and a text column one block per distinct value, with no
-#'   empty blocks for days nobody acted; convert such a column with
-#'   `as.Date()` for calendar days. `"week"` and `"month"` read a `Date`, a
-#'   `POSIXct` or text in the form `"2026-03-05"`, and every week or month
-#'   from the first to the last is a block, so one in which nobody acted is
-#'   an empty block. `"week"` or `"month"` with a `periods` column that is
-#'   not a date raises an error of class `nestimate_bad_input`.
-#' @param fill With `periods`, how an actor's steps fill a block.
-#'   `"stretch"` (default) spreads them over the whole block, so one step
-#'   fills it and three steps take a third each; the cell width differs
-#'   between actors. `"pad"` gives every block as many fixed slots as the
-#'   busiest actor-period and leaves unused slots as `NA`, so a slot is the
-#'   same step position for every actor (minor ticks mark the slots when
-#'   there are at most 60 in all). With `periods`, empty space is white
-#'   unless `na_color` is given, so it is never confused with a state drawn
-#'   in grey. Repeats of a state merge into one spell; `cell_border =
-#'   "white"` (TraMineR's `border`) outlines each action so they show as
-#'   separate, equal shares of the period. Setting `fill` without `periods`
-#'   raises an error of class `nestimate_bad_input`; an `mcml` ignores it
-#'   with a warning.
-#' @param actor,action,time,order For an event log: column names, as in
-#'   [build_network()]. Giving `action` declares `x` an event log (one row
-#'   per action); `actor` identifies who acted (one row per actor in the
-#'   plot), and `time` and `order` put each actor's actions in order
-#'   (otherwise row order is used). Without `periods`, a `time` column also
-#'   splits an actor's actions into sessions at gaps over 15 minutes, as
-#'   [prepare()] does; with `periods` it does not, so each actor-period is
-#'   one sequence. `actor`, `time` or `order` without `action`, a column
-#'   that is not in `x`, and a missing actor or period raise an error of
-#'   class `nestimate_bad_input`. Default `NULL` each.
-#' @param scale,geom,na For the distribution view, passed to
-#'   [distribution_plot()]: `scale` is `"proportion"` (default) or
-#'   `"count"`, `geom` is `"area"` (default) or `"bar"`, and `na = TRUE`
-#'   (default) draws missing cells as a band of their own. For an `mcml`
-#'   distribution, `na = FALSE` drops the `NA` (ended) band and shows every
-#'   time point as shares of the sequences still running there, so each
-#'   panel stacks to 100 percent (cluster panels only with `rest =
-#'   "clusters"` or `"pooled"`; a time point where no sequence is running
-#'   stays empty).
-#' @param normalize For an `mcml` distribution only: `TRUE` normalises each
-#'   time point to sum to 1 within its channel (the composition of
-#'   TraMineR's `seqdplot`); `FALSE` (default) shows prevalence, capped with
-#'   an `NA` band.
-#' @param expand For an `mcml`: the clusters whose member states are shown
-#'   individually in the `Summary` panel; `"all"` or `TRUE` expands every
-#'   cluster. The per-cluster panels are unaffected. Default `NULL` keys the
-#'   `Summary` panel by cluster.
-#' @param combine For an `mcml`: clusters to merge into one channel. A
-#'   character vector merges one group (e.g. `combine = c("Cognitive",
-#'   "Affective")`); a list merges several, and its names label the merged
-#'   channels (default label `"Cognitive + Affective"`). A merged group acts
-#'   as one cluster throughout the figure: one per-cluster panel holding all
-#'   its states, one key in the `Summary` panel, and one faded band in the
-#'   other panels. `expand` is resolved after merging, so it can name the
-#'   merged label. An unknown cluster, a group of fewer than two, or a
-#'   cluster in two groups raises an error. Default `NULL` draws the
-#'   partition as built.
-#' @param rest For an `mcml`: how a cluster's panel shows the time its
-#'   subjects spend in *other* clusters. `"clusters"` (default) draws one
-#'   faded band (or wash, in the carpet) per other cluster; `"pooled"` draws
-#'   all other clusters as one grey band labelled `rest_label`; `"none"`
-#'   leaves them blank, so the panel shows only its own states. In the
-#'   distribution view `"none"` drops the `NA` (ended) band too, and the
-#'   panel's height at each time point is the share of subjects in that
-#'   cluster. Ignored with `normalize = TRUE`, which rescales each panel to
-#'   its own states. The `Summary` panel is unaffected.
-#' @param rest_label For an `mcml`: the legend text for time spent in other
-#'   clusters. Default `"Other states"`; `"Others"` or `"Rest of states"`
-#'   are alternatives. The pooled band (`rest = "pooled"`) takes it as is;
-#'   the per-cluster bands read `"Social (Other states)"`. A label equal to
-#'   a state or cluster name, or to `"NA"`, raises an error. `combine`,
-#'   `expand`, `rest` and `rest_label` on any input other than an `mcml`
-#'   raise an error.
-#' @param panel For an `mcml` distribution only: which panels to draw.
-#'   `"both"` (default) stacks the macro `Summary` channel and the
-#'   per-cluster channels on one figure, each with its own legend;
-#'   `"summary"` draws the macro channel alone, keyed and coloured by
-#'   cluster; `"channels"` draws the per-cluster channels alone, keyed and
-#'   coloured by state. The macro channel is keyed by cluster and the rest
-#'   by state, so a cluster and a state can land on the same colour; drawing
-#'   one panel avoids that and gives it a default title. With an `mcml` heatmap
-#'   or index view, a value other than `"both"` raises an error.
-#' @param trim A cut of the time axis (one number) or of the time axis and
-#'   the rows (two numbers), to stop a few long sequences from stretching
-#'   the plot and a few near-empty ones from padding it. It applies to all
-#'   three views, the `mcml` multichannel figure included. Default `NULL`
-#'   plots everything.
+#' The function reads wide sequences, event logs (with `action`), networks
+#' built from sequences, clusterings, mixture fits and `tna` models. `periods`
+#' gives one row per actor with the time axis split into days, weeks or another
+#' period. An `mcml` from [build_mcml()] produces a multichannel figure
+#' instead, with a macro `Summary` panel and one panel per cluster (see
+#' Multichannel view of an mcml). That figure uses ggplot2 and accepts only
+#' `type`, `trim`, `state_colors`, `na_color`, `main`, `time_label` (or `xlab`)
+#' and the mcml options (`normalize`, `na`, `panel`, `expand`, `combine`,
+#' `rest`, `rest_label`). For an `mcml`, `na_color` colours the missing band of
+#' the distribution view only, and the heatmap and index views ignore it. Any
+#' other argument supplied with an `mcml` is ignored with a warning, except
+#' `periods`, which stops with an error. Every other figure uses base graphics.
 #'
-#'   The first number cuts the time axis. A fraction in (0, 1) judges each
-#'   time point on its own activity and keeps the busiest ones that together
-#'   hold that share of the observed states, ties going to the earlier one;
-#'   the rest are removed wherever they sit and the kept ones close up under
-#'   their own labels. So `trim = 0.9` removes the quiet time points holding
-#'   the last tenth of the states, which is what a long tail consists of,
-#'   and those with no data. A value `>= 1` is an absolute cut (`trim = 50`
-#'   keeps the first 50 time points). With `periods` the unit is the period
-#'   block: `trim = 60` keeps the first 60 periods and a fraction judges
-#'   each period by its actions.
+#' The plot describes the sequences and does not model them. Row order in a
+#' heatmap comes from `sort` as a display choice, so blocks of similar rows
+#' call for clustering with [build_clusters()] rather than acting as a
+#' clustering on their own. `trim` changes only what is drawn, never the
+#' underlying data.
 #'
-#'   The second number ends each row earlier and never removes a row,
-#'   counted over the time points kept by the first: a value `>= 1` keeps
-#'   each row's first that many observed states (`trim = c(60, 5)`), a
-#'   fraction its first share of them (`trim = c(0.9, 0.9)`). What is left
-#'   stays in place; the row is white after that point. `NA` leaves an axis
-#'   alone (`trim = c(NA, 5)`). Either way only the drawing changes, not the
-#'   data.
-#' @param trim_clusterwise For a grouped view (without `periods`) with a
-#'   fractional `trim`: `FALSE` (default) computes one cut on the pooled
-#'   data and applies it to every panel, so all panels share the same width
-#'   and the time axes stay aligned; `TRUE` judges the time points within
-#'   each group, so panels can end up at different widths. An absolute
-#'   `trim` (`>= 1`) ignores it, since the cut is the same everywhere.
-#' @param row_gap The vertical gap between rows of the index view, as a
-#'   fraction of the row height, in \[0, 1). Default `0` (dense, like the
-#'   heatmap); `0.15` gives visible separators when there are few rows.
-#' @param dendrogram_width The width of the heatmap's dendrogram panel,
-#'   against a carpet width of 4: the default `1.2` makes the dendrogram 0.3
-#'   times as wide as the carpet. Used only when a dendrogram is drawn.
-#' @param k For the heatmap: the number of clusters to cut the dendrogram
-#'   into, a single number of at least 2 and less than the number of rows;
-#'   thin horizontal lines then separate them in the carpet. With several
-#'   panels each dendrogram is cut into `k`, and a panel of `k` rows or
-#'   fewer gets no lines. Ignored
-#'   without a dendrogram (e.g. `sort = "start"`) and in the other views.
-#'   Default `NULL` (no separators).
-#' @param k_color The colour of the cluster separator lines. Default
-#'   `"white"`.
-#' @param k_line_width The line width of the cluster separators. Default
-#'   `2.5`.
-#' @param state_colors Colours for the fill keys, in one of two forms:
-#'   *unnamed*, one colour per state in level order (states are ordered as
-#'   `sort(unique(...))`); or *named*, a lookup that sets the colours of the
-#'   keys it names. The keys it does not name are dealt the Okabe-Ito
-#'   colours afresh, in sorted key order, skipping any colour given to a
-#'   named key, so they can differ from their default colours: with the
-#'   states Active, Average and Disengaged, `c(Active = "red")` gives
-#'   Average and Disengaged `"#E69F00"` and `"#56B4E9"`, the default colours
-#'   of Active and Average. Name every key whose colour must stay fixed.
-#'   Okabe-Ito has nine colours; beyond nine keys they repeat, so give a
-#'   colour per key to keep many states apart.
-#'   Names this figure does not draw are dropped with a message naming
-#'   them, so one project-wide palette can be handed to every plot and each
-#'   takes the keys that apply to it. Default `NULL` uses the palette
-#'   attached to `x` with [set_state_colors()], if any; a palette given
-#'   here wins for this figure.
+#' @details
+#' ## Period blocks and inputs
 #'
-#'   For an `mcml` the named form reaches the whole figure, not only the
-#'   states: a cluster name colours its `Summary` band, its channel strip
-#'   and its faded band in the other panels, and a group merged by
-#'   `combine` is named by its label (the list name you gave it, or `"A +
-#'   B"`). `rest_label` is a key too. So `state_colors = c(plan =
-#'   "#0072B2", "Planning + Monitoring" = "#D55E00")` recolours one state
-#'   and one combined cluster and leaves the rest of the palette alone.
-#' @param na_color The colour of missing cells. Default `"grey90"`; with
-#'   `periods`, `"white"` unless given.
-#' @param cell_border The colour of each cell's border. Default `NA` (no
-#'   border).
-#' @param frame Whether to draw a box around each panel; axis ticks and
-#'   labels appear either way. Default `FALSE`.
-#' @param width,height Device dimensions in inches. In an interactive
-#'   session, giving either opens a new graphics device with
-#'   `grDevices::dev.new()` (the other defaults to 7); otherwise they are
-#'   ignored. In knitr chunks, use the `fig.width` and `fig.height` chunk
-#'   options instead. Default `NULL`.
-#' @param main The plot title. Default `NULL`: no title, apart from
-#'   `"n = N"` when `show_n = TRUE`. With several groups, `main` is drawn
-#'   once above the panels, and not at all when `combined = FALSE`.
-#' @param show_n Whether to append `"(n = N)"` to the title (to each panel
-#'   title when grouped). Default `TRUE`.
-#' @param time_label,xlab The x-axis label; `xlab` is an alias that wins
-#'   when given. Default `"Time"` (with `periods`, the period column's
-#'   name).
-#' @param y_label,ylab The y-axis label of the distribution view; `ylab` is
-#'   an alias. Default `NULL`, which [distribution_plot()] reads as
-#'   `"Proportion"` or `"Count"` according to `scale`.
-#' @param tick Label every `tick`-th time point on the x-axis. Default
-#'   `NULL` thins the labels to about 15.
-#' @param ncol,nrow The panel grid of the grouped views. Default `NULL`: with neither given, `ncol = ceiling(sqrt(G))`
-#'   for `G` groups and `nrow = ceiling(G / ncol)`; with one given, the
-#'   other follows. With `combined = FALSE` the grid does not affect the
-#'   layout, but `ncol * nrow` must still be at least the number of groups
-#'   or an error is raised.
-#' @param combined For the grouped views: `TRUE`
-#'   (default) arranges the groups on one figure with `graphics::layout()`;
-#'   `FALSE` draws each group on its own page, at full size with its own
-#'   legend. A single group ignores it.
-#' @param legend The legend position: `"right"`, `"bottom"` or `"none"`.
-#'   Default `NULL`, read as `"right"` for every view.
-#' @param legend_size The legend text size. Default `NULL` scales it with
-#'   the device width so the legend stays in proportion on a 5-inch and a
-#'   12-inch figure (between 0.65 and 1.2).
-#' @param legend_title The legend title. Default `NULL` (none).
-#' @param legend_ncol The number of legend columns. Default `NULL`: one row
-#'   for a bottom legend, one column for a right legend.
-#' @param legend_border The colour of the legend swatches' borders. Default
-#'   `NA` (none).
-#' @param legend_bty The legend box: `"n"` (default, none) or `"o"` (boxed).
-#' @param cols For a wide data frame: the columns holding the positions.
-#'   Needed when they are not a numbered run (`T1`, `T2`, ...), when one of
-#'   them is called `action`, or when any other column sits beside them;
-#'   given for any other input it raises an error of class
-#'   `nestimate_bad_input`, except for an `mcml`, which ignores it with a
-#'   warning. Default `NULL`.
+#' With `periods`, each actor-period pair must contain one sequence, and
+#' missing actor or period values are rejected. A network not built with
+#' `session = periods` has its sequences split by the period of every event.
+#' Ticks mark the period boundaries, each label sits under its block, and
+#' `tick` thins the labels. A `Date` column creates one block per calendar day
+#' from first to last, whole numbers create one block per integer, factors
+#' follow their levels (an unused level is an empty block), numbered labels
+#' like `"day 1"` and `"day 10"` sort numerically, and other columns are
+#' sorted. A day or number on which nobody acted is an empty block. Under
+#' `period_unit = "day"`, `POSIXct` and text columns keep only observed values
+#' without empty gap blocks, so convert them with `as.Date()` for calendar
+#' days; `"week"` and `"month"` require date or `"2026-03-05"` text values and
+#' include empty intervals.
 #'
-#' @section Multichannel view of an mcml:
-#' An \code{mcml} built from sequences stores, for every cluster, the full
-#' sequence matrix with the other clusters' states blanked out. Each cluster
-#' is therefore a \emph{channel}, and \code{sequence_plot()} stacks them:
-#' \describe{
-#'   \item{\code{Summary}}{The macro sequence: at every time point, the
-#'     cluster each subject is in.}
-#'   \item{One panel per cluster}{That cluster's own states, plus the time
-#'     its subjects spend in the other clusters.}
-#' }
-#' The options apply in this order, so each one sees the result of the one
-#' before:
-#' \enumerate{
-#'   \item \code{combine} merges clusters into one channel. The merged group
-#'     is then one cluster throughout the figure: one panel with all its
-#'     states, one Summary key, one band in the other panels. The object
-#'     itself is not changed.
-#'   \item \code{expand} opens clusters (including a merged group, by its
-#'     label) into their member states in the Summary panel only.
-#'   \item \code{rest} and \code{rest_label} set how a cluster's panel shows
-#'     the other clusters: one faded band per cluster labelled
-#'     \code{"<cluster> (<rest_label>)"} (\code{rest = "clusters"}), one grey
-#'     band labelled \code{rest_label} (\code{"pooled"}), or nothing
-#'     (\code{"none"}).
-#'   \item \code{na} (distribution only) keeps the \code{NA} band of
-#'     sequences that have ended (\code{TRUE}, shares of all subjects) or
-#'     drops it (\code{FALSE}, shares of the subjects still running, so every
-#'     panel stacks to 100 percent unless \code{rest = "none"}).
-#'     \code{normalize = TRUE} instead rescales each cluster panel to its
-#'     own states, which ignores \code{rest} and \code{na}.
-#' }
-#' \code{panel} draws the Summary or the cluster panels alone, and
-#' \code{trim} cuts the time axis for every panel at once.
+#' With `fill = "stretch"`, one step fills the block and three steps take a
+#' third each, so the cell width differs between actors. With `fill = "pad"`, a
+#' slot is the same step position for every actor, and minor ticks mark the
+#' slots when there are at most 60 in all.
 #'
-#' @return For an `mcml`: the multichannel figure, one panel per channel
-#'   (the macro `Summary` and one per cluster), stacked, each with its own
-#'   legend of its clusters or states. When more than one channel is drawn
-#'   it is an `mcml_sequence_plot`, a `gtable` that its `print()` method
-#'   draws on a new page; when `panel = "summary"` leaves a single channel it
-#'   is a `ggplot`. The `print()` method returns its input invisibly.
+#' A grouped network, clustering or mixture fit creates one panel per group or
+#' cluster under `periods`, repeating an actor in each panel where they appear.
+#' Heatmap dendrograms order each panel separately. Without `periods`, a
+#' clustering with a distance matrix stays one carpet unless `group` is
+#' supplied. An explicit `tree` always gives one carpet, and `group` with
+#' `tree` is rejected in the heatmap.
 #'
-#'   Every other input is drawn with base graphics, and the call returns,
-#'   invisibly, a list describing the figure, whose fields depend on the
-#'   view:
-#'   \describe{
-#'     \item{heatmap}{`ord` (the row order plotted, as integer indices),
-#'       `codes` (the integer-coded, trimmed sequence matrix), `palette`,
-#'       `levels` (the state labels, parallel to `palette`) and `sort_used`
-#'       (the ordering applied; `"net_clustering"` when a clustering's
-#'       dendrogram was used). With groups also `groups` (the panel labels)
-#'       and `orders` (the row indices of each panel).}
-#'     \item{index}{`codes`, `palette`, `levels`, `orders` (a list of row
-#'       orders, one per panel, indexing the original rows) and `groups`
-#'       (the panel labels).}
-#'     \item{with `periods`}{`ord` (the row order of the actors), `codes`
-#'       (an integer matrix, one row per actor and one column per period
-#'       slot in the `fill = "pad"` layout, named `"<period>.<slot>"`),
-#'       `palette`, `levels`, `periods` (the period labels in plotted
-#'       order, after `trim`) and `fill`; with `group`, also `groups` (the
-#'       panel labels) and `orders` (one row order per panel, indexing the
-#'       actors), `ord` being their concatenation.}
-#'     \item{distribution}{What [distribution_plot()] returns: `counts`,
-#'       `proportions`, `levels`, `palette` and `groups`.}
-#'   }
-#' @seealso \code{\link{distribution_plot}}, \code{\link{build_clusters}},
-#'   \code{\link{build_mcml}}
+#' ## Trimming and palettes
+#'
+#' For `trim`, the first value may be a fraction in `(0, 1)` (keeping the
+#' busiest time points or periods that reach that share of observed activity,
+#' ties to the earlier slot) or `>= 1` (keeping the first that many slots).
+#' With a fraction, the other time points are removed wherever they sit, and
+#' the kept ones close up under their own labels. The second value shortens
+#' each row within the kept span without dropping rows: `>= 1` keeps each row's
+#' first that many observed states and a fraction its first share of them. The
+#' rest of the row is drawn as missing. `NA` leaves an axis untouched.
+#'
+#' For `state_colors`, named entries override their matching keys, while an
+#' unnamed vector gives one colour per state in `sort(unique(...))` order. Any
+#' remaining keys receive Okabe-Ito colours in sorted key order, skipping
+#' colours already assigned to named entries, so they can differ from their
+#' default colours. With the states Active, Average and Disengaged,
+#' `c(Active = "red")` gives Average and Disengaged `"#E69F00"` and
+#' `"#56B4E9"`, the default colours of Active and Average. Name every key whose
+#' colour must stay fixed.
+#'
+#' For an `mcml`, a cluster name colours its `Summary` band and its faded band
+#' in the other panels, a group merged by `combine` is named by its label, and
+#' `rest_label` is a key too.
+#'
+#' ## Multichannel view of an mcml
+#'
+#' An `mcml` built from sequences stores, for every cluster, the full sequence
+#' matrix with other clusters' states blanked out. Each cluster acts as a
+#' channel in a stacked figure:
+#'
+#' * `Summary`: The macro sequence showing each subject's cluster at every time
+#'   point.
+#' * Cluster panels: Each cluster's own states plus time subjects spend in
+#'   other clusters.
+#'
+#' Options apply in order so each sees the previous result:
+#'
+#' 1. `combine` merges clusters into one channel throughout the figure without
+#'    mutating `x`.
+#' 2. `expand` opens clusters (including merged labels) into member states in
+#'    `Summary` only.
+#' 3. `rest` and `rest_label` control other-cluster bands
+#'    (`"<cluster> (<rest_label>)"`, pooled `rest_label` or none).
+#' 4. `na` (distribution only) keeps (`TRUE`) or drops (`FALSE`) the ended `NA`
+#'    band, and without it every panel stacks to 100% unless `rest = "none"`;
+#'    `normalize = TRUE` rescales cluster panels to their own states and
+#'    ignores `rest` and `na`.
+#'
+#' `panel` selects `Summary` or cluster panels alone, and `trim` cuts the time
+#' axis across all panels together.
+#'
+#' @param x The sequences to draw, or the multichannel figure of an `mcml` for
+#'   `print()`. Supported inputs for `sequence_plot()` are:
+#'   * Event log: A data frame with one row per action and `action` naming the
+#'     action column (with `actor`, `time` and `order` as needed). It converts
+#'     via [prepare()] into one row per actor, or per actor-period with
+#'     `periods`.
+#'   * Data frame or matrix: One row per sequence and one column per time point;
+#'     for a data frame, `cols` names the position columns when they are not a
+#'     numbered run.
+#'   * Network: A network built from sequences, whose sequence data is drawn. A
+#'     network without sequence data (built from a matrix) stops with an error,
+#'     and a one-hot or association network stops with an error.
+#'   * Clustering: Output from [build_clusters()], supplying its sequences,
+#'     cluster assignments as groups and distance matrix as the heatmap
+#'     dendrogram.
+#'   * Grouped network: Output from [cluster_network()] or [build_network()] on a
+#'     clustering, supplying the full sequences and assignments, or for a plain
+#'     group split, the stacked group sequences labelled by group.
+#'   * Mixture fit: Output from [build_mmm()], supplying its sequences (or those
+#'     of its first component model when none are stored) with hard assignments
+#'     as groups.
+#'   * `tna`: A `tna` model whose integer-coded sequences decode to state labels.
+#'     A `group_tna` draws as the group of networks from [as_netobject()], one
+#'     panel per group.
+#'   * `mcml`: Output from [build_mcml()] built from sequences (an `mcml` from a
+#'     matrix stops with an error). It draws one panel per cluster plus a macro
+#'     `Summary` panel. Heatmap and index views show each channel's own states
+#'     solid and other clusters as a faded wash; the distribution view draws the
+#'     stacked distribution, and `normalize = TRUE` gives a TraMineR-style
+#'     `seqdplot` where each time point sums to `1`.
+#' @param type Selects `"heatmap"` (default), `"index"` or `"distribution"`.
+#'   Changing it switches between a dense row carpet, a gapped/ungapped grouped
+#'   row carpet and a stacked state-share plot.
+#' @param sort Controls row ordering in the heatmap and within each index
+#'   panel. `"lcs"` (default) uses Ward (`ward.D2`) clustering on
+#'   longest-common-subsequence distances, and `"hamming"`, `"osa"`, `"lv"`,
+#'   `"dl"`, `"qgram"`, `"cosine"`, `"jaccard"` or `"jw"` do the same with that
+#'   distance. `"frequency"` clusters by state counts, while `"start"` and
+#'   `"end"` sort alphabetically from the first or last time point without a
+#'   dendrogram. In the heatmap, a clustering input uses its own distance matrix
+#'   with its linkage, or `ward.D2` when it was not clustered hierarchically (for
+#'   example with the default `pam`), unless `tree` is set.
+#' @param tree Supplies an `hclust`, `dendrogram` or `agnes` object with one
+#'   leaf per row to order and draw the heatmap dendrogram, overriding `sort`.
+#'   Default is `NULL`, so `sort` controls ordering.
+#' @param group Sets one group label per sequence (`nrow(x)` values) to draw
+#'   separate panels. Default `NULL` uses the groups of a grouped network or
+#'   `group_tna` and the clusters of a clustering or mixture fit, or one panel
+#'   otherwise. With `periods`, it names a column constant within actor and gives
+#'   one panel per value; with an event log, it requires `periods`. Panels are
+#'   titled by their group, and a bare number reads `"Cluster <number>"` unless
+#'   it comes from a `group` column with `periods`.
+#' @param periods Names a column in the event log or network metadata that
+#'   splits each actor's sequence into period blocks of equal width, with one row
+#'   per actor. Default `NULL` plots sequences as they are; setting it requires
+#'   an event log with `actor` and `action` or an actor-based network, and limits
+#'   `type` to `"heatmap"` or `"index"`.
+#' @param period_unit Sets the block length for `periods`: `"day"` (default),
+#'   `"week"` (Monday-labelled) or `"month"` (first-day-labelled). `"day"` keeps
+#'   the column as given, whereas `"week"` and `"month"` require a `Date`, a
+#'   `POSIXct` or `YYYY-MM-DD` text (anything else stops with an error) and show
+#'   a week or month in which nobody acted as an empty block.
+#' @param fill Controls how steps fill each block under `periods`: `"stretch"`
+#'   (default) spreads steps across the block, while `"pad"` gives every block as
+#'   many fixed slots as the busiest actor-period, with `NA` in unused slots.
+#'   Repeats merge into one spell unless `cell_border` outlines each action, and
+#'   setting `fill` without `periods` stops with an error (an `mcml` warns and
+#'   ignores it).
+#' @param actor,action,time,order Name event-log columns as in
+#'   [build_network()], defaulting to `NULL` each. `action` marks `x` as an event
+#'   log, `actor` groups rows by actor, and `time` and `order` order actions (row
+#'   order is used otherwise). Without `periods`, a `time` column also splits an
+#'   actor's actions into sessions at gaps over 15 minutes. `actor`, `time` or
+#'   `order` without `action`, a column that is not in `x`, and a missing actor
+#'   or period stop with an error.
+#' @param scale,geom,na Passed to [distribution_plot()] for the distribution
+#'   view: `scale` (`"proportion"`, the default, or `"count"`), `geom` (`"area"`,
+#'   the default, or `"bar"`) and `na` (`TRUE` by default to show missing cells).
+#'   For an `mcml` distribution, `na = FALSE` drops the ended band so active
+#'   shares stack to 100% (in the cluster panels unless `rest = "none"`). A time
+#'   point where no sequence is running stays empty.
+#' @param normalize Controls whether an `mcml` distribution rescales each time
+#'   point to sum to `1` within its channel (`TRUE`) or shows prevalence with an
+#'   `NA` band (`FALSE`, default). Changing it to `TRUE` ignores `rest` and `na`
+#'   in the cluster panels.
+#' @param trim Cuts the time axis (one number) or both time and rows (two
+#'   numbers) to limit long tails and short rows, defaulting to `NULL`. A
+#'   fraction in `(0, 1)` keeps the busiest time points or period blocks holding
+#'   that share of activity, `>= 1` keeps the first that many, and `NA` leaves an
+#'   axis unchanged. It applies to all three views and to an `mcml`.
+#' @param panel Chooses which panels an `mcml` distribution draws: `"both"`
+#'   (default), `"summary"` or `"channels"`. Single-panel modes avoid shared
+#'   state and cluster colours and add a default title; non-`"both"` values fail
+#'   on `mcml` heatmaps and index plots.
+#' @param expand Names `mcml` clusters whose member states appear individually
+#'   in the `Summary` panel, or `"all"` / `TRUE` to expand all of them. Default
+#'   `NULL` keys `Summary` by cluster and leaves cluster panels unchanged.
+#' @param combine Merges `mcml` clusters into one channel, defaulting to
+#'   `NULL`. A character vector merges one group and a list merges several,
+#'   labelled by their names (by default `"A + B"`). Merged groups act as one
+#'   cluster across panels and keys, and `expand` runs after merging. An unknown
+#'   cluster, a group of fewer than two, or a cluster in two groups stops with an
+#'   error.
+#' @param rest Sets how each `mcml` cluster panel shows time spent in other
+#'   clusters: `"clusters"` (default), `"pooled"` or `"none"`. `"none"` also
+#'   drops the `NA` band in distribution views, leaving height equal to the share
+#'   of subjects in that cluster. The `Summary` panel is unaffected.
+#' @param rest_label Sets the legend label for other-cluster time in an `mcml`,
+#'   defaulting to `"Other states"`. It cannot match a state name, cluster name
+#'   or `"NA"`, and using `combine`, `expand`, `rest` or `rest_label` on
+#'   non-`mcml` inputs stops with an error.
+#' @param trim_clusterwise Decides whether fractional `trim` on a grouped view
+#'   without `periods` uses one pooled cut (`FALSE`, default) or per-group cuts
+#'   (`TRUE`). `FALSE` keeps all panels at the same width with aligned time axes,
+#'   `TRUE` can give panels of different widths, and absolute `trim` ignores it.
+#' @param row_gap Sets the vertical gap between index-view rows as a fraction
+#'   of row height in `[0, 1)`. Default `0` keeps rows flush; larger values like
+#'   `0.15` add visible dividers.
+#' @param dendrogram_width Sets the heatmap dendrogram width against a carpet
+#'   width of `4`, defaulting to `1.2`. It applies only when a dendrogram is
+#'   drawn.
+#' @param k Sets the number of clusters (`2` to `nrow - 1`) used to cut the
+#'   heatmap dendrogram with horizontal lines. Default `NULL` draws no cuts, and
+#'   panels with `k` rows or fewer get no lines. It is ignored without a
+#'   dendrogram and in the other views.
+#' @param k_color Sets the colour of the dendrogram cut lines, defaulting to
+#'   `"white"`. Changing it alters separator contrast over the carpet.
+#' @param k_line_width Sets the line width of the dendrogram cut lines,
+#'   defaulting to `2.5`. Changing it thickens or thins the separators.
+#' @param state_colors Sets fill colours as an unnamed vector in
+#'   `sort(unique(...))` order or a named lookup, defaulting to `NULL` (which
+#'   reads [set_state_colors()] on `x` if present). Unnamed keys receive
+#'   Okabe-Ito colours (repeating after nine), unused names drop with a message,
+#'   and `mcml` names can target clusters or combined labels.
+#' @param na_color Sets the colour for missing cells, defaulting to `"grey90"`
+#'   (`"white"` with `periods` unless supplied). For `mcml` objects, it affects
+#'   only the distribution missing band.
+#' @param cell_border Sets the border colour around each cell, defaulting to
+#'   `NA` (no border). Supplying `"white"` outlines discrete steps in `periods`
+#'   views.
+#' @param frame Controls whether a border box surrounds each panel (`FALSE` by
+#'   default). Axis ticks and labels still appear when `FALSE`.
+#' @param width,height Set graphics device dimensions in inches in interactive
+#'   sessions, defaulting to `NULL`. Supplying either opens a new device (the
+#'   other defaults to `7`); knitr chunks ignore them in favour of `fig.width`
+#'   and `fig.height`.
+#' @param main Sets the overall plot title, defaulting to `NULL` (showing only
+#'   `n = N` when `show_n = TRUE`). With multiple groups it appears once above
+#'   the panels, and is omitted when `combined = FALSE`.
+#' @param show_n Controls whether `"(n = N)"` is appended to titles (`TRUE` by
+#'   default). Setting `FALSE` removes sample-size suffixes.
+#' @param time_label,xlab Set the x-axis label (`xlab` wins when both are
+#'   given), defaulting to `"Time"` or the `periods` column name. Changing them
+#'   renames the horizontal axis.
+#' @param y_label,ylab Set the distribution y-axis label (`ylab` wins as an
+#'   alias), defaulting to `NULL` (`"Proportion"` or `"Count"` from `scale`).
+#'   Changing them overrides the default axis text.
+#' @param tick Labels every `tick`-th time point on the x-axis. Default `NULL`
+#'   thins labels to about 15.
+#' @param ncol,nrow Set the panel grid for grouped views, defaulting to `NULL`.
+#'   For `G` groups, `ncol` is then `ceiling(sqrt(G))` and `nrow` is
+#'   `ceiling(G / ncol)`; with one given, the other follows. `ncol * nrow` must
+#'   be at least `G`, also with `combined = FALSE`, where the grid does not
+#'   affect the layout.
+#' @param combined Controls whether grouped views share one figure (`TRUE`,
+#'   default) or draw one page per group (`FALSE`). Single-group figures ignore
+#'   it.
+#' @param legend Sets legend placement to `"right"`, `"bottom"` or `"none"`.
+#'   Default `NULL` resolves to `"right"` for every view.
+#' @param legend_size Sets legend text size, defaulting to `NULL` (scaled with
+#'   device width between `0.65` and `1.2`). Supplying a value fixes the text
+#'   scale.
+#' @param legend_title Sets the legend title, defaulting to `NULL` (no title).
+#'   Changing it adds a heading above the swatches.
+#' @param legend_ncol Sets the number of legend columns, defaulting to `NULL`
+#'   (one row at bottom, one column at right). Changing it wraps swatches into
+#'   the requested columns.
+#' @param legend_border Sets swatch border colours in the legend, defaulting to
+#'   `NA` (no border). Changing it outlines each key box.
+#' @param legend_bty Sets the legend box style to `"n"` (no box, default) or
+#'   `"o"` (boxed). Changing it toggles the outer legend frame.
+#' @param cols Names position columns for a wide data frame, defaulting to
+#'   `NULL`. It is required when columns are not a numbered run (`T1`, `T2`,
+#'   ...), when a column is named `action`, or when extra columns sit beside
+#'   them. Given for any other input it stops with an error, except for an
+#'   `mcml`, which ignores it with a warning.
+#' @param ... Ignored by the `print()` method.
+#' @return
+#' For an `mcml`, returns the stacked multichannel figure with one legend per
+#' channel: a `gtable` when more than one channel is drawn, or a `ggplot` when
+#' `panel = "summary"` leaves one channel. Its `print()` method draws on a new
+#' page and returns its input invisibly.
+#'
+#' For all other inputs, draws with base graphics and invisibly returns a list
+#' whose entries depend on the view:
+#'
+#' * Heatmap: `ord` (the row order plotted, as integer indices), `codes` (the
+#'   integer-coded, trimmed sequence matrix), `palette`, `levels` (the state
+#'   labels, parallel to `palette`), `sort_used` (the ordering applied,
+#'   `"net_clustering"` when a clustering dendrogram is used), plus `groups`
+#'   (the panel labels) and `orders` (the row indices of each panel) when
+#'   grouped.
+#' * Index: `codes`, `palette`, `levels`, `orders` (one row order per panel,
+#'   indexing the original rows) and `groups`.
+#' * Periods: `ord` (the row order of the actors), `codes` (one row per actor
+#'   and one column per period slot in the `fill = "pad"` layout, named
+#'   `"<period>.<slot>"`), `palette`, `levels`, `periods` (the period labels in
+#'   plotted order, after `trim`) and `fill`, plus `groups` and `orders` when
+#'   there is one panel per group.
+#' * Distribution: `counts`, `proportions`, `levels`, `palette` and `groups`
+#'   from [distribution_plot()].
+#' @seealso
+#' `distribution_plot`, `build_clusters`, `build_mcml`
 #' @examples
 #' sequence_plot(trajectories)
 #'
@@ -556,7 +480,7 @@
 #'               expand = "Task")                              # merge, then open
 #'
 #' # Colour by name: one state, one cluster, one combined group. Everything
-#' # not named keeps its default colour.
+#' # not named takes the next free colour.
 #' sequence_plot(fit, type = "distribution",
 #'               combine = list(Task = c("Cognitive", "Regulation")),
 #'               state_colors = c(Task = "#0072B2", Affective = "#D55E00",

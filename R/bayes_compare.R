@@ -27,236 +27,288 @@
 #' Compare two transition networks with Bayesian models
 #'
 #' @description
-#' `bayes_compare()` compares two transition networks edge by edge and
-#' returns, for every transition, a posterior estimate of the difference
-#' between the groups, a credible interval, and the probability that the
-#' difference lies on its side of no difference. The model follows the
-#' network type:
+#' `bayes_compare()` compares two transition networks edge by edge. For every
+#' transition, it returns a posterior estimate of the difference between the
+#' groups, a credible interval, and the probability that the difference lies on
+#' its side of no difference.
 #'
-#' \describe{
-#'   \item{Relative networks (`"relative"`, TNA)}{The transitions out of each
-#'     state are a multinomial draw with a Dirichlet prior (the
-#'     Dirichlet-Multinomial, DM). Groups are compared on the difference in
-#'     transition probabilities, `prob_x - prob_y`.}
-#'   \item{Frequency networks (`"frequency"`, FTNA)}{The count of each
-#'     transition is Poisson given its rate per unit of `exposure`, with a
-#'     Gamma prior (Gamma-Poisson). Groups are compared on the rate ratio.
-#'     Every rate is the product of the rate of leaving the source state
-#'     (its \emph{volume}) and the share of those moves going to the target
-#'     (the \emph{choice}), so every rate ratio splits exactly into a volume
-#'     ratio and a choice ratio. The choice part is the DM.}
-#' }
+#' For relative networks, the model treats transitions from each state as a
+#' multinomial draw with a Dirichlet prior. Groups are compared on the
+#' difference in transition probabilities, `prob_x - prob_y`.
+#'
+#' For frequency networks, the model treats each transition count as Poisson
+#' given its rate per unit of exposure, with a Gamma prior. Groups are compared
+#' on the rate ratio. Each rate equals the product of the rate of leaving the
+#' source state (its volume) and the share of those moves going to the target
+#' (its choice). Every rate ratio therefore splits into a volume ratio and a
+#' choice ratio, and the choice part uses the Dirichlet-Multinomial model.
 #'
 #' Without `actor`, every transition counts as an independent draw from one
-#' network per group. With `actor`, the comparison allows for sequences
-#' nested in actors (students, teams, projects): each actor has its own
-#' network, scattered around the group network, and the groups are compared
-#' on the average actor. How alike the actors are is estimated from the data
-#' and reported as an intraclass correlation (ICC); when they are alike the
-#' nested and independent results coincide, and when they are not the
-#' nested intervals widen to reflect it and heavy users no longer dominate
-#' the group network. (Statistically, the nested models are hierarchical and
-#' the independent ones pooled.)
+#' network per group. With `actor`, the comparison allows sequences nested in
+#' actors such as students, teams, or projects. Each actor has its own network
+#' scattered around the group network, and the groups are compared on the
+#' average actor. The intraclass correlation (ICC) measures how strongly the
+#' actors differ, and it is estimated from the data. When actors behave alike,
+#' nested and independent results agree. When they differ, nested intervals
+#' widen and heavy users no longer dominate the group network. The nested
+#' models are hierarchical, and the independent ones are pooled.
 #'
 #' @details
-#' \strong{Pooled relative (DM).} The posterior for the transitions out of
-#' state \eqn{i} is \eqn{\mathrm{Dirichlet}(c_i + \alpha)}{Dirichlet(c_i +
-#' alpha)}, where \eqn{c_i} are the observed outgoing counts and
-#' \eqn{\alpha}{alpha} is `prior`. Each edge probability is marginally Beta;
-#' the interval comes from Monte Carlo draws. An edge is flagged when its
-#' interval excludes zero and its mean and nearest bound pass
-#' `mean_threshold` and `bound_threshold`.
+#' ## Pooled models
 #'
-#' \strong{Pooled frequency (Gamma-Poisson).} The rate of \eqn{i \to j}{i -> j}
-#' has posterior \eqn{\mathrm{Gamma}(n_{ij} + \alpha, E)}{Gamma(n_ij + alpha, E)},
-#' with \eqn{E} the group's exposure and \eqn{\alpha}{alpha} = `prior` (0.5
-#' gives the Jeffreys prior for a Poisson rate). Transitions seen in neither
-#' network are left out. An edge is flagged when its interval excludes 1, its
-#' ratio is beyond `ratio_threshold` (or below its inverse), its nearest bound
-#' is beyond `ratio_bound`, and each group has at least `min_count` moves on it.
+#' For a pooled relative network, the probabilities of the transitions out of
+#' state `i` have a Dirichlet posterior with parameters `count + prior`. Each
+#' edge probability has a Beta marginal distribution, and credible intervals
+#' come from Monte Carlo draws. An edge is flagged when its interval excludes
+#' `0`, its absolute mean exceeds `mean_threshold`, and its nearest bound
+#' exceeds `bound_threshold`.
 #'
-#' \strong{Hierarchical relative (with `actor`).} Actor \eqn{a}'s moves out of
-#' state \eqn{r} are multinomial with the actor's own probabilities, which are
-#' Dirichlet around the group probabilities \eqn{\mu_r} with concentration
-#' \eqn{\alpha_r}; the ICC is \eqn{1 / (1 + \alpha_r)}. Priors: \eqn{\mu_r}
-#' Dirichlet(`prior`), and \eqn{\log \alpha_r \sim N(\log((1 - c) / c),
-#' s^2)}{log alpha_r ~ N(log((1 - c) / c), s^2)}, with \eqn{c} = `prior_icc`
-#' (default 0.05) and \eqn{s} = `prior_spread` (default 2.5): centred on an
-#' ICC of 0.05, and wide enough to reach an ICC near 0.5 or near 0.0004
-#' within two spreads.
+#' For a pooled frequency network, the rate of `i -> j` has a Gamma posterior
+#' with shape `count + prior` and rate equal to the group exposure. Transitions
+#' absent from both networks are omitted. An edge is flagged when its interval
+#' excludes `1`, its ratio clears `ratio_threshold` or its inverse, its nearest
+#' bound clears `ratio_bound`, and both groups have at least `min_count` moves.
 #'
-#' \strong{Hierarchical frequency (with `actor`).} Actor \eqn{a}'s moves out
-#' of \eqn{r} are Poisson with the actor's own rate, which is Gamma around the
-#' group rate \eqn{\Lambda_r} with shape \eqn{\kappa_r} (a negative binomial
-#' once the actor rates are integrated out). Edges combine this volume with
-#' the hierarchical DM's choice. Priors: \eqn{\log \Lambda_r \sim N(0, 5^2)},
-#' \eqn{\log \kappa_r \sim N(\log 10, 2^2)}.
+#' ## Hierarchical models with actors
 #'
-#' Both hierarchical models are fitted state by state, with the actors' own
-#' networks integrated out. The posterior is sampled by
-#' sampling-importance-resampling: draws from a multivariate t centred on the
-#' posterior mode with the scale of its normal (Laplace) approximation
-#' (Tierney & Kadane, 1986) are reweighted to the exact posterior; the t is
-#' then moved to the weighted draws' mean and spread, a second set is drawn
-#' and reweighted (population Monte Carlo, Cappé et al., 2004), and the draws
-#' are resampled by weight (Rubin, 1988). The normal approximation alone is
-#' symmetric and misses the skewed posteriors of the ICC and of rarely chosen
-#' destinations.
-#' A state whose fit did not converge, or whose weighted draws are too few
-#' (effective sample size below `draws / 10`, or below 10), is named in a
-#' `nestimate_no_converge` warning. A state with fewer than
-#' `min_actors` actors that leave it in a group is fitted as independent;
-#' `$fallback` lists them.
+#' For a hierarchical relative network, each actor's moves from state `r` are
+#' multinomial with the actor's own probabilities. Those probabilities are
+#' Dirichlet around group mean `mu_r` with concentration `alpha_r`, giving
+#' intraclass correlation `1 / (1 + alpha_r)`. Priors are Dirichlet(`prior`)
+#' for `mu_r` and normal on `log(alpha_r)` centred at `log((1 - c) / c)` with
+#' standard deviation `s`, where `c` is `prior_icc` and `s` is `prior_spread`.
+#' With the defaults, the prior is centred on an ICC of `0.05`, and two spreads
+#' reach from about `0.0004` to about `0.89`.
 #'
-#' For a `netobject_group`, every pair of groups is compared. For two
-#' `net_edge_betweenness` objects (source method `"relative"` only), full
-#' transition matrices are drawn from each network's Dirichlet posterior and
-#' edge betweenness is recomputed on every draw; `actor` is not available
-#' there.
+#' For a hierarchical frequency network, each actor's moves from `r` are
+#' Poisson around an actor rate drawn from a Gamma distribution with shape
+#' `kappa_r` around the group rate `Lambda_r`. This is a negative binomial once
+#' the actor rates are integrated out. Edge rates combine this volume model
+#' with the hierarchical choice model. Priors are `log(Lambda_r)` normal with
+#' mean `0` and SD `5`, and `log(kappa_r)` normal with mean `log(10)` and SD
+#' `2`.
 #'
-#' @param x The first network: a `netobject` estimated with `"relative"` or
-#'   `"frequency"` or one of their aliases, a `netobject_group`, or a
-#'   `net_edge_betweenness` object. A bare `cograph_network` is recounted from
-#'   the sequences it carries, and used only when they reproduce its weights;
-#'   otherwise, and for an `mcml`, an error of class `nestimate_bad_input` is
-#'   raised. Both networks must use the same method and hold the same nodes;
-#'   any other method raises an error, because the model needs transition
-#'   counts. A `tna` model or a `group_tna` (package tna) is first rebuilt as a
-#'   network from its own sequences (see [as_netobject()]). For the `print()`
-#'   and `plot()` methods: a `net_bayes` or a `net_bayes_group`.
-#' @param y The second network, of the same kind as `x`. Default `NULL`:
-#'   with a `netobject_group` as `x`, every pair of its groups is compared.
-#' @param actor The column identifying the actor each sequence belongs to
-#'   (for example `"Actor"`, `"student"` or `"project"`), looked up in the
-#'   networks' metadata and then in their sequence data, as in
-#'   [permutation()]. Default `NULL`: every transition treated as
-#'   independent. With `actor`, the sequences are treated as nested in
-#'   actors. The same actor may appear in both networks. A hierarchical fit
-#'   that does not converge warns with class `nestimate_no_converge`, naming
-#'   the states and the network.
-#' @param exposure Frequency networks only: what the counts are a rate of.
-#'   `"sequences"` (default) gives moves per sequence; `"transitions"` moves
-#'   per move observed (each edge's share of all moves); `"actors"` moves per
-#'   actor (needs `actor`); or a numeric vector `c(x, y)` of two positive
-#'   exposures, which cannot be combined with `actor`. With `actor`, the
-#'   per-actor exposure is the actor's number of sequences (or moves, or 1).
-#'   The rate ratios depend on this choice: it decides the question being
-#'   asked.
-#' @param prior The Dirichlet concentration (relative) or Gamma shape
-#'   (frequency) added to every count. Default `0.5`, the Jeffreys prior.
-#' @param draws The number of posterior draws behind the credible intervals,
-#'   at least 2. Default `10000`.
-#' @param ci The mass of the equal-tailed credible interval. Default `0.95`.
-#' @param mean_threshold Relative networks: the absolute mean difference an
-#'   edge must exceed to be flagged. Default `0.01`.
-#' @param bound_threshold Relative networks: the absolute value the interval
-#'   bound nearest zero must exceed. Default `0.001`.
-#' @param ratio_threshold Frequency networks: the rate ratio an edge must be
-#'   beyond (above it, or below its inverse) to be flagged. Default `1.1`.
-#' @param ratio_bound Frequency networks: the value the interval bound
-#'   nearest 1 must be beyond. Default `1.02`.
-#' @param min_count Frequency networks: the fewest moves on an edge in
-#'   \emph{each} group for it to be flagged. With very few moves in one group
-#'   the ratio is set mostly by the prior; such edges are reported with
-#'   `rare = TRUE` and not flagged. Default `5`.
-#' @param min_actors With `actor`: the fewest actors leaving a state, in each
-#'   group, for that state to be fitted as nested; a state with fewer is
-#'   fitted as independent. Default `3`.
-#' @param prior_icc,prior_spread With `actor`: the prior on how much the
-#'   actors differ. `prior_icc` is the ICC the prior is centred on (a number
-#'   between 0 and 1, default `0.05`); `prior_spread` is the standard deviation
-#'   of the log concentration around it (default `2.5`). In a simulation
-#'   study with ICCs from 0.002 to 0.67 and 10 to 40 actors per group, the
-#'   default's intervals at level 0.95 covered the true ICC with
-#'   probability 0.91 to 0.99 and the transition-probability differences
-#'   with 0.93 to 0.97; a spread of 1.5 (the value before Nestimate 1.3.12)
-#'   covered the ICC with 0.37 to 0.99,
-#'   missing where actors differ much more or much less than the centre. A
-#'   smaller spread suits data where the size of the actor differences is
-#'   known; [bayes_sensitivity()] shows whether the flagged edges depend on it,
+#' ## Grouped and edge-betweenness inputs
+#'
+#' A grouped network input compares every pair of groups. Two grouped inputs
+#' compare groups with matching names. For two edge-betweenness objects from
+#' relative networks, full transition matrices are drawn from each Dirichlet
+#' posterior and edge betweenness is recomputed on each draw; `actor` is not
+#' supported.
+#'
+#' ## Sampling and convergence
+#'
+#' Both hierarchical models fit states one by one with actor networks
+#' integrated out. Draws start from a multivariate `t` distribution centred on
+#' the posterior mode, with the scale of its normal (Laplace) approximation
+#' (Tierney & Kadane, 1986). They are reweighted to the exact posterior,
+#' refined with a second population Monte Carlo pass (Capp\enc{é}{e} et al.,
+#' 2004), and resampled by weight (Rubin, 1988). The normal approximation alone
+#' is symmetric and misses the skewed posteriors of the ICC and of rarely
+#' chosen destinations. States with fewer than `min_actors` departing actors in
+#' a group fall back to independent estimation and appear in `fallback`. A
+#' warning names the states and the network whose fit did not converge, or
+#' whose effective sample size is below `draws / 10` or below `10`.
+#'
+#' @param x The first network for comparison, or a fitted comparison object for
+#'   `print()` and `plot()`. For comparison, pass a relative or frequency
+#'   network, a grouped network, or an edge-betweenness network from
+#'   [net_edge_betweenness()]. A bare cograph network is recounted from its
+#'   sequences and used only when those reproduce its weights. A model or group
+#'   model from the tna package is first rebuilt from its sequences (see
+#'   [as_netobject()]). Both inputs must share the same method and node labels.
+#' @param y The second network of the same kind as `x`. The default is `NULL`.
+#'   When `x` is a grouped network and `y` is `NULL`, every pair of groups is
+#'   compared. When both are grouped networks, the groups with the same names are
+#'   compared.
+#' @param actor The column name identifying the actor of each sequence, such as
+#'   `"Actor"`, `"student"`, or `"project"`. The function checks metadata first
+#'   and then sequence data. The default is `NULL`, which treats transitions as
+#'   independent. The same actor may appear in both networks.
+#' @param exposure For frequency networks only, the denominator of the
+#'   transition rates. `"sequences"` (the default) gives moves per sequence.
+#'   `"transitions"` gives moves per observed move. `"actors"` gives moves per
+#'   actor and requires `actor`. A numeric vector `c(x, y)` gives two positive
+#'   exposures and cannot be combined with `actor`. With `actor`, the per-actor
+#'   exposure is the actor's sequence count, move count, or `1`. The rate ratios
+#'   depend on this choice, because it decides the question being asked.
+#' @param prior The positive concentration added to each count in the prior. It
+#'   acts as a Dirichlet concentration for relative networks and a Gamma shape
+#'   for frequency networks. The default is `0.5`, the Jeffreys prior.
+#' @param draws The number of posterior draws used for credible intervals and
+#'   summaries. It must be at least `2`, and the default is `10000L`.
+#' @param ci The probability mass of the equal-tailed credible interval. It
+#'   must lie strictly between `0` and `1`, and the default is `0.95`.
+#' @param mean_threshold For relative networks, the minimum absolute posterior
+#'   mean difference required to flag an edge. The default is `0.01`.
+#' @param bound_threshold For relative networks, the minimum absolute value
+#'   required of the credible-interval bound closest to zero. The default is
+#'   `0.001`.
+#' @param ratio_threshold For frequency networks, the rate-ratio cutoff for
+#'   flagging an edge. An edge must lie above this value or below its inverse,
+#'   and the default is `1.1`.
+#' @param ratio_bound For frequency networks, the value that the interval bound
+#'   closest to `1` must be beyond, that is, above it or below its inverse. The
+#'   default is `1.02`.
+#' @param min_count For frequency networks, the fewest observed moves required
+#'   in each group for an edge to be flagged. Edges below this count in either
+#'   group are marked rare and left unflagged, because the prior then sets most
+#'   of the ratio. The default is `5L`.
+#' @param min_actors With `actor`, the fewest actors leaving a state in each
+#'   group for nested estimation, at least `2`. States below this count fall back
+#'   to independent estimation, and the default is `3L`.
+#' @param seed An optional integer seed that makes the posterior draws
+#'   reproducible. The session random stream is restored afterward, and the
+#'   default is `NULL`.
+#' @param prior_icc With `actor`, the prior centre for the intraclass
+#'   correlation on `(0, 1)`. The default is `0.05`.
+#' @param prior_spread With `actor`, the positive standard deviation of the log
+#'   concentration around `prior_icc`. The default is `2.5`. In a simulation
+#'   study with ICCs from `0.002` to `0.67` and `10` to `40` actors per group,
+#'   the default `0.95` intervals covered true ICCs at rates from `0.91` to
+#'   `0.99` and transition-probability differences at `0.93` to `0.97`. A spread
+#'   of `1.5` (the value before Nestimate 1.3.12) covered ICCs at `0.37` to
+#'   `0.99`, missing where actors differ much more or much less than the centre.
+#'   A smaller spread suits data where the size of the actor differences is
+#'   known. [bayes_sensitivity()] shows whether the flagged edges depend on it,
 #'   for example `bayes_sensitivity(fit, prior_spread = c(1.5, 2.5, 4))`.
-#' @param seed An integer that makes the draws reproducible; the session's
-#'   own random stream is left as it was. Default `NULL`.
+#' @param ... For `plot()`, extra arguments forwarded to `cograph::splot()`
+#'   when installed; otherwise ignored.
+#' @param object A comparison result passed to `summary()`.
+#' @param what For `summary()`, which table to return: `"edges"` (the default),
+#'   `"volume"` for frequency networks, or `"icc"` when `actor` is used.
+#' @param type For `plot()`, `"network"` (the default) draws the difference
+#'   network. `"split"` draws frequency results as three panels: volume on nodes,
+#'   choice on edges, and their product, the rate ratio. It needs the cograph
+#'   package.
+#' @param significant_only For `plot()`, whether to draw only flagged edges.
+#'   The default is `TRUE`.
+#' @param title For `plot()`, an optional plot title. When `NULL`, the plot
+#'   uses the comparison name or a default label.
+#' @param state_colors For `plot()`, a named vector of state colours applied to
+#'   this figure only. When `NULL`, the figure uses the colours of `x`.
+#' @return
+#' The function returns a comparison object for a pair of networks or a list of
+#' comparisons for grouped inputs. For `print()`, the input is returned
+#' invisibly. For `summary()`, the function returns the edge table, or the
+#' volume or ICC table when requested; grouped inputs stack those tables with a
+#' `comparison` column first. For `plot()`, with `cograph` installed, each edge
+#' is labelled with its estimate and interval, blue (`#4A6FE3`) where `x` is
+#' higher and red (`#D33F6A`) where `y` is higher. `edge_positive_color` and
+#' `edge_negative_color` change these colours. For frequency networks, a state
+#' whose volume ratio is flagged shows that ratio under its name. The drawn
+#' network is returned invisibly, or the input for `type = "split"`. Without
+#' `cograph`, `type = "network"` returns a `ggplot` chord diagram in which
+#' colour gives the direction of the difference and width its size. Grouped
+#' plots draw each comparison in turn and return their results invisibly, or
+#' one result for a single comparison.
 #'
-#' @return A `net_bayes` object (class
-#'   `c("net_bayes", "netdifference", "net_permutation")`; for frequency
-#'   networks also `"net_bayes_rate"`), or a `net_bayes_group` for a group
-#'   input. It carries the fields of a [permutation()] result, so it is
-#'   accepted wherever a `net_permutation` is. Its fields:
-#' \describe{
-#'   \item{x, y}{The two input networks.}
-#'   \item{diff}{Relative: posterior mean difference in transition
-#'     probability. Frequency: posterior median log rate ratio (so the
-#'     difference verbs and plots read positive as higher in `x`).}
-#'   \item{difference_matrix, diff_sig}{`diff`, and `diff` where flagged.}
-#'   \item{ci_lower, ci_upper}{Interval bounds on the scale of `diff` (for
-#'     frequency networks, of the log rate ratio), so every consumer of a
-#'     `net_permutation` reads `diff` and its interval on one scale.}
-#'   \item{ratio, ratio_lower, ratio_upper}{Frequency only: the posterior
-#'     median rate ratio and its interval.}
-#'   \item{p_difference}{The probability of direction \eqn{p_d}: the
-#'     posterior share of the difference on its more probable side of no
-#'     difference (of 0 for relative networks, of 1 for the rate ratio), so
-#'     it lies between 0.5 and 1.}
-#'   \item{p_values, p_bayes}{The same matrix: the two-sided Bayesian
-#'     p-equivalent \eqn{2(1 - p_d)}. It is not a p-value.}
-#'   \item{effect_size}{The posterior mean of the difference (frequency: of
-#'     the log rate ratio) over its posterior SD; 0 where that SD is 0.}
-#'   \item{prob_x, prob_y}{Relative: posterior mean transition probabilities
-#'     (with `actor`, of the average actor). Frequency: posterior mean rates.}
-#'   \item{rare}{Frequency only: logical matrix, `TRUE` where either group
-#'     has fewer than `min_count` moves on the edge.}
-#'   \item{exposure}{Frequency only: a list of `type` (`"sequences"`,
-#'     `"transitions"`, `"actors"` or `"numeric"`) and the exposures `x` and
-#'     `y` the rates are per.}
-#'   \item{volume}{Frequency only: one row per state, with `moves_x` and
-#'     `moves_y` (observed moves out of the state), `rate_x` and `rate_y`
-#'     (posterior mean rates of leaving it), `ratio`, `ratio_lower` and
-#'     `ratio_upper` (posterior median volume ratio `x / y` and its interval),
-#'     `p_difference` and `sig` (flagged by the rules of the edges, without
-#'     `min_count`). With `actor` it adds `kappa_x` and `kappa_y` (the
-#'     posterior mode of the shape of the actors' rates around the group
-#'     rate; `NA` for a state fitted as independent) and `dispersion_x` and
-#'     `dispersion_y` (the Pearson dispersion ratio of the actors' moves out
-#'     of the state against their exposures; near 1 when every actor moves
-#'     at the group rate, above 1 when the actors differ).}
-#'   \item{sig}{Logical matrix of flagged edges.}
-#'   \item{summary}{One row per edge with at least one move in either
-#'     network. Relative networks: `from`, `to`, `weight_x` and `weight_y`
-#'     (observed transition probabilities), `mean_x` and `mean_y` (posterior
-#'     means, `prob_x`, `prob_y`), `count_x` and `count_y` (observed moves),
-#'     `diff` (the posterior mean of the difference, that is `mean_x - mean_y`
-#'     and not `weight_x - weight_y`), `effect_size`, `ci_lower`, `ci_upper`, `ci_width`, `p_difference`,
-#'     `p_value` (the p-equivalent \eqn{2(1 - p_d)}, not a p-value) and
-#'     `sig`. Frequency networks: `from`, `to`, `weight_x` and `weight_y`
-#'     (observed moves per unit of exposure), `mean_x` and `mean_y`
-#'     (posterior mean rates), `count_x`, `count_y`, `ratio`, `ratio_lower`
-#'     and `ratio_upper` (rate ratio), `rate_diff`, `rate_diff_lower` and
-#'     `rate_diff_upper` (posterior median of rate `x` minus rate `y`, with
-#'     its interval), `volume_ratio` (the source state's volume ratio),
-#'     `choice_ratio`, `choice_lower`, `choice_upper` and `choice_p_value`
-#'     (the choice part of the rate ratio), `diff`, `ci_lower` and
-#'     `ci_upper` (log rate ratio), `effect_size`, `p_difference`, `p_value`,
-#'     `rare` and `sig`.}
-#'   \item{nested, actor, n_actors, fallback, independent}{`nested`
-#'     is `TRUE` with `actor`, `FALSE` without. With `actor`: the actor
-#'     column, the numbers of actors in `x` and `y`, the states fitted as
-#'     independent instead (fewer than `min_actors` actors), and the
-#'     independent comparison of the same networks, for reference.}
-#'   \item{icc}{With `actor`: one row per state. Relative networks:
-#'     `state`, `actors_x` and `actors_y` (actors leaving the state),
-#'     `icc_x`, `icc_x_lower`, `icc_x_upper` (posterior median ICC of `x`
-#'     and its interval), the same for `y`, and `nested_x`, `nested_y`
-#'     (`FALSE` where the state was fitted as independent, its ICC then
-#'     `NA`). Frequency networks: `state`, `icc_x` and `icc_y`, the
-#'     posterior median ICC of the choice part.}
-#'   \item{actor_networks}{With `actor`, relative: each actor's own
-#'     transition probabilities (posterior means, partially pooled), as a
-#'     list with `x` and `y`, each an actors x states x states array.}
-#'   \item{method, iter, alpha, paired, adjust, prior, draws, ci, ...}{The
-#'     settings.}
-#' }
+#' A pairwise result carries the fields of a [permutation()] result, so it is
+#' accepted wherever such a result is. Its key fields include:
 #'
+#' * `x`, `y`: The two input networks.
+#' * `diff`: Posterior mean difference in transition probability for relative
+#'   networks, or posterior median log rate ratio for frequency networks.
+#' * `difference_matrix`, `diff_sig`: Matrices of `diff` for all edges and for
+#'   flagged edges only.
+#' * `ci_lower`, `ci_upper`: Credible-interval bounds on the scale of `diff`.
+#' * `ratio`, `ratio_lower`, `ratio_upper`: For frequency networks, the
+#'   posterior median rate ratio and its credible interval.
+#' * `p_difference`: Posterior probability that the difference lies on its more
+#'   likely side of no difference, in `[0.5, 1]`.
+#' * `p_values`, `p_bayes`: Two-sided Bayesian equivalent
+#'   `2 * (1 - p_difference)`, not a frequentist p-value.
+#' * `effect_size`: Posterior mean of the difference (of the log rate ratio for
+#'   frequency networks) divided by its posterior SD, or `0` when the SD is
+#'   `0`.
+#' * `prob_x`, `prob_y`: Posterior mean transition probabilities (average actor
+#'   with `actor`) for relative networks, or posterior mean rates for frequency
+#'   networks.
+#' * `rare`: For frequency networks, a logical matrix marking edges below
+#'   `min_count` in either group.
+#' * `exposure`: For frequency networks, a list containing `type` and the
+#'   exposures `x` and `y`.
+#' * `volume`: For frequency networks, one row per state, with the columns
+#'   below.
+#'   * `state`, `moves_x`, `moves_y`: The state and its observed moves out.
+#'   * `rate_x`, `rate_y`: The posterior mean rates of leaving it.
+#'   * `ratio`, `ratio_lower`, `ratio_upper`: The posterior median volume ratio
+#'     `x / y` and its interval.
+#'   * `p_difference`, `sig`: The probability of direction, and whether the
+#'     state is flagged by the rules of the edges, without `min_count`.
+#'   * `kappa_x`, `kappa_y`: With `actor`, the posterior mode of the shape of
+#'     the actors' rates around the group rate, `NA` for a state fitted as
+#'     independent.
+#'   * `dispersion_x`, `dispersion_y`: With `actor`, the Pearson dispersion
+#'     ratio of the actors' moves against their exposures. It is near `1` when
+#'     every actor moves at the group rate and above `1` when the actors
+#'     differ.
+#' * `sig`: Logical matrix of flagged edges.
+#' * `summary`: One row per edge with at least one move in either network, with
+#'   the columns below.
+#'   * `from`, `to`: The edge.
+#'   * `weight_x`, `weight_y`: The observed transition probabilities, or the
+#'     observed moves per unit of exposure for frequency networks.
+#'   * `mean_x`, `mean_y`: The posterior means, as in `prob_x` and `prob_y`.
+#'   * `count_x`, `count_y`: The observed moves.
+#'   * `diff`, `ci_lower`, `ci_upper`: The difference and its interval. For
+#'     relative networks `diff` is `mean_x - mean_y`, not
+#'     `weight_x - weight_y`. For frequency networks it is the log rate ratio.
+#'   * `effect_size`, `p_difference`, `p_value`, `sig`: As in the fields above,
+#'     with `p_value` equal to `2 * (1 - p_difference)`.
+#'   * `ci_width`: For relative networks only, the width of the interval.
+#'   * `ratio`, `ratio_lower`, `ratio_upper`: For frequency networks, the rate
+#'     ratio.
+#'   * `rate_diff`, `rate_diff_lower`, `rate_diff_upper`: For frequency
+#'     networks, the posterior median of rate `x` minus rate `y`, with its
+#'     interval.
+#'   * `volume_ratio`: For frequency networks, the volume ratio of the source
+#'     state.
+#'   * `choice_ratio`, `choice_lower`, `choice_upper`, `choice_p_value`: For
+#'     frequency networks, the choice part of the rate ratio.
+#'   * `rare`: For frequency networks, as in the field above.
+#' * `nested`, `actor`, `n_actors`, `fallback`, `independent`: Nesting flag,
+#'   actor column, actor counts, fallback states, and reference independent
+#'   comparison.
+#' * `icc`: With `actor`, one row per state. For relative networks, the columns
+#'   are `state`, `actors_x` and `actors_y` (the actors leaving the state),
+#'   `icc_x`, `icc_x_lower` and `icc_x_upper` (the posterior median ICC and its
+#'   interval), the same for `y`, and `nested_x` and `nested_y` (`FALSE` where
+#'   the state was fitted as independent, its ICC then `NA`). For frequency
+#'   networks, they are `state`, `icc_x` and `icc_y`, the posterior median ICC
+#'   of the choice part.
+#' * `actor_networks`: For hierarchical relative networks, each actor's own
+#'   transition probabilities (posterior means, partially pooled), as a list
+#'   with `x` and `y`, each an array of actors by states by states.
+#' * `method`, `iter`, `alpha`, `paired`, `adjust`, `prior`, `draws`, `ci`:
+#'   Recorded model settings and compatibility fields.
+#' @references
+#' Johnston, L. & Jendoubi, T. (2026). How Delivery Mode Reshapes Resource
+#' Engagement: A Bayesian Differential Network Analysis. TNA Workshop 2026.
+#'
+#' Capp\enc{é}{e}, O., Guillin, A., Marin, J.-M., & Robert, C. P. (2004).
+#' Population Monte Carlo. _Journal of Computational and Graphical Statistics_,
+#' 13(4), 907-929.
+#'
+#' Gelman, A., Carlin, J. B., Stern, H. S., Dunson, D. B., Vehtari, A., &
+#' Rubin, D. B. (2013). _Bayesian Data Analysis_ (3rd ed.). CRC Press.
+#'
+#' Jeffreys, H. (1946). An invariant form for the prior probability in
+#' estimation problems. _Proceedings of the Royal Society of London A_,
+#' 186(1007), 453-461.
+#'
+#' Rubin, D. B. (1988). Using the SIR algorithm to simulate posterior
+#' distributions. In J. M. Bernardo, M. H. DeGroot, D. V. Lindley, & A. F. M.
+#' Smith (Eds.), _Bayesian Statistics 3_ (pp. 395-402). Oxford University
+#' Press.
+#'
+#' Tierney, L., & Kadane, J. B. (1986). Accurate approximations for posterior
+#' moments and marginal densities. _Journal of the American Statistical
+#' Association_, 81(393), 82-86.
+#' @seealso
+#' `permutation` for the frequentist complement; `bayes_cooccurrence` for
+#' co-occurrence networks; `bayes_certainty` for single-network posterior edge
+#' intervals; `build_network`
 #' @examples
 #' s1 <- data.frame(V1 = c("A","B","C"), V2 = c("B","C","A"))
 #' s2 <- data.frame(V1 = c("A","C","B"), V2 = c("C","B","A"))
@@ -272,34 +324,6 @@
 #' bayes_compare(nets, actor = "Group", seed = 1)   # nested in teams
 #' }
 #'
-#' @references
-#' Johnston, L. & Jendoubi, T. (2026). How Delivery Mode Reshapes Resource
-#' Engagement: A Bayesian Differential Network Analysis. TNA Workshop 2026.
-#'
-#' Cappé, O., Guillin, A., Marin, J.-M., & Robert, C. P. (2004). Population
-#' Monte Carlo. \emph{Journal of Computational and Graphical Statistics},
-#' 13(4), 907-929.
-#'
-#' Gelman, A., Carlin, J. B., Stern, H. S., Dunson, D. B., Vehtari, A., &
-#' Rubin, D. B. (2013). \emph{Bayesian Data Analysis} (3rd ed.). CRC Press.
-#'
-#' Jeffreys, H. (1946). An invariant form for the prior probability in
-#' estimation problems. \emph{Proceedings of the Royal Society of London A},
-#' 186(1007), 453-461.
-#'
-#' Rubin, D. B. (1988). Using the SIR algorithm to simulate posterior
-#' distributions. In J. M. Bernardo, M. H. DeGroot, D. V. Lindley, & A. F. M.
-#' Smith (Eds.), \emph{Bayesian Statistics 3} (pp. 395-402). Oxford University
-#' Press.
-#'
-#' Tierney, L., & Kadane, J. B. (1986). Accurate approximations for posterior
-#' moments and marginal densities. \emph{Journal of the American Statistical
-#' Association}, 81(393), 82-86.
-#'
-#' @seealso \code{\link{permutation}} for the frequentist complement;
-#'   \code{\link{bayes_cooccurrence}} for co-occurrence networks;
-#'   \code{\link{bayes_certainty}} for single-network posterior edge intervals;
-#'   \code{\link{build_network}}
 #' @importFrom stats rbeta rgamma rnorm quantile optim optimHess dnbinom dnorm median sd
 #' @export
 bayes_compare <- function(x, y = NULL,
@@ -816,42 +840,6 @@ bayes_compare <- function(x, y = NULL,
 # ---- S3 Methods ----
 
 #' @rdname bayes_compare
-#' @param ... For `plot()` with `type = "network"`: further arguments for
-#'   `cograph::splot()` when cograph is installed. Otherwise ignored.
-#' @param object For `summary()`: a `net_bayes` or `net_bayes_group`.
-#' @param what For `summary()`: `"edges"` (default), `"volume"` (frequency
-#'   networks: one row per state) or `"icc"` (with `actor`: one row per
-#'   state).
-#' @param type For `plot()`: `"network"` (default) draws the difference
-#'   network with `cograph::splot()`; `"split"` (frequency networks) draws it
-#'   as three networks side by side: volume on the nodes, choice on the
-#'   edges, and the rate ratio, their product.
-#' @param significant_only For `plot()`: whether to draw only the flagged
-#'   edges. Default `TRUE`.
-#' @param title For `plot()`: the plot title. Default `NULL`, a title naming
-#'   the comparison.
-#' @param state_colors For `plot()`: colours for the states, a named vector
-#'   as in [set_state_colors()]. Default `NULL`: the colours of the network
-#'   `x`, so each state is drawn as in every other figure. Changes this
-#'   figure only.
-#' @return For the `print()` methods: the input, invisibly. For `summary()`:
-#'   the per-edge data frame described under the `summary` field (with
-#'   `what = "volume"` or `"icc"`, those tables); for a `net_bayes_group`,
-#'   the tables of every comparison stacked, with a `comparison` column
-#'   first. For `plot()` with `type = "network"` (the default) or `"split"`:
-#'   with cograph installed, it draws the difference network with
-#'   `cograph::splot()`, each edge labelled with its estimate and credible
-#'   interval, blue (`#4A6FE3`) where `x` is higher and red (`#D33F6A`) where
-#'   `y` is (`edge_positive_color` and `edge_negative_color` change them),
-#'   with the nodes in the states' own colours ([state_colors()]). For
-#'   frequency networks, a state whose volume ratio is flagged shows its
-#'   volume ratio (`x / y`) under its name. It
-#'   returns the `cograph_network` invisibly; without cograph, it returns
-#'   a `ggplot` chord diagram in which colour gives the direction of the
-#'   difference and width its size. For a `net_bayes_group`, `plot()` draws every comparison in
-#'   turn, each titled with its name, and returns their results in a list
-#'   named by comparison, invisibly; a group of one comparison returns that
-#'   comparison's result.
 #' @export
 print.net_bayes <- function(x, ...) {
   rate <- inherits(x, "net_bayes_rate")

@@ -22,160 +22,139 @@ build_mogen(
 \method{plot}{net_mogen}(x, type = c("ic", "likelihood"), ...)
 }
 \arguments{
-\item{data}{The sequences: a data frame with one row per trajectory and
-one column per time point, a character matrix laid out the same way, a
-list of state vectors (one per trajectory), a \code{tna} model (its integer
-states are decoded to their labels) or a \code{netobject} built from
-sequences (its states are read as stored). A data frame needs position
-columns named as a numbered run (\code{T1}, \code{T2}, ...); any other frame
-raises an error of class \code{nestimate_bad_input} that says to declare the
-roles in \code{\link[=build_network]{build_network()}} and pass the network. A missing value ends a
-run of observed states, so each run is its own trajectory, and
-trajectories with fewer than two states are dropped; with none left,
-\code{build_mogen()} stops. A one-hot network, an association network
-(\code{cor}, \code{pcor}, \code{glasso}, \code{ising}, \code{mgm}), a \code{netobject_group} and a
-0/1 matrix raise an error of class \code{nestimate_bad_input}. An empty
-string is not read as missing: data holding one raise an error of class
-\code{nestimate_bad_input}, so convert empty strings to \code{NA} first.}
+\item{data}{Sequence input for the model. It accepts a data frame with one
+row per trajectory and one column per time point, a character matrix with
+the same layout, a list of state vectors, a \code{tna} model (its integer states
+are decoded to their labels), or a network built from sequences (its states
+are read as stored). Data frames must use numbered position columns (\code{T1},
+\code{T2}, ...), and one-hot, association, group, or binary 0/1 inputs are
+rejected. A missing value ends a run of observed states and starts a new
+trajectory, trajectories shorter than two states are dropped (with none
+left, the function stops), and empty strings are rejected rather than
+treated as missing.}
 
-\item{max_order}{The highest order fitted, a whole number of at least 1;
-a value such as \code{2.7} is an error, not truncated. Default \code{5}. A value
-at or above the length of the longest trajectory is lowered to that
-length minus 1, with a message.}
+\item{max_order}{Highest Markov order to fit, passed as a whole number of at
+least \code{1}; a value such as \code{2.7} is an error. The default is \code{5}. Values at
+or above the longest trajectory length are lowered to that length minus \code{1}
+with a message.}
 
-\item{criterion}{How the order is selected: \code{"aic"} (default) or
-\code{"bic"} takes the order with the smallest criterion, and \code{"lrt"} uses
-the sequential likelihood-ratio tests described in \emph{Details}, which
-select an order of at least 1.}
+\item{criterion}{Rule for picking the optimal order. The default \code{"aic"} and
+\code{"bic"} choose the lowest score, while \code{"lrt"} uses sequential
+likelihood-ratio tests and always selects an order of at least \code{1}.}
 
-\item{lrt_alpha}{The significance level of the likelihood-ratio tests,
-strictly between 0 and 1. Default \code{0.01}. It only affects the selection
-with \code{criterion = "lrt"}; the p-values are computed under every
-criterion.}
+\item{lrt_alpha}{Significance threshold for sequential likelihood-ratio
+tests, strictly between \code{0} and \code{1}. The default is \code{0.01}. It affects
+selection only when \code{criterion = "lrt"}, although p-values are computed
+under every criterion.}
 
-\item{dof}{How the parameters of each layer are counted. A layer's
-degrees of freedom are its free transition probabilities: for each
-context, the number of next states it may move to minus one, since a
-context's probabilities sum to 1. \code{"paths"} (default) takes the next
-states the observed first-order transitions allow after every context
-of k states those transitions allow, as Scholtes (2017, Eq. 7) and
-pathpy do.
-\code{"observed"} takes only the next states seen in the data after each
-observed context (the rule before Nestimate 0.9.28); that count can
-fall as the order rises, and it under-penalises high orders on sparse
-data. Order 0 has one fewer degree of freedom than there are states
-under both rules. With three states that all follow one another, order
-1 has 3 x (3 - 1) = 6.}
+\item{dof}{Rule for counting free transition probabilities in each layer:
+for each context, the number of possible next states minus one. The default
+\code{"paths"} counts next states allowed by the observed first-order transitions
+after every \code{k}-state context those transitions allow, as Scholtes (2017,
+Eq. 7) and pathpy do, whereas \code{"observed"} counts only next states seen
+after each observed context (the rule before Nestimate 0.9.28). The observed
+count can fall as the order rises, and it under-penalises high orders on
+sparse data. Order \code{0} always has \code{states - 1} degrees of freedom, and three
+states that can each be followed by all three, itself included, have
+\code{3 * (3 - 1) = 6} at order \code{1}.}
 
-\item{x}{For the \code{print()} and \code{plot()} methods: a \code{net_mogen} object.}
+\item{x}{Fitted model object passed to \code{print()} or \code{plot()}.}
 
-\item{...}{For the \code{plot()} method: further arguments passed to
-\code{\link[graphics:plot]{graphics::plot()}}. For the \code{print()} and \code{summary()} methods: ignored.}
+\item{...}{Extra arguments passed to \code{graphics::plot()} in \code{plot()}; ignored
+by \code{print()} and \code{summary()}.}
 
-\item{object}{For the \code{summary()} method: a \code{net_mogen} object.}
+\item{object}{Fitted model object passed to \code{summary()}.}
 
-\item{type}{For the \code{plot()} method: \code{"ic"} (default) draws AIC and BIC
-against the order; \code{"likelihood"} draws the log-likelihood against the
-order. Both mark the selected order with a dashed line.}
+\item{type}{Plot mode for \code{plot()}. \code{"ic"} (default) plots AIC and BIC
+across orders, and \code{"likelihood"} plots log-likelihood across orders, with a
+dashed line at the selected order.}
 }
 \value{
-A \code{net_mogen} object (class \code{c("net_mogen", "cograph_network")}).
-\code{print()} shows the selected order and the AIC and BIC of every order,
-with each minimum starred. \code{summary()} prints the states and the
-selection, then returns, visibly, one row per order as a data frame
-(\code{order}, \code{layer_dof}, \code{cum_dof}, \code{loglik}, \code{aic}, \code{bic}, \code{best}
-(\code{"AIC"}, \code{"BIC"} or \code{"AIC+BIC"} on the order each criterion picks,
-empty elsewhere) and \code{selected} (\code{"<--"} on the chosen order)).
-\code{plot()} draws the criteria or the log-likelihood against the order and
-returns its input invisibly; \code{print()} also returns its input
-invisibly. \code{\link[=mogen_transitions]{mogen_transitions()}} gives the transitions of one
-order, one row per path, and \code{\link[=pathways]{pathways()}} the same as character
-strings. The object's fields:
-\describe{
-\item{optimal_order}{The selected order.}
-\item{criterion}{The criterion used for the selection.}
-\item{orders}{The orders fitted, 0 to \code{max_order} after any capping.}
-\item{aic, bic, log_likelihood}{Named numeric vectors, one value per
-order.}
-\item{dof}{Named numeric vector of the cumulative degrees of freedom
-of each model.}
-\item{layer_dof}{Named numeric vector of the degrees of freedom of
-each layer.}
-\item{dof_method}{\code{"paths"} or \code{"observed"}.}
-\item{lrt_p}{Named numeric vector: the likelihood-ratio p-value of
-order k against order k - 1 (\code{NA} for orders 0 and 1).}
-\item{transition_matrices}{List of row-stochastic transition
-matrices (a context never followed by another state keeps a zero
-row), the first (order 0) held as the named vector of marginal
-probabilities.}
-\item{count_matrices}{List of the matching counts, in the same
-order, the first (order 0) as a named vector of state counts;
-\code{\link[=mogen_transitions]{mogen_transitions()}} reads them.}
-\item{states}{The distinct first-order states.}
-\item{n_paths}{Number of trajectories fitted.}
-\item{n_observations}{Total number of state observations.}
-\item{weights}{The transition matrix of the selected order, as the
-\code{cograph_network} weight matrix (when the selected order is 0, a
-states x states matrix of zeros, since an order-0 model has no
-transitions; its marginal is the first element of
-\code{transition_matrices}). Its dimnames are internal k-tuple
-keys (states joined by a non-printing separator), not arrow
-notation.}
-\item{nodes}{Data frame (\code{id}, \code{label}, \code{name}) of the nodes of the
-selected order (the states at order 0). At order 1 and above,
-\code{label} and \code{name} are the k states joined by the internal
-separator \code{"\\x01"}, as in the dimnames of \code{weights};
-\code{\link[=mogen_transitions]{mogen_transitions()}} gives the paths in arrow notation.}
-\item{edges}{The \code{cograph_network} edge data frame, with integer
-\code{from} and \code{to} node indices and a numeric \code{weight};
-\code{\link[=mogen_transitions]{mogen_transitions()}} gives the readable table.}
-\item{directed}{Always \code{TRUE}.}
-\item{n_nodes, n_edges}{Counts for the graph of the selected order.}
-\item{meta}{The \code{cograph_network} metadata list.}
-\item{node_groups}{Always \code{NULL}.}
+A fitted model object whose \code{print()} output shows the selected order and
+the AIC and BIC of every order, with each minimum starred. \code{summary()}
+prints states and selection details and visibly returns a data frame with
+one row per order and columns \code{order}, \code{layer_dof}, \code{cum_dof}, \code{loglik},
+\code{aic}, \code{bic}, \code{best} (\code{"AIC"}, \code{"BIC"}, or \code{"AIC+BIC"} on the order each
+criterion picks), and \code{selected} (\code{"<--"} on the chosen order). \code{plot()} and
+\code{print()} return their input invisibly, while \code{\link[=mogen_transitions]{mogen_transitions()}} and
+\code{\link[=pathways]{pathways()}} extract per-path transitions and string paths.
+\itemize{
+\item \code{optimal_order}: Selected Markov order.
+\item \code{criterion}: Selection criterion used.
+\item \code{orders}: Fitted orders from \code{0} to \code{max_order} after any capping.
+\item \code{aic}: Named numeric vector of AIC values by order.
+\item \code{bic}: Named numeric vector of BIC values by order.
+\item \code{log_likelihood}: Named numeric vector of log-likelihoods by order.
+\item \code{dof}: Named numeric vector of cumulative degrees of freedom by order.
+\item \code{layer_dof}: Named numeric vector of per-layer degrees of freedom.
+\item \code{dof_method}: Degrees-of-freedom rule used (\code{"paths"} or \code{"observed"}).
+\item \code{lrt_p}: Named numeric vector of likelihood-ratio p-values (\code{NA} for
+orders \code{0} and \code{1}).
+\item \code{transition_matrices}: List of row-stochastic transition matrices (a
+context never followed by another state keeps a zero row), with the
+order-\code{0} marginal vector first.
+\item \code{count_matrices}: List of count matrices matching \code{transition_matrices},
+with order-\code{0} state counts first.
+\item \code{states}: Distinct first-order state labels.
+\item \code{n_paths}: Number of trajectories fitted.
+\item \code{n_observations}: Total number of state observations across trajectories.
+\item \code{weights}: Transition matrix of the selected order as a weight matrix
+(zeros for order \code{0}), using internal tuple keys rather than arrows.
+\item \code{nodes}: Node data frame (\code{id}, \code{label}, \code{name}) for the selected order,
+with tuple labels joined by \code{"\\x01"} at order \code{1} and above.
+\item \code{edges}: Edge data frame with integer \code{from} and \code{to} indices and numeric
+\code{weight}.
+\item \code{directed}: Logical flag that is always \code{TRUE}.
+\item \code{n_nodes}: Number of nodes in the selected-order graph.
+\item \code{n_edges}: Number of edges in the selected-order graph.
+\item \code{meta}: Metadata list for the graph object.
+\item \code{node_groups}: Always \code{NULL}.
 }
 }
 \description{
-\code{build_mogen()} fits Markov chains of every order from 0 to \code{max_order}
-to a set of sequences and selects the order that best balances fit
-against the number of parameters, by AIC, BIC or likelihood-ratio tests.
-At order k the chain is a De Bruijn graph: its nodes are the k-tuples of
-consecutive states seen in the data, and an edge joins two tuples that
-overlap in k - 1 states, so each edge is an observed path of k + 1
-states. Order 0 is the marginal distribution of the states. It is the
-multi-order model of Scholtes (2017), and takes wide sequence data, a
-list of state vectors, a \code{tna} model or a network built from sequences.
+\code{build_mogen()} fits Markov chains of every order from \code{0} to \code{max_order} to
+a set of sequences and selects the order that best balances fit against
+parameter count, by AIC, BIC, or likelihood-ratio tests. It is the
+multi-order model of Scholtes (2017). Order \code{0} is the marginal distribution
+of the states. At order \code{k}, the chain is a De Bruijn graph: each node is a
+\code{k}-tuple of consecutive observed states, and each edge joins two tuples
+that overlap in \code{k - 1} states to form an observed path of \code{k + 1} states.
 
-The selected order is the number of earlier states the next state
-depends on, as far as the sample can show. The number of parameters
-grows quickly with the order (\code{summary()} lists them per order), so few
-or short sequences favour low orders, and AIC and BIC can disagree:
-\code{print()} shows both. Before reading a higher-order transition, check how
-often its context was observed with \code{\link[=mogen_transitions]{mogen_transitions()}};
-\code{\link[=markov_order_test]{markov_order_test()}} tests the order against a permutation null, and
-\code{\link[=path_dependence]{path_dependence()}} shows which contexts carry the extra information.
+The selected order tells you how many earlier states the next state depends
+on, as far as the sample supports. Because parameter counts grow quickly
+with order, short or small samples favour low orders, and AIC and BIC can
+disagree. Before interpreting a higher-order transition, inspect context
+counts with \code{\link[=mogen_transitions]{mogen_transitions()}}, test the order against a permutation null
+with \code{\link[=markov_order_test]{markov_order_test()}}, and check which contexts carry extra information
+with \code{\link[=path_dependence]{path_dependence()}}.
 }
 \details{
-The log-likelihood of the order-k model scores the first state of each
-trajectory by the marginal distribution, the j-th state by the order
-j - 1 transitions while j <= k, and every later state by the order-k
-transitions. The likelihood-ratio test of order k against order k - 1
-refers twice the gain in log-likelihood to a chi-square distribution with
-the order-k layer's degrees of freedom. The tests start from the
-first-order model as the null (Scholtes 2017; pathpy 2
-\code{MultiOrderModel.estimate_order}): order 1 is not tested against order 0,
-because a first-order model restricted to the observed transitions does
-not nest the order-0 model, so the p-value is \code{NA} for orders 0 and 1, and
-also where the statistic or the degrees of freedom are not positive. With
-\code{criterion = "lrt"} the selected order is the largest k of at least 2
-whose test rejects at \code{lrt_alpha}, or 1 when none does; only AIC and BIC
-can select order 0. Every p-value is kept in the result, so a
-non-monotone run of tests is visible.
+\subsection{Likelihood and order selection}{
 
-The model is the one pathpy 2 calls \code{MultiOrderModel}. It is not the
-multi-order generative model of Gote et al. (2023), which adds start and
-end states and selects by AIC only; the function name is kept for
+For an order-\code{k} model, the log-likelihood scores each trajectory's first
+state from the marginal distribution. State \code{j} is scored from order \code{j - 1}
+while \code{j <= k}, and later states are scored from order \code{k}.
+
+The likelihood-ratio test compares order \code{k} against order \code{k - 1} by
+referring twice the gain in log-likelihood to a chi-square distribution with
+the degrees of freedom of the order-\code{k} layer. Testing starts from order \code{1}
+as the null because a first-order model restricted to observed transitions
+does not nest order \code{0} (Scholtes 2017; pathpy 2). P-values are therefore
+\code{NA} for orders \code{0} and \code{1}, and also when the statistic or degrees of
+freedom are not positive.
+
+Under \code{criterion = "lrt"}, the selected order is the largest \code{k >= 2} that
+rejects at \code{lrt_alpha}, or \code{1} if none does; only AIC and BIC can pick order
+\code{0}. All p-values are retained so non-monotone test runs remain visible.
+}
+
+\subsection{Model scope}{
+
+This implementation follows the \code{MultiOrderModel} formulation in pathpy 2
+rather than the multi-order model of Gote et al. (2023), which adds start
+and end states and selects only by AIC. The function name is retained for
 compatibility.
+}
 }
 \examples{
 seqs <- list(c("A","B","C","D"), c("A","B","C","A"), c("B","C","D","A"))
@@ -197,4 +176,8 @@ Model Selection in Pathways and Temporal Networks. \emph{KDD 2017}.
 Gote, C., Casiraghi, G., Schweitzer, F., & Scholtes, I. (2023). Predicting
 variable-length paths in networked systems using multi-order generative
 models. \emph{Applied Network Science}, 8, 68.
+}
+\seealso{
+\code{\link[=mogen_transitions]{mogen_transitions()}}, \code{\link[=pathways]{pathways()}}, \code{\link[=markov_order_test]{markov_order_test()}},
+\code{\link[=path_dependence]{path_dependence()}}
 }

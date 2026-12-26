@@ -107,180 +107,161 @@ plot_state_frequencies(x, ...)
 \method{plot}{state_freq}(x, ...)
 }
 \arguments{
-\item{x}{The object to count: a \code{netobject}, \code{netobject_group}, \code{mcml} or
-\code{htna} network built from sequences. A \code{tna} model or a \code{group_tna}
-(package tna) is first rebuilt as a network from its own sequences (see
-\code{\link[=as_netobject]{as_netobject()}}). A network without sequence data raises an error; in a
-\code{netobject_group} or \code{mcml}, groups without it are left out. For the
-\code{print()} and \code{plot()} methods of the result: the \code{state_freq} object; for
-the \code{print()} methods of a per-panel figure: an object of class
-\code{nestimate_facet_plot} or \code{nestimate_facet_list}.}
+\item{x}{The object whose sequence states are counted, such as a single
+network, grouped network, cluster model, or \code{htna} network built from
+sequences. A \code{tna} model or \code{group_tna} from the \code{tna} package is rebuilt as
+a network from its sequences first; for the print and plot methods, \code{x} is
+the returned frequency object or a per-panel figure object. A network
+without sequence data raises an error, and so does a one-hot or association
+network. Groups without sequence data are omitted in grouped networks and
+cluster models.}
 
-\item{...}{Not used: the \code{netobject}, \code{netobject_group} and \code{htna}
-methods ignore an argument they do not take with a warning of class
-\code{nestimate_ignored_argument}; the \code{mcml} method raises an error for
-it. For the \code{print()} and \code{plot()} methods of the result:
-ignored.}
+\item{...}{Extra arguments passed to methods. The methods for single,
+grouped, and \code{htna} networks ignore unused arguments with a warning, whereas
+the cluster model method rejects them; print and plot methods ignore them.}
 
-\item{style}{The chart. \code{"stacked"} (default for a \code{netobject} and a
-\code{netobject_group}) draws one thin stacked bar per group; \code{"marimekko"}
-(default for an \code{htna} network and an \code{mcml}) draws treemaps, or the
-cluster marimekko for an \code{mcml} (see Description); \code{"bars"} draws
-horizontal bars, the most frequent state on top when \code{sort_states = "frequency"}, with one panel per group.}
+\item{style}{Controls the chart layout. Use \code{"stacked"} (default for single
+and grouped networks) for one thin stacked bar per group, \code{"marimekko"}
+(default for \code{htna} networks and cluster models) for treemaps or a cluster
+marimekko, or \code{"bars"} for horizontal bars with the most frequent state on
+top when \code{sort_states = "frequency"}.}
 
-\item{metric}{For \code{style = "bars"}: what the bar length shows,
-\code{"prop"} (default), the share within the group, or \code{"freq"}, the
-count. Stacked bars, treemaps and marimekkos always show the share within the
-group.}
+\item{metric}{Controls bar length for \code{style = "bars"}, choosing \code{"prop"}
+(default) for within-group share or \code{"freq"} for raw counts. Stacked bars,
+treemaps, and marimekkos always display within-group shares.}
 
-\item{label}{The text printed on each tile or bar, on one line:
-\code{"prop"} (default) the share, as in \code{"66.0\%"}; \code{"freq"} the count, as
-in \code{"1,234"}; \code{"both"} the two, \code{"1,234 (66.0\%)"}; \code{"state"} the state
-name; \code{"all"} the name and share, \code{"Average (66.0\%)"}; \code{"none"} no
-text.}
+\item{label}{Controls the single-line text printed on each tile or bar.
+Accepted values are \code{"prop"} (default, such as \code{"66.0\%"}), \code{"freq"}
+(\code{"1,234"}), \code{"both"} (\code{"1,234 (66.0\%)"}), \code{"state"} (state name), \code{"all"}
+(\code{"Average (66.0\%)"}), and \code{"none"} (no text). In a stacked bar, a segment
+narrower than its text stays unlabelled.}
 
-\item{legend}{Where the colour legend goes: \code{"bottom"}, \code{"top"},
-\code{"right"}, \code{"left"}, \code{"none"} or \code{"per_facet"}. \code{"auto"} (default)
-resolves to \code{"none"} for bars, whose axis names the states, to
-\code{"per_facet"} for \code{htna} and \code{mcml} treemaps, and to \code{"bottom"}
-otherwise. \code{"per_facet"} draws each group as its own treemap with its
-own legend (on the right with up to two panels, at the bottom with
-more), and its colours restart in every panel; it falls back to
-\code{"bottom"} when every group has the same states, and to a legend on
-the right for bars. It returns a combined figure or a list of plots,
-as \code{combine} sets.}
+\item{legend}{Controls where the colour legend is placed: \code{"bottom"},
+\code{"top"}, \code{"right"}, \code{"left"}, \code{"none"}, or \code{"per_facet"}. \code{"auto"} (default)
+chooses \code{"none"} for bars, \code{"per_facet"} for \code{htna} and cluster treemaps,
+and \code{"bottom"} otherwise. \code{"per_facet"} draws separate treemaps with
+per-panel legends (on the right with up to two panels, at the bottom with
+more) and restarted colours, falling back to \code{"bottom"} when all groups
+share the same states or the bars are stacked, and to a right legend for
+\code{style = "bars"}.}
 
-\item{legend_dir}{The direction of the legend's keys: \code{"auto"}
-(default) lays them out horizontally for a legend on top or bottom and
-vertically on the left or right; \code{"horizontal"} and \code{"vertical"}
-force one.}
+\item{legend_dir}{Controls the orientation of legend keys. \code{"auto"}
+(default) uses horizontal layout for top or bottom legends and vertical
+layout for left or right legends; \code{"horizontal"} and \code{"vertical"} force a
+fixed direction.}
 
-\item{legend_frame}{\code{"none"} (default) draws the legend unframed;
-\code{"border"} draws a thin grey rectangle around it.}
+\item{legend_frame}{Controls whether a border surrounds the legend. \code{"none"}
+(default) leaves it unframed, and \code{"border"} draws a thin grey rectangle
+around it.}
 
-\item{sort_states}{The order of the states in the legend, the tiles and
-the bars: \code{"frequency"} (default), the most frequent first;
-\code{"alpha"}, alphabetical; or \code{"none"}, the order in which the states
-first appear in the frequency table, which lists each group's states
-from most to least frequent (so the first group's order, then states
-new in later groups).}
+\item{sort_states}{Controls state ordering across legends, tiles, and bars.
+\code{"frequency"} (default) orders states from most to least frequent, \code{"alpha"}
+sorts alphabetically, and \code{"none"} keeps first-appearance order from the
+frequency table, which lists each group's states from most to least frequent
+(alphabetically when \code{abbreviate} or \code{node_groups} is used).}
 
-\item{colors}{Deprecated name of \code{state_colors}; it still works, with a
-warning of class \code{nestimate_deprecated}.}
+\item{colors}{Deprecated alias for \code{state_colors} that remains supported
+with a deprecation warning.}
 
-\item{label_size}{The size of the tile and bar labels; with
-\pkg{ggfittext} installed, the largest size, as labels shrink to fit
-their tiles. Default \code{3.5}.}
+\item{label_size}{Sets the base text size for tile and bar labels,
+defaulting to \code{3.5}. When \code{ggfittext} is installed, this acts as an upper
+bound because labels shrink to fit inside their tiles.}
 
-\item{abbreviate}{Whether to shorten the state names with
-\code{\link[base:abbreviate]{base::abbreviate()}}, which drops lower-case vowels and then letters
-from the end until a name fits, keeping the names distinct. \code{FALSE}
-(default) keeps the full names; \code{TRUE} shortens them to at least three
-characters; a positive whole number sets that minimum length. It
-applies to the labels, the legend and the returned table.}
+\item{abbreviate}{Controls whether state names are shortened with
+\code{base::abbreviate()}, which drops lowercase vowels and trailing letters
+while preserving distinctness. \code{FALSE} (default) keeps full names, \code{TRUE}
+uses a minimum length of three, and a positive integer sets that minimum
+across labels, legends, and the returned table.}
 
-\item{include_macro}{For an \code{mcml}: whether to add a \code{"macro"} group in
-front, holding the state counts over all clusters. Default \code{FALSE}.
-Ignored for the other classes.}
+\item{include_macro}{For cluster models, prepends a \code{"macro"} group
+containing state counts pooled across all clusters. Defaults to \code{FALSE} and
+is ignored for other inputs.}
 
-\item{combine}{With per-panel legends: \code{"auto"} (default) combines up
-to three panels into one figure and returns a list of plots, one per
-panel, for four or more, which knitr draws as separate figures at the
-chunk's size. \code{TRUE} always combines them; \code{FALSE} always returns the
-list. A combined figure, whether from \code{TRUE} or from \code{"auto"} with up
-to three panels, needs \pkg{gridExtra} and raises an error without
-it; \code{FALSE} does not.}
+\item{combine}{Controls layout when per-panel legends are used. \code{"auto"}
+(default) combines up to three panels into one figure and returns a list for
+four or more panels; \code{TRUE} always combines them, and \code{FALSE} always returns
+a list. A combined figure needs \code{gridExtra} and raises an error without it;
+a list does not.}
 
-\item{ncol}{For a combined figure with per-panel legends: the number of
-columns. Default \code{NULL}: one column per panel with up to two panels,
-two columns with more.}
+\item{ncol}{Sets the column count for a combined per-panel figure. Defaults
+to \code{NULL}, which uses one column per panel for up to two panels and two
+columns for more.}
 
-\item{node_groups}{A named character vector that maps states to broader
-groups, such as \code{c(plan = "Regulation", monitor = "Regulation")}. The
-chart is then drawn and coloured by these groups, states not named
-keeping their own name; the returned table keeps one row per state.
-Default \code{NULL}.}
+\item{node_groups}{Maps states to broader categories using a named character
+vector, such as \code{c(plan = "Regulation", monitor = "Regulation")}. The chart
+is drawn and coloured by those categories while keeping unnamed states as
+themselves, and the returned table keeps one row per state. Defaults to
+\code{NULL}.}
 
-\item{state_colors}{Fill colours for the states, overriding the palette
-attached to \code{x} with \code{\link[=set_state_colors]{set_state_colors()}} for this chart: an unnamed
-vector in state order (at least one per state) or a named lookup such
-as \code{c(plan = "#0072B2")} that sets the colours of the states it names.
-The states it does not name are dealt the Okabe-Ito colours afresh, in
-the chart's state order, skipping any colour given to a named state, so
-they can differ from their default colours; name every state whose
-colour must stay fixed. Default
-\code{NULL}: the attached palette, or else Okabe-Ito, as every figure of \code{x}
-draws them.}
+\item{state_colors}{Overrides the palette attached to \code{x} via
+\code{\link[=set_state_colors]{set_state_colors()}} for this chart only. Accepts an unnamed vector in state
+order, at least one colour per state, or a named lookup such as
+\code{c(plan = "#0072B2")}, filling unnamed states from the Okabe-Ito palette in
+chart order after skipping named colours. Those states can then differ from
+their usual colours, so name every state whose colour must stay fixed.
+Defaults to \code{NULL}, which uses the attached palette or else Okabe-Ito.}
 
-\item{digits}{For \code{print()} of the result: decimal places of the
-percentages. Default \code{1}.}
+\item{digits}{Sets the number of decimal places shown for percentages when
+printing the result, defaulting to \code{1}.}
 
-\item{max_states}{For \code{print()} of the result: the most states shown
-per group (default \code{20}); the rest are folded into one \code{"(+k more)"}
-row. \code{\link[=state_distribution]{state_distribution()}} gives the full table.}
+\item{max_states}{Sets the maximum number of states printed per group before
+folding the remainder into a \code{"(+k more)"} row, defaulting to \code{20}.}
 }
 \value{
-A \code{state_freq} object. Printing it shows the event totals per
-group and the share of each state within its group, then draws the
-chart; \code{plot()} draws the chart alone. \code{\link[=state_distribution]{state_distribution()}} of the
-result returns the table as drawn, one row per group and state;
-\code{\link[=state_distribution]{state_distribution()}} of the network gives
-the same counts, with the full state names and, for
-an \code{mcml}, without the macro group unless \code{include_macro = TRUE}.
-The object holds the chart (a
-\code{ggplot}; with per-panel legends either a combined figure, a \code{gtable}
-of class \code{nestimate_facet_plot}, or a list of \code{ggplot}s of class
-\code{nestimate_facet_list}), the table (one row per group and state, with columns \code{group},
-\code{state}, \code{count} and \code{proportion}, the share within the group), and
-the \code{style}, \code{metric} and source class of the call. The \code{print()}
-methods return their input invisibly, \code{plot()} returns \code{NULL}
-invisibly. A \code{tna} model, a \code{group_tna} or a bare \code{cograph_network} is
-converted to a network first;
-any other class raises an error of class \code{nestimate_bad_input}.
+Returns an object containing the chart, the frequency table (columns
+\code{group}, \code{state}, \code{count}, and \code{proportion}, the share within the group),
+and metadata (\code{style}, \code{metric}, and source class). The chart is a \code{ggplot},
+or with per-panel legends a combined figure or a list of \code{ggplot}s. Printing
+it displays per-group event totals and within-group proportions before
+drawing the chart, returning the input invisibly; \code{plot()} draws only the
+chart and returns \code{NULL} invisibly. Calling \code{\link[=state_distribution]{state_distribution()}} on the
+result returns this table, whereas calling it on the network returns the
+counts with full state names and, for a cluster model, without a macro group
+unless \code{include_macro = TRUE}. A \code{tna} model, a \code{group_tna}, or a bare
+network is converted before counting, and any other class raises an error.
 }
 \description{
 \code{plot_state_frequencies()} counts how often each state occurs in the
-sequences behind a network and draws the shares, per group, as bars or
-treemaps; it returns the chart together with the table of counts. It
-takes a \code{netobject}, a \code{netobject_group} (one group per network), an
-\code{mcml} (one group per cluster) or an \code{htna} network (one group per
-actor). A single \code{netobject} is one group, \code{"all"}, unless it carries
-node groups, which then form the groups. Missing and empty cells are not
-counted.
+sequences behind a network and draws those shares per group as bars or
+treemaps. It returns the chart together with the table of counts. The
+function accepts a network object, a grouped network object with one group
+per network, a cluster model from \code{\link[=build_mcml]{build_mcml()}} with one group per cluster,
+or an \code{htna} network with one group per actor. A single network forms one
+group named \code{"all"}, unless it carries node groups that define the groups.
+Missing and empty cells are not counted.
 
-With \code{style = "stacked"} (default for a \code{netobject} and a
-\code{netobject_group}), each group is one thin bar, with its states stacked by
-their share in the same order and colours in every bar. The bars keep
-their proportions, so a larger figure does not make them thicker; a
-figure height of about 0.6 inch per group plus one inch for the legend
-leaves no empty space.
+With \code{style = "stacked"}, which is the default for a single network and a
+grouped network, each group appears as one thin bar. States stack by their
+share in the same order and colours across every bar. The bars keep their
+proportions, so a larger figure does not make them thicker. A figure height
+of about 0.6 inch per group plus one inch for the legend avoids empty space.
 
-With \code{style = "marimekko"} (default for an \code{htna} network and an \code{mcml}),
-each group is a treemap whose
-tiles have areas proportional to the states' shares within that group.
-The groups of a \code{netobject} or \code{netobject_group} are panels of one plot,
-with the states in the same order and colours in every panel. The actors
-of an \code{htna} network and the clusters of an \code{mcml} usually have states
-of their own, so each is drawn as a separate treemap with its own legend
-(\code{legend = "per_facet"}). An \code{mcml} drawn with any other legend is a
-single marimekko instead: one column per cluster, as wide as the
-cluster's share of all events, with its states stacked by their share
-within the cluster. With \code{style = "bars"}, each group is a panel of
-horizontal bars, one per state.
+With \code{style = "marimekko"}, which is the default for an \code{htna} network and a
+cluster model, each group forms a treemap whose tile areas match state
+shares within that group. Groups in a single or grouped network appear as
+panels of one plot with shared state order and colours. Actors in an \code{htna}
+network and clusters in a cluster model usually have their own states, so
+each receives a separate treemap and legend when \code{legend = "per_facet"},
+their default. A cluster model drawn with any other legend becomes one
+combined marimekko, with one column per cluster scaled to its share of all
+events and its states stacked by their share within the cluster. With
+\code{style = "bars"}, each group becomes a panel of horizontal bars, one per
+state.
 
-The shares describe how often states occur, not how they follow each
-other. Two groups can have the same state mix and different
-transitions; compare the networks for that, with \code{\link[=permutation]{permutation()}}.
-\code{\link[=mosaic_plot]{mosaic_plot()}} shows which cells of a \code{netobject_group}'s
-group-by-state table depart from independence.
+These shares describe how often states occur, not how they follow one
+another. Two groups can share the same state mix yet differ in transitions.
+Compare networks for transition differences with \code{\link[=permutation]{permutation()}}, and
+inspect departures from independence in a grouped network's group-by-state
+table with \code{\link[=mosaic_plot]{mosaic_plot()}}.
 }
-\section{The state_freq object}{
+\details{
+\subsection{Working with the returned object}{
 
-In a knitr document, printing the object puts the table in the text and
-the chart in a figure of the chunk's size; a list of per-panel plots
-gives one figure per panel.
+In a \code{knitr} document, printing the returned object places the table in the
+text and renders the chart at the chunk's size. A list of per-panel plots
+produces one figure per panel.
 }
-
+}
 \examples{
 if (requireNamespace("ggplot2", quietly = TRUE)) {
   data(group_regulation_long, package = "Nestimate")

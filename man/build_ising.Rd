@@ -20,82 +20,93 @@ build_ising(
 )
 }
 \arguments{
-\item{data}{The binary variables: a data frame with one row per
-observation and one column per variable, holding only 0 and 1.
-Non-numeric columns and a column named \code{rid} are left out of the
-variables and dropped (the network keeps no metadata); columns
-with non-syntactic names, all-missing and constant columns, and rows
-with a missing value are dropped, each with a message; fewer than 2
-variables or 3 complete rows, or any value other than 0 and 1, raise an
-error.}
+\item{data}{Supplies the binary variables as a data frame with one row per
+observation and one column per variable, containing only \code{0} and \code{1}.
+Non-numeric columns and any column named \code{rid} are excluded from the
+variables and dropped because association networks keep no metadata. Columns
+with non-syntactic names, all-missing columns, constant columns, and rows
+with missing values are dropped with a message, while fewer than 2
+variables, fewer than 3 complete rows, or values other than \code{0} and \code{1} stop
+estimation.}
 
-\item{actor}{An id column naming whose observation each row is; it is
-left out of the variables and dropped, not modelled. Default \code{NULL}.}
+\item{actor}{Names an identifier column indicating whose observation each
+row records. The default is \code{NULL}. The column is excluded from the
+variables and dropped rather than modelled.}
 
-\item{...}{Further arguments for \code{\link[=build_network]{build_network()}}. \code{method} cannot be
-given (error of class \code{nestimate_bad_input}).}
+\item{...}{Passes additional arguments to \code{\link[=build_network]{build_network()}}. The \code{method}
+argument cannot be supplied here.}
 
-\item{gamma}{The EBIC hyperparameter. Default \code{0.25}.}
+\item{gamma}{Sets the EBIC hyperparameter that governs penalty selection.
+The default is \code{0.25}. Larger values favour sparser networks.}
 
-\item{nlambda}{The number of penalties tried. Default \code{100}.}
+\item{nlambda}{Sets how many candidate L1 penalties are evaluated during
+regression. The default is \code{100}. Changing it alters the resolution of the
+penalty path.}
 
-\item{rule}{\code{"AND"} (default) keeps an edge when both regressions select
-it, \code{"OR"} when either does.}
+\item{rule}{Controls how the two regression estimates for a variable pair
+are combined into an undirected edge. The default is \code{"AND"}, which keeps an
+edge only when both regressions select it, whereas \code{"OR"} keeps an edge when
+either regression selects it.}
 
-\item{metadata_cols}{Columns left out of the variables. Association
-networks keep no metadata, so these columns are dropped: the network's
-\code{metadata} is \code{NULL}. Default \code{NULL}.}
+\item{metadata_cols}{Lists columns to exclude from the variables before
+estimation. The default is \code{NULL}. Because association networks keep no
+metadata, these columns are dropped and the returned network's \code{metadata} is
+\code{NULL}.}
 
-\item{group}{A column to split the data by: one network per value,
-returned as a \code{netobject_group}. Default \code{NULL}.}
+\item{group}{Names a column used to split the data before estimation. The
+default is \code{NULL}. Supplying a column estimates one network per group value
+and returns a grouped network object.}
 
-\item{scaling}{Rescaling applied to the weights after estimation, in the
-order given: \code{"minmax"} rescales the weights to run from 0 to 1, over
-every cell for the transition methods (tna's rule, so with no zero cell
-the smallest weight becomes 0) and over the non-zero weights, into
-(0, 1], for the other methods, \code{"max"} divides by the largest absolute
-weight, \code{"rank"} replaces the non-zero weights by their ranks (1 for
-the smallest; tied weights share the average of their ranks), and
-\code{"normalize"} makes each row's absolute weights sum to 1; an undirected
-network whose matrix it makes asymmetric becomes directed, so both of
-a pair's values are kept as edges. Zero weights stay zero under every
-option. \code{"minmax"} and \code{"rank"} read the signed weight, so on a network
-with negative edges (\code{cor}, \code{pcor}, \code{glasso}, \code{ising}, \code{mgm}) every
-weight comes out positive and the most negative edge gets the lowest
-value: a partial correlation of -0.10 among positive ones becomes a
-small positive weight. \code{"max"} and \code{"normalize"} keep the signs.
-Combine them as in \code{c("rank", "minmax")}. Default \code{NULL} (none).}
+\item{scaling}{Specifies post-estimation rescaling applied to edge weights
+in the order given, with default \code{NULL} for no rescaling. Options are:
+\itemize{
+\item \code{"minmax"}: Rescales weights to \verb{[0, 1]} across every cell for transition
+methods, or over non-zero weights into \verb{(0, 1]} for other methods.
+\item \code{"max"}: Divides weights by the largest absolute weight while keeping
+signs.
+\item \code{"rank"}: Replaces non-zero weights with their ranks, starting at \code{1} for
+the smallest and averaging tied ranks.
+\item \code{"normalize"}: Scales each row so absolute weights sum to \code{1} while
+keeping signs. When the matrix becomes asymmetric, the network becomes
+directed, so both of a pair's values are kept.
+}
 
-\item{threshold}{Weights whose absolute value is below this are set to
-zero. The comparison is made after \code{scaling}, on the scaled weights:
-with \code{scaling = "max"} and \code{threshold = 0.5}, every edge under half the
-largest weight is removed. Default \code{0} (none).}
+Zero weights stay zero under every option, and options can be combined such
+as \code{c("rank", "minmax")}. \code{"minmax"} and \code{"rank"} read the signed weight, so
+on a network with negative edges (\code{cor}, \code{pcor}, \code{glasso}, \code{ising}, \code{mgm})
+every weight comes out positive and the most negative edge gets the lowest
+value. A partial correlation of \code{-0.10} among positive ones becomes a small
+positive weight.}
 
-\item{labels}{New display labels for the nodes, applied after estimation:
-a two-column data frame (\code{name}, \code{label}), a named character vector
-\code{c(name = "label")} or a named list. It rewrites \code{nodes$label}, the
-weight matrix's dimnames, the states in \code{data} and the names of
-\code{initial}; \code{nodes$name} keeps the original names, and nodes not listed
-keep their names everywhere. Default \code{NULL}.}
+\item{threshold}{Sets edge weights whose absolute value is below this cutoff
+to zero. The default is \code{0}, meaning no thresholding. Applying it after
+scaling removes weak edges, such as dropping edges below half the maximum
+weight when \code{scaling = "max"} and \code{threshold = 0.5}.}
 
-\item{params}{Settings for the estimator, as a named list. The network
-stores them, so the resampling verbs re-estimate with the same settings.
-Default \code{list()}.}
+\item{labels}{Supplies replacement display labels applied after estimation
+as a two-column data frame (\code{name}, \code{label}), a named character vector
+\code{c(name = "label")}, or a named list. The default is \code{NULL}. It updates node
+display labels, weight matrix dimension names, states in \code{data}, and names
+of \code{initial}, while keeping original node names and leaving unlisted nodes
+unchanged.}
+
+\item{params}{Stores estimator settings as a named list, defaulting to
+\code{list()}. Resampling verbs reuse these stored settings when re-estimating
+the network.}
 }
 \value{
-A \code{netobject} (a \code{netobject_group} with \code{group}), as
-\code{\link[=build_network]{build_network()}} returns it.
+A network object representing the estimated Ising model, or a grouped
+network object when \code{group} is supplied, matching what \code{\link[=build_network]{build_network()}}
+returns.
 }
 \description{
-\code{build_network(method = "ising")}, or for short \code{build_ising()},
-estimates an Ising model of binary variables. The edge between two
-variables is their interaction, fitted by L1-penalised logistic
-regression of each variable on the others, with the penalty chosen by
-EBIC, and the two estimates of each edge combined into one undirected
-weight (van Borkulo et al., 2014). It needs the glmnet package.
-
-An edge is a conditional association between two variables given all the
-others; an absent edge means the penalty removed it.
+\code{build_ising()} estimates an Ising model of binary variables, providing a
+shortcut for \code{build_network(method = "ising")}. Each edge represents the
+conditional association between two variables given all others, fitted by
+L1-penalised logistic regression with the penalty selected by EBIC. The two
+estimates for each pair are combined into one undirected weight following
+van Borkulo et al. (2014), and an absent edge means the penalty removed it.
+The function requires the \code{glmnet} package.
 }
 \examples{
 if (requireNamespace("glmnet", quietly = TRUE)) {
@@ -106,12 +117,12 @@ if (requireNamespace("glmnet", quietly = TRUE)) {
 }
 }
 \references{
-van Borkulo, C. D., Borsboom, D., Epskamp, S., Blanken, T. F., Boschloo,
-L., Schoevers, R. A., & Waldorp, L. J. (2014). A new method for
-constructing networks from binary data. \emph{Scientific Reports}, 4,
-5918. \doi{10.1038/srep05918}
+van Borkulo, C. D., Borsboom, D., Epskamp, S., Blanken, T. F., Boschloo, L.,
+Schoevers, R. A., & Waldorp, L. J. (2014). A new method for constructing
+networks from binary data. \emph{Scientific Reports}, 4, 5918.
+\doi{10.1038/srep05918}
 }
 \seealso{
-\code{\link[=build_network]{build_network()}} for every method; \code{\link[=build_mgm]{build_mgm()}} for mixed
-continuous and categorical variables.
+\code{\link[=build_network]{build_network()}} for every method; \code{\link[=build_mgm]{build_mgm()}} for mixed continuous and
+categorical variables.
 }

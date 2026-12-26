@@ -65,51 +65,64 @@
 #' Permutation Test of Edges Against the Order of States
 #'
 #' @description
-#' Tests each edge of a transition network against the order of states. The
-#' states of every sequence are shuffled within the sequence, which keeps
-#' how often each sequence visits each state and removes their order, and
-#' the transitions are counted again. An edge is kept when its observed
-#' count is reached by fewer than `ci_level` of the shuffles.
+#' `permutation_edges()` tests each edge of a transition network against the
+#' ordering of states within sequences. The function shuffles the states inside
+#' every sequence, which preserves state frequencies while removing their
+#' order, and then recounts transitions. An edge is kept when its observed
+#' count is reached in fewer than `ci_level` of the shuffles.
 #'
-#' The test has low specificity, and low sensitivity for short sequences:
-#' it keeps many edges that are not stable, and it cannot separate an edge
-#' from its reverse in a sequence of two states. It is not a stability test
-#' on its own and is meant to be read together with [bootstrap_network()]
-#' and [bayes_certainty()], as [check_model()] does. Every call says so
-#' in a warning of class `nestimate_permutation_alone`.
+#' The procedure has low specificity, and low sensitivity for short sequences.
+#' It keeps many edges that are not stable, and it cannot separate an edge from
+#' its reverse in a two-state sequence. Read it together with
+#' [bootstrap_network()] and [bayes_certainty()], as [check_model()] does,
+#' rather than as a standalone stability test. Every call gives a warning that
+#' says so.
 #'
-#' @param x A `netobject` from [build_network()] with method `"relative"`
-#'   or `"frequency"`, built without scaling, windows or boundary states,
-#'   so that its counts are the counts of consecutive states. For the
-#'   print(), summary() and plot() methods: an object of class
-#'   `net_edge_permutation`.
-#' @param iter Number of shuffles. Default `1000`.
-#' @param ci_level Significance level. An edge is kept when its p-value is
-#'   below it. Default `0.05`.
-#' @param seed Optional seed, which makes the result reproducible and
-#'   leaves the session's random stream as it was.
-#' @param object An object of class `net_edge_permutation`.
-#' @param ... Ignored.
+#' @details
+#' Shuffling within each sequence keeps the multiset of states in that sequence
+#' fixed and breaks sequential dependencies. Comparing observed transition
+#' counts against that null distribution shows whether pairs occur more often
+#' than order-free counts alone would suggest.
 #'
-#' @return An object of class `net_edge_permutation`:
-#' \describe{
-#'   \item{summary}{One row per observed edge: `from`, `to`, `weight`,
-#'     `count` (observed transitions), `expected` (mean count over the
-#'     shuffles), `lift` (`count / expected`), `p_value`
-#'     (`(shuffles with a count at least as large + 1) / (iter + 1)`) and
-#'     `sig`.}
-#'   \item{counts, expected, p_values}{State-by-state matrices of the same
-#'     quantities.}
-#'   \item{significant}{The network's weights, zero for edges not kept.}
-#'   \item{original, iter, ci_level, n_sequences, n_transitions}{The
-#'     network and the settings.}
-#' }
-#' `summary()` returns the `summary` table. `plot()` returns a `ggplot` of
-#' the lift of the kept edges.
+#' @param x A network object from [build_network()] using method `"relative"`
+#'   or `"frequency"`, without scaling, windows, or boundary states, so its
+#'   counts reflect consecutive states. At least one sequence must have three
+#'   states, and no sequence may have a missing state between two observed ones.
+#'   For `print()` and `plot()`, this argument is the result returned by
+#'   `permutation_edges()`.
+#' @param iter The number of within-sequence shuffles used to build the
+#'   reference counts, with a default of `1000`. Larger values make the tail
+#'   proportions finer at the cost of longer runtimes.
+#' @param ci_level The significance threshold below which an edge's p-value
+#'   must fall to be kept, with a default of `0.05`. Raising it keeps more edges;
+#'   lowering it makes the filter stricter.
+#' @param seed An optional random seed that makes the shuffles reproducible
+#'   without altering the session's existing random stream. Leaving it as `NULL`
+#'   uses the current stream.
+#' @param ... Additional arguments that are ignored by `print()`, `summary()`,
+#'   and `plot()`.
+#' @param object The result object returned by `permutation_edges()`, passed to
+#'   `summary()`.
+#' @return
+#' The function returns a permutation result object containing the tables,
+#' matrices, and settings below.
 #'
-#' @seealso [check_model()], [bootstrap_network()], [bayes_certainty()],
-#'   [permutation()] for comparing two networks.
+#' * `summary`: A table with one row per observed edge containing `from`, `to`,
+#'   `weight`, `count` (observed transitions), `expected` (mean shuffle count),
+#'   `lift` (`count / expected`), `p_value`
+#'   (`(shuffles with a count at least as large + 1) / (iter + 1)`), and `sig`.
+#' * `counts`, `expected`, `p_values`: State-by-state matrices holding those
+#'   same quantities.
+#' * `significant`: The network weights with edges that were not kept set to
+#'   zero.
+#' * `original`, `iter`, `ci_level`, `n_sequences`, `n_transitions`: The input
+#'   network and the run settings.
 #'
+#' `summary()` returns the `summary` table. `plot()` returns a `ggplot` showing
+#' the `lift` values of the kept edges.
+#' @seealso
+#' [check_model()], [bootstrap_network()], [bayes_certainty()], and
+#' [permutation()] for comparing two networks.
 #' @examples
 #' net <- build_network(group_regulation_long, method = "relative",
 #'                      actor = "Actor", action = "Action", time = "Time")
@@ -252,78 +265,116 @@ plot.net_edge_permutation <- function(x, ...) {
 #' Assess the Stability of Network Edges
 #'
 #' @description
-#' Assesses every edge of a transition network with bootstrapping, Bayesian
-#' certainty and permutation, and reports which of the three support it. An
-#' edge supported by at least two of the three is classified as stable.
+#' `check_model()` evaluates every edge in a transition network with three
+#' checks: bootstrapping, Bayesian certainty, and permutation. It reports which
+#' checks support each edge and marks edges as stable when more than half of
+#' the applied checks support them.
 #'
 #' @details
-#' \describe{
-#'   \item{Bootstrap}{The sequences are resampled with replacement and the
-#'     network is re-estimated in each resample. An edge is supported when
-#'     its weight falls outside `consistency_range` in fewer than `ci_level`
-#'     of the resamples. See [bootstrap_network()].}
-#'   \item{Certainty}{The posterior distribution of each transition
-#'     probability is obtained analytically from the transition counts. An
-#'     edge is supported when the posterior probability of a weight outside
-#'     `consistency_range` is below `ci_level`. See [bayes_certainty()].}
-#'   \item{Permutation}{The states are shuffled within each sequence, which
-#'     preserves their frequencies and removes their order. An edge is
-#'     supported when it occurs more often than expected under random order,
-#'     at level `ci_level`. See [permutation_edges()].}
-#' }
-#' The bootstrap and certainty assess whether the weight of an edge is
-#' stable. The permutation assesses whether the transition depends on the
-#' order of the states, and is not evidence of stability by itself.
+#' ## When to use the checks
 #'
-#' Certainty is defined for relative networks only. A frequency network is
-#' assessed with the bootstrap and the permutation, and an edge is stable
-#' when both support it.
+#' Bootstrapping and Bayesian certainty test whether an edge weight stays
+#' inside `consistency_range`. Permutation tests whether transitions occur more
+#' often than expected when state order is shuffled inside each sequence. It is
+#' therefore not evidence of stability by itself.
 #'
-#' @section Plots:
-#' `plot(x)` draws the edges supported by at least one method, coloured by
-#' the methods that support them: dark blue for all methods, blue for two,
-#' sky blue for the bootstrap only or certainty only, and orange for the
-#' permutation only. `plot(x, tests = )` draws the edges supported by the
-#' selected methods in dark blue, or in orange for the permutation. The ring
-#' around each state is the proportion of its outgoing weight on edges
-#' supported by all methods.
+#' Relative networks receive all three checks, so an edge is stable when at
+#' least two support it. Bayesian certainty is defined for relative networks
+#' only, so frequency networks use only bootstrapping and permutation. For a
+#' frequency network, an edge is stable only when both checks support it.
 #'
-#' @param x A network estimated by [build_network()] with method
-#'   `"relative"` or `"frequency"`. For `print()` and `plot()`, the
-#'   result of `check_model()`.
-#' @param iter Number of bootstrap resamples and of permutations. Default
-#'   `1000`.
-#' @param ci_level Significance level. Default `0.05`.
-#' @param consistency_range The interval in which an edge weight is
-#'   considered stable, as two multipliers of the estimated weight. Default
-#'   `c(0.75, 1.25)`, that is, within 25 percent of the estimate.
-#'   `"adaptive"` derives the interval from the number of transitions, so
-#'   that it narrows as the data grow; see [bootstrap_network()].
-#' @param seed Seed for the random number generator. Default `NULL`.
-#' @param object The result of `check_model()` to summarise.
-#' @param ... Further arguments passed by `plot()` to `cograph::splot()`;
-#'   ignored by `print()` and `summary()`.
+#' ## How each check works
 #'
-#' @return An object of class `net_model_check`, a list with the elements:
-#' \describe{
-#'   \item{summary}{A data frame with one row per observed edge, returned by
-#'     `summary()`: `from`, `to` and `weight`; `bootstrap`, `certainty` and
-#'     `permutation`, `TRUE` when the method supports the edge (`certainty`
-#'     is `NA` for a frequency network); `votes`, the number of methods that
-#'     support it; `tests`, the number of methods applied; and `stable`.}
-#'   \item{kept}{The number of edges supported by each method.}
-#'   \item{votes}{The number of edges by number of supporting methods.}
-#'   \item{bootstrap, certainty, permutation}{The complete result of each
-#'     method.}
-#'   \item{original, consistency_range, iter, ci_level}{The network and the
-#'     settings.}
-#' }
-#' `plot()` returns the plotted network invisibly, or a `ggplot` for
-#' `type = "heatmap"`.
+#' * **Bootstrap**: The function resamples sequences with replacement and
+#'   re-estimates the network in each draw. An edge is supported when its
+#'   weight falls outside `consistency_range` in fewer than `ci_level` of the
+#'   resamples. See [bootstrap_network()].
+#' * **Certainty**: The function computes the posterior distribution of each
+#'   transition probability analytically from the transition counts. An edge is
+#'   supported when the posterior probability outside `consistency_range` is
+#'   below `ci_level`. See [bayes_certainty()].
+#' * **Permutation**: The function shuffles states within each sequence,
+#'   keeping state frequencies intact while removing order. An edge is
+#'   supported when it appears more often than expected under random order at
+#'   level `ci_level`. See [permutation_edges()].
 #'
-#' @seealso [bootstrap_network()], [bayes_certainty()],
-#'   [permutation_edges()].
+#' ## Reading the plots
 #'
+#' `plot(x)` draws every edge supported by at least one check, using colour to
+#' show agreement. Dark blue marks edges supported by all run checks (labelled
+#' `"Both methods"` for a frequency network). Medium blue marks two checks, sky
+#' blue marks bootstrap only or certainty only, and orange marks permutation
+#' only.
+#'
+#' When `tests` is set, `plot(x, tests = ...)` draws edges supported by all
+#' named checks. Permutation-only selections use orange, and other selections
+#' use dark blue. With `nonsig = TRUE`, unsupported edges are drawn in a
+#' reddish pink. A ring around each state shows the share of that state's
+#' outgoing weight on edges supported by all run checks.
+#'
+#' @param x A network object estimated by [build_network()] using the
+#'   `"relative"` or `"frequency"` method. For `print()` and `plot()`, pass the
+#'   result returned by `check_model()`.
+#' @param iter The number of bootstrap resamples and permutation runs to
+#'   execute. The default is `1000L`. Larger values slow the check down and give
+#'   more precise proportions.
+#' @param ci_level The threshold used by each check when deciding whether an
+#'   edge is supported. The default is `0.05`. Lower values require stronger
+#'   evidence before a check supports an edge.
+#' @param consistency_range Two multipliers of the estimated weight that set
+#'   the interval in which an edge weight is treated as consistent. The default
+#'   is `c(0.75, 1.25)`, meaning within 25 percent of the estimate. Passing
+#'   `"adaptive"` computes the range from the number of transitions, so that it
+#'   narrows as the data grow, as described in [bootstrap_network()].
+#' @param seed An optional random seed passed to the resampling and permutation
+#'   steps. The default is `NULL`, which draws from the current random state of
+#'   the session. Supplying a seed makes the check reproducible.
+#' @param ... Extra arguments forwarded by `plot()` to `cograph::splot()`.
+#'   `print()` and `summary()` ignore these arguments.
+#' @param object The result object returned by `check_model()` that you want to
+#'   inspect.
+#' @param tests Selects which checks to highlight in `plot()`. By default, all
+#'   run checks appear together in one comparison. Pass `"bootstrap"`,
+#'   `"certainty"`, or `"permutation"` for one check, or a vector such as
+#'   `c("bootstrap", "certainty")` for edges supported by all named checks.
+#'   Numbers from `1` up to the number of run checks select the first `tests`
+#'   checks in the order bootstrap, certainty, permutation. For a frequency
+#'   network, `2` means the bootstrap and the permutation.
+#' @param type Chooses `"network"` (the default) or `"heatmap"` for the
+#'   comparison view. In the heatmap, rows show the starting state and columns
+#'   show the destination state. This argument has no effect when `tests` is
+#'   supplied.
+#' @param nonsig Controls whether `plot()` also draws edges that are not
+#'   supported by the selected comparison. The default is `FALSE`. Setting it to
+#'   `TRUE` adds those edges to the network plot.
+#' @param title An optional title for the plot. When omitted, the network view
+#'   builds a title from the selected check label and the count of kept edges,
+#'   and the heatmap has none.
+#' @return
+#' A list containing:
+#'
+#' * `summary`: A data frame with one row per observed edge, also returned by
+#'   `summary()`. Its columns are `from`, `to`, `weight`, `bootstrap`,
+#'   `certainty` (`NA` for frequency networks), `permutation`, `votes` (count
+#'   of supporting checks), `tests` (count of checks run), and `stable` (`TRUE`
+#'   when `votes > tests / 2`). The three check columns are `TRUE` when the
+#'   check supports the edge.
+#' * `kept`: The count of edges supported by each check.
+#' * `votes`: A table of edge counts grouped by the number of supporting
+#'   checks, ordered from highest to lowest.
+#' * `bootstrap`: The full object returned by [bootstrap_network()].
+#' * `certainty`: The full object returned by [bayes_certainty()], or `NULL`
+#'   for frequency networks.
+#' * `permutation`: The full object returned by [permutation_edges()].
+#' * `original`: The input network object `x`.
+#' * `consistency_range`: The two multipliers that were used.
+#' * `iter`: The iteration count stored as an integer.
+#' * `ci_level`: The significance threshold passed to the checks.
+#'
+#' `plot()` returns the plotted network object invisibly for network plots, or
+#' a `ggplot` object when `type = "heatmap"`.
+#' @seealso
+#' [bootstrap_network()], [bayes_certainty()], [permutation_edges()]
 #' @examples
 #' net <- build_network(group_regulation_long, method = "relative",
 #'                      actor = "Actor", action = "Action", time = "Time")
@@ -414,19 +465,6 @@ summary.net_model_check <- function(object, ...) {
 }
 
 #' @rdname check_model
-#' @param tests The methods shown by `plot()`. By default, all methods are
-#'   compared in one plot. `"bootstrap"`, `"certainty"` or `"permutation"`
-#'   shows the edges supported by that method. Several methods, such as
-#'   `c("bootstrap", "certainty")`, show the edges supported by all of them.
-#'   The numbers `1`, `2` and `3` are short for the bootstrap, the bootstrap
-#'   and certainty, and all three methods.
-#' @param type The comparison plot: `"network"` (default) or `"heatmap"`,
-#'   with the origin of each edge in the rows and its destination in the
-#'   columns. Ignored when `tests` is given.
-#' @param nonsig If `TRUE`, `plot()` also draws the edges that are not
-#'   supported, in red. Default `FALSE`.
-#' @param title The plot title. By default, the title states the methods and
-#'   the number of edges.
 #' @export
 plot.net_model_check <- function(x, tests = NULL, type = c("network", "heatmap"),
                                  nonsig = FALSE, title = NULL, ...) {

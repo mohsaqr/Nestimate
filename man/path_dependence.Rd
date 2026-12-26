@@ -19,135 +19,130 @@ path_dependence(x, order = 2L, min_count = 5L, base = 2)
 \method{plot}{net_path_dependence}(x, top = 15L, title = NULL, ...)
 }
 \arguments{
-\item{x}{The sequences: a wide data frame or matrix (one row per sequence,
-one column per time step), or a \code{netobject} built from sequences, whose
-stored data are read. A data frame must hold only position columns
-named as a numbered run (\code{T1}, \code{T2}, ...), with no other column beside
-them; for a frame with an id or covariate column, build the network
-with \code{\link[=build_network]{build_network()}} first and pass it. Any other frame, a one-hot
-network and an
-association network raise an error of class \code{nestimate_bad_input}, and a
-network without its data stops \code{path_dependence()}. Paths that touch a
-missing cell are left out. A \code{tna} model (package tna) or a bare
-\code{cograph_network} gives the sequences it carries. For the \code{print()}
-methods: a \code{net_path_dependence} object or its \code{summary()}; for the
-\code{plot()} method: a \code{net_path_dependence} object.}
+\item{x}{The sequences as a wide data frame or matrix, or a network built
+from sequences whose stored data are read. A data frame must hold only
+numbered position columns (\code{T1}, \code{T2}, ...) with no other column beside
+them. When a frame has an ID or covariate column, build the network with
+\code{\link[=build_network]{build_network()}} first and pass it. A sequence table from a verb such as
+\code{\link[=extract_sequences]{extract_sequences()}} is accepted as it is. Other data frames, one-hot
+networks, matrices of only 0 and 1, and association networks are rejected,
+and a network without data stops \code{path_dependence()}. Paths that touch a
+missing cell are left out. A \code{tna} model or a cograph network supplies the
+sequences it carries. For the print methods, \code{x} is the fitted result or its
+summary. For the plot method, it is the fitted result.}
 
-\item{order}{The length k of the conditioning context, a whole number of
-at least 2; a non-integer value is an error, not truncated. Default
-\code{2}, which compares a two-state history with the last state alone; \code{3}
-compares a three-state history, and so on. The data need at least
+\item{order}{The length \code{k} of the conditioning context, a whole number of
+at least \code{2}. Non-integer values are rejected rather than truncated. The
+default is \code{2}, which compares a two-state history with the last state
+alone; \code{3} compares a three-state history, and so on. The data need at least
 \code{order + 1} time steps.}
 
 \item{min_count}{The number of times a context must be observed to be
-reported, a number of at least 1; a non-integer value is truncated.
-Default \code{5}. Contexts seen less
-often give noisy KL estimates; when no context reaches \code{min_count},
-\code{path_dependence()} stops with an error of class
-\code{nestimate_bad_input}.}
+reported, a number of at least \code{1}. Non-integer values are truncated to an
+integer. The default is \code{5}. Contexts seen less often give noisy estimates,
+and the call stops when no context reaches \code{min_count}.}
 
-\item{base}{The logarithm base for the entropies and the KL divergence:
-\code{2} (default) gives bits, \code{exp(1)} nats and \code{10} hartleys. A positive
-number other than 1.}
+\item{base}{The logarithm base for the entropies and the divergence, a
+positive number other than \code{1}. The default is \code{2} for bits; \code{exp(1)} gives
+nats and \code{10} gives hartleys.}
 
-\item{top}{For the \code{print()} and \code{plot()} methods: how many contexts to
-show, highest KL first. Default \code{10} for \code{print()} and \code{15} for
-\code{plot()}.}
+\item{top}{For the print and plot methods, how many contexts to show,
+highest divergence first. The default is \code{10} for printing and \code{15} for
+plotting.}
 
-\item{digits}{For the \code{print()} methods: decimal places of the
-entropies, the entropy drop and the KL, in the table and in the
-chain-level summaries. Default \code{3}.}
+\item{digits}{For the print methods, the number of decimal places for the
+entropies, entropy drop, and divergence in the table and chain summaries.
+The default is \code{3}.}
 
-\item{...}{For the \code{print()}, \code{summary()} and \code{plot()} methods: ignored.}
+\item{...}{Additional arguments for the print, summary, and plot methods,
+which are ignored.}
 
-\item{object}{For the \code{summary()} method: a \code{net_path_dependence}
-object.}
+\item{object}{For the summary method, the fitted result returned by
+\code{path_dependence()}.}
 
-\item{title}{For the \code{plot()} method: the plot title. Default \code{NULL},
-which builds \code{"Path dependence: order k vs order 1"} from the fitted
-order.}
+\item{title}{For the plot method, the plot title. The default is \code{NULL},
+which builds \code{"Path dependence: order k vs order 1"} from the fitted order.}
 }
 \value{
-A \code{net_path_dependence} object. \code{print()} shows the chain-level
-summaries and the \code{top} contexts by KL; \code{summary()} returns a
-\code{summary.net_path_dependence}, a list with \code{contexts} (the full table,
-sorted by KL), \code{chain}, \code{order}, \code{base}, \code{min_count} and \code{n_states}
-(the number of states), whose \code{print()} method prints every context
-and the chain-level summaries; \code{plot()} returns a ggplot lollipop chart
-of each context's KL, highest first, with point size increasing with
-the context's count and the contexts whose modal
-next state flips coloured and labelled with the change. The \code{print()}
-methods return their input invisibly. The object's fields:
-\describe{
-\item{contexts}{Data frame with one row per context, sorted by KL
-(descending), with columns \code{context} (such as \code{"A -> B"}), \code{n} (the
-number of times the context is followed by an observed next state,
-the denominator of \eqn{P_k}; an occurrence at the end of a sequence
-or before a missing cell is not counted), \code{H_order1} (entropy of \eqn{P_1(\cdot \mid s_k)}{P_1(. | s_k)}),
-\code{H_orderk} (entropy of \eqn{P_k(\cdot \mid c)}{P_k(. | c)}), \code{H_drop}
-(\code{H_order1 - H_orderk}), \code{KL}
-(\eqn{D_{KL}(P_k \| P_1)}{KL(P_k || P_1)}), \code{top_o1} (the most
-likely next state under order 1), \code{top_ok} (the most likely next
-state under order k) and \code{flips} (whether the two differ). On a tie
-for the most likely next state, \code{top_o1} and \code{top_ok} take the first
-of the tied states in alphabetical order, so a tie alone can make
-\code{flips} \code{TRUE}; check the probabilities before reading a flip.}
-\item{chain}{List of chain-level summaries: \code{KL_weighted} (the mean KL
-over the reported contexts, those seen at least \code{min_count} times,
-each weighted by its \code{n}; a context with infinite KL is left out),
-\code{H_drop_weighted} (the mean \code{H_drop} over the same contexts with the
-same weights), \code{n_contexts} and \code{n_flips} (the number of contexts
-whose most likely next state changes).}
-\item{order}{The context length used.}
-\item{base}{The logarithm base used.}
-\item{min_count}{The minimum context count used.}
-\item{states}{The states observed.}
+The function returns a fitted result object with the fields below. Printing
+it shows the chain summaries and the \code{top} contexts by divergence.
+\code{summary()} returns a summary list with \code{contexts}, \code{chain}, \code{order},
+\code{base}, \code{min_count}, and \code{n_states}, and printing that summary shows every
+context and the chain summaries. \code{plot()} returns a \code{ggplot2} lollipop chart
+of each context's divergence, highest first, with point size growing with
+\code{n} and flipping contexts coloured and labelled with the change. Both print
+methods return their input invisibly.
+\itemize{
+\item \code{contexts}: A data frame with one row per context, sorted by \code{KL}
+descending. Its columns are \code{context} (such as \code{"A -> B"}), \code{n} (the
+number of times the context is followed by an observed next state, the
+denominator of \code{P_k}; an occurrence at the end of a sequence or before a
+missing cell is not counted), \code{H_order1} (entropy of \code{P_1(. | s_k)}),
+\code{H_orderk} (entropy of \code{P_k(. | c)}), \code{H_drop} (\code{H_order1 - H_orderk}),
+\code{KL} (\code{KL(P_k || P_1)}), \code{top_o1} (most likely next state under order 1),
+\code{top_ok} (most likely next state under order \code{k}), and \code{flips} (whether
+\code{top_o1} and \code{top_ok} differ). Ties for the most likely next state go to
+the first tied state in alphabetical order, so a tie alone can set \code{flips}
+to \code{TRUE}. Check the probabilities before reading a flip.
+\item \code{chain}: A list of chain-level summaries: \code{KL_weighted} (mean \code{KL} over
+reported contexts weighted by \code{n}, excluding non-finite \code{KL}),
+\code{H_drop_weighted} (mean \code{H_drop} over those same contexts with the same
+weights), \code{n_contexts} (number of reported contexts), and \code{n_flips}
+(number of contexts whose most likely next state changes).
+\item \code{order}: The context length used.
+\item \code{base}: The logarithm base used.
+\item \code{min_count}: The minimum context count used.
+\item \code{states}: The states observed.
 }
 }
 \description{
-\code{path_dependence()} shows, context by context, where a first-order
-Markov chain misses what longer histories say about the next state. For
-every context of k = \code{order} consecutive states
-\eqn{c = (s_1, \ldots, s_k)}{c = (s_1, ..., s_k)}, it compares the
-observed distribution of the next state after that context,
-\eqn{P_k(s_{k+1} \mid c)}{P_k(s_(k+1) | c)}, with the first-order
-prediction \eqn{P_1(s_{k+1} \mid s_k)}{P_1(s_(k+1) | s_k)} from the last
-state alone. Its table has one row per context, sorted by the
-Kullback-Leibler divergence between the two, with both entropies and
-whether the most likely next state changes. It reads wide sequence data
-or a network built from sequences.
+\code{path_dependence()} shows, context by context, where a first-order Markov
+chain misses what longer histories say about the next state. For every
+context of \code{k = order} consecutive states \verb{c = (s_1, ..., s_k)}, it compares
+the observed distribution of the next state after that context,
+\code{P_k(s_(k+1) | c)}, with the first-order prediction \code{P_1(s_(k+1) | s_k)}
+from the last state alone. Its table has one row per context, sorted by the
+Kullback-Leibler divergence between the two, with both entropies and whether
+the most likely next state changes. It reads wide sequence data or a network
+built from sequences.
 
-A KL of 0 means the longer history adds nothing in that context; a
-positive entropy drop means it sharpens the prediction; and a flip means
-it changes which next state is most likely, not only how confident the
-prediction is. The values are computed from the observed counts and
-come without a test, and a context seen a few times gives a noisy KL:
-read \code{n} beside it and raise \code{min_count} when small contexts lead the
-table. Whether order k is needed for the chain as a whole is tested by
-\code{\link[=markov_order_test]{markov_order_test()}}; \code{path_dependence()} breaks that decision down by
-context.
+A divergence of \code{0} means the longer history adds nothing in that context. A
+positive entropy drop means it sharpens the prediction. A flip means it
+changes which next state is most likely, not only how confident the
+prediction is. The values come from observed counts without a test, and a
+context seen a few times gives a noisy divergence. Read \code{n} beside it and
+raise \code{min_count} when small contexts lead the table. \code{\link[=markov_order_test]{markov_order_test()}}
+tests whether order \code{k} is needed for the chain as a whole, and
+\code{path_dependence()} breaks that decision down by context.
 }
 \details{
-For each context \eqn{c} observed at least \code{min_count} times, the
-function computes:
+\subsection{What the comparison measures}{
+
+For each context \code{c} observed at least \code{min_count} times, the function
+computes:
 \itemize{
-\item the empirical conditional \eqn{P_k(\cdot \mid c)}{P_k(. | c)}
-from the counts of the paths of k + 1 states;
-\item the first-order prediction \eqn{P_1(\cdot \mid s_k)}{P_1(. | s_k)}
-from the most recent state alone, estimated from all pairs of
-consecutive states;
-\item the entropy drop \eqn{H(P_1) - H(P_k)}{H(P_1) - H(P_k)}, the
-uncertainty removed by the longer memory in this context;
-\item the Kullback-Leibler divergence
-\eqn{D_{KL}(P_k \,\|\, P_1)}{KL(P_k || P_1)}, the expected extra
-surprise of predicting with the first-order model when the order-k
+\item the empirical conditional \code{P_k(. | c)} from counts of paths of \code{k + 1}
+states;
+\item the first-order prediction \code{P_1(. | s_k)} from the most recent state
+alone, estimated from all pairs of consecutive states;
+\item the entropy drop \code{H(P_1) - H(P_k)}, the uncertainty removed by the longer
+memory in this context;
+\item the Kullback-Leibler divergence \code{KL(P_k || P_1)}, the expected extra
+surprise of predicting with the first-order model when the order-\code{k}
 distribution holds.
 }
 
-A negative \code{H_drop} means the next state is less predictable (higher
-entropy) after the order-k context than after the last state alone,
-which can be
-small-sample noise or uncertainty the context adds; inspect \code{n}.
+A negative \code{H_drop} means the next state is less predictable after the
+order-\code{k} context than after the last state alone. That pattern can reflect
+small-sample noise or uncertainty added by the context, so inspect \code{n}.
+}
+
+\subsection{Chain-level weighting}{
+
+Weighted chain summaries average across reported contexts using their \code{n}
+values as weights. Any context with non-finite divergence is left out of
+those weighted averages.
+}
 }
 \examples{
 data(trajectories, package = "Nestimate")
@@ -158,11 +153,9 @@ plot(pd)
 
 }
 \references{
-Cover, T.M. & Thomas, J.A. (2006). \emph{Elements of Information
-Theory}, 2nd ed., chapters 2 and 4. Wiley. (KL divergence and
-conditional entropy.)
+Cover, T.M. & Thomas, J.A. (2006). \emph{Elements of Information Theory}, 2nd
+ed., chapters 2 and 4. Wiley. (KL divergence and conditional entropy.)
 }
 \seealso{
-\code{\link{markov_order_test}}, \code{\link{transition_entropy}},
-\code{\link{build_mogen}}
+\code{markov_order_test}, \code{transition_entropy}, \code{build_mogen}
 }

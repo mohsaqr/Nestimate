@@ -28,179 +28,174 @@ markov_order_test(
 \method{plot}{net_markov_order}(x, panel = c("both", "ic", "permutation"), combined = TRUE, ...)
 }
 \arguments{
-\item{data}{The sequences: a data frame with one row per sequence and one
-column per position, a list of character vectors (one per sequence), a
-sequence \code{netobject} or \code{netobject_group} built with its data, or a
-\code{\link[=prepare]{prepare()}} result (its sequence data is used). A data frame is read
-whole, so it must hold only positions: one column, or columns named as a
-numbered run (\code{T1}, \code{T2}, ...); anything else, such as an id column beside
-the positions, a column named \code{action}, or columns holding only 0 and 1,
-raises an error of class \code{nestimate_bad_input}, and the positions are then
-declared with \code{\link[=build_network]{build_network()}} (\code{state_cols}, or \code{action} for an event
-log) and the network passed instead. A one-hot or association network,
-a network built from an edge list (such as a layer of an edge-list
-\code{\link[=build_mcml]{build_mcml()}}), an \code{mcml} object, and any list other than a plain list
-of state vectors raise the same error. Sequences are split at missing values: no window
-spans an \code{NA}, and pieces with fewer than two states are dropped. A \code{tna}
-model (package tna) or a bare \code{cograph_network} gives the sequences it
-carries, and a \code{group_tna} one result per group.}
+\item{data}{Sequence input for the test. Accepted forms are:
+\itemize{
+\item A data frame containing only sequence positions, one row per sequence,
+with columns named as a numbered run (\code{T1}, \code{T2}, ...).
+\item A plain list of character vectors, one vector per sequence.
+\item A sequence network object or grouped network object that carries sequence
+data.
+\item A \code{\link[=prepare]{prepare()}} result, whose sequence data is extracted.
+\item A \code{tna} model or bare network object (giving its sequences), or a grouped
+\code{tna} object (giving one result per group).
+}}
 
-\item{max_order}{The highest order to test, at least 1. Default \code{3}. It
-is lowered, with a message, to one less than the length of the longest
-sequence.}
+\item{max_order}{Highest Markov order to test, as an integer of at least
+\code{1}. The default is \code{3L}. If \code{max_order} is at least the length of the
+longest sequence after splitting on missing values, the function lowers it
+with a message to one less than that length.}
 
-\item{n_perm}{The number of within-context permutations per order, at
-least 1. Default \code{500}. The smallest attainable p-value is
-\code{1 / (n_perm + 1)}, and a test rejects only when its p-value is below
-\code{alpha}, so with \code{1 / alpha - 1} permutations or fewer (19 for the
-default \code{alpha}) no order above 0 can be selected.}
+\item{n_perm}{Number of within-context permutations at each tested order, at
+least \code{1}; the default is \code{500L}. The smallest possible p-value is
+\code{1 / (n_perm + 1)}, so \code{n_perm} at or below \code{1 / alpha - 1} (19 at
+\code{alpha = 0.05}) cannot select an order above \code{0}.}
 
-\item{alpha}{The significance level for the sequential selection,
-strictly between 0 and 1. Default \code{0.05}.}
+\item{alpha}{Significance level for sequential selection, strictly between
+\code{0} and \code{1}; the default is \code{0.05}.}
 
-\item{parallel}{Whether to run the permutations with
-\code{\link[parallel:mclapply]{parallel::mclapply()}}. Default \code{FALSE}. Ignored on Windows, where
-they run serially. With \code{TRUE} the permutations are reproducible from
-\code{seed} only under \code{RNGkind("L'Ecuyer-CMRG")}; under the default
-generator they differ from run to run.}
+\item{parallel}{Controls whether permutations run with
+\code{parallel::mclapply()}. The default is \code{FALSE}. On Windows, permutations
+always run serially and \code{parallel} has no effect.}
 
-\item{n_cores}{The number of cores for \code{parallel = TRUE}, a single
-number of at least 1. Default \code{2}.}
+\item{n_cores}{Number of cores used when \code{parallel = TRUE} on non-Windows
+systems, as a single number of at least \code{1}; the default is \code{2L}.}
 
-\item{seed}{An integer that makes the permutations reproducible (with
-\code{parallel = TRUE}, only under the L'Ecuyer-CMRG generator). Default
-\code{NULL}. The session's own random stream is left as it was; a group's
-networks are each
-started from the same seed.}
+\item{seed}{Integer seed for reproducible permutations, defaulting to
+\code{NULL}. When \code{seed} is supplied, the function sets a local seed so the
+session random stream is not altered, and grouped networks each start from
+that seed; with \code{parallel = TRUE}, reproducibility requires
+\code{RNGkind("L'Ecuyer-CMRG")}.}
 
-\item{dof}{How the AIC and BIC columns count each layer's parameters:
-\code{"paths"} (default) counts every transition the observed first-order
-topology allows, as in Scholtes (2017) and pathpy; \code{"observed"} counts
-the transitions seen in the data, the rule before Nestimate 0.9.28. The
-permutation test does not use it.}
+\item{dof}{Rule for counting parameters added at each layer in AIC and BIC.
+\code{"paths"} (the default) counts transitions allowed by the observed
+first-order topology, as in Scholtes (2017) and pathpy; \code{"observed"} counts
+transitions seen in the data, matching Nestimate before 0.9.28. The
+permutation test does not use \code{dof}.}
 
-\item{x}{For the \code{print()} methods: a \code{net_markov_order} or
-\code{net_markov_order_group}; for the \code{plot()} method: a
-\code{net_markov_order}.}
+\item{x}{Object to print or plot: a result of \code{markov_order_test()}, single
+or grouped for \code{print()}, single for \code{plot()}.}
 
-\item{...}{For the \code{print()} method of a \code{net_markov_order_group}:
-passed on to the \code{print()} of each group. For the other methods: not
-used.}
+\item{...}{Extra arguments forwarded by \code{print()} of a grouped result to
+each group's \code{print()} call, and unused by the other methods.}
 
-\item{object}{For the \code{summary()} method: a \code{net_markov_order}.}
+\item{object}{A result of \code{markov_order_test()} for one network or set of
+sequences, passed to \code{summary()}.}
 
-\item{panel}{For the \code{plot()} method: which panels to draw. \code{"both"}
-(default), \code{"ic"} (the fit across orders) or \code{"permutation"} (the
-permutation nulls); a single panel is returned as a ggplot. When no
-tested order has a permutation null (every test has 0 degrees of
-freedom, as for constant sequences), only \code{"ic"} can be drawn and the
-other two raise an error of class \code{nestimate_bad_input}.}
+\item{panel}{Which plot panels \code{plot()} draws: \code{"both"} (the default),
+\code{"ic"} for fit across orders, or \code{"permutation"} for permutation nulls. A
+single panel returns a ggplot. When no order has a permutation null (all
+tests have \code{0} degrees of freedom), only \code{"ic"} can be drawn.}
 
-\item{combined}{For the \code{plot()} method with \code{panel = "both"}: \code{TRUE}
-(default) draws the two panels side by side and returns them as one
-gtable when \pkg{gridExtra} is installed, or, without it, draws them
-with \pkg{grid} viewports and returns the two ggplots (\code{ic},
-\code{permutation}) invisibly as a named list. \code{FALSE} returns that list
-invisibly without drawing. Ignored for a single panel.}
+\item{combined}{Controls layout when \code{panel = "both"}. \code{TRUE} (the default)
+places the panels side by side and returns a gtable when \code{gridExtra} is
+installed, or draws with \code{grid} viewports and returns the two ggplots
+invisibly as a named list (\code{ic}, \code{permutation}) otherwise; \code{FALSE} returns
+that list invisibly without drawing. Ignored for single panels.}
 }
 \value{
-A \code{net_markov_order} object. \code{print()} shows the data size, the
-order each criterion selects and the test table; \code{summary()} returns
-the test table with the selected orders, \code{alpha} and \code{n_perm} as
-attributes; \code{plot()} draws the fit across orders and the permutation
-null of each test, and returns a ggplot, a gtable or a list of the two
-ggplots (see \code{panel} and \code{combined}). For a \code{netobject_group}, the
-result is a \code{net_markov_order_group}, a named list of
-\code{net_markov_order} objects, one per group, whose \code{print()} prints
-each. The \code{print()} methods return their input invisibly. The
-\code{net_markov_order}'s fields:
-\describe{
-\item{optimal_order}{The order selected by the sequential permutation
-test.}
-\item{bic_order, aic_order}{The orders with the lowest BIC and AIC,
-shown by \code{print()} and \code{plot()} and not used in the selection.}
-\item{test_table}{The test table, one row per order from 0 to
-\code{max_order}, with columns \code{order}, \code{loglik}, \code{AIC}, \code{BIC}, \code{df},
-\code{g2}, \code{p_permutation}, \code{p_asymptotic} and \code{significant}. The order-0
-row has \code{NA} in the test columns (\code{df} to \code{significant}).}
-\item{permutation_null}{The permutation null of \eqn{G^2} at each
-order, a list of numeric vectors named \code{order_1}, \code{order_2}, ...}
-\item{logliks}{The log-likelihood of each order, as a named numeric
-vector (for the AIC and BIC columns only; not used in the test).}
-\item{layer_dofs}{The parameters added at each order, as a named
-numeric vector, counted as set by \code{dof}.}
-\item{dof_method}{\code{"paths"} or \code{"observed"}.}
-\item{transition_matrices}{The fitted transition matrices, the
-order-0 state distribution first.}
-\item{states}{The observed states.}
-\item{n_sequences, n_observations}{The number of sequences after
-splitting at missing values (pieces with fewer than two states
-dropped), and the number of states in those pieces, which is the
-sample size of BIC.}
-\item{n_perm, alpha, max_order}{The settings used; \code{max_order} is the
-highest order actually tested.}
+Returns an object with the test table and the selected orders, or for a
+grouped network object a named list of such objects, one per group, whose
+\code{print()} prints each group. For a single result, \code{print()} shows the data
+size, the order each criterion selects, and the test table. Both \code{print()}
+methods return their input invisibly. \code{summary()} returns \code{test_table} with
+\code{optimal_order}, \code{bic_order}, \code{aic_order}, \code{alpha}, and \code{n_perm} attached as
+attributes. \code{plot()} returns a ggplot, a gtable, or an invisible named list
+of two ggplots according to \code{panel} and \code{combined}.
+
+Fields of a single result:
+\itemize{
+\item \code{optimal_order}: Order chosen by the sequential permutation test.
+\item \code{bic_order}: Order with the lowest \code{BIC}, shown in \code{print()} and \code{plot()}
+and not used in selection.
+\item \code{aic_order}: Order with the lowest \code{AIC}, shown in \code{print()} and \code{plot()}
+and not used in selection.
+\item \code{test_table}: Data frame with one row per order from \code{0} to \code{max_order}
+and columns \code{order}, \code{loglik}, \code{AIC}, \code{BIC}, \code{df}, \code{g2}, \code{p_permutation},
+\code{p_asymptotic}, and \code{significant}; row \code{0} has \code{NA} from \code{df} to
+\code{significant}.
+\item \code{permutation_null}: List of numeric vectors of permuted G^2 values, named
+\code{order_1}, \code{order_2}, and so on.
+\item \code{logliks}: Named numeric vector of log-likelihoods for \code{AIC} and \code{BIC}
+only, not used in the test.
+\item \code{layer_dofs}: Named numeric vector of parameters added at each order under
+\code{dof}.
+\item \code{dof_method}: \code{"paths"} or \code{"observed"}.
+\item \code{transition_matrices}: Fitted transition matrices, starting with the
+order-0 state distribution.
+\item \code{states}: Observed state names.
+\item \code{n_sequences}: Number of sequences kept after splitting on missing values
+and dropping pieces shorter than two states.
+\item \code{n_observations}: Total states in kept pieces, used as the BIC sample
+size.
+\item \code{n_perm}: Number of permutations run.
+\item \code{alpha}: Significance threshold used.
+\item \code{max_order}: Highest order actually tested after any capping.
 }
 }
 \description{
-\code{markov_order_test()} tests how many previous states are needed to
-predict the next one in a set of categorical sequences: the order of the
-Markov chain that describes them. At each order
-\eqn{k = 1, \ldots,} \code{max_order} it tests the null hypothesis that order
-\eqn{k - 1} is enough, with the likelihood-ratio statistic \eqn{G^2} for
-the conditional independence \eqn{s \perp x \mid w}{s _||_ x | w},
-where \eqn{w} is the \eqn{(k-1)}-gram context, \eqn{x} the extra state
-\eqn{k} steps back and \eqn{s} the next state. The p-value comes from a
-permutation null, with the asymptotic \eqn{\chi^2} p-value beside it for
-reference, and the order is chosen sequentially. It reads wide sequence
-tables, lists of sequences, sequence networks (single or grouped) and
-\code{\link[=prepare]{prepare()}} results.
+\code{markov_order_test()} tests how many previous states are needed to predict
+the next one in a set of categorical sequences. Each test compares order k -
+1 against order k up to \code{max_order} using the likelihood-ratio statistic G^2
+for conditional independence of the next state s and the extra lag x given
+the context w (the k - 1 states between them). The function computes a
+permutation p-value and reports the asymptotic chi-square p-value beside it.
 
-The order is raised while the test rejects and stops at the first
-non-rejection, so the selected order is the highest \eqn{k} whose test,
-and every test below it, rejected at \code{alpha}: \code{0} when order 1 is
-already not rejected, and \code{max_order} when every test rejects. AIC and
-BIC of the fitted chains are reported beside it and can select a
-different order. With many observations even small departures from the
-lower order are rejected, so compare the log-likelihoods of neighbouring
-orders as well. A first-order network from \code{\link[=build_network]{build_network()}} assumes
-order 1; when a higher order is selected, \code{\link[=build_hon]{build_hon()}} and
-\code{\link[=build_mogen]{build_mogen()}} model the longer memory.
+Sequential testing raises the order while each test rejects at \code{alpha} and
+stops at the first non-rejection. It selects \code{0} if order 1 is not rejected,
+and \code{max_order} if every test rejects. Information criteria (AIC and BIC)
+and log-likelihoods are reported alongside the test and can favor a
+different order. In large samples even small departures are rejected, so
+compare the log-likelihoods of neighbouring orders as well. A first-order
+network from \code{\link[=build_network]{build_network()}} assumes order 1; when a higher order is
+selected, \code{\link[=build_hon]{build_hon()}} and \code{\link[=build_mogen]{build_mogen()}} model the longer memory.
 }
 \details{
-Under the null hypothesis the successors are exchangeable within each
-context \eqn{w}, so shuffling \eqn{s} within each \eqn{w}-group keeps
-every count the null hypothesis conditions on, with no plug-in estimate
-and no refit per permutation. The windows of a sequence overlap, so
-this approximates the reference distribution of \eqn{G^2} rather than
-giving it exactly (an exact test would sample whole sequences with the
-same counts; Besag & Mondal, 2013). The permutation p-value is \deqn{p = \frac{1 + B}{1 + n_{\mathrm{perm}}}}{p = (1 + B) / (1 + n_perm)} where \eqn{B} is the number of permutations whose \eqn{G^2} is at least the observed one. An order at which no context holds both two different
-extra states and two different successors has no degrees of freedom; it gets
-no p-value and counts as not rejected.
+A \strong{Markov order} is the number of earlier states needed to predict the
+next state. In a sequence \code{A -> B -> C}, predicting \code{C} from \code{B} alone uses
+a 1-state context \code{w = B} (order 1), whereas adding \code{A} tests whether the
+extra lag \code{x = A} still helps predict \code{C} given \code{w = B} (order 2).
 
-The AIC and BIC columns come from the log-likelihood of each order's
-fitted chain and its cumulative number of parameters (see \code{dof}); BIC
-takes the number of observations as the sample size: the observed states
-of the pieces kept after splitting at missing values (\code{n_observations}),
-so a state that stands alone between missing values is not counted.
-The deterministic columns agree with \code{tna::markov_order()} (tna 1.4.1
-or later).
-}
-\section{Plot panels}{
+Input sequences are split at missing values (\code{NA}), and any piece shorter
+than two states is dropped. A data frame is read as a whole table rather
+than by selected roles, so extra columns such as an ID, a column named
+\code{action}, or binary \code{0/1} columns are rejected; declare roles with
+\code{\link[=build_network]{build_network()}} instead. One-hot networks, association networks, edge-list
+networks, and non-sequence classed lists are also rejected.
+\subsection{Permutation test}{
 
-\describe{
-\item{Fit across orders (\code{"ic"})}{The log-likelihood, AIC and BIC of
-each order, one facet each, with a dashed line at the order the
-permutation test selects and a dotted line at the order with the
-lowest BIC.}
-\item{Permutation nulls (\code{"permutation"})}{The density of the
-permutation null of \eqn{G^2} for each order, one facet each, with
-the observed \eqn{G^2} as a vertical line labelled with its p-value
-and coloured by whether the test rejects at \code{alpha}.}
-}
-The lines and labels use the Okabe-Ito palette; the null densities are
-grey.
+Under the null hypothesis, next states s are exchangeable within each
+context w. Shuffling s within each w-group preserves the conditioning counts
+without refitting per permutation. Because sequence windows overlap, this
+approximates the G^2 null rather than sampling whole sequences with matching
+counts (Besag & Mondal, 2013).
+
+The permutation p-value is \code{p = (1 + B) / (1 + n_perm)}, where \code{B} is the
+count of permutations with G^2 at least the observed statistic. If no
+context has both two distinct extra states and two distinct successors,
+degrees of freedom are \code{0}, no p-value is computed, and the test counts as
+not rejected.
 }
 
+\subsection{Information criteria and plotting}{
+
+AIC is \code{2 * cum_dof - 2 * loglik} and BIC is
+\code{log(n_observations) * cum_dof - 2 * loglik}, using cumulative degrees of
+freedom from \code{dof} and \code{n_observations} (states in kept pieces after
+splitting on \code{NA}, so isolated states between missing values are excluded).
+The deterministic columns agree with \code{tna::markov_order()} in \code{tna} 1.4.1 or
+later.
+\itemize{
+\item Fit across orders (\code{"ic"}): Plots \code{loglik}, \code{AIC}, and \code{BIC} in separate
+facets, with a dashed line at \code{optimal_order} and a dotted line at
+\code{bic_order}.
+\item Permutation nulls (\code{"permutation"}): Plots the density of each order's G^2
+null in separate facets, with a vertical line for observed G^2 colored by
+rejection at \code{alpha} and labeled with \code{p}.
+\item Palette: Lines and labels use the Okabe-Ito palette, and null densities
+are shaded grey.
+}
+}
+}
 \examples{
 # Is one previous state enough to predict the next one?
 res <- markov_order_test(as.data.frame(trajectories),
@@ -211,10 +206,13 @@ plot(res)
 }
 \references{
 Besag, J., & Mondal, D. (2013). Exact goodness-of-fit tests for Markov
-chains. \emph{Biometrics}, 69(2), 488--496. \doi{10.1111/biom.12009}
+chains. \emph{Biometrics}, 69(2), 488-496. \doi{10.1111/biom.12009}
 
 Scholtes, I. (2017). When is a network a network? Multi-order graphical
-model selection in pathways and temporal networks. In \emph{Proceedings
-of the 23rd ACM SIGKDD International Conference on Knowledge Discovery
-and Data Mining} (pp. 1037--1046). \doi{10.1145/3097983.3098145}
+model selection in pathways and temporal networks. In \emph{Proceedings of the
+23rd ACM SIGKDD International Conference on Knowledge Discovery and Data
+Mining} (pp. 1037-1046). \doi{10.1145/3097983.3098145}
+}
+\seealso{
+\code{\link[=build_network]{build_network()}}, \code{\link[=build_hon]{build_hon()}}, \code{\link[=build_mogen]{build_mogen()}}, \code{\link[=prepare]{prepare()}}
 }

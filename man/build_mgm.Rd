@@ -20,84 +20,104 @@ build_mgm(
 )
 }
 \arguments{
-\item{data}{The variables: a data frame with one row per observation and
-one column per variable, continuous or categorical.}
+\item{data}{A data frame containing the variables to model, with one row per
+observation and one column per variable. Variables may be continuous or
+categorical.}
 
-\item{actor}{The id column naming whose observation each row is (a
-person). With \code{level}, the decomposition groups by it; without, it is
-left out of the variables and dropped, not modelled. Default \code{NULL}.}
+\item{actor}{Identifies the column that names the person or entity behind
+each row. When \code{level} is supplied, the decomposition groups by this column;
+otherwise the column is excluded from the variables and dropped rather than
+modelled. The default is \code{NULL}.}
 
-\item{level}{With \code{actor}, a multilevel decomposition (\code{"between"},
-\code{"within"} or \code{"both"}), as for \code{\link[=build_cor]{build_cor()}}. A numeric vector instead
-gives one category count per modelled variable (\code{1} for continuous
-ones); it is checked and kept for compatibility, and the fit reads the
-categories from the data. Default \code{NULL}.}
+\item{level}{Specifies a multilevel decomposition when \code{actor} is supplied,
+using \code{"between"}, \code{"within"}, or \code{"both"} as in \code{\link[=build_cor]{build_cor()}}. The
+decomposition keeps numeric columns only. Passing a numeric vector instead
+gives one category count per modelled variable, with \code{1} for continuous
+variables; it is checked and kept for compatibility while the fit reads
+categories from the data. The default is \code{NULL}.}
 
-\item{lambdaGam}{The EBIC hyperparameter. Default \code{0.25}.}
+\item{lambdaGam}{Sets the EBIC hyperparameter that controls model selection
+during penalised regression. The default is \code{0.25}. Changing it alters how
+strongly the criterion penalises extra edges.}
 
-\item{ruleReg}{\code{"AND"} (default) keeps an edge when both regressions
-select it, \code{"OR"} when either does.}
+\item{ruleReg}{Controls how two node-wise regressions are combined when
+deciding whether an edge is retained. \code{"AND"} (the default) keeps an edge
+only when both regressions select it, whereas \code{"OR"} keeps an edge when
+either regression selects it.}
 
-\item{metadata_cols}{Columns left out of the variables. Association
-networks keep no metadata, so these columns are dropped: the network's
-\code{metadata} is \code{NULL}. Default \code{NULL}.}
+\item{metadata_cols}{Names columns to leave out of the modelled variables.
+Because association networks do not retain metadata, these columns are
+dropped and the \code{metadata} of the network is \code{NULL}. The default is \code{NULL}.}
 
-\item{group}{A column to split the data by: one network per value,
-returned as a \code{netobject_group}. Default \code{NULL}.}
+\item{group}{Names a column used to split the data before estimation so that
+one network is returned per group value. The default is \code{NULL}.}
 
-\item{scaling}{Rescaling applied to the weights after estimation, in the
-order given: \code{"minmax"} rescales the weights to run from 0 to 1, over
-every cell for the transition methods (tna's rule, so with no zero cell
-the smallest weight becomes 0) and over the non-zero weights, into
-(0, 1], for the other methods, \code{"max"} divides by the largest absolute
-weight, \code{"rank"} replaces the non-zero weights by their ranks (1 for
-the smallest; tied weights share the average of their ranks), and
-\code{"normalize"} makes each row's absolute weights sum to 1; an undirected
-network whose matrix it makes asymmetric becomes directed, so both of
-a pair's values are kept as edges. Zero weights stay zero under every
-option. \code{"minmax"} and \code{"rank"} read the signed weight, so on a network
-with negative edges (\code{cor}, \code{pcor}, \code{glasso}, \code{ising}, \code{mgm}) every
-weight comes out positive and the most negative edge gets the lowest
-value: a partial correlation of -0.10 among positive ones becomes a
-small positive weight. \code{"max"} and \code{"normalize"} keep the signs.
-Combine them as in \code{c("rank", "minmax")}. Default \code{NULL} (none).}
+\item{scaling}{Applies post-estimation rescaling to edge weights in the
+order given, leaving zero weights at zero under every option. The default is
+\code{NULL} (no rescaling).}
 
-\item{threshold}{Either a number or mgm's rule for thresholding the
-regression coefficients, \code{"LW"} or \code{"none"}. A number (default \code{0})
-sets weights whose absolute value is below it to zero after the fit,
-and leaves mgm's \code{"LW"} rule in force, so the default fit equals
-\code{threshold = "LW"}. \code{"none"} turns that rule off; a string threshold
-applies no numeric cut.}
+\item{threshold}{Sets a numeric cutoff for the edge weights or mgm's rule
+for thresholding the regression coefficients, \code{"LW"} or \code{"none"}. A number
+(default \code{0}) zeroes weights whose absolute value falls below it after the
+fit while leaving mgm's \code{"LW"} rule active, so the default matches
+\code{threshold = "LW"}; \code{"none"} disables that rule, and a string threshold
+skips the numeric cutoff.}
 
-\item{labels}{New display labels for the nodes, applied after estimation:
-a two-column data frame (\code{name}, \code{label}), a named character vector
-\code{c(name = "label")} or a named list. It rewrites \code{nodes$label}, the
-weight matrix's dimnames, the states in \code{data} and the names of
-\code{initial}; \code{nodes$name} keeps the original names, and nodes not listed
-keep their names everywhere. Default \code{NULL}.}
+\item{labels}{Supplies replacement display labels for nodes after
+estimation. It accepts a two-column data frame (\code{name}, \code{label}), a named
+character vector (\code{c(name = "label")}), or a named list, and unlisted nodes
+keep their original names everywhere. The default is \code{NULL}.}
 
-\item{params}{Settings for the estimator, as a named list. The network
-stores them. Default \code{list()}.}
+\item{params}{Passes additional estimator settings as a named list that is
+stored on the returned network object. The default is \code{list()}.}
 
-\item{...}{Further arguments for \code{\link[=build_network]{build_network()}}. \code{method} cannot be
-given (error of class \code{nestimate_bad_input}).}
+\item{...}{Forwards extra arguments to \code{\link[=build_network]{build_network()}}. Supplying \code{method}
+is not allowed.}
 }
 \value{
-A \code{netobject} (a \code{netobject_group} with \code{group}), as
-\code{\link[=build_network]{build_network()}} returns it.
+Returns a network object as produced by \code{\link[=build_network]{build_network()}}, a grouped
+collection of network objects when \code{group} is supplied, or a multilevel
+network object when \code{level = "both"}.
 }
 \description{
-\code{build_network(method = "mgm")}, or for short \code{build_mgm()}, estimates a
-mixed graphical model (MGM) of continuous and categorical variables. The
-edge between two variables is the strength of their interaction, fitted
-by penalised node-wise regression with the penalty chosen by EBIC
-(Haslbeck & Waldorp, 2020).
+\code{build_mgm()} estimates a mixed graphical model (MGM) for datasets that mix
+continuous and categorical variables. It is a shorthand for calling
+\code{\link[=build_network]{build_network()}} with \code{method = "mgm"}. Each edge represents the strength
+of the interaction between two variables, estimated through penalised
+node-wise regression with the penalty selected by EBIC (Haslbeck & Waldorp,
+2020). It needs the \code{glmnet} package.
+}
+\details{
+Factor and character columns are treated as categorical. An integer column
+with at most 10 distinct values is also treated as categorical, accompanied
+by a warning.
 
-Factor and character columns are categorical, and an integer column with
-at most 10 values is categorical with a warning. Missing continuous
-values are filled with the observed column mean and missing categorical
-values with the modal level; this keeps the rows and is \pkg{psychnets}'
-documented \code{na_method = "pairwise"} policy, not pairwise deletion.
+Missing values are imputed, not removed by pairwise deletion. Missing
+continuous values are filled with the observed column mean, and missing
+categorical values are filled with the modal level, preserving all rows.
+This is what the psychnets package calls \code{na_method = "pairwise"}.
+
+Rescaling options for \code{scaling} behave as follows:
+\itemize{
+\item \code{"minmax"}: Rescales weights to \verb{[0, 1]} across every cell for transition
+methods, or into \verb{(0, 1]} across non-zero weights for other methods.
+\item \code{"max"}: Divides weights by the largest absolute weight while keeping
+their signs.
+\item \code{"rank"}: Replaces non-zero weights with their ranks (\code{1} for the
+smallest, with ties sharing the average rank).
+\item \code{"normalize"}: Scales rows so that absolute weights in each row sum to
+\code{1}, and when the matrix becomes asymmetric the network becomes directed,
+so both of a pair's values are kept.
+}
+
+\code{"minmax"} and \code{"rank"} read the signed weight, so on a network with
+negative edges every weight comes out positive and the most negative edge
+gets the lowest value. \code{"max"} and \code{"normalize"} preserve signs. Options can
+be combined, such as \code{c("rank", "minmax")}.
+
+When \code{labels} is provided, it updates node display labels, weight matrix
+dimension names, states in \code{data}, and names of \code{initial}, while keeping the
+original node identifiers in the node name field.
 }
 \examples{
 if (requireNamespace("glmnet", quietly = TRUE)) {
@@ -110,10 +130,10 @@ if (requireNamespace("glmnet", quietly = TRUE)) {
 }
 \references{
 Haslbeck, J. M. B., & Waldorp, L. J. (2020). mgm: Estimating time-varying
-mixed graphical models in high-dimensional data. \emph{Journal of
-Statistical Software}, 93(8), 1--46. \doi{10.18637/jss.v093.i08}
+mixed graphical models in high-dimensional data. \emph{Journal of Statistical
+Software}, 93(8), 1-46. \doi{10.18637/jss.v093.i08}
 }
 \seealso{
-\code{\link[=build_network]{build_network()}} for every method; \code{\link[=build_ising]{build_ising()}} for binary
-variables, \code{\link[=build_glasso]{build_glasso()}} for continuous ones.
+\code{\link[=build_network]{build_network()}} for every method; \code{\link[=build_ising]{build_ising()}} for binary variables,
+\code{\link[=build_glasso]{build_glasso()}} for continuous ones.
 }

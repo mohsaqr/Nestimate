@@ -9,7 +9,7 @@
 \alias{network_metrics}
 \alias{print.net_table}
 \alias{[.net_table}
-\title{Tabulate the results of a network comparison}
+\title{Tabulate network comparison results}
 \usage{
 \method{summary}{net_network_comparison}(object, pair = NULL, digits = 2L, ...)
 
@@ -26,81 +26,69 @@ network_metrics(x, digits = 2L)
 \method{[}{net_table}(x, ...)
 }
 \arguments{
-\item{pair}{The comparisons to keep. Default \code{NULL}, all of them. Give
-the pair names as printed (\code{"A vs B"}), the two network names in either
-order (\code{c("A", "B")}), one network name (\code{"A"}, every pair it takes part
-in), or indices into the pair table (\code{1}, \code{c(1, 3)}). A selection that
-matches no comparison raises an error of class
-\code{nestimate_compare_unknown_pair}.}
+\item{pair}{Selects which network comparisons to keep. The default is
+\code{NULL}, which keeps all pairs. You can supply printed pair labels such as
+\code{"A vs B"}, two network names in either order such as \code{c("A", "B")}, one
+network name such as \code{"A"} to keep every pair involving that network, or
+indices into the pair table such as \code{1} or \code{c(1, 3)}. The selection must
+match at least one comparison.}
 
-\item{digits}{The decimals kept in the numeric columns. Default \code{2}. For
-the \code{print()} method: the decimals shown, by default those the table
-was made with.}
+\item{digits}{Sets how many decimal places numeric columns keep during table
+creation. The default is \code{2}. When passed to the print method, it sets how
+many decimals are displayed, defaulting to the value stored on the table.}
 
-\item{...}{Ignored. For \code{[}: the row and column indices.}
+\item{...}{Ignored by the extraction and print methods. For subsetting with
+\code{[}, supplies row and column indices.}
 
-\item{x, object}{A \code{net_network_comparison} object from
-\code{\link[=compare_networks]{compare_networks()}}. For the \code{print()} method and for subsetting with
-\code{[} (as \code{\link[=subset]{subset()}} does): a table returned by one of these verbs, whose
-rows and columns keep its \code{digits}.}
+\item{x, object}{A network comparison object from \code{\link[=compare_networks]{compare_networks()}} when
+extracting tables. For printing and subsetting with \code{[}, a table returned by
+one of these functions; subsetting preserves the table's decimal setting.}
 
-\item{measure}{The centrality measures to keep in \code{node_differences()}.
-Default \code{NULL}, all measures of the comparison; a measure the object
-does not carry raises an error of class
-\code{nestimate_compare_unknown_measure}.}
+\item{measure}{Selects which centrality measures to keep in
+\code{\link[=node_differences]{node_differences()}}. The default is \code{NULL}, which keeps all measures
+present in the comparison. A measure that the comparison does not hold is
+refused.}
 }
 \value{
-Each verb returns a data frame of class \code{net_table}. Its \code{print()}
-shows whole numbers without decimals, exact zeros as \code{0}, other values
-with \code{digits} decimals and p-values and probabilities of direction with
-three decimals, and returns the table invisibly. The tables:
+Each function returns a data frame table. Printing a table displays whole
+numbers without decimals, values that round to zero as \code{0}, other numeric
+values with \code{digits} decimals, and p-values or probability-of-direction
+columns with three decimals or \verb{<0.001}, then returns the table invisibly.
 \itemize{
-\item \code{summary()}: one row per pair, with \code{pair}, \code{network_a}, \code{network_b},
-\code{n_cells} (cells compared, the diagonal and the cells that are 0 in
-both networks included), \code{n_differing} (cells whose absolute difference
-exceeds \code{sqrt(.Machine$double.eps)}), \code{share_higher_a} and
-\code{share_higher_b} (the shares of the \code{n_cells} cells in which \code{a}, or
-\code{b}, is higher by more than that tolerance), \code{mean_abs_diff},
-\code{max_abs_diff},
-\code{pearson}, \code{spearman}, \code{cosine}, \code{jaccard}, \code{top_edge} (the cell with
-the largest absolute difference) and \code{top_edge_higher}; with the
-permutation or Bayesian test, also \code{n_sig_edges}, and with the
-permutation test \code{n_sig_nodes} (when there is a node table), \code{m_stat},
-\code{m_p}, \code{s_stat} and \code{s_p}.
-\item \code{edge_differences()}: one row per pair and cell, with \code{pair},
-\code{network_a}, \code{network_b}, \code{from}, \code{to}, \code{weight_a}, \code{weight_b}, \code{diff},
-\code{abs_diff}, \code{rel_diff}, \code{ratio}, \code{log_ratio}, \code{rank_a}, \code{rank_b},
-\code{rank_diff}, \code{percentile_diff}, \code{status}, \code{higher}, and the inference
-columns when \code{test} was used.
-\item \code{node_differences()}: one row per pair, node and measure, with \code{pair},
-\code{network_a}, \code{network_b}, \code{node}, \code{measure}, \code{value_a}, \code{value_b},
-\code{diff}, \code{abs_diff}, \code{rank_a}, \code{rank_b}, \code{higher}, and the inference
-columns. It raises an error of class \code{nestimate_compare_no_nodes} when
-\code{\link[=compare_networks]{compare_networks()}} was called without \code{measures}.
-\item \code{global_differences()}: one row per pair and metric, with \code{pair},
-\code{network_a}, \code{network_b}, \code{category}, \code{metric}, \code{key}, \code{value}, and the
+\item \code{summary()}: One row per pair with \code{pair}, \code{network_a}, \code{network_b},
+\code{n_cells} (all compared cells, including the diagonal and cells that are
+\code{0} in both networks), \code{n_differing} (cells whose absolute difference
+exceeds \code{sqrt(.Machine$double.eps)}), \code{share_higher_a}, \code{share_higher_b}
+(the shares of the \code{n_cells} cells in which \code{a}, or \code{b}, is higher by more
+than that tolerance), \code{mean_abs_diff}, \code{max_abs_diff}, \code{pearson},
+\code{spearman}, \code{cosine}, \code{jaccard}, \code{top_edge} (the cell with the largest
+absolute difference), and \code{top_edge_higher}. The permutation and the
+Bayesian test add \code{n_sig_edges}. The permutation test also adds \code{m_stat},
+\code{m_p}, \code{s_stat}, \code{s_p}, and, when there is a node table, \code{n_sig_nodes}.
+\item \code{\link[=edge_differences]{edge_differences()}}: One row per pair and cell with \code{pair}, \code{network_a},
+\code{network_b}, \code{from}, \code{to}, \code{weight_a}, \code{weight_b}, \code{diff}, \code{abs_diff},
+\code{rel_diff}, \code{ratio}, \code{log_ratio}, \code{rank_a}, \code{rank_b}, \code{rank_diff},
+\code{percentile_diff}, \code{status}, \code{higher}, and the inference columns when
+\code{test} was used.
+\item \code{\link[=node_differences]{node_differences()}}: One row per pair, node, and measure with \code{pair},
+\code{network_a}, \code{network_b}, \code{node}, \code{measure}, \code{value_a}, \code{value_b}, \code{diff},
+\code{abs_diff}, \code{rank_a}, \code{rank_b}, \code{higher}, and the inference columns. This
+table exists only when \code{\link[=compare_networks]{compare_networks()}} was called with \code{measures}.
+\item \code{\link[=global_differences]{global_differences()}}: One row per pair and metric with \code{pair},
+\code{network_a}, \code{network_b}, \code{category}, \code{metric}, \code{key}, \code{value}, and
 inference rows and columns.
-\item \code{network_metrics()}: one row per network and structural metric, with
-\code{network}, \code{metric} and \code{value}.
+\item \code{\link[=network_metrics]{network_metrics()}}: One row per network and structural metric with
+\code{network}, \code{metric}, and \code{value}.
 }
-
-\code{\link[=compare_networks]{compare_networks()}} describes every column under \emph{Details} and \emph{Value}.
 }
 \description{
-\code{edge_differences()} and its sibling verbs return the tables of a \code{\link[=compare_networks]{compare_networks()}} result:
-\itemize{
-\item \code{summary()}: one row per pair;
-\item \code{edge_differences()}: one row per pair and cell;
-\item \code{node_differences()}: one row per pair, node and measure;
-\item \code{global_differences()}: one row per pair and metric;
-\item \code{network_metrics()}: one row per network and structural metric.
-}
-
-Each is a data frame with no row names, numeric
-columns rounded to \code{digits} decimals and p-value and
-probability-of-direction columns left unrounded.
-All but \code{network_metrics()} select pairs with the same \code{pair} argument as
-the \code{plot()} method.
+\code{\link[=edge_differences]{edge_differences()}} and its sibling functions extract tables from a network
+comparison object created by \code{\link[=compare_networks]{compare_networks()}}. Each function returns a
+data frame for a different unit of analysis, such as the pair, the cell, or
+the node. Numeric columns are rounded to \code{digits} decimals, while p-values
+and probabilities of direction are left unrounded. All functions except
+\code{\link[=network_metrics]{network_metrics()}} filter pairs using the same \code{pair} rule as the plotting
+method.
 }
 \examples{
 achievers <- build_network(group_regulation_long, method = "relative",
@@ -113,4 +101,7 @@ edge_differences(cmp, digits = 4)
 node_differences(cmp, measure = "InStrength")
 global_differences(cmp)
 network_metrics(cmp)
+}
+\seealso{
+\code{\link[=compare_networks]{compare_networks()}} describes every column in its Details and Value.
 }

@@ -19,120 +19,181 @@
 #' Estimate the Bayesian certainty of transition network edges
 #'
 #' @description
-#' `bayes_certainty()` gives each edge of a transition-probability network a
-#' posterior mean, standard deviation, credible interval and a decision on
-#' whether the edge is certain, all in closed form, and returns them in the
-#' layout of [bootstrap_network()]. It models the outgoing transitions of
-#' each state as a Dirichlet-Multinomial process: with a Dirichlet prior of
-#' concentration `prior`, the posterior for state \eqn{i} is
-#' \eqn{\mathrm{Dirichlet}(c_i + \mathrm{prior})}, where \eqn{c_i} are its
-#' transition counts, so each edge probability is marginally Beta. It reads a
-#' `netobject` built with `method = "relative"`, or a `netobject_group` of
-#' them.
+#' `bayes_certainty()` estimates the Bayesian certainty of each edge in a
+#' transition-probability network in closed form. It returns each edge's
+#' posterior mean, standard deviation, credible interval, and certainty
+#' decision in the layout of [bootstrap_network()]. The function solves the
+#' problem of gauging how tightly observed transition counts pin down an edge
+#' without resampling sequences.
 #'
-#' With `inference = "stability"`, an edge is certain when the posterior
-#' mass outside a band around its weight (`consistency_range`) is below
-#' `ci_level`; with `"threshold"`, when the mass below `edge_threshold` is.
-#' Certainty says how precisely the observed counts pin an edge down, not
-#' whether the edge survives resampling the sequences ([bootstrap_network()])
-#' or holds across split halves ([network_reliability()]). Certainty and
-#' bootstrap stability agree on homogeneous data. Without `actor`, certainty
-#' treats every transition as independent, so it is over-confident when the
-#' actors differ (a mixture of latent classes), the more so the more
-#' transitions each contributes. With `actor`, each state's counts are
-#' divided by their design effect, estimated by moments from the Pearson
-#' chi-square of the actors x destinations table of departures (Brier, 1980;
-#' Koehler & Wilson, 1986): the intraclass correlation \eqn{\rho} solves
-#' \eqn{X^2 = (K - 1) \sum_u (1 - n_u / N)(1 + (n_u - 1)\rho)}, truncated
-#' to \eqn{[0, 1]}, and the design effect is
-#' \eqn{\sum_u n_u (1 + (n_u - 1)\rho) / N}, where \eqn{n_u} are the
-#' actors' departures from the state, \eqn{N} their sum and \eqn{K} the
-#' number of destinations reached from the state; actors that never leave
-#' the state and destinations never reached from it are left out of the
-#' table (\eqn{X^2} over its degrees of freedom when the actors are of
-#' equal size). When the
-#' actors are alike the estimate is 1 or close to it, and nothing changes.
-#' The scaled counts keep the observed proportions but carry less evidence,
-#' so the intervals reflect the effective number of transitions. Against the
-#' smaller counts the prior weighs more: with a large design effect and many
-#' states the posterior mean moves toward \eqn{1/k} and an interval can even
-#' narrow. Two approximations: \eqn{\rho} is a point estimate, so its own
-#' uncertainty is not carried into the intervals; and the formula takes each
-#' actor's number of departures as fixed, while in a Markov chain an actor's
-#' habits also change how often it returns to a state, which can make the
-#' design effect too large or too small. A state
-#' left by fewer than `min_actors` actors is not nested: its intervals treat
-#' every transition as independent, as without `actor`, and its edges are
-#' marked `nested = FALSE` in [summary()].
+#' The model treats the outgoing transitions from each state as a
+#' Dirichlet-Multinomial process. With a Dirichlet prior of concentration
+#' `prior`, the posterior for state `i` is `Dirichlet(c_i + prior)`, where
+#' `c_i` holds its transition counts, so each edge probability is marginally
+#' Beta. The input is a network built with `method = "relative"`, or a group of
+#' such networks.
 #'
-#' `certainty()` is the same function under its earlier name.
+#' With `inference = "stability"`, an edge is certain when the posterior mass
+#' outside a band around its weight (`consistency_range`) is below `ci_level`.
+#' With `inference = "threshold"`, an edge is certain when the posterior mass
+#' below `edge_threshold` is below `ci_level`. Certainty describes how
+#' precisely the observed counts pin down an edge, not whether the edge
+#' survives resampling sequences ([bootstrap_network()]) or holds across split
+#' halves ([network_reliability()]). Certainty and bootstrap stability agree on
+#' homogeneous data.
+#'
+#' [certainty()] is the same function under its earlier name.
 #'
 #' @details
-#' Nothing is resampled: the posterior quantities are Beta means, variances
-#' and quantiles (`stats::qbeta()`, `stats::pbeta()`), so a call takes
-#' milliseconds.
+#' Nothing is resampled. Posterior means, variances, and quantiles come from
+#' closed-form Beta formulas (`stats::qbeta()` and `stats::pbeta()`), so a call
+#' finishes in milliseconds.
 #'
-#' @param x The network: a `netobject` built with [build_network()] using
-#'   `method = "relative"` (or its aliases `"tna"`, `"transition"`), without
-#'   `scaling`, or a `netobject_group` of such networks, each handled on its
-#'   own. A bare `cograph_network` is recounted from the sequences it carries,
-#'   and used only when they reproduce its weights; otherwise, and for an
-#'   `mcml`, an error of class `nestimate_bad_input` is raised. A `tna` model
-#'   or a `group_tna` (package tna) is first rebuilt as a network from its own
-#'   sequences (see [as_netobject()]). Another method or a scaled network
-#'   raises an error. For the `print()` method: a `net_certainty` object.
+#' ## Accounting for actors
+#'
+#' Without `actor`, every transition is treated as an independent observation.
+#' When learners or groups differ in their transition habits (a mixture of
+#' latent classes), pooling them overstates precision, and the over-confidence
+#' grows with the number of transitions each actor contributes.
+#'
+#' When `actor` is supplied, each state's outgoing counts are divided by a
+#' **design effect** before adding `prior` (Brier, 1980; Koehler & Wilson,
+#' 1986). For a given state, form the contingency table of actors by
+#' destination states, omitting actors who never leave the state and
+#' destinations never reached from it. Let `n_u` be actor `u`'s departures from
+#' the state, `N` be the sum of `n_u`, `K` be the number of reached
+#' destinations, and `X^2` be the Pearson chi-square statistic of the table.
+#' The **intraclass correlation** `rho` (how strongly transitions cluster
+#' within actors) solves
+#'
+#' `X^2 = (K - 1) * sum_u((1 - n_u / N) * (1 + (n_u - 1) * rho))`
+#'
+#' and is truncated to `[0, 1]`. The design effect is then
+#'
+#' `sum_u(n_u * (1 + (n_u - 1) * rho)) / N`
+#'
+#' which reduces to `X^2` divided by its degrees of freedom when actors have
+#' equal `n_u`. When actors behave alike, `rho` is `0` (or near it), the design
+#' effect is `1` (or near it), and the results stay unchanged.
+#'
+#' Dividing the counts by the design effect keeps the observed proportions
+#' intact while reducing the counts to the effective number of independent
+#' transitions. Because smaller counts give `prior` more relative pull, a large
+#' design effect with many states pulls the posterior mean toward `1 / k`,
+#' where `k` is the number of states, and can even narrow an interval. States
+#' left by fewer than `min_actors` actors are not nested: their design effect
+#' remains `1` and their edges carry `nested = FALSE`.
+#'
+#' Two approximations apply to this adjustment. First, `rho` is plugged in as a
+#' point estimate, so uncertainty in `rho` itself is not propagated into the
+#' credible intervals. Second, the formula treats each actor's departure count
+#' `n_u` as fixed, whereas in a Markov chain an actor's transition habits also
+#' affect how often that actor visits the state, which can make the estimated
+#' design effect too large or too small.
+#'
+#' @section State table columns:
+#' When `table = "states"` is requested with `actor`, the returned table
+#' contains these columns:
+#'
+#' * `state`: The state label.
+#' * `transitions`: The observed transition count out of the state.
+#' * `units`: The number of actors leaving the state.
+#' * `icc`: The moment estimate of the intraclass correlation (`0` when actors
+#'   behave alike, `NA` when the state is not nested).
+#' * `design_effect`: The factor that divides the state's counts (`1` when the
+#'   state is not nested).
+#' * `effective_transitions`: The adjusted count, equal to
+#'   `transitions / design_effect`.
+#' * `nested`: Whether the state was adjusted for actors (`FALSE` when fewer
+#'   than `min_actors` actors leave the state).
+#'
+#' @param x The input network for `bayes_certainty()` or the result object for
+#'   `print()`. For `bayes_certainty()`, pass a network built with
+#'   [build_network()] using `method = "relative"` (or its aliases `"tna"` or
+#'   `"transition"`) and no scaling, or a group of such networks handled one by
+#'   one. A bare network carrying sequences is recounted from those sequences and
+#'   used only if they reproduce its weights; otherwise, and for a multi-cluster
+#'   multi-level model from [build_mcml()], the function stops. A `tna` model or
+#'   `group_tna` (package `tna`) is rebuilt as a network from its own sequences
+#'   first; another method or a scaled network is not accepted.
 #' @param prior The Dirichlet concentration added to every cell of the count
-#'   matrix, zero cells and self-loops included; a positive number. Default
-#'   `0.5`, the Jeffreys prior.
-#' @param ci_level The tail level, in (0, 1), of the equal-tailed credible
-#'   intervals and of the decision: an edge is certain when its posterior
-#'   mass (the `p_value` column) is below it. Default `0.05`, a 95%
-#'   interval. Named to match [bootstrap_network()].
-#' @param inference The decision rule. `"stability"` (default) takes the
-#'   posterior mass outside the band `consistency_range` times the edge's
-#'   weight; `"threshold"` takes the posterior mass below `edge_threshold`.
-#' @param consistency_range For `inference = "stability"`: the two
-#'   multiplicative bounds of the band around each weight, positive numbers
-#'   in either order. Default `c(0.75, 1.25)`. `"adaptive"` sets the band
-#'   from the data, as in [bootstrap_network()].
-#' @param edge_threshold For `inference = "threshold"`: the weight an edge
-#'   must exceed. Default `NULL`: the 10th percentile of the non-zero
-#'   weights. Ignored for `"stability"`.
-#' @param actor The column identifying the actor each sequence belongs to
-#'   (for example `"Actor"` or `"Group"`), looked up in the network's
-#'   metadata and then in its sequence data. One column only; nested levels
-#'   (several columns) are not accepted. Default `NULL`: every transition
-#'   treated as independent. Naming the column that identifies the sequences
-#'   nests the transitions in sequences.
-#' @param min_actors With `actor`: the fewest actors leaving a state for its
-#'   design effect to be estimated; a state with fewer keeps design effect 1.
-#'   Default `3`.
+#'   matrix, including zero cells and self-loops. It must be a positive number,
+#'   and it defaults to `0.5` (the Jeffreys prior). Larger values pull posterior
+#'   probabilities more strongly toward equal shares across states.
+#' @param ci_level The tail level in `(0, 1)` for equal-tailed credible
+#'   intervals and for the certainty decision. The default is `0.05`, which gives
+#'   a 95% interval and marks an edge certain when its posterior mass (`p_value`)
+#'   is below `ci_level`. It uses this name to match [bootstrap_network()].
+#' @param inference The decision rule for edge certainty. `"stability"` (the
+#'   default) uses the posterior mass outside the band `consistency_range` times
+#'   the edge weight, whereas `"threshold"` uses the posterior mass below
+#'   `edge_threshold`.
+#' @param consistency_range For `inference = "stability"`, the two positive
+#'   multiplicative bounds of the band around each edge weight, in either order.
+#'   The default is `c(0.75, 1.25)`, and `"adaptive"` sets the band from the data
+#'   as in [bootstrap_network()].
+#' @param edge_threshold For `inference = "threshold"`, the weight an edge must
+#'   exceed. The default is `NULL`, which uses the 10th percentile of non-zero
+#'   weights (or `0` when there are none), and the argument is ignored for
+#'   `"stability"`.
+#' @param actor The name of one column identifying the actor each sequence
+#'   belongs to, such as `"Actor"` or `"Group"`, looked up in metadata and then
+#'   in sequence data. The default is `NULL`, which treats every transition as
+#'   independent; naming the sequence-identifier column nests transitions within
+#'   sequences.
+#' @param min_actors When `actor` is supplied, the smallest number of actors
+#'   leaving a state needed to estimate its design effect, at least `2`. States
+#'   with fewer actors keep a design effect of `1`, and the default is `3`.
+#' @param ... Additional arguments for `print()`, which are ignored.
+#' @param object A certainty result object passed to `summary()`.
+#' @param table Which table `summary()` returns: `"edges"` (the default) gives
+#'   one row per non-zero edge, and `"states"` gives one row per state when
+#'   `actor` was supplied.
+#' @return
+#' For a single network, the function returns a certainty result object that
+#' also supports [bootstrap_network()] methods. Plotting with
+#' `cograph::splot()` draws it, `print()` lists up to five certain edges with
+#' the largest absolute posterior means and intervals plus settings (returning
+#' its input invisibly), and `summary()` returns a data frame.
 #'
-#' @return For a `netobject`: a `net_certainty` object (class
-#'   `c("net_certainty", "net_bootstrap")`), so the `net_bootstrap` methods
-#'   work on it. `print()` lists up to five certain edges with the largest
-#'   absolute posterior means (with their intervals), then the prior, the
-#'   count of certain edges and the settings;
-#'   [summary()] returns one row per non-zero edge with columns `from`,
-#'   `to`, `weight`, `mean`, `sd`, `p_value`, `sig`, `ci_lower` and
-#'   `ci_upper`, plus `cr_lower` and `cr_upper` (the band) for
-#'   `inference = "stability"`, and with `actor` a column `nested` (`FALSE`
-#'   for the edges of a state left by fewer than `min_actors` actors); `cograph::splot()` draws it. The object has
-#'   the fields of a [bootstrap_network()] result: `original` (the input
-#'   network), `mean`, `sd`, `p_values`, `significant` (the weights of the
-#'   certain edges, zero elsewhere), `ci_lower`, `ci_upper`, `cr_lower`,
-#'   `cr_upper` (matrices), `summary`, `model` (the network of certain edges
-#'   only), `method`, `params`, `ci_level`, `inference`,
-#'   `consistency_range` and `edge_threshold`, plus `prior`,
-#'   `ci_method = "analytic"`, `iter = NA` (no iterations), `actor`,
-#'   `min_actors` and `design_effect` (`NULL` without `actor`; read it with
+#' For `table = "edges"`, `summary()` returns one row per non-zero edge with
+#' columns `from`, `to`, `weight`, `mean`, `sd`, `p_value`, `sig`, `ci_lower`,
+#' and `ci_upper`, plus `cr_lower` and `cr_upper` for `inference = "stability"`
+#' and `nested` when `actor` is supplied. For `table = "states"`, it returns
+#' the state table described above.
+#'
+#' The result object contains these fields:
+#'
+#' * `original`: The input network.
+#' * `mean`, `sd`, `p_values`, `ci_lower`, `ci_upper`, `cr_lower`, `cr_upper`:
+#'   Matrices of posterior summaries and band bounds.
+#' * `significant`: Matrix holding weights of certain edges and `0` elsewhere.
+#' * `summary`: The edge summary data frame.
+#' * `model`: A network containing only the certain edges.
+#' * `method`, `params`, `ci_level`, `inference`, `consistency_range`,
+#'   `edge_threshold`: Method and inference settings from the call.
+#' * `prior`: The Dirichlet concentration used.
+#' * `ci_method`: Always `"analytic"`.
+#' * `iter`: Always `NA` because no resampling iterations are run.
+#' * `actor`, `min_actors`, `design_effect`: Actor nesting inputs and results
+#'   (`NULL` for `design_effect` without `actor`; read with
 #'   `summary(x, table = "states")`).
 #'
-#'   For a `netobject_group`: a named list of those objects, one per
-#'   network, a `net_certainty_group`, printed as a `net_bootstrap_group`;
-#'   [summary()] stacks the per-network tables, edges or (with
-#'   `table = "states"`) states, with a `group` column first.
+#' For a grouped network input, the result is a named list of per-network
+#' objects printed like a grouped bootstrap result. Its `summary()` stacks the
+#' per-network edge or state tables with a `group` column first.
+#' @references
+#' Brier, S. S. (1980). Analysis of contingency tables under cluster sampling.
+#' _Biometrika_, 67(3), 591-596.
 #'
+#' Koehler, K. J. & Wilson, J. R. (1986). Chi-square tests for comparing
+#' vectors of proportions for several cluster samples. _Communications in
+#' Statistics - Theory and Methods_, 15(10), 2977-2990.
+#'
+#' Johnston, L. & Jendoubi, T. (2026). How Delivery Mode Reshapes Resource
+#' Engagement: A Bayesian Differential Network Analysis. TNA Workshop 2026.
+#' @seealso
+#' `bootstrap_network`, `bayes_compare`, `network_reliability`
 #' @examples
 #' seqs <- data.frame(V1 = c("A","B","A","C","B"), V2 = c("B","C","B","A","C"),
 #'                    V3 = c("C","A","C","B","A"))
@@ -147,19 +208,6 @@
 #' nested <- bayes_certainty(teams, actor = "Group")
 #' nested
 #' summary(nested, table = "states")
-#'
-#' @seealso \code{\link{bootstrap_network}}, \code{\link{bayes_compare}},
-#'   \code{\link{network_reliability}}
-#' @references
-#' Brier, S. S. (1980). Analysis of contingency tables under cluster
-#' sampling. \emph{Biometrika}, 67(3), 591--596.
-#'
-#' Koehler, K. J. & Wilson, J. R. (1986). Chi-square tests for comparing
-#' vectors of proportions for several cluster samples. \emph{Communications
-#' in Statistics - Theory and Methods}, 15(10), 2977--2990.
-#'
-#' Johnston, L. & Jendoubi, T. (2026). How Delivery Mode Reshapes Resource
-#' Engagement: A Bayesian Differential Network Analysis. TNA Workshop 2026.
 #'
 #' @importFrom stats qbeta pbeta quantile
 #' @export
@@ -339,8 +387,6 @@ certainty <- bayes_certainty
 
 
 #' @rdname bayes_certainty
-#' @param ... For the `print()` method: ignored.
-#' @return The `print()` method returns its input invisibly.
 #' @export
 print.net_certainty <- function(x, ...) {
   method_labels <- c(
@@ -406,21 +452,6 @@ print.net_certainty <- function(x, ...) {
 
 
 #' @rdname bayes_certainty
-#' @param object For the `summary()` method: a `net_certainty` object.
-#' @param table For the `summary()` method: `"edges"` (default), one row per
-#'   non-zero edge as described under Value; `"states"`, with `actor`, one row
-#'   per state: `state`, `transitions`, `units` (actors leaving the state),
-#'   `icc` (the moment estimate of the intraclass correlation; 0 when the
-#'   actors are alike, `NA` for a state that is not nested),
-#'   `design_effect` (1 for a state that is not nested),
-#'   `effective_transitions`
-#'   (`transitions / design_effect`) and `nested` (`FALSE` where fewer than
-#'   `min_actors` actors leave the state, which is then treated as
-#'   independent).
-#' @return The `summary()` method returns a data frame: the edge table
-#'   described above, or with `table = "states"` the state table. For a
-#'   grouped result the per-network tables are stacked with a `group` column
-#'   first.
 #' @export
 summary.net_certainty <- function(object, table = c("edges", "states"), ...) {
   table <- match.arg(table)

@@ -30,345 +30,280 @@ build_mcml_pc(
 \method{plot}{mcml_pc}(x, digits = 2, ...)
 }
 \arguments{
-\item{x}{The network or the data. A \code{netobject} (or a \code{cograph_network})
-estimated with an undirected association method (\code{cor}, \code{pcor}, \code{glasso}, or their
-aliases), whose weights, stored data and method are reused; a directed
-network raises an error and points to \code{\link[=build_mcml]{build_mcml()}}. Or a numeric data
-frame of observations (one row per observation, one column per item),
-from which the node-level network is estimated with \code{method} and
-\code{cor_method}; a non-numeric column raises an error. Any other input, a
-matrix included, raises an error. For the \code{print()} and \code{plot()}
-methods: an \code{mcml_pc} object.}
+\item{x}{The network or data for \code{build_mcml_pc()}, or a fitted model for
+\code{print()} and \code{plot()}. For \code{build_mcml_pc()}, pass an undirected
+association network object (\code{cor}, \code{pcor}, \code{glasso}, or their aliases) to
+reuse its weights, stored data, and method, or pass a numeric data frame
+(one row per observation, one column per item) to estimate the node-level
+network with \code{method} and \code{cor_method}. Directed networks (use
+\code{\link[=build_mcml]{build_mcml()}} for transition networks) and non-numeric data frames are
+rejected, as are other inputs such as matrices.}
 
-\item{clusters}{The cluster membership, in one of three forms: a named
-list of node-label vectors (the names are the cluster labels), a data
-frame whose first column holds the node names and second column the
-cluster labels (read by position, column names are not used), or a
-vector of cluster labels named by node. Every node must belong to
-exactly one cluster, every member must be a node, and at least two
-clusters are needed; anything else raises an error.}
+\item{clusters}{Cluster membership for all nodes, in one of three forms: a
+named list of node-label vectors (list names become cluster labels), a data
+frame whose first column holds node names and second column holds cluster
+labels (read by position, ignoring column names), or a named vector of
+cluster labels. Every node must appear in exactly one cluster, every member
+must be a node, and at least two clusters are required.}
 
-\item{aggregation}{How the clusters are collapsed into the macro network.
-Default \code{"scaled"}. The score paths re-estimate the network on one score
-per cluster and observation:
-\describe{
-\item{\code{"scaled"}}{The weighted mean of the \emph{standardised} member
-items.}
-\item{\code{"composite"}}{The former name of \code{"scaled"}, kept as an
-alias.}
-\item{\code{"mean"}}{As \code{"scaled"}, on the raw (unstandardised) items.}
-\item{\code{"median"}}{The row-wise median of the raw, sign-corrected
-items. The median is unweighted, so the weight magnitudes from
-\code{weighting} are not used, but a sign-carrying weighting still sets
-the item signs.}
-\item{\code{"loadings"}}{As \code{"scaled"}, with the items weighted by their
-within-cluster network strength (\code{weighting = "strength"}) unless
-\code{weighting} is given.}
-}
-The descriptive ones relate the blocks without forming scores:
-\code{"average"} (the mean item-pair edge of each between-cluster block),
-\code{"escoufier"} (Escoufier's RV coefficient) and \code{"cancor"} (the first
-canonical correlation); the Description says how each can be read.
-Every path except \code{"average"} needs raw data; without it, an error
-suggests \code{"average"}.}
+\item{aggregation}{How clusters are collapsed into the macro network,
+defaulting to \code{"scaled"}. Score paths re-estimate the network on one score
+per cluster and observation: \code{"scaled"} takes the weighted mean of
+standardised member items; \code{"composite"} is an alias for \code{"scaled"};
+\code{"mean"} takes the weighted mean of raw items; \code{"median"} takes the row-wise
+median of raw, sign-corrected items (using only the signs from a
+sign-carrying weighting); \code{"loadings"} uses \code{"scaled"} with within-cluster
+strength weights unless \code{weighting} is supplied. Descriptive paths relate
+blocks without forming scores: \code{"average"} uses the mean item-pair edge,
+\code{"escoufier"} uses Escoufier's RV coefficient, and \code{"cancor"} uses the first
+canonical correlation. Every path except \code{"average"} requires raw data.}
 
 \item{method}{The network estimator for the node-level network of a data
-frame, the macro network of the score paths and the re-estimated
-within-cluster networks: \code{"pcor"} (default), \code{"glasso"} or \code{"cor"}, as
-in \code{\link[=build_network]{build_network()}}. When \code{x} is a \code{cor}, \code{pcor} or \code{glasso} netobject
-and \code{method} is not given, the netobject's own method is used; any other
-undirected netobject (an \code{ising} one, say) uses the default \code{"pcor"}.}
+frame, the macro network of score paths, and re-estimated within-cluster
+networks. The default is \code{"pcor"}, with \code{"glasso"} and \code{"cor"} also
+supported. When \code{x} is a \code{"cor"}, \code{"pcor"}, or \code{"glasso"} network object and
+\code{method} is omitted, the network's own method is used; other undirected
+network objects default to \code{"pcor"}.}
 
-\item{within}{How the within-cluster networks are formed: \code{"reestimate"}
-(default) re-fits the estimator on each cluster's items, \code{"subnetwork"}
-slices the node-level weight matrix (see Details). Input without raw data
-uses \code{"subnetwork"} whatever is set.}
+\item{within}{How within-cluster networks are formed, defaulting to
+\code{"reestimate"} to re-fit the estimator on each cluster's items.
+\code{"subnetwork"} slices the node-level weight matrix instead, and inputs
+without raw data always use \code{"subnetwork"}.}
 
-\item{weighting}{How the items are weighted inside their cluster score on
-the score paths; on \code{"median"} only the signs of a sign-carrying scheme
-are used. Default \code{"equal"} (\code{"strength"} under
-\code{aggregation = "loadings"}); the descriptive aggregations ignore it, and
-their item table keeps the \code{"strength"} weights. The weights are
-absolute values normalised to sum to 1 within each cluster.
-\describe{
-\item{\code{"equal"}}{1/m per item: the scale as scored.}
-\item{\code{"strength"}}{The item's mean absolute connection to the other
-members of its cluster in the node-level network (what
-\code{aggregation = "loadings"} selects), so items that anchor their
-cluster count more in its score. This is Nestimate's own weighting,
-related in spirit to network loadings (Christensen & Golino 2021)
-but not a reimplementation of any EGA-family estimator. A cluster
-whose within-cluster connections are all zero gets equal weights,
-with a warning.}
-\item{\code{"eigen"}}{The leading eigenvector of the cluster's block of the
-node-level network: like strength, with extra weight for items
-connected to other well-connected items.}
-\item{\code{"pca"}}{The first principal component of the member items'
-correlation matrix: a weighting from the data, blind to the
-estimated network. A correlation block with non-finite entries gives
-equal weights, with a warning.}
-\item{\code{"factor"}}{The standardised loadings of a one-factor model per
-cluster, the classical latent-variable weighting. \code{fa_method} sets
-the extraction and the correlations follow \code{cor_method}, so
-polychoric factor analysis of ordinal items is one call. A cluster
-with fewer than 3 items, or whose factor fit fails, falls back to
-\code{"pca"} with a warning.}
-\item{\code{"closeness"}, \code{"betweenness"}}{The item's closeness or
-betweenness centrality within its cluster's block of the node-level
-network (absolute weights). Betweenness can be zero for every item of
-a densely connected cluster; equal weights are then used, with a
-warning, and the same holds for all-zero closeness.}
-\item{\code{"expected_influence"}}{The item's mean \emph{signed} connection
-to the other members of its cluster (Robinaugh et al. 2016): like
-strength, but opposite-sign connections subtract, and a negative
-value marks a reverse-keyed item.}
-\item{\code{"specificity"}}{The misfit margin: own-cluster strength minus
-the strongest cross-cluster strength, floored at 0, so an item that
-belongs as much to another cluster adds nothing to its score; the
-weighting twin of the \code{misfit} flag. When no item of a cluster has a
-positive margin, equal weights are used, with a warning.}
-\item{\code{"item_total"}}{The corrected item-total correlation of each
-item with the mean of the other (standardised, sign-corrected)
-members: the classical scale-construction weighting.}
+\item{weighting}{How items are weighted inside cluster scores on score
+paths, defaulting to \code{"equal"} (or \code{"strength"} under
+\code{aggregation = "loadings"}). Descriptive aggregations ignore it and keep
+\code{"strength"} weights in the item table; on \code{"median"}, only the signs of a
+sign-carrying scheme are used. Within each cluster, weights are normalised
+to absolute values summing to \code{1}.
+\subsection{Built-in weighting schemes}{
+\itemize{
+\item \code{"equal"}: Assigns \code{1 / m} per item, matching unweighted scale scoring.
+\item \code{"strength"}: Uses each item's mean absolute connection to other members
+of its cluster in the node-level network. This is Nestimate's own
+weighting, related in spirit to network loadings (Christensen &
+Golino 2021) but not a reimplementation of any EGA-family estimator. It is
+what \code{aggregation = "loadings"} selects, giving equal weights with a
+warning when all within-cluster connections are zero.
+\item \code{"eigen"}: Uses the leading eigenvector of the cluster's block in the
+node-level network, emphasising items linked to other well-connected
+items.
+\item \code{"pca"}: Uses the first principal component of the member items'
+correlation matrix, giving equal weights with a warning if non-finite
+entries appear.
+\item \code{"factor"}: Uses standardised loadings from a one-factor model per cluster
+using \code{fa_method} and \code{cor_method}, falling back to \code{"pca"} with a warning
+if a cluster has fewer than three items or factor fitting fails.
+\item \code{"closeness"}, \code{"betweenness"}: Use closeness or betweenness centrality on
+absolute weights within the cluster's block, falling back to equal weights
+with a warning when all values are zero, which can happen for betweenness
+in a densely connected cluster.
+\item \code{"expected_influence"}: Uses each item's mean signed connection to other
+members of its cluster (Robinaugh et al. 2016), where negative values mark
+reverse-keyed items.
+\item \code{"specificity"}: Uses own-cluster strength minus the strongest
+cross-cluster strength, floored at \code{0}, falling back to equal weights with
+a warning when no item has a positive margin.
+\item \code{"item_total"}: Uses the corrected item-total correlation with the mean of
+the other standardised, sign-corrected members.
 }
-\code{weighting} also takes a \emph{named numeric vector} with one entry per
-item (its absolute values are normalised within each cluster and, when
-\code{signed = TRUE}, its signs set the item signs after the orientation
-described below), or a \emph{function}
-\verb{function(W_block, data_block, nodes)} that returns one finite weight per
-item, evaluated per cluster; a vector missing an item, or a function
-returning anything else, raises an error.
 
-Network-based and data-based weightings answer different questions, and
-comparing them is informative: when they diverge, the network's view of
-the cluster differs from its latent-variable view. The schemes whose
-weights cannot be negative (\code{"equal"}, \code{"strength"}, \code{"closeness"},
-\code{"betweenness"}, \code{"specificity"}) keep the eigenvector-based item
-signs; the sign-carrying ones (\code{"eigen"}, \code{"pca"}, \code{"factor"},
-\code{"expected_influence"}, \code{"item_total"}, a custom vector or function)
-set the signs from their own values. Within each cluster those values
-are oriented first, negated when they sum to a negative number, so the
-sign carrying the larger total counts as positive and only the items of
-the other sign are flipped: marking the reverse-keyed items of a
-cluster negative works only when they do not outweigh the rest in
-total.}
+\code{weighting} also accepts a named numeric vector (one entry per item; its
+signs apply after orientation when \code{signed = TRUE}) or a function
+\verb{function(W_block, data_block, nodes)} returning one finite weight per item,
+evaluated per cluster. A vector missing an item, or a function returning
+anything else, stops with an error. Network-based and data-based schemes can
+diverge when the network view differs from the latent-variable view. Schemes
+that cannot be negative (\code{"equal"}, \code{"strength"}, \code{"closeness"},
+\code{"betweenness"}, \code{"specificity"}) keep eigenvector-based signs, whereas
+sign-carrying schemes set signs from their own values after orienting them
+so their sum is non-negative. Marking the reverse-keyed items of a cluster
+negative therefore works only when they do not outweigh the rest in total.
+}}
 
-\item{cor_method}{The correlation used when estimating from raw data:
-\code{"pearson"} (default), \code{"spearman"} or \code{"polychoric"} (needs
-\pkg{lavaan}; see Details). For a network, the correlation it was
-estimated with, unless given. A network estimated with another
-correlation (such as \code{"kendall"}) is read as it is when nothing is
-re-estimated, that is with \code{within = "subnetwork"} and any \code{weighting}
-but \code{"factor"}; otherwise it raises an error of class
-\code{nestimate_bad_input} unless \code{cor_method} is given.}
+\item{cor_method}{Correlation method when estimating from raw data,
+defaulting to \code{"pearson"}, with \code{"spearman"} and \code{"polychoric"} (requiring
+\code{lavaan}). For a network object, it defaults to the correlation used to
+estimate the network when re-estimating correlations
+(\code{within = "reestimate"} or \code{weighting = "factor"}). If a network object
+uses an unsupported correlation for re-estimation (such as \code{"kendall"}),
+pass \code{cor_method} explicitly or use \code{within = "subnetwork"} with any
+\code{weighting} but \code{"factor"}.}
 
-\item{signed}{Whether reverse-keyed items are flipped in the cluster
-scores (see Details). Default \code{TRUE}.}
+\item{signed}{Logical controlling whether reverse-keyed items are flipped in
+cluster scores, defaulting to \code{TRUE}.}
 
-\item{id_col}{Identifier columns to drop from data-frame input before the
-analysis. Default \code{NULL}. Use it for the id columns that
-\code{\link[=convert_sequence_format]{convert_sequence_format()}} adds with \code{format = "frequency"}, whose
-per-sequence counts otherwise feed this function directly as behaviour
-profiles. A \code{rid} column is left out of the node-level network without
-being listed, as in the association estimators of \code{\link[=build_network]{build_network()}},
-except with \code{cor_method = "polychoric"}, where it must be listed too;
-any other id column, including the \code{.rid} a wide table gets, is read
-as an item unless listed. A column not in the data raises an error; a
-netobject ignores the argument.}
+\item{id_col}{Character vector of identifier columns to drop from a data
+frame before analysis, defaulting to \code{NULL}. Use it for identifier columns
+such as those added by \code{convert_sequence_format(..., format = "frequency")},
+including \code{.rid} on wide tables. A \code{rid} column is already excluded from
+node-level network estimation except when \code{cor_method = "polychoric"}, where
+it must be listed. A column that is not in the data stops with an error, and
+network objects ignore this argument.}
 
-\item{fa_method}{The extraction method for \code{weighting = "factor"}; ignored
-otherwise.
-\describe{
-\item{\code{"ml"}}{(default) Maximum likelihood, \code{stats::factanal()} on the
-correlation matrix that \code{cor_method} gives.}
-\item{\code{"paf"}}{Iterated principal axis factoring, starting from the
-squared multiple correlations and iterating the communalities on the
-reduced correlation matrix.}
-\item{\code{"minres"}}{Minimum residual (unweighted least squares): the
-uniquenesses are chosen to minimise the squared off-diagonal
-residuals.}
-\item{\code{"cfa"}}{A one-factor confirmatory model fitted with
-\code{lavaan::cfa()} (standardised loadings); with
-\code{cor_method = "polychoric"} the items are declared ordered, which
-gives the categorical (DWLS) factor model.}
-}
-On well-behaved unidimensional clusters the four agree closely; a
-divergence points to a cluster prone to Heywood cases or not
-unidimensional.}
+\item{fa_method}{Extraction method for \code{weighting = "factor"}, ignored
+otherwise. Options are \code{"ml"} (default, \code{stats::factanal()} on the
+correlation matrix), \code{"paf"} (iterated principal axis factoring from squared
+multiple correlations), \code{"minres"} (minimum residual unweighted least
+squares), and \code{"cfa"} (one-factor \code{lavaan::cfa()} with ordered items when
+\code{cor_method = "polychoric"}). On well-behaved unidimensional clusters the
+four agree closely. Divergence across the four methods signals clusters
+prone to Heywood cases or multidimensionality.}
 
-\item{...}{Further arguments passed to the \code{fa_method} backend, spelled as
-that backend spells them, and allowed only with \code{weighting = "factor"}
-(otherwise they raise an error, as does an unnamed one): \code{lavaan::cfa()}
-arguments for \code{"cfa"} (\code{estimator = "WLSMV"}, \code{missing = "fiml"},
-\code{se = "robust"}, ...), \code{stats::factanal()} arguments for \code{"ml"}, and
-\code{max_iter} / \code{tol} for \code{"paf"}; \code{"minres"} uses none. A name the
-backend does not read is dropped with a warning of class
-\code{nestimate_ignored_argument}. A \code{"paf"} or \code{"minres"} extraction that
-stops before converging keeps its last loadings and raises a warning of
-class \code{nestimate_no_converge}. \code{estimator} is lavaan's and raises an error for
-any other \code{fa_method}, since the network estimator is set by \code{method}.
-Arguments the backend call sets itself (\code{model} and \code{data} for \code{"cfa"};
-\code{covmat}, \code{n.obs}, \code{factors}, \code{x} and \code{data} for \code{"ml"}; \code{R} for
-\code{"paf"} and \code{"minres"}) are dropped with a warning: the model is always
-the one-factor model per cluster, because the score needs exactly one
-weight per item. For the \code{print()}, \code{summary()} and \code{plot()} methods:
-ignored.}
+\item{...}{Named arguments forwarded to the \code{fa_method} backend when
+\code{weighting = "factor"} (\code{lavaan::cfa()} arguments for \code{"cfa"},
+\code{stats::factanal()} arguments for \code{"ml"}, and \code{max_iter} or \code{tol} for
+\code{"paf"}; \code{"minres"} accepts none). Backend-managed arguments (\code{model} and
+\code{data} for \code{"cfa"}; \code{covmat}, \code{n.obs}, \code{factors}, \code{x}, and \code{data} for
+\code{"ml"}; \code{R} for \code{"paf"} and \code{"minres"}) are dropped with a warning, because
+the model is always the one-factor model per cluster. \code{"paf"} and \code{"minres"}
+also drop any other name they do not read with a warning; \code{"cfa"} fails on
+an unknown name, and the cluster falls back to \code{"pca"} with a warning. An
+extraction by \code{"paf"} or \code{"minres"} that stops before converging keeps its
+last loadings, with a warning. Any argument given without
+\code{weighting = "factor"}, an unnamed one, and \code{estimator} with an \code{fa_method}
+other than \code{"cfa"} stop with an error. Ignored by \code{print()}, \code{summary()},
+and \code{plot()}.}
 
-\item{digits}{For the \code{print()} and \code{plot()} methods: the decimal places
-of the printed macro weights (default \code{3}) or of the tile labels
-(default \code{2}).}
+\item{digits}{Number of decimal places for \code{print()} (default \code{3}) and
+\code{plot()} (default \code{2}).}
 
-\item{object}{For the \code{summary()} method: an \code{mcml_pc} object.}
+\item{object}{A fitted model for \code{summary()}.}
 }
 \value{
-An \code{mcml_pc} object. \code{print()} shows the aggregation, estimator,
-cluster sizes, the misfit and flipped-item counts (when there are any)
-and the macro weights;
-\code{summary()} returns one row per macro edge; \code{plot()} draws the macro
-weights as a heatmap. \code{\link[=item_loadings]{item_loadings()}} gives the item table,
-\code{\link[=composites]{composites()}} the cluster scores of a score path, \code{\link[=macro_network]{macro_network()}} the
-macro network, \code{\link[=as_networks]{as_networks()}} the macro and within-cluster networks as
-a \code{netobject_group}, \code{\link[=loading_stability]{loading_stability()}} the stability of the
-composite weights, and \code{cograph::plot_mcml()} draws the two-layer
-network. The object's fields:
-\describe{
-\item{macro}{The cluster-level netobject (k x k, undirected).}
-\item{clusters}{Named list of within-cluster netobjects (\code{NULL} for a
-singleton cluster).}
-\item{cluster_members}{Named list of each cluster's node labels.}
-\item{loadings}{The item table that \code{\link[=item_loadings]{item_loadings()}} returns, one row
-per node.}
-\item{node_network}{The node-level netobject the aggregation was based
-on, kept for the diagnostics and \code{\link[=loading_stability]{loading_stability()}}.}
-\item{data}{The raw data as a data frame when available, else \code{NULL}.}
-\item{composites}{The cluster scores of a score path, else \code{NULL}.}
-\item{meta}{List: \code{aggregation} (the name as the caller spelled it),
-\code{method}, \code{within}, \code{weighting}, \code{weighting_spec} (the scheme itself,
-a custom vector or function included), \code{fa_method}, \code{fa_args},
-\code{scale}, \code{cor_method}, \code{signed}, \code{n_nodes}, \code{n_clusters},
-\code{cluster_sizes}, \code{n_misfit}, \code{n_flipped}, \code{directed = FALSE},
-\code{source = "pc"} and \code{experimental = TRUE}. \code{method} and \code{weighting}
-are \code{NA} on the descriptive paths, which re-estimate no macro
-network, and \code{fa_method} / \code{fa_args} are set only for
-\code{weighting = "factor"}.}
+The fitted model. \code{print()} displays the aggregation, estimator, cluster
+sizes, the misfit count and, on score paths, the flipped-item count when
+positive, and macro weights, returning \code{x} invisibly. \code{summary()} returns a
+data frame with columns \code{from}, \code{to}, and \code{weight} for the upper triangle of
+the macro network. \code{plot()} returns a \code{ggplot} heatmap of the macro weights
+in a diverging palette with tile labels. \code{\link[=item_loadings]{item_loadings()}}, \code{\link[=composites]{composites()}},
+\code{\link[=macro_network]{macro_network()}}, \code{\link[=as_networks]{as_networks()}}, \code{\link[=loading_stability]{loading_stability()}}, and
+\code{cograph::plot_mcml()} inspect or visualise the result.
+\itemize{
+\item \code{macro}: Cluster-level undirected network object of size \verb{k x k}.
+\item \code{clusters}: Named list of within-cluster network objects (\code{NULL} for
+singleton clusters).
+\item \code{cluster_members}: Named list of node labels per cluster.
+\item \code{loadings}: Data frame returned by \code{\link[=item_loadings]{item_loadings()}}, one row per node.
+\item \code{node_network}: Node-level network object used for diagnostics and
+\code{\link[=loading_stability]{loading_stability()}}.
+\item \code{data}: Raw data frame when available, otherwise \code{NULL}.
+\item \code{composites}: Data frame of the cluster scores for score paths, otherwise
+\code{NULL}.
+\item \code{meta}: List containing \code{aggregation} (the name as you gave it), \code{method}
+(\code{NA} on descriptive paths), \code{within}, \code{weighting} (\code{NA} on descriptive
+paths), \code{weighting_spec} (the scheme itself, a custom vector or function
+included), \code{fa_method} (only for \code{weighting = "factor"}), \code{fa_args} (only
+for \code{weighting = "factor"}), \code{scale}, \code{cor_method}, \code{signed}, \code{n_nodes},
+\code{n_clusters}, \code{cluster_sizes}, \code{n_misfit}, \code{n_flipped},
+\code{directed = FALSE}, \code{source = "pc"}, and \code{experimental = TRUE}.
 }
-
-For the methods: \code{print()} returns \code{x} invisibly; \code{summary()}
-returns a data frame with one row per macro edge (the upper triangle)
-and columns \code{from}, \code{to} and \code{weight}; \code{plot()} returns a \code{ggplot}.
 }
 \description{
 \code{build_mcml_pc()} collapses a psychometric network whose nodes are assigned
-to clusters into a cluster-level (macro) network and one within-cluster
-network per cluster, and returns an \code{mcml_pc} object. It is the counterpart
-of \code{\link[=build_mcml]{build_mcml()}} for undirected association networks: it reads a
-\code{netobject} estimated with \code{cor}, \code{pcor} or \code{glasso}, or a numeric data
-frame of observations, from which it estimates the node-level network
-first. \strong{Experimental}: the API and the aggregation formulas may
-change between releases.
+to clusters into a cluster-level macro network and one within-cluster
+network per cluster. It is the counterpart of \code{\link[=build_mcml]{build_mcml()}} for undirected
+association networks. The function reads a network object estimated with
+\code{cor}, \code{pcor}, or \code{glasso}, or a numeric data frame of observations from
+which it estimates the node-level network first. This function is
+experimental, so the API and aggregation formulas may change between
+releases.
 
-Partial correlations do not aggregate by arithmetic. The submatrix of a
-partial-correlation matrix is \emph{not} the partial-correlation network of
-that subsystem, because the conditioning set changes, and averaging entries
-across blocks is descriptive only. The aggregations (see \code{aggregation})
-therefore differ in status:
-
-\describe{
-\item{Score paths, re-estimated (\code{"scaled"}, \code{"composite"}, \code{"mean"},
-\code{"median"}, \code{"loadings"})}{Each observation gets one score per
-cluster, formed from the cluster's member items (see \code{weighting}), and
-the estimator in \code{method} is re-fitted on these scores, so the macro
-network is a genuine correlation, partial-correlation or EBICglasso
-network among clusters. Needs raw data.}
-\item{\code{"average"} (descriptive)}{The macro edge between clusters A and B
-is the mean of the signed node-level weights between members of A and
-members of B; the macro diagonal is the mean within-block
-off-diagonal weight. Needs only the weight matrix, so it works on a
-netobject without data. Signed averaging can cancel opposite-sign
-edges: read it as a net average association, not a connection
-strength.}
-\item{\code{"escoufier"} (descriptive, multivariate)}{The macro edge is
-Escoufier's RV coefficient between the member blocks, a matrix
-correlation in \verb{[0, 1]} computed from the block covariance structure.
-No scores are formed and nothing is re-estimated, so nothing is lost to
-averaging; signs are not represented. Needs raw data.}
-\item{\code{"cancor"} (descriptive, multivariate)}{The macro edge is the first
-canonical correlation between the member blocks: the strongest linear
-relationship any weighting of A's items can have with any weighting of
-B's items, an upper bound on what the score paths can recover. Needs
-raw data.}
+Partial correlations do not aggregate by arithmetic. A submatrix of a
+partial-correlation matrix is not the partial-correlation network of that
+subsystem because the conditioning set changes, and averaging entries across
+blocks is descriptive only. The aggregations therefore differ in status:
+\itemize{
+\item Score paths, re-estimated (\code{"scaled"}, \code{"composite"}, \code{"mean"},
+\code{"median"}, \code{"loadings"}): Each observation receives one score per cluster
+from the member items, and the estimator in \code{method} is re-fitted on these
+scores. The macro network is then a correlation, partial-correlation, or
+EBICglasso network among clusters. These paths require raw data.
+\item \code{"average"} (descriptive): The macro edge between clusters A and B is the
+mean of the signed node-level weights between members of A and members of
+B. The macro diagonal is the mean within-block off-diagonal weight. It
+needs only the weight matrix, so it works on a network object without
+data. Signed averaging can cancel opposite-sign edges, so read it as a net
+average association rather than a connection strength.
+\item \code{"escoufier"} (descriptive, multivariate): The macro edge is Escoufier's
+RV coefficient between the member blocks, a matrix correlation in \verb{[0, 1]}
+computed from the block covariance structure. No scores are formed and
+nothing is re-estimated, so nothing is lost to averaging. Signs are not
+represented, and raw data are required.
+\item \code{"cancor"} (descriptive, multivariate): The macro edge is the first
+canonical correlation between the member blocks. It gives the strongest
+linear relationship any weighting of A's items can have with any weighting
+of B's items, acting as an upper bound on what score paths can recover. It
+requires raw data.
 }
 
 Every aggregation inherits the cluster assignment. Before reading the macro
-network, check the item table with \code{\link[=item_loadings]{item_loadings()}}: an item more strongly
-connected to another cluster than to its own is flagged as misfit and
-named in a warning. A flagged item means every aggregation carries a
-doubtful membership, so fix the assignment rather than ignore the flag.
-How far the composite weights move under case resampling is checked with
-\code{\link[=loading_stability]{loading_stability()}}. The macro network of a score path carries its
-scores as data, so \code{\link[=bootstrap_network]{bootstrap_network()}} (edge-weight intervals) and,
-with at least three clusters, \code{\link[=vertex_bootstrap]{vertex_bootstrap()}} (network-level
-intervals) work on it directly, as in
-\code{bootstrap_network(macro_network(fit))}, and \code{\link[=vertex_compare]{vertex_compare()}} (also with
-at least three clusters) compares the macro networks of two fits;
-\code{\link[=macro_network]{macro_network()}} extracts it.
+network, inspect the item table with \code{\link[=item_loadings]{item_loadings()}}. An item more
+strongly connected to another cluster than to its own is flagged as a misfit
+and named in a warning. Fix the cluster assignment rather than ignore the
+flag, because every aggregation then carries a doubtful membership. Check
+how far composite weights move under case resampling with
+\code{\link[=loading_stability]{loading_stability()}}. The macro network of a score path carries its scores
+as data, so \code{\link[=bootstrap_network]{bootstrap_network()}} (edge-weight intervals) and, with at least
+three clusters, \code{\link[=vertex_bootstrap]{vertex_bootstrap()}} (network-level intervals) work on it
+directly, as in \code{bootstrap_network(macro_network(fit))}. \code{\link[=vertex_compare]{vertex_compare()}},
+also with at least three clusters, compares the macro networks of two fits,
+and \code{\link[=macro_network]{macro_network()}} extracts the macro network.
 }
 \details{
-\strong{Item diagnostics.} Every item's mean absolute connection to the
-other members of \emph{every} cluster is computed from the node-level
-network. \code{\link[=item_loadings]{item_loadings()}} reports, per item, its own-cluster loading
-(signed by the eigenvector orientation; a sign-carrying weighting is
-recorded in the \code{sign} column instead), its composite weight, its strongest cross-cluster loading and the
-cluster that loading points to, and a \code{misfit} flag set when the cross-cluster
-loading exceeds the own-cluster loading. A singleton cluster has no
-within-cluster connections, so its item is never flagged.
+\subsection{Item diagnostics}{
 
-\strong{Reverse-keyed items.} With \code{signed = TRUE} (default), the item
-signs come from the leading eigenvector of the within-cluster block of the
-node-level network (the eigenvector of its largest eigenvalue), oriented
-so that its elements sum to a positive number: the sign carrying the
-larger total counts as positive. This is not a majority vote, so more
-than half of a cluster's items can be flipped when a few items carry
-most of the eigenvector's weight. A block whose off-diagonal weights are
-all zero keeps every sign at +1. An item with a
-negative sign enters its cluster score with sign -1, so a reverse-keyed
-item reinforces its cluster score instead of cancelling it. Flips are
-reported in the \code{sign} column of \code{\link[=item_loadings]{item_loadings()}} and, on the score
-paths, in a warning. On the score paths a sign-carrying weighting sets the
-signs from its own values instead (see \code{weighting}).
-
-\strong{Missing data.} Cluster scores are row-wise weighted means over the
-\emph{observed} members, with the weights renormalised per row; a row with
-no observed member is \code{NA} and the estimator drops it with a message.
-Node-level estimation applies the estimators' own complete-case handling,
-and \code{"escoufier"} and \code{"cancor"} use the rows complete on every item.
-
-\strong{Ordinal items.} \code{cor_method = "polychoric"} (needs the
-\pkg{lavaan} package) estimates the node-level and within-cluster networks
-from polychoric correlations, which suits Likert items. Cluster scores are
-continuous, so the macro network is always re-estimated from their Pearson
-correlations.
-
-\strong{Within-cluster networks} follow \code{within}. \code{"reestimate"} re-fits
-the estimator on the member columns alone, giving the conditional
-structure of the subsystem; \code{"subnetwork"} slices the node-level weight
-matrix and is descriptive (for \code{pcor} and \code{glasso} it keeps the
-conditioning on items outside the cluster). Input without raw data always
-uses \code{"subnetwork"}. A singleton cluster gets no within-cluster network
-(\code{NULL}).
-
-All constituent networks are undirected (\code{meta$directed = FALSE}), so
-renderers that detect directedness, such as \code{cograph::plot_mcml()}, draw
-them without arrowheads.
-}
-\section{Methods}{
-
-\itemize{
-\item \code{plot()} draws the macro (cluster-level) weights as a heatmap in the
-package's diverging palette, with each weight printed in its tile. \code{cograph::plot_mcml()} draws both layers as undirected networks.
-}
+For every item, \code{build_mcml_pc()} computes its mean absolute connection to
+the other members of every cluster in the node-level network.
+\code{\link[=item_loadings]{item_loadings()}} returns one row per node with the own-cluster loading
+(signed by eigenvector orientation; a sign-carrying weighting is recorded in
+\code{sign} instead), composite weight, strongest cross-cluster loading, target
+cluster name, and \code{misfit} flag (set when cross-cluster loading exceeds
+own-cluster loading). Singleton clusters have no within-cluster connections,
+so their items are never flagged.
 }
 
+\subsection{Reverse-keyed items}{
+
+When \code{signed = TRUE}, item signs come from the leading eigenvector of the
+cluster's block in the node-level network, oriented so its elements sum to a
+positive number. Because this is not a majority vote, more than half of a
+cluster's items can flip if a few items hold most of the eigenvector weight.
+Blocks with all-zero off-diagonal weights keep signs at \code{+1}. Negative signs
+multiply the item by \code{-1} in cluster scores so reverse-keyed items reinforce
+rather than cancel the score, and flips are noted in the \code{sign} column of
+\code{\link[=item_loadings]{item_loadings()}} and, on score paths, in a warning. Sign-carrying
+weightings on score paths set signs from their own values instead.
+}
+
+\subsection{Missing data}{
+
+Cluster scores are row-wise weighted means over observed members with
+weights renormalised per row; rows with no observed members become \code{NA} and
+are dropped with a message. Node-level estimation uses each estimator's
+complete-case handling, while \code{"escoufier"} and \code{"cancor"} use rows complete
+on every item.
+}
+
+\subsection{Ordinal items}{
+
+\code{cor_method = "polychoric"} (requiring \code{lavaan}) estimates node-level and
+within-cluster networks from polychoric correlations for ordinal or Likert
+items. Because cluster scores are continuous, the macro network is always
+re-estimated from their Pearson correlations.
+}
+
+\subsection{Within-cluster networks}{
+
+Under \code{within = "reestimate"}, the estimator re-fits on each cluster's
+member columns to show the conditional subsystem structure. Under
+\code{within = "subnetwork"}, the function slices the node-level weight matrix,
+keeping conditioning on outside items for \code{pcor} and \code{glasso}. Inputs
+without raw data always use \code{"subnetwork"}, and singleton clusters receive
+\code{NULL}. All constituent networks are undirected (\code{directed = FALSE} in
+\code{meta}), so renderers such as \code{cograph::plot_mcml()} omit arrowheads.
+}
+}
 \examples{
 set.seed(1)
 n <- 200
@@ -392,19 +327,21 @@ plot(fit)      # heatmap of the same weights
 Escoufier, Y. (1973). Le traitement des variables vectorielles.
 \emph{Biometrics}, 29(4), 751-760.
 
-Hotelling, H. (1936). Relations between two sets of variates.
-\emph{Biometrika}, 28(3/4), 321-377.
+Hotelling, H. (1936). Relations between two sets of variates. \emph{Biometrika},
+28(3/4), 321-377.
 
 Robinaugh, D. J., Millner, A. J., & McNally, R. J. (2016). Identifying
-highly influential nodes in the complicated grief network.
-\emph{Journal of Abnormal Psychology}, 125(6), 747-757.
+highly influential nodes in the complicated grief network. \emph{Journal of
+Abnormal Psychology}, 125(6), 747-757.
 
-Christensen, A. P., & Golino, H. (2021). On the equivalency of factor
-and network loadings. \emph{Behavior Research Methods}, 53, 1563-1580.
+Christensen, A. P., & Golino, H. (2021). On the equivalency of factor and
+network loadings. \emph{Behavior Research Methods}, 53, 1563-1580.
 
 Epskamp, S., & Fried, E. I. (2018). A tutorial on regularized partial
 correlation networks. \emph{Psychological Methods}, 23(4), 617-634.
 }
 \seealso{
-\code{\link[=build_mcml]{build_mcml()}} for transition networks; \code{\link[=loading_stability]{loading_stability()}} for the stability of the composite weights; \code{\link[=bootstrap_network]{bootstrap_network()}} and \code{\link[=vertex_bootstrap]{vertex_bootstrap()}} for the uncertainty of the macro network.
+\code{\link[=build_mcml]{build_mcml()}} for transition networks; \code{\link[=loading_stability]{loading_stability()}} for the
+stability of the composite weights; \code{\link[=bootstrap_network]{bootstrap_network()}} and
+\code{\link[=vertex_bootstrap]{vertex_bootstrap()}} for the uncertainty of the macro network.
 }

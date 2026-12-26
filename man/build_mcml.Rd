@@ -40,259 +40,218 @@ build_mcml(
 \method{summary}{mcml}(object, ...)
 }
 \arguments{
-\item{x}{The data. Accepted forms:
-\describe{
-\item{data frame with \code{from} and \code{to} set}{An edge list: one row per
-transition, with an optional \code{weight} column.}
-\item{data frame with \code{action} set}{An event log, turned into
-sequences by \code{\link[=prepare]{prepare()}}.}
-\item{data frame of positions}{Sequences, one row per sequence and one
-column per time step: either a numbered run of columns (\code{T1}, \code{T2},
-...) and nothing else, or the columns named in \code{cols}. Each pair of
-adjacent columns (t, t + 1) whose two states are both observed is a
-transition; a missing cell breaks the sequence.}
-\item{\code{tna} model}{Its stored sequences are decoded and counted; a
-model without data is passed to \code{\link[=cluster_summary]{cluster_summary()}}.}
-\item{\code{netobject} or bare \code{cograph_network}}{A network of a counting
-method (\code{relative}, \code{frequency}, \code{co_occurrence} and their aliases)
-is re-counted from the data it carries. A network of another method
-(such as an association or attention network), a one-hot network, or one
-without data is passed to \code{\link[=cluster_summary]{cluster_summary()}}, which aggregates its
-weights.}
-\item{\code{mcml}}{Returned unchanged, unless \code{clusters}, \code{combine} or
-\code{expand} changes its partition: it is then re-estimated from the
-sequences it carries (see \code{combine}).}
-\item{square numeric matrix}{Passed to \code{\link[=cluster_summary]{cluster_summary()}}.}
-\item{non-square or character matrix}{Read as sequences.}
-}
-A data frame that declares no role and is not a numbered run of
-positions, or whose columns hold only 0 and 1, raises an error of class
-\code{nestimate_bad_input}. For the \code{print()} methods: an \code{mcml} object or
-one of its layers (an \code{mcml_layer}).}
+\item{x}{The input data, or an \code{mcml} or one of its layers for \code{print()}.
+Accepted forms are:
+\itemize{
+\item A data frame with \code{from} and \code{to} set: an edge list with one row per
+transition and an optional \code{weight} column.
+\item A data frame with \code{action} set: an event log turned into sequences by
+\code{\link[=prepare]{prepare()}}.
+\item A data frame of positions: sequences with one row per sequence and one
+column per time step, either a numbered run such as \code{T1}, \code{T2} alone or
+the columns in \code{cols}. Each adjacent observed pair \verb{(t, t + 1)} is a
+transition, and a missing cell breaks the sequence.
+\item A \code{tna} model: its sequences are decoded and counted, or a model without
+data is passed to \code{\link[=cluster_summary]{cluster_summary()}}.
+\item A network object: a counting network (\code{relative}, \code{frequency},
+\code{co_occurrence}, or aliases) with data is recounted; other methods,
+one-hot networks, or objects without data go to \code{\link[=cluster_summary]{cluster_summary()}}.
+\item An existing \code{mcml}: returned unchanged unless \code{clusters}, \code{combine}, or
+\code{expand} changes its partition, in which case it is re-estimated from
+stored sequences.
+\item A square numeric matrix: passed to \code{\link[=cluster_summary]{cluster_summary()}}.
+\item A non-square or character matrix: read as sequences.
+\item A data frame with no declared role, not a numbered run of positions, or
+with only \code{0} and \code{1} columns stops with an input error.
+}}
 
-\item{clusters}{The cluster of each state. Accepted forms:
-\describe{
-\item{named list}{Cluster names mapped to their states, such as
-\code{list(A = c("N1", "N2"), B = c("N3", "N4"))}.}
-\item{data frame}{State names in the first column, cluster names in
-the second, such as
-\code{data.frame(node = c("N1", "N2", "N3"), group = c("A", "A", "B"))}.}
-\item{membership vector}{One cluster per state, such as
-\code{c("A", "A", "B", "B")}, matched to the states of the data in
-alphabetical order (a named vector is matched by name).}
-\item{column name}{For an edge list only: a column holding each row's
-cluster, given to both its endpoints. It suits edge lists whose
-edges never cross clusters; a node that gets two clusters raises an
-error, so pass a list or a data frame for any other edge list.}
-\item{\code{NULL}}{(default) Read from a \code{netobject}'s node table (a
-column \code{clusters}, \code{cluster}, \code{groups} or \code{group}) or from its
-\code{node_groups} (aligned to the node table by label). The values are
-then taken in the order of the node table, which must list the
-states in the order \code{\link[=build_network]{build_network()}} gives them (alphabetical for
-sequence data). Other input needs an explicit assignment and raises
-an error without one.}
-}
-Every state must belong to exactly one cluster, the \code{end} state
-included. On the sequence and edge-list routes the clusters of the
-result come in alphabetical order.}
+\item{clusters}{The cluster assignment for each state. Accepted forms are:
+\itemize{
+\item A named list mapping cluster names to state vectors, such as
+\code{list(A = c("N1", "N2"), B = c("N3", "N4"))}.
+\item A data frame with state names in column one and cluster names in column
+two.
+\item A membership vector with one cluster per state, matched alphabetically or
+by name if named.
+\item A column name for an edge list only, giving each row's cluster to both
+endpoints; nodes with two clusters stop execution, so pass a list or a
+data frame when edges cross clusters.
+\item \code{NULL} (default): read from a network object's node table (\code{clusters},
+\code{cluster}, \code{groups}, or \code{group}) or \code{node_groups} aligned by label. The
+values are taken in the order of the node table, which must list the
+states as \code{\link[=build_network]{build_network()}} does (alphabetically for sequence data). Other
+inputs require an explicit assignment.
+\item Every state, including \code{end}, must belong to one cluster, and sequence and
+edge-list clusters sort alphabetically.
+}}
 
-\item{method}{How the transitions between (or within) two clusters are
-combined into one weight, with \code{\link[=net_aggregate_weights]{net_aggregate_weights()}}: \code{"sum"}
-(default), \code{"mean"}, \code{"median"}, \code{"max"}, \code{"min"}, \code{"density"} or
-\code{"geomean"}. On sequences and event logs every transition weighs 1, so
-only \code{"sum"} keeps the counts: \code{"mean"}, \code{"median"}, \code{"max"}, \code{"min"}
-and \code{"geomean"} give 1 for every pair of clusters with a transition, and
-\code{"density"} divides each count by \code{n_i * n_j}. The other methods suit
-weighted edge lists and weight matrices, where each row is already a
-measurement rather than one observation. On sequences and event logs the
-within-cluster networks keep the counts under \code{"sum"} and \code{"density"}
-(which is not divided by \code{n_i * n_j} there) and get 1 for each observed
-pair of states under the other methods; on an edge list they hold the
-aggregated weights.}
+\item{method}{How transitions between or within two clusters combine into
+one weight via \code{\link[=net_aggregate_weights]{net_aggregate_weights()}}. Options are \code{"sum"} (default),
+\code{"mean"}, \code{"median"}, \code{"max"}, \code{"min"}, \code{"density"}, and \code{"geomean"}. On
+sequences and event logs each transition weighs \code{1}, so only \code{"sum"} keeps
+counts; \code{"mean"}, \code{"median"}, \code{"max"}, \code{"min"}, and \code{"geomean"} return \code{1}
+for any pair with a transition, and \code{"density"} divides by \code{n_i * n_j}.
+Within-cluster networks on sequences and event logs keep counts for \code{"sum"}
+and \code{"density"} (not divided by \code{n_i * n_j}) and return \code{1} for observed
+pairs otherwise; on an edge list they hold the aggregated weights. The
+methods other than \code{"sum"} suit weighted edge lists and weight matrices,
+where each row is already a measurement rather than one observation.}
 
-\item{type}{How the aggregated counts are turned into weights:
-\describe{
-\item{\code{"tna"}}{(default) Each row is normalised to sum to 1, giving
-first-order Markov transition probabilities.}
-\item{\code{"raw"}}{The counts as they are.}
-\item{\code{"frequency"}}{The same counts as \code{"raw"}, under the name
-frequency networks use.}
-\item{\code{"cooccurrence"}}{The mean of the count matrix and its
-transpose (undirected co-occurrence); the result is recorded as
-undirected.}
-}
-\code{"semi_markov"} raises an error: the package has no semi-Markov
-(holding-time) construction. For input passed to \code{\link[=cluster_summary]{cluster_summary()}}
-(a weight matrix, a \code{tna} model or \code{netobject} without data, or a
-\code{netobject} of a method that is not a count, such as \code{"attention"} or
-\code{"glasso"}) \code{type} has no effect; setting it gives a warning for a
-matrix, or for a \code{tna} model or \code{netobject} without data.}
+\item{type}{How aggregated counts become weights. Options are \code{"tna"}
+(default, rows normalized to sum to \code{1}), \code{"raw"} (counts as is),
+\code{"frequency"} (same counts as \code{"raw"}), and \code{"cooccurrence"} (mean of the
+count matrix and its transpose, recorded as undirected). \code{"semi_markov"} is
+not supported and stops execution. For inputs sent to \code{\link[=cluster_summary]{cluster_summary()}},
+\code{type} has no effect and triggers a warning when set.}
 
-\item{directed}{Whether transitions are directed. Default \code{TRUE}. \code{FALSE}
-replaces the counts by the mean of the count matrix and its transpose
-before \code{type} is applied.}
+\item{directed}{Controls whether transitions are directed; defaults to
+\code{TRUE}. Setting \code{FALSE} replaces counts with the mean of the count matrix
+and its transpose before applying \code{type}.}
 
-\item{compute_within}{Whether to build the within-cluster networks.
-Default \code{TRUE}. An \code{mcml} built with \code{FALSE} keeps no per-cluster
-sequences, so it cannot be re-partitioned (see \code{combine}).}
+\item{compute_within}{Controls whether within-cluster networks are built;
+defaults to \code{TRUE}. Setting \code{FALSE} omits per-cluster sequences, so the
+model cannot be re-partitioned later.}
 
-\item{actor, action, time, order, session, time_threshold}{For an event log:
-the columns and the session gap (in seconds, default \code{900}) passed to
-\code{\link[=prepare]{prepare()}}, which forms the sequences that are then counted, as
-\code{prepare(...) |> build_network() |> build_mcml()} would. Setting
-\code{action} declares the data an event log.}
+\item{actor, action, time, order, session, time_threshold}{Columns and session
+gap (in seconds, default \code{900}) passed to \code{\link[=prepare]{prepare()}} for event logs.
+Setting \code{action} marks the input as an event log.}
 
-\item{exclude}{States to drop before anything is counted, such as a
-technical marker. In an event log the matching events are removed
-before sequences are formed, so a dropped state never takes a position;
-in wide sequences the matching cells become missing. Default \code{NULL}.
-Only for wide sequences and event logs: an edge list, a \code{netobject} or
-a \code{tna} model raises an error. The same holds for \code{trim} and \code{end}. On
-an existing \code{mcml} they raise an error together with a re-partition
-(\code{clusters}, \code{combine} or \code{expand}); without one the \code{mcml} is returned
-unchanged and they have no effect (see \code{combine}).}
+\item{exclude}{States dropped before counting, such as technical markers;
+defaults to \code{NULL}. Event logs remove matching events before forming
+sequences, while wide sequences turn matching cells into missing values.
+Allowed only for wide sequences and event logs, as are \code{trim} and \code{end}; an
+edge list, a network or a \code{tna} model stops with an error.}
 
-\item{trim}{How much of each sequence to keep. \code{NULL} (default) keeps
-every time step. A fraction in (0, 1) keeps the columns up to that
-quantile of the sequence lengths (the last observed position of each
-row), so \code{trim = 0.95} cuts only the longest 5\% of sequences; a value of
-1 or more keeps that many leading columns (\code{trim = 10} keeps the first
-10). It changes the data, so it only ever cuts the end of a sequence;
-the fraction in \code{\link[=sequence_plot]{sequence_plot()}}'s \code{trim} works differently because it
-changes only the drawing.}
+\item{trim}{Portion of each sequence kept; \code{NULL} (default) keeps all steps.
+Fractions in \verb{(0, 1)} keep columns up to that quantile of sequence lengths
+(the last observed position of each row), so \code{trim = 0.95} cuts only the
+longest 5\% of sequences, and values \verb{>= 1} keep that many leading columns.
+Unlike in \code{\link[=sequence_plot]{sequence_plot()}}, where \code{trim} changes only the drawing, trimming
+alters the underlying data and only shortens sequence ends.}
 
-\item{end}{A terminal state put in the cell after each sequence's last
-observed state. \code{FALSE} (default) adds none, \code{TRUE} adds one labelled
-\code{"End"}, and a single string adds one with that label; assign it to a
-cluster in \code{clusters}. It is added after \code{trim}, so trimming never
+\item{end}{Terminal state placed after each sequence's last observed state.
+\code{FALSE} (default) adds none, \code{TRUE} adds \code{"End"}, and a string uses that
+label; assign it in \code{clusters}. Added after \code{trim}, so trimming never
 removes it.}
 
-\item{end_by}{Columns grouping the terminal marker at a coarser unit than
-the sequence: only the sequence holding each group's last event is
-marked. For example,
-\verb{session = "AttemptID", end = "Conclude", end_by = "SkillID"}
-closes each skill once, not each attempt. It needs
-\code{end} and an event log, and raises an error otherwise. Default \code{NULL}
-(every sequence is marked).}
+\item{end_by}{Grouping columns for placing \code{end} only on the sequence
+holding each group's last event; defaults to \code{NULL} (every sequence).
+Requires \code{end} and an event log. For example,
+\verb{session = "AttemptID", end = "Conclude", end_by = "SkillID"} closes each
+skill once, not each attempt.}
 
-\item{labels}{New display labels for the states of the within-cluster
-networks, applied after estimation: a two-column data frame
-(\code{name}, \code{label}), a named character vector \code{c(name = "label")} or a
-named list. States not listed keep their names. The new labels also
-replace the state names in the cluster membership and the edge table;
-the macro network keeps its cluster names.}
+\item{labels}{New display labels for within-cluster states after estimation,
+given as a two-column data frame (\code{name}, \code{label}), named character vector,
+or named list. Unlisted states keep their names, and labels update
+membership and edge tables while macro cluster names stay unchanged.}
 
-\item{combine, expand}{Change the partition. \code{combine} merges clusters into
-one: a character vector merges one group, and a list merges several,
-labelled by its names (default label \code{"A + B"}); the merged cluster
-lists its states in cluster-name order. \code{expand} then splits the named
-clusters (or every cluster, with \code{"all"} or \code{TRUE}) into one cluster per
-state, named by the state. On new input they apply to \code{clusters} (in any
-of its forms, auto-detection included) before estimation, so
-\code{build_mcml(data, clusters = cl, combine = c("A", "B"))} equals a build
-with \code{A} and \code{B} merged in \code{cl}; this works for every input, matrices
-included. On an existing \code{mcml} they re-estimate the model (macro
-network, within-cluster networks and stored sequences) from the
-sequences it carries, with its original \code{type}, \code{method} and \code{directed}
-unless these are passed; a new \code{clusters} does the same under that
-partition, and an unchanged partition returns an equal object. With
-none of \code{clusters}, \code{combine} and \code{expand} the \code{mcml} is returned as
-it is, and a shaping argument passed with it is ignored with a warning
-of class \code{nestimate_ignored_argument}. Any
-session split, \code{exclude}, \code{trim} or \code{end} applied at build time is
-already in those sequences, so passing one of them (or \code{actor},
-\code{action}, \code{time}, \code{order}, \code{session}, \code{time_threshold}, \code{end_by},
-\code{labels}, \code{from}, \code{to}, \code{weight}, \code{cols}) with a re-partition raises an
-error, as does passing \code{clusters} together with \code{combine} or \code{expand}.
-Raises \code{nestimate_mcml_no_sequences} on an \code{mcml} that keeps no sequences, such as one built from a matrix or an edge list. \code{\link[=sequence_plot]{sequence_plot()}} takes the
-same two arguments as display options: its \code{combine} draws what it
-draws for \code{build_mcml(x, combine = )}, while its \code{expand} opens
-clusters in the Summary panel only and keeps one panel per cluster.}
+\item{combine, expand}{Partition changes applied before estimation on new
+input or by re-estimating from the stored sequences of an existing \code{mcml}.
+\code{combine} merges clusters (character vector for one group, list for several,
+labelled by its names, default label \code{"A + B"}), and \code{expand} then splits
+named clusters or all clusters (\code{"all"} or \code{TRUE}) into single-state
+clusters named by the state. A merged cluster lists its states in
+cluster-name order. On an existing \code{mcml} with none of \code{clusters},
+\code{combine}, or \code{expand}, the object is returned as is and shaping arguments
+warn and are ignored. Re-partitioning an existing \code{mcml} stops with an error
+when any of these shaping arguments (\code{actor}, \code{action}, \code{time}, \code{order},
+\code{session}, \code{time_threshold}, \code{exclude}, \code{trim}, \code{end}, \code{end_by}, \code{labels},
+\code{from}, \code{to}, \code{weight}, \code{cols}) is passed, when \code{clusters} comes together
+with \code{combine} or \code{expand}, or when the \code{mcml} keeps no sequences, such as
+one built from a matrix or an edge list or with \code{compute_within = FALSE}.}
 
-\item{from, to, weight}{The columns of an edge list: its source, its target
-and an optional non-negative weight (each transition counts 1 without
-it). Names give no role: a frame is read as an edge list only when
-\code{from} and \code{to} are set, and setting them with \code{action} or \code{cols} raises
-an error of class \code{nestimate_bad_input}.}
+\item{from, to, weight}{Edge-list source, target, and optional non-negative
+weight columns (default weight \code{1}). Setting \code{from} and \code{to} with \code{action}
+or \code{cols} stops execution.}
 
-\item{cols}{For a wide data frame: the columns holding the positions,
-needed when the frame is anything but a numbered run (\code{T1}, \code{T2}, ...).
-Default \code{NULL}.}
+\item{cols}{Position column names for wide data frames when columns are not
+a numbered run (\code{T1}, \code{T2}, ...); defaults to \code{NULL}.}
 
-\item{...}{For the \code{print()} and \code{summary()} methods: not used; any extra
-argument raises an error.}
+\item{...}{Unused extra arguments for \code{print()} and \code{summary()}; any
+supplied argument stops execution.}
 
-\item{object}{For \code{summary()}: an \code{mcml} object.}
+\item{object}{An \code{mcml} passed to \code{summary()}.}
 }
 \value{
-An \code{mcml} object with the layout described under
-\code{\link[=cluster_summary]{cluster_summary()}}. Print it for the type, the method, the node and
-cluster counts, the clusters,
-the number of transitions between and within clusters and the macro
-weights; printing one layer (an \code{mcml_layer}) shows its node and edge
-counts, weight range, weight matrix, initial probabilities and the size
-of the data it carries. \code{\link[=summary]{summary()}} returns a data frame with one row
-per cluster, with
-columns \code{cluster}, \code{size}, \code{within_total} (the total absolute weight of
-the within-cluster network, each observation once as on the macro
-diagonal: an undirected edge of a weight matrix once, an undirected
-transition count as its two halves; \code{NA} when it was not built),
-\code{between_out}
-and \code{between_in} (the absolute macro weight leaving and entering the
-cluster, diagonal excluded); for an undirected macro network, \code{between_out} is
-the total incident weight and \code{between_in} is \code{NA}.
-\code{\link[=as_tna]{as_tna()}} turns
-the levels into a \code{netobject_group}, \code{\link[=as_htna]{as_htna()}} rebuilds the
-node-level network with its clusters, \code{\link[=macro_network]{macro_network()}} opens chosen
-clusters into their states, and \code{\link[=sequence_plot]{sequence_plot()}} draws the sequences
-by cluster. The \code{print()} methods return their input invisibly.
+An \code{mcml} with the layout used by \code{\link[=cluster_summary]{cluster_summary()}}. Printing it shows its
+type, method, node and cluster counts, cluster members, transition counts,
+and macro weights; printing one layer shows node and non-zero edge counts,
+weight range and mean, weight matrix, initial probabilities, and data size.
+\code{summary()} returns a data frame with one row per cluster and columns
+\code{cluster}, \code{size}, \code{within_total}, \code{between_out}, and \code{between_in}.
+\code{within_total} is the total absolute weight of the within-cluster network,
+each observation once as on the macro diagonal: an undirected edge of a
+weight matrix once, an undirected transition count as its two halves. It is
+\code{NA} when the network was not built. \code{between_out} and \code{between_in} are the
+absolute macro weight leaving and entering the cluster, diagonal excluded.
+For an undirected macro network, \code{between_out} is the total incident weight
+and \code{between_in} is \code{NA}.
 
-On the sequence and edge-list routes, the object differs from the
-matrix route's in these fields:
-\describe{
-\item{edges}{A data frame with one row per observed node-level
-transition and columns \code{from}, \code{to}, \code{weight}, \code{cluster_from},
-\code{cluster_to} and \code{type} (\code{"within"} or \code{"between"}).}
-\item{macro}{Its \code{inits} are the shares of the clusters among the
-first-column states (missing cells left out), or the normalised
-column sums for an edge list; its \code{data} holds the sequences recoded to
-cluster labels, or one \code{from}/\code{to} row per transition for an edge
-list.}
-\item{clusters}{Each layer counts only the transitions between states
-of its own cluster. Its \code{inits} are the shares of its states among
-the first-column states that belong to it (normalised column sums
-for an edge list), and its \code{data} the sequences with the states of other
-clusters set missing (for an edge list, its within-cluster
-transitions).}
-\item{meta}{\code{source} is \code{"transitions"}, \code{type} records the \code{type}
-used, and \code{directed} whether the stored weights are directed
-(\code{FALSE} for \code{type = "cooccurrence"}).}
+On sequence and edge-list inputs, the returned object includes:
+\itemize{
+\item \code{edges}: Data frame of observed node-level transitions with columns
+\code{from}, \code{to}, \code{weight}, \code{cluster_from}, \code{cluster_to}, and \code{type}
+(\code{"within"} or \code{"between"}).
+\item \code{macro}: Cluster-level layer whose \code{inits} are the cluster shares among
+the first-column states, missing cells left out (or normalized column sums
+for edge lists) and whose \code{data} holds recoded sequences or transition
+rows.
+\item \code{clusters}: Per-cluster layers counting only internal transitions, with
+\code{inits} from the first-column states in that cluster (or normalized column
+sums for edge lists) and \code{data} masking other clusters as missing (or the
+within-cluster transitions of an edge list).
+\item \code{meta}: Metadata with \code{source = "transitions"}, \code{type}, and \code{directed}
+(\code{FALSE} for \code{"cooccurrence"}).
 }
-Input passed to \code{\link[=cluster_summary]{cluster_summary()}} gives its result: \code{source}
-\code{"matrix"} in \code{meta}, and no edge table.
+
+Matrix inputs passed to \code{\link[=cluster_summary]{cluster_summary()}} set \code{source = "matrix"} in
+\code{meta} and omit \code{edges}. \code{\link[=as_tna]{as_tna()}} turns the levels into a group of
+networks, \code{\link[=as_htna]{as_htna()}} rebuilds the node-level network with its clusters,
+\code{\link[=macro_network]{macro_network()}} opens chosen clusters into their states, and
+\code{\link[=sequence_plot]{sequence_plot()}} draws the sequences by cluster. \code{print()} returns its
+input invisibly.
 }
 \description{
 \code{build_mcml()} builds a Multi-Cluster Multi-Level (MCML) model from
-transitions: it recodes every state to its cluster and counts the
-transitions that occur, which gives the Markov chain over clusters (the
-macro network) and one network per cluster of the transitions among its
-own states. It reads sequences (one row per sequence), event logs (with
-\code{action}), edge lists (with \code{from} and \code{to}), \code{tna} models and
-\code{netobject}s that carry their data, and it re-partitions an existing
-\code{mcml} (see \code{combine} and \code{expand}). A weight matrix has no transitions to
-count, so it is passed to \code{\link[=cluster_summary]{cluster_summary()}}, which aggregates the
-weights instead.
+transitions. It recodes every state to its cluster and counts the
+transitions that occur. This produces a Markov chain over clusters (the
+macro network) and one network per cluster for transitions among its own
+states.
 
-With the defaults (\code{type = "tna"}, \code{method = "sum"}), a macro edge is the
-probability that the
-next state lies in cluster j given that the current one lies in cluster i;
-its diagonal is the probability of staying in a cluster, whether in the
-same state or a different one. Both levels depend on the partition, which
-is the analyst's: compare a few partitions with \code{combine} and \code{expand}
-rather than reading one. The weights are point estimates;
-\code{\link[=as_tna]{as_tna()}}
-turns the levels into networks that carry their sequences, so
-\code{\link[=bootstrap_network]{bootstrap_network()}} can show how far each edge moves under resampling.
+The function reads sequences with one row per sequence, event logs with
+\code{action}, and edge lists with \code{from} and \code{to}. It also accepts \code{tna} models
+and network objects that carry their data, and it can re-partition an
+existing \code{mcml} through \code{combine} or \code{expand}. A weight matrix has no
+transitions to count, so \code{build_mcml()} passes it to \code{\link[=cluster_summary]{cluster_summary()}} to
+aggregate the weights instead.
+
+With the defaults (\code{type = "tna"} and \code{method = "sum"}), a macro edge is the
+probability that the next state lies in cluster j given that the current
+state lies in cluster i. Its diagonal is the probability of staying in a
+cluster, whether in the same state or a different one. Both levels depend on
+the analyst's partition, so compare a few partitions with \code{combine} and
+\code{expand} rather than reading one. The weights are point estimates, and
+\code{\link[=as_tna]{as_tna()}} turns the levels into networks that carry their sequences so
+\code{\link[=bootstrap_network]{bootstrap_network()}} can show edge movement under resampling.
+}
+\details{
+\subsection{Partitioning and re-estimation}{
+
+When you pass new input of any form, matrices included, \code{combine} and
+\code{expand} adjust \code{clusters} before weights are computed, so
+\code{build_mcml(data, clusters = cl, combine = c("A", "B"))} equals a build with
+\code{A} and \code{B} merged in \code{cl}. On an existing \code{mcml}, changing the partition
+re-estimates the macro network, within-cluster networks, and stored
+sequences using the original \code{type}, \code{method}, and \code{directed} settings
+unless you override them. Passing a new \code{clusters} does the same, and an
+unchanged partition returns an equal object. Any session split, \code{exclude},
+\code{trim} or \code{end} applied at build time is already in the stored sequences.
+
+\code{\link[=sequence_plot]{sequence_plot()}} takes \code{combine} and \code{expand} as display options. Its
+\code{combine} draws what it draws for \code{build_mcml(x, combine = )}, while its
+\code{expand} opens clusters in the \code{Summary} panel only and keeps one panel per
+cluster.
+}
 }
 \examples{
 # Edge list with clusters: its columns are declared
@@ -326,8 +285,7 @@ build_mcml(three, combine = list(AB = c("G1", "G2"))) # named merge
 build_mcml(three, expand = "G3")                      # C and D as clusters
 }
 \seealso{
-\code{\link{cluster_summary}} for matrix-based aggregation,
-\code{\link{as_tna}} to promote the layers to netobjects,
-\code{\link{macro_network}} for the cluster-level network with one
+\code{cluster_summary} for matrix-based aggregation, \code{as_tna} to promote the
+layers to networks, \code{macro_network} for the cluster-level network with one
 cluster expanded
 }

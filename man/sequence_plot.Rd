@@ -63,457 +63,383 @@ sequence_plot(
 \method{print}{mcml_sequence_plot}(x, ...)
 }
 \arguments{
-\item{x}{The sequences to draw:
-\describe{
-\item{event log}{A data frame with one row per action and \code{action}
-naming the action column (with \code{actor}, \code{time} and \code{order} as
-needed). It is converted with \code{\link[=prepare]{prepare()}}: one row per actor, or
-per actor-period with \code{periods}.}
-\item{data frame or matrix}{One row per sequence, one column per
-time point; for a data frame, \code{cols} names the position columns
-when they are not a numbered run.}
-\item{netobject}{A network built from sequences; its sequence data is
-drawn. A network without its sequence data (built from a matrix)
-raises an error, and a one-hot or association network raises an
-error of class \code{nestimate_bad_input}.}
-\item{net_clustering}{From \code{\link[=build_clusters]{build_clusters()}}: its sequences, with
-the cluster assignments as groups and its distance matrix as the
-heatmap's dendrogram.}
-\item{netobject_group}{From \code{\link[=cluster_network]{cluster_network()}} or \code{\link[=build_network]{build_network()}}
-on a clustering: the full sequences and assignments carried by the
-clustering, or, for a plain group split, the groups' sequences
-stacked and labelled by group.}
-\item{net_mmm}{From \code{\link[=build_mmm]{build_mmm()}}: its sequences (or, when the fit
-stores none, those of its first component model), with the hard
-assignments as groups.}
-\item{tna}{A \code{tna} model; its integer-coded sequences are decoded to
-their state labels. A \code{group_tna} is drawn as the group of networks
-it converts to (see \code{\link[=as_netobject]{as_netobject()}}), one panel per group.}
-\item{mcml}{From \code{\link[=build_mcml]{build_mcml()}}, built from sequences (an \code{mcml}
-built from a matrix carries none and raises an error). It gives
-the multichannel figure: one panel per cluster plus a macro
-\code{Summary} panel. \code{type = "heatmap"} and \code{"index"} draw the carpet
-(each channel's own states solid, the other clusters a faded
-wash); \code{type = "distribution"} draws the stacked distribution (add
-\code{normalize = TRUE} for a TraMineR-style \code{seqdplot}, where each time
-point sums to 1).}
-}
-For the \code{print()} method: an \code{mcml_sequence_plot}.}
+\item{x}{The sequences to draw, or the multichannel figure of an \code{mcml} for
+\code{print()}. Supported inputs for \code{sequence_plot()} are:
+\itemize{
+\item Event log: A data frame with one row per action and \code{action} naming the
+action column (with \code{actor}, \code{time} and \code{order} as needed). It converts
+via \code{\link[=prepare]{prepare()}} into one row per actor, or per actor-period with
+\code{periods}.
+\item Data frame or matrix: One row per sequence and one column per time point;
+for a data frame, \code{cols} names the position columns when they are not a
+numbered run.
+\item Network: A network built from sequences, whose sequence data is drawn. A
+network without sequence data (built from a matrix) stops with an error,
+and a one-hot or association network stops with an error.
+\item Clustering: Output from \code{\link[=build_clusters]{build_clusters()}}, supplying its sequences,
+cluster assignments as groups and distance matrix as the heatmap
+dendrogram.
+\item Grouped network: Output from \code{\link[=cluster_network]{cluster_network()}} or \code{\link[=build_network]{build_network()}} on a
+clustering, supplying the full sequences and assignments, or for a plain
+group split, the stacked group sequences labelled by group.
+\item Mixture fit: Output from \code{\link[=build_mmm]{build_mmm()}}, supplying its sequences (or those
+of its first component model when none are stored) with hard assignments
+as groups.
+\item \code{tna}: A \code{tna} model whose integer-coded sequences decode to state labels.
+A \code{group_tna} draws as the group of networks from \code{\link[=as_netobject]{as_netobject()}}, one
+panel per group.
+\item \code{mcml}: Output from \code{\link[=build_mcml]{build_mcml()}} built from sequences (an \code{mcml} from a
+matrix stops with an error). It draws one panel per cluster plus a macro
+\code{Summary} panel. Heatmap and index views show each channel's own states
+solid and other clusters as a faded wash; the distribution view draws the
+stacked distribution, and \code{normalize = TRUE} gives a TraMineR-style
+\code{seqdplot} where each time point sums to \code{1}.
+}}
 
-\item{type}{The view: \code{"heatmap"} (default), \code{"index"} or
-\code{"distribution"}.}
+\item{type}{Selects \code{"heatmap"} (default), \code{"index"} or \code{"distribution"}.
+Changing it switches between a dense row carpet, a gapped/ungapped grouped
+row carpet and a stacked state-share plot.}
 
-\item{sort}{How rows are ordered, in the heatmap and within each panel of
-the index view. \code{"lcs"} (default) orders them by a Ward (\code{ward.D2})
-hierarchical clustering of their longest-common-subsequence distances,
-and any other \code{\link[=build_clusters]{build_clusters()}} distance (\code{"hamming"}, \code{"osa"},
-\code{"lv"}, \code{"dl"}, \code{"qgram"}, \code{"cosine"}, \code{"jaccard"}, \code{"jw"}) does the
-same with that distance. \code{"frequency"} clusters the rows by how often
-each state occurs in them. \code{"start"} sorts the rows alphabetically by
-their states from the first time point on, \code{"end"} from the last time
-point back; these two draw no dendrogram. A clustering input (a
-\code{net_clustering}, or a \code{netobject_group} from \code{\link[=cluster_network]{cluster_network()}})
-orders the heatmap by a hierarchical clustering of its own distance
-matrix, using its linkage when it was clustered hierarchically and
-\code{ward.D2} otherwise (for example with the default \code{pam}), unless \code{tree}
-is given.}
+\item{sort}{Controls row ordering in the heatmap and within each index
+panel. \code{"lcs"} (default) uses Ward (\code{ward.D2}) clustering on
+longest-common-subsequence distances, and \code{"hamming"}, \code{"osa"}, \code{"lv"},
+\code{"dl"}, \code{"qgram"}, \code{"cosine"}, \code{"jaccard"} or \code{"jw"} do the same with that
+distance. \code{"frequency"} clusters by state counts, while \code{"start"} and
+\code{"end"} sort alphabetically from the first or last time point without a
+dendrogram. In the heatmap, a clustering input uses its own distance matrix
+with its linkage, or \code{ward.D2} when it was not clustered hierarchically (for
+example with the default \code{pam}), unless \code{tree} is set.}
 
-\item{tree}{A \code{hclust}, \code{dendrogram} or \code{agnes} object that gives the row
-order of the heatmap and is drawn beside it; it overrides \code{sort}. It
-must have one leaf per row. Default \code{NULL}.}
+\item{tree}{Supplies an \code{hclust}, \code{dendrogram} or \code{agnes} object with one
+leaf per row to order and draw the heatmap dendrogram, overriding \code{sort}.
+Default is \code{NULL}, so \code{sort} controls ordering.}
 
-\item{group}{The groups to draw in separate panels, one value per
-sequence (\code{nrow(x)} values). \code{NULL} (default) uses the groups of a
-\code{netobject_group} or \code{group_tna} and the cluster assignments of a
-\code{net_clustering} or \code{net_mmm}, and draws one panel otherwise. The
-heatmap orders each panel by its own dendrogram; a clustering with a
-distance matrix (from \code{\link[=build_clusters]{build_clusters()}} or \code{\link[=cluster_network]{cluster_network()}}) and
-any input with a \code{tree} stay one carpet, because that dendrogram spans
-all rows, unless \code{group} is given (\code{group} with \code{tree} raises an error
-of class \code{nestimate_bad_input}). Panels are titled by their group; a
-bare number reads \code{"Cluster <number>"}. With \code{periods}, \code{group} instead
-names a column of the event log (or of the network's metadata) that is
-constant within actor, such as a class or a condition: one panel per
-value, one row per actor, all panels on the same period axis. With an
-event log it works only together with \code{periods}; otherwise it raises an
-error of class \code{nestimate_bad_input}.}
+\item{group}{Sets one group label per sequence (\code{nrow(x)} values) to draw
+separate panels. Default \code{NULL} uses the groups of a grouped network or
+\code{group_tna} and the clusters of a clustering or mixture fit, or one panel
+otherwise. With \code{periods}, it names a column constant within actor and gives
+one panel per value; with an event log, it requires \code{periods}. Panels are
+titled by their group, and a bare number reads \code{"Cluster <number>"} unless
+it comes from a \code{group} column with \code{periods}.}
 
-\item{periods}{The column that splits each actor's sequence into periods
-(days, weeks, ...): a column of the event log, or of the network's
-metadata. \code{x} must be an event log with \code{actor} and \code{action}, or a
-network built from one with \code{actor}; a network not built with
-\code{session = periods} has its sequences split by the period of every
-event. Each actor-period pair must hold one sequence; anything else
-raises an error of class \code{nestimate_bad_input}. A grouped network (\code{build_network(group = )}), and a clustering or mixture fit of such a network, gives one panel
-per group or cluster; an actor with periods in several of them has a
-row in each. The plot then has one row per actor and
-the time axis is split into equal-width blocks, one per period. A
-\code{Date} column gives one block per calendar day and a whole-number
-column (a day or week counter) one block per number, from the first to
-the last, so a period in which nobody acted is an empty block; factor
-levels give their order (an unused level is an empty block); labels
-that end in a number after the same text (\code{"day 1"}, \code{"day 10"}) go by
-the number, and other columns are sorted. Ticks mark the period boundaries and each label
-sits under its block; \code{tick} thins the labels, and the x-axis label
-defaults to the column name. Heatmap and index views only (the
-distribution view raises an error of class \code{nestimate_bad_input}).
-\code{trim} then counts periods, not time points. Default \code{NULL} plots the
-sequences as they are.}
+\item{periods}{Names a column in the event log or network metadata that
+splits each actor's sequence into period blocks of equal width, with one row
+per actor. Default \code{NULL} plots sequences as they are; setting it requires
+an event log with \code{actor} and \code{action} or an actor-based network, and limits
+\code{type} to \code{"heatmap"} or \code{"index"}.}
 
-\item{period_unit}{The length of one block: \code{"day"} (default), \code{"week"}
-(weeks starting on Monday, labelled by their Monday) or \code{"month"}
-(labelled by their first day). \code{"day"} uses the \code{periods} column as it
-is: a \code{Date} column gives one block per calendar day from the first to
-the last, but a \code{POSIXct} column gives one block per distinct
-date-time and a text column one block per distinct value, with no
-empty blocks for days nobody acted; convert such a column with
-\code{as.Date()} for calendar days. \code{"week"} and \code{"month"} read a \code{Date}, a
-\code{POSIXct} or text in the form \code{"2026-03-05"}, and every week or month
-from the first to the last is a block, so one in which nobody acted is
-an empty block. \code{"week"} or \code{"month"} with a \code{periods} column that is
-not a date raises an error of class \code{nestimate_bad_input}.}
+\item{period_unit}{Sets the block length for \code{periods}: \code{"day"} (default),
+\code{"week"} (Monday-labelled) or \code{"month"} (first-day-labelled). \code{"day"} keeps
+the column as given, whereas \code{"week"} and \code{"month"} require a \code{Date}, a
+\code{POSIXct} or \code{YYYY-MM-DD} text (anything else stops with an error) and show
+a week or month in which nobody acted as an empty block.}
 
-\item{fill}{With \code{periods}, how an actor's steps fill a block.
-\code{"stretch"} (default) spreads them over the whole block, so one step
-fills it and three steps take a third each; the cell width differs
-between actors. \code{"pad"} gives every block as many fixed slots as the
-busiest actor-period and leaves unused slots as \code{NA}, so a slot is the
-same step position for every actor (minor ticks mark the slots when
-there are at most 60 in all). With \code{periods}, empty space is white
-unless \code{na_color} is given, so it is never confused with a state drawn
-in grey. Repeats of a state merge into one spell; \code{cell_border = "white"} (TraMineR's \code{border}) outlines each action so they show as
-separate, equal shares of the period. Setting \code{fill} without \code{periods}
-raises an error of class \code{nestimate_bad_input}; an \code{mcml} ignores it
-with a warning.}
+\item{fill}{Controls how steps fill each block under \code{periods}: \code{"stretch"}
+(default) spreads steps across the block, while \code{"pad"} gives every block as
+many fixed slots as the busiest actor-period, with \code{NA} in unused slots.
+Repeats merge into one spell unless \code{cell_border} outlines each action, and
+setting \code{fill} without \code{periods} stops with an error (an \code{mcml} warns and
+ignores it).}
 
-\item{actor, action, time, order}{For an event log: column names, as in
-\code{\link[=build_network]{build_network()}}. Giving \code{action} declares \code{x} an event log (one row
-per action); \code{actor} identifies who acted (one row per actor in the
-plot), and \code{time} and \code{order} put each actor's actions in order
-(otherwise row order is used). Without \code{periods}, a \code{time} column also
-splits an actor's actions into sessions at gaps over 15 minutes, as
-\code{\link[=prepare]{prepare()}} does; with \code{periods} it does not, so each actor-period is
-one sequence. \code{actor}, \code{time} or \code{order} without \code{action}, a column
-that is not in \code{x}, and a missing actor or period raise an error of
-class \code{nestimate_bad_input}. Default \code{NULL} each.}
+\item{actor, action, time, order}{Name event-log columns as in
+\code{\link[=build_network]{build_network()}}, defaulting to \code{NULL} each. \code{action} marks \code{x} as an event
+log, \code{actor} groups rows by actor, and \code{time} and \code{order} order actions (row
+order is used otherwise). Without \code{periods}, a \code{time} column also splits an
+actor's actions into sessions at gaps over 15 minutes. \code{actor}, \code{time} or
+\code{order} without \code{action}, a column that is not in \code{x}, and a missing actor
+or period stop with an error.}
 
-\item{scale, geom, na}{For the distribution view, passed to
-\code{\link[=distribution_plot]{distribution_plot()}}: \code{scale} is \code{"proportion"} (default) or
-\code{"count"}, \code{geom} is \code{"area"} (default) or \code{"bar"}, and \code{na = TRUE}
-(default) draws missing cells as a band of their own. For an \code{mcml}
-distribution, \code{na = FALSE} drops the \code{NA} (ended) band and shows every
-time point as shares of the sequences still running there, so each
-panel stacks to 100 percent (cluster panels only with \code{rest = "clusters"} or \code{"pooled"}; a time point where no sequence is running
-stays empty).}
+\item{scale, geom, na}{Passed to \code{\link[=distribution_plot]{distribution_plot()}} for the distribution
+view: \code{scale} (\code{"proportion"}, the default, or \code{"count"}), \code{geom} (\code{"area"},
+the default, or \code{"bar"}) and \code{na} (\code{TRUE} by default to show missing cells).
+For an \code{mcml} distribution, \code{na = FALSE} drops the ended band so active
+shares stack to 100\% (in the cluster panels unless \code{rest = "none"}). A time
+point where no sequence is running stays empty.}
 
-\item{normalize}{For an \code{mcml} distribution only: \code{TRUE} normalises each
-time point to sum to 1 within its channel (the composition of
-TraMineR's \code{seqdplot}); \code{FALSE} (default) shows prevalence, capped with
-an \code{NA} band.}
+\item{normalize}{Controls whether an \code{mcml} distribution rescales each time
+point to sum to \code{1} within its channel (\code{TRUE}) or shows prevalence with an
+\code{NA} band (\code{FALSE}, default). Changing it to \code{TRUE} ignores \code{rest} and \code{na}
+in the cluster panels.}
 
-\item{trim}{A cut of the time axis (one number) or of the time axis and
-the rows (two numbers), to stop a few long sequences from stretching
-the plot and a few near-empty ones from padding it. It applies to all
-three views, the \code{mcml} multichannel figure included. Default \code{NULL}
-plots everything.
+\item{trim}{Cuts the time axis (one number) or both time and rows (two
+numbers) to limit long tails and short rows, defaulting to \code{NULL}. A
+fraction in \verb{(0, 1)} keeps the busiest time points or period blocks holding
+that share of activity, \verb{>= 1} keeps the first that many, and \code{NA} leaves an
+axis unchanged. It applies to all three views and to an \code{mcml}.}
 
-The first number cuts the time axis. A fraction in (0, 1) judges each
-time point on its own activity and keeps the busiest ones that together
-hold that share of the observed states, ties going to the earlier one;
-the rest are removed wherever they sit and the kept ones close up under
-their own labels. So \code{trim = 0.9} removes the quiet time points holding
-the last tenth of the states, which is what a long tail consists of,
-and those with no data. A value \verb{>= 1} is an absolute cut (\code{trim = 50}
-keeps the first 50 time points). With \code{periods} the unit is the period
-block: \code{trim = 60} keeps the first 60 periods and a fraction judges
-each period by its actions.
+\item{panel}{Chooses which panels an \code{mcml} distribution draws: \code{"both"}
+(default), \code{"summary"} or \code{"channels"}. Single-panel modes avoid shared
+state and cluster colours and add a default title; non-\code{"both"} values fail
+on \code{mcml} heatmaps and index plots.}
 
-The second number ends each row earlier and never removes a row,
-counted over the time points kept by the first: a value \verb{>= 1} keeps
-each row's first that many observed states (\code{trim = c(60, 5)}), a
-fraction its first share of them (\code{trim = c(0.9, 0.9)}). What is left
-stays in place; the row is white after that point. \code{NA} leaves an axis
-alone (\code{trim = c(NA, 5)}). Either way only the drawing changes, not the
-data.}
+\item{expand}{Names \code{mcml} clusters whose member states appear individually
+in the \code{Summary} panel, or \code{"all"} / \code{TRUE} to expand all of them. Default
+\code{NULL} keys \code{Summary} by cluster and leaves cluster panels unchanged.}
 
-\item{panel}{For an \code{mcml} distribution only: which panels to draw.
-\code{"both"} (default) stacks the macro \code{Summary} channel and the
-per-cluster channels on one figure, each with its own legend;
-\code{"summary"} draws the macro channel alone, keyed and coloured by
-cluster; \code{"channels"} draws the per-cluster channels alone, keyed and
-coloured by state. The macro channel is keyed by cluster and the rest
-by state, so a cluster and a state can land on the same colour; drawing
-one panel avoids that and gives it a default title. With an \code{mcml} heatmap
-or index view, a value other than \code{"both"} raises an error.}
+\item{combine}{Merges \code{mcml} clusters into one channel, defaulting to
+\code{NULL}. A character vector merges one group and a list merges several,
+labelled by their names (by default \code{"A + B"}). Merged groups act as one
+cluster across panels and keys, and \code{expand} runs after merging. An unknown
+cluster, a group of fewer than two, or a cluster in two groups stops with an
+error.}
 
-\item{expand}{For an \code{mcml}: the clusters whose member states are shown
-individually in the \code{Summary} panel; \code{"all"} or \code{TRUE} expands every
-cluster. The per-cluster panels are unaffected. Default \code{NULL} keys the
-\code{Summary} panel by cluster.}
+\item{rest}{Sets how each \code{mcml} cluster panel shows time spent in other
+clusters: \code{"clusters"} (default), \code{"pooled"} or \code{"none"}. \code{"none"} also
+drops the \code{NA} band in distribution views, leaving height equal to the share
+of subjects in that cluster. The \code{Summary} panel is unaffected.}
 
-\item{combine}{For an \code{mcml}: clusters to merge into one channel. A
-character vector merges one group (e.g. \code{combine = c("Cognitive", "Affective")}); a list merges several, and its names label the merged
-channels (default label \code{"Cognitive + Affective"}). A merged group acts
-as one cluster throughout the figure: one per-cluster panel holding all
-its states, one key in the \code{Summary} panel, and one faded band in the
-other panels. \code{expand} is resolved after merging, so it can name the
-merged label. An unknown cluster, a group of fewer than two, or a
-cluster in two groups raises an error. Default \code{NULL} draws the
-partition as built.}
+\item{rest_label}{Sets the legend label for other-cluster time in an \code{mcml},
+defaulting to \code{"Other states"}. It cannot match a state name, cluster name
+or \code{"NA"}, and using \code{combine}, \code{expand}, \code{rest} or \code{rest_label} on
+non-\code{mcml} inputs stops with an error.}
 
-\item{rest}{For an \code{mcml}: how a cluster's panel shows the time its
-subjects spend in \emph{other} clusters. \code{"clusters"} (default) draws one
-faded band (or wash, in the carpet) per other cluster; \code{"pooled"} draws
-all other clusters as one grey band labelled \code{rest_label}; \code{"none"}
-leaves them blank, so the panel shows only its own states. In the
-distribution view \code{"none"} drops the \code{NA} (ended) band too, and the
-panel's height at each time point is the share of subjects in that
-cluster. Ignored with \code{normalize = TRUE}, which rescales each panel to
-its own states. The \code{Summary} panel is unaffected.}
+\item{trim_clusterwise}{Decides whether fractional \code{trim} on a grouped view
+without \code{periods} uses one pooled cut (\code{FALSE}, default) or per-group cuts
+(\code{TRUE}). \code{FALSE} keeps all panels at the same width with aligned time axes,
+\code{TRUE} can give panels of different widths, and absolute \code{trim} ignores it.}
 
-\item{rest_label}{For an \code{mcml}: the legend text for time spent in other
-clusters. Default \code{"Other states"}; \code{"Others"} or \code{"Rest of states"}
-are alternatives. The pooled band (\code{rest = "pooled"}) takes it as is;
-the per-cluster bands read \code{"Social (Other states)"}. A label equal to
-a state or cluster name, or to \code{"NA"}, raises an error. \code{combine},
-\code{expand}, \code{rest} and \code{rest_label} on any input other than an \code{mcml}
-raise an error.}
+\item{row_gap}{Sets the vertical gap between index-view rows as a fraction
+of row height in \verb{[0, 1)}. Default \code{0} keeps rows flush; larger values like
+\code{0.15} add visible dividers.}
 
-\item{trim_clusterwise}{For a grouped view (without \code{periods}) with a
-fractional \code{trim}: \code{FALSE} (default) computes one cut on the pooled
-data and applies it to every panel, so all panels share the same width
-and the time axes stay aligned; \code{TRUE} judges the time points within
-each group, so panels can end up at different widths. An absolute
-\code{trim} (\verb{>= 1}) ignores it, since the cut is the same everywhere.}
+\item{dendrogram_width}{Sets the heatmap dendrogram width against a carpet
+width of \code{4}, defaulting to \code{1.2}. It applies only when a dendrogram is
+drawn.}
 
-\item{row_gap}{The vertical gap between rows of the index view, as a
-fraction of the row height, in [0, 1). Default \code{0} (dense, like the
-heatmap); \code{0.15} gives visible separators when there are few rows.}
+\item{k}{Sets the number of clusters (\code{2} to \code{nrow - 1}) used to cut the
+heatmap dendrogram with horizontal lines. Default \code{NULL} draws no cuts, and
+panels with \code{k} rows or fewer get no lines. It is ignored without a
+dendrogram and in the other views.}
 
-\item{dendrogram_width}{The width of the heatmap's dendrogram panel,
-against a carpet width of 4: the default \code{1.2} makes the dendrogram 0.3
-times as wide as the carpet. Used only when a dendrogram is drawn.}
+\item{k_color}{Sets the colour of the dendrogram cut lines, defaulting to
+\code{"white"}. Changing it alters separator contrast over the carpet.}
 
-\item{k}{For the heatmap: the number of clusters to cut the dendrogram
-into, a single number of at least 2 and less than the number of rows;
-thin horizontal lines then separate them in the carpet. With several
-panels each dendrogram is cut into \code{k}, and a panel of \code{k} rows or
-fewer gets no lines. Ignored
-without a dendrogram (e.g. \code{sort = "start"}) and in the other views.
-Default \code{NULL} (no separators).}
+\item{k_line_width}{Sets the line width of the dendrogram cut lines,
+defaulting to \code{2.5}. Changing it thickens or thins the separators.}
 
-\item{k_color}{The colour of the cluster separator lines. Default
-\code{"white"}.}
+\item{state_colors}{Sets fill colours as an unnamed vector in
+\code{sort(unique(...))} order or a named lookup, defaulting to \code{NULL} (which
+reads \code{\link[=set_state_colors]{set_state_colors()}} on \code{x} if present). Unnamed keys receive
+Okabe-Ito colours (repeating after nine), unused names drop with a message,
+and \code{mcml} names can target clusters or combined labels.}
 
-\item{k_line_width}{The line width of the cluster separators. Default
-\code{2.5}.}
+\item{na_color}{Sets the colour for missing cells, defaulting to \code{"grey90"}
+(\code{"white"} with \code{periods} unless supplied). For \code{mcml} objects, it affects
+only the distribution missing band.}
 
-\item{state_colors}{Colours for the fill keys, in one of two forms:
-\emph{unnamed}, one colour per state in level order (states are ordered as
-\code{sort(unique(...))}); or \emph{named}, a lookup that sets the colours of the
-keys it names. The keys it does not name are dealt the Okabe-Ito
-colours afresh, in sorted key order, skipping any colour given to a
-named key, so they can differ from their default colours: with the
-states Active, Average and Disengaged, \code{c(Active = "red")} gives
-Average and Disengaged \code{"#E69F00"} and \code{"#56B4E9"}, the default colours
-of Active and Average. Name every key whose colour must stay fixed.
-Okabe-Ito has nine colours; beyond nine keys they repeat, so give a
-colour per key to keep many states apart.
-Names this figure does not draw are dropped with a message naming
-them, so one project-wide palette can be handed to every plot and each
-takes the keys that apply to it. Default \code{NULL} uses the palette
-attached to \code{x} with \code{\link[=set_state_colors]{set_state_colors()}}, if any; a palette given
-here wins for this figure.
+\item{cell_border}{Sets the border colour around each cell, defaulting to
+\code{NA} (no border). Supplying \code{"white"} outlines discrete steps in \code{periods}
+views.}
 
-For an \code{mcml} the named form reaches the whole figure, not only the
-states: a cluster name colours its \code{Summary} band, its channel strip
-and its faded band in the other panels, and a group merged by
-\code{combine} is named by its label (the list name you gave it, or \code{"A + B"}). \code{rest_label} is a key too. So \code{state_colors = c(plan = "#0072B2", "Planning + Monitoring" = "#D55E00")} recolours one state
-and one combined cluster and leaves the rest of the palette alone.}
+\item{frame}{Controls whether a border box surrounds each panel (\code{FALSE} by
+default). Axis ticks and labels still appear when \code{FALSE}.}
 
-\item{na_color}{The colour of missing cells. Default \code{"grey90"}; with
-\code{periods}, \code{"white"} unless given.}
+\item{width, height}{Set graphics device dimensions in inches in interactive
+sessions, defaulting to \code{NULL}. Supplying either opens a new device (the
+other defaults to \code{7}); knitr chunks ignore them in favour of \code{fig.width}
+and \code{fig.height}.}
 
-\item{cell_border}{The colour of each cell's border. Default \code{NA} (no
-border).}
+\item{main}{Sets the overall plot title, defaulting to \code{NULL} (showing only
+\code{n = N} when \code{show_n = TRUE}). With multiple groups it appears once above
+the panels, and is omitted when \code{combined = FALSE}.}
 
-\item{frame}{Whether to draw a box around each panel; axis ticks and
-labels appear either way. Default \code{FALSE}.}
+\item{show_n}{Controls whether \code{"(n = N)"} is appended to titles (\code{TRUE} by
+default). Setting \code{FALSE} removes sample-size suffixes.}
 
-\item{width, height}{Device dimensions in inches. In an interactive
-session, giving either opens a new graphics device with
-\code{grDevices::dev.new()} (the other defaults to 7); otherwise they are
-ignored. In knitr chunks, use the \code{fig.width} and \code{fig.height} chunk
-options instead. Default \code{NULL}.}
+\item{time_label, xlab}{Set the x-axis label (\code{xlab} wins when both are
+given), defaulting to \code{"Time"} or the \code{periods} column name. Changing them
+renames the horizontal axis.}
 
-\item{main}{The plot title. Default \code{NULL}: no title, apart from
-\code{"n = N"} when \code{show_n = TRUE}. With several groups, \code{main} is drawn
-once above the panels, and not at all when \code{combined = FALSE}.}
+\item{y_label, ylab}{Set the distribution y-axis label (\code{ylab} wins as an
+alias), defaulting to \code{NULL} (\code{"Proportion"} or \code{"Count"} from \code{scale}).
+Changing them overrides the default axis text.}
 
-\item{show_n}{Whether to append \code{"(n = N)"} to the title (to each panel
-title when grouped). Default \code{TRUE}.}
+\item{tick}{Labels every \code{tick}-th time point on the x-axis. Default \code{NULL}
+thins labels to about 15.}
 
-\item{time_label, xlab}{The x-axis label; \code{xlab} is an alias that wins
-when given. Default \code{"Time"} (with \code{periods}, the period column's
-name).}
+\item{ncol, nrow}{Set the panel grid for grouped views, defaulting to \code{NULL}.
+For \code{G} groups, \code{ncol} is then \code{ceiling(sqrt(G))} and \code{nrow} is
+\code{ceiling(G / ncol)}; with one given, the other follows. \code{ncol * nrow} must
+be at least \code{G}, also with \code{combined = FALSE}, where the grid does not
+affect the layout.}
 
-\item{y_label, ylab}{The y-axis label of the distribution view; \code{ylab} is
-an alias. Default \code{NULL}, which \code{\link[=distribution_plot]{distribution_plot()}} reads as
-\code{"Proportion"} or \code{"Count"} according to \code{scale}.}
+\item{combined}{Controls whether grouped views share one figure (\code{TRUE},
+default) or draw one page per group (\code{FALSE}). Single-group figures ignore
+it.}
 
-\item{tick}{Label every \code{tick}-th time point on the x-axis. Default
-\code{NULL} thins the labels to about 15.}
+\item{legend}{Sets legend placement to \code{"right"}, \code{"bottom"} or \code{"none"}.
+Default \code{NULL} resolves to \code{"right"} for every view.}
 
-\item{ncol, nrow}{The panel grid of the grouped views. Default \code{NULL}: with neither given, \code{ncol = ceiling(sqrt(G))}
-for \code{G} groups and \code{nrow = ceiling(G / ncol)}; with one given, the
-other follows. With \code{combined = FALSE} the grid does not affect the
-layout, but \code{ncol * nrow} must still be at least the number of groups
-or an error is raised.}
+\item{legend_size}{Sets legend text size, defaulting to \code{NULL} (scaled with
+device width between \code{0.65} and \code{1.2}). Supplying a value fixes the text
+scale.}
 
-\item{combined}{For the grouped views: \code{TRUE}
-(default) arranges the groups on one figure with \code{graphics::layout()};
-\code{FALSE} draws each group on its own page, at full size with its own
-legend. A single group ignores it.}
+\item{legend_title}{Sets the legend title, defaulting to \code{NULL} (no title).
+Changing it adds a heading above the swatches.}
 
-\item{legend}{The legend position: \code{"right"}, \code{"bottom"} or \code{"none"}.
-Default \code{NULL}, read as \code{"right"} for every view.}
+\item{legend_ncol}{Sets the number of legend columns, defaulting to \code{NULL}
+(one row at bottom, one column at right). Changing it wraps swatches into
+the requested columns.}
 
-\item{legend_size}{The legend text size. Default \code{NULL} scales it with
-the device width so the legend stays in proportion on a 5-inch and a
-12-inch figure (between 0.65 and 1.2).}
+\item{legend_border}{Sets swatch border colours in the legend, defaulting to
+\code{NA} (no border). Changing it outlines each key box.}
 
-\item{legend_title}{The legend title. Default \code{NULL} (none).}
+\item{legend_bty}{Sets the legend box style to \code{"n"} (no box, default) or
+\code{"o"} (boxed). Changing it toggles the outer legend frame.}
 
-\item{legend_ncol}{The number of legend columns. Default \code{NULL}: one row
-for a bottom legend, one column for a right legend.}
+\item{cols}{Names position columns for a wide data frame, defaulting to
+\code{NULL}. It is required when columns are not a numbered run (\code{T1}, \code{T2},
+...), when a column is named \code{action}, or when extra columns sit beside
+them. Given for any other input it stops with an error, except for an
+\code{mcml}, which ignores it with a warning.}
 
-\item{legend_border}{The colour of the legend swatches' borders. Default
-\code{NA} (none).}
-
-\item{legend_bty}{The legend box: \code{"n"} (default, none) or \code{"o"} (boxed).}
-
-\item{cols}{For a wide data frame: the columns holding the positions.
-Needed when they are not a numbered run (\code{T1}, \code{T2}, ...), when one of
-them is called \code{action}, or when any other column sits beside them;
-given for any other input it raises an error of class
-\code{nestimate_bad_input}, except for an \code{mcml}, which ignores it with a
-warning. Default \code{NULL}.}
-
-\item{...}{For the \code{print()} method: ignored.}
+\item{...}{Ignored by the \code{print()} method.}
 }
 \value{
-For an \code{mcml}: the multichannel figure, one panel per channel
-(the macro \code{Summary} and one per cluster), stacked, each with its own
-legend of its clusters or states. When more than one channel is drawn
-it is an \code{mcml_sequence_plot}, a \code{gtable} that its \code{print()} method
-draws on a new page; when \code{panel = "summary"} leaves a single channel it
-is a \code{ggplot}. The \code{print()} method returns its input invisibly.
+For an \code{mcml}, returns the stacked multichannel figure with one legend per
+channel: a \code{gtable} when more than one channel is drawn, or a \code{ggplot} when
+\code{panel = "summary"} leaves one channel. Its \code{print()} method draws on a new
+page and returns its input invisibly.
 
-Every other input is drawn with base graphics, and the call returns,
-invisibly, a list describing the figure, whose fields depend on the
-view:
-\describe{
-\item{heatmap}{\code{ord} (the row order plotted, as integer indices),
-\code{codes} (the integer-coded, trimmed sequence matrix), \code{palette},
-\code{levels} (the state labels, parallel to \code{palette}) and \code{sort_used}
-(the ordering applied; \code{"net_clustering"} when a clustering's
-dendrogram was used). With groups also \code{groups} (the panel labels)
-and \code{orders} (the row indices of each panel).}
-\item{index}{\code{codes}, \code{palette}, \code{levels}, \code{orders} (a list of row
-orders, one per panel, indexing the original rows) and \code{groups}
-(the panel labels).}
-\item{with \code{periods}}{\code{ord} (the row order of the actors), \code{codes}
-(an integer matrix, one row per actor and one column per period
-slot in the \code{fill = "pad"} layout, named \code{"<period>.<slot>"}),
-\code{palette}, \code{levels}, \code{periods} (the period labels in plotted
-order, after \code{trim}) and \code{fill}; with \code{group}, also \code{groups} (the
-panel labels) and \code{orders} (one row order per panel, indexing the
-actors), \code{ord} being their concatenation.}
-\item{distribution}{What \code{\link[=distribution_plot]{distribution_plot()}} returns: \code{counts},
-\code{proportions}, \code{levels}, \code{palette} and \code{groups}.}
+For all other inputs, draws with base graphics and invisibly returns a list
+whose entries depend on the view:
+\itemize{
+\item Heatmap: \code{ord} (the row order plotted, as integer indices), \code{codes} (the
+integer-coded, trimmed sequence matrix), \code{palette}, \code{levels} (the state
+labels, parallel to \code{palette}), \code{sort_used} (the ordering applied,
+\code{"net_clustering"} when a clustering dendrogram is used), plus \code{groups}
+(the panel labels) and \code{orders} (the row indices of each panel) when
+grouped.
+\item Index: \code{codes}, \code{palette}, \code{levels}, \code{orders} (one row order per panel,
+indexing the original rows) and \code{groups}.
+\item Periods: \code{ord} (the row order of the actors), \code{codes} (one row per actor
+and one column per period slot in the \code{fill = "pad"} layout, named
+\code{"<period>.<slot>"}), \code{palette}, \code{levels}, \code{periods} (the period labels in
+plotted order, after \code{trim}) and \code{fill}, plus \code{groups} and \code{orders} when
+there is one panel per group.
+\item Distribution: \code{counts}, \code{proportions}, \code{levels}, \code{palette} and \code{groups}
+from \code{\link[=distribution_plot]{distribution_plot()}}.
 }
 }
 \description{
-\code{sequence_plot()} draws categorical sequences: one row per sequence and
-one coloured cell per time point, or the share of sequences in each state
-at every time point. Three views share one call:
+\code{sequence_plot()} draws categorical sequences as one row per sequence and
+one coloured cell per time point, or as the share of sequences in each state
+at each time point. Three views share one call.
 \itemize{
-\item \code{type = "heatmap"} (default): a dense carpet, rows ordered by
-\code{sort} or a dendrogram, with one panel per group (\code{group}, or the
-groups of a grouped network).
-\item \code{type = "index"}: the same layout with optional thin gaps between
-rows and no dendrogram, split into one panel per group (\code{group}, or
-the clusters of a clustering) on an \code{ncol} x \code{nrow} grid.
-\item \code{type = "distribution"}: the stacked state distribution over
-time, drawn by \code{\link[=distribution_plot]{distribution_plot()}}.
+\item \code{type = "heatmap"} (default): a dense carpet with rows ordered by \code{sort}
+or a dendrogram, using one panel per group (\code{group}, or the groups of a
+grouped network).
+\item \code{type = "index"}: the same layout with optional thin gaps between rows and
+no dendrogram, split into one panel per group (\code{group}, or the clusters of
+a clustering) on an \code{ncol} by \code{nrow} grid.
+\item \code{type = "distribution"}: the stacked state distribution over time, drawn
+by \code{\link[=distribution_plot]{distribution_plot()}}.
 }
-It reads wide sequences, event logs (with \code{action}), networks built from
-sequences, clusterings, mixture fits and \code{tna} models; \code{periods} gives one
-row per actor with the time axis split into days, weeks or another
-period. An \code{mcml} from \code{\link[=build_mcml]{build_mcml()}} gets a multichannel figure instead:
-a macro \code{Summary} panel and one panel per cluster (see the section
-\emph{Multichannel view of an mcml}). That figure is drawn with ggplot2 and
-takes only \code{type}, \code{trim}, \code{state_colors}, \code{na_color}, \code{main},
-\code{time_label} (or \code{xlab}) and the mcml options (\code{normalize}, \code{na},
-\code{panel}, \code{expand}, \code{combine}, \code{rest}, \code{rest_label}); \code{na_color} colours
-the missing band of the distribution view only, and the heatmap and index
-views of an \code{mcml} ignore it. Any other argument
-given with an \code{mcml} is ignored with a warning of class
-\code{nestimate_ignored_argument}. Every other figure is drawn with base
-graphics.
 
-The plot describes the sequences; it does not model them. The row order
-of a heatmap comes from \code{sort} and is a display choice, so blocks of
-similar rows are a reason to cluster the sequences with
-\code{\link[=build_clusters]{build_clusters()}}, not a clustering in themselves. \code{trim} changes only
-what is drawn, never the data.
-}
-\section{Multichannel view of an mcml}{
+The function reads wide sequences, event logs (with \code{action}), networks
+built from sequences, clusterings, mixture fits and \code{tna} models. \code{periods}
+gives one row per actor with the time axis split into days, weeks or another
+period. An \code{mcml} from \code{\link[=build_mcml]{build_mcml()}} produces a multichannel figure
+instead, with a macro \code{Summary} panel and one panel per cluster (see
+Multichannel view of an mcml). That figure uses ggplot2 and accepts only
+\code{type}, \code{trim}, \code{state_colors}, \code{na_color}, \code{main}, \code{time_label} (or \code{xlab})
+and the mcml options (\code{normalize}, \code{na}, \code{panel}, \code{expand}, \code{combine},
+\code{rest}, \code{rest_label}). For an \code{mcml}, \code{na_color} colours the missing band of
+the distribution view only, and the heatmap and index views ignore it. Any
+other argument supplied with an \code{mcml} is ignored with a warning, except
+\code{periods}, which stops with an error. Every other figure uses base graphics.
 
-An \code{mcml} built from sequences stores, for every cluster, the full
-sequence matrix with the other clusters' states blanked out. Each cluster
-is therefore a \emph{channel}, and \code{sequence_plot()} stacks them:
-\describe{
-\item{\code{Summary}}{The macro sequence: at every time point, the
-cluster each subject is in.}
-\item{One panel per cluster}{That cluster's own states, plus the time
-its subjects spend in the other clusters.}
+The plot describes the sequences and does not model them. Row order in a
+heatmap comes from \code{sort} as a display choice, so blocks of similar rows
+call for clustering with \code{\link[=build_clusters]{build_clusters()}} rather than acting as a
+clustering on their own. \code{trim} changes only what is drawn, never the
+underlying data.
 }
-The options apply in this order, so each one sees the result of the one
-before:
+\details{
+\subsection{Period blocks and inputs}{
+
+With \code{periods}, each actor-period pair must contain one sequence, and
+missing actor or period values are rejected. A network not built with
+\code{session = periods} has its sequences split by the period of every event.
+Ticks mark the period boundaries, each label sits under its block, and
+\code{tick} thins the labels. A \code{Date} column creates one block per calendar day
+from first to last, whole numbers create one block per integer, factors
+follow their levels (an unused level is an empty block), numbered labels
+like \code{"day 1"} and \code{"day 10"} sort numerically, and other columns are
+sorted. A day or number on which nobody acted is an empty block. Under
+\code{period_unit = "day"}, \code{POSIXct} and text columns keep only observed values
+without empty gap blocks, so convert them with \code{as.Date()} for calendar
+days; \code{"week"} and \code{"month"} require date or \code{"2026-03-05"} text values and
+include empty intervals.
+
+With \code{fill = "stretch"}, one step fills the block and three steps take a
+third each, so the cell width differs between actors. With \code{fill = "pad"}, a
+slot is the same step position for every actor, and minor ticks mark the
+slots when there are at most 60 in all.
+
+A grouped network, clustering or mixture fit creates one panel per group or
+cluster under \code{periods}, repeating an actor in each panel where they appear.
+Heatmap dendrograms order each panel separately. Without \code{periods}, a
+clustering with a distance matrix stays one carpet unless \code{group} is
+supplied. An explicit \code{tree} always gives one carpet, and \code{group} with
+\code{tree} is rejected in the heatmap.
+}
+
+\subsection{Trimming and palettes}{
+
+For \code{trim}, the first value may be a fraction in \verb{(0, 1)} (keeping the
+busiest time points or periods that reach that share of observed activity,
+ties to the earlier slot) or \verb{>= 1} (keeping the first that many slots).
+With a fraction, the other time points are removed wherever they sit, and
+the kept ones close up under their own labels. The second value shortens
+each row within the kept span without dropping rows: \verb{>= 1} keeps each row's
+first that many observed states and a fraction its first share of them. The
+rest of the row is drawn as missing. \code{NA} leaves an axis untouched.
+
+For \code{state_colors}, named entries override their matching keys, while an
+unnamed vector gives one colour per state in \code{sort(unique(...))} order. Any
+remaining keys receive Okabe-Ito colours in sorted key order, skipping
+colours already assigned to named entries, so they can differ from their
+default colours. With the states Active, Average and Disengaged,
+\code{c(Active = "red")} gives Average and Disengaged \code{"#E69F00"} and
+\code{"#56B4E9"}, the default colours of Active and Average. Name every key whose
+colour must stay fixed.
+
+For an \code{mcml}, a cluster name colours its \code{Summary} band and its faded band
+in the other panels, a group merged by \code{combine} is named by its label, and
+\code{rest_label} is a key too.
+}
+
+\subsection{Multichannel view of an mcml}{
+
+An \code{mcml} built from sequences stores, for every cluster, the full sequence
+matrix with other clusters' states blanked out. Each cluster acts as a
+channel in a stacked figure:
+\itemize{
+\item \code{Summary}: The macro sequence showing each subject's cluster at every time
+point.
+\item Cluster panels: Each cluster's own states plus time subjects spend in
+other clusters.
+}
+
+Options apply in order so each sees the previous result:
 \enumerate{
-\item \code{combine} merges clusters into one channel. The merged group
-is then one cluster throughout the figure: one panel with all its
-states, one Summary key, one band in the other panels. The object
-itself is not changed.
-\item \code{expand} opens clusters (including a merged group, by its
-label) into their member states in the Summary panel only.
-\item \code{rest} and \code{rest_label} set how a cluster's panel shows
-the other clusters: one faded band per cluster labelled
-\code{"<cluster> (<rest_label>)"} (\code{rest = "clusters"}), one grey
-band labelled \code{rest_label} (\code{"pooled"}), or nothing
-(\code{"none"}).
-\item \code{na} (distribution only) keeps the \code{NA} band of
-sequences that have ended (\code{TRUE}, shares of all subjects) or
-drops it (\code{FALSE}, shares of the subjects still running, so every
-panel stacks to 100 percent unless \code{rest = "none"}).
-\code{normalize = TRUE} instead rescales each cluster panel to its
-own states, which ignores \code{rest} and \code{na}.
-}
-\code{panel} draws the Summary or the cluster panels alone, and
-\code{trim} cuts the time axis for every panel at once.
+\item \code{combine} merges clusters into one channel throughout the figure without
+mutating \code{x}.
+\item \code{expand} opens clusters (including merged labels) into member states in
+\code{Summary} only.
+\item \code{rest} and \code{rest_label} control other-cluster bands
+(\code{"<cluster> (<rest_label>)"}, pooled \code{rest_label} or none).
+\item \code{na} (distribution only) keeps (\code{TRUE}) or drops (\code{FALSE}) the ended \code{NA}
+band, and without it every panel stacks to 100\% unless \code{rest = "none"};
+\code{normalize = TRUE} rescales cluster panels to their own states and
+ignores \code{rest} and \code{na}.
 }
 
-\section{Methods}{
-
-\itemize{
-\item \code{print.mcml_sequence_plot()} draws the figure \code{sequence_plot()} returns
-for an \code{mcml} with more than one channel (the macro \code{Summary} and one
-panel per cluster, each with its own legend) on a new page of the
-current graphics device.
+\code{panel} selects \code{Summary} or cluster panels alone, and \code{trim} cuts the time
+axis across all panels together.
 }
 }
-
 \examples{
 sequence_plot(trajectories)
 
@@ -562,7 +488,7 @@ sequence_plot(fit, type = "distribution",
               expand = "Task")                              # merge, then open
 
 # Colour by name: one state, one cluster, one combined group. Everything
-# not named keeps its default colour.
+# not named takes the next free colour.
 sequence_plot(fit, type = "distribution",
               combine = list(Task = c("Cognitive", "Regulation")),
               state_colors = c(Task = "#0072B2", Affective = "#D55E00",
@@ -570,6 +496,5 @@ sequence_plot(fit, type = "distribution",
 }
 }
 \seealso{
-\code{\link{distribution_plot}}, \code{\link{build_clusters}},
-\code{\link{build_mcml}}
+\code{distribution_plot}, \code{build_clusters}, \code{build_mcml}
 }

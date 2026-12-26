@@ -28,130 +28,135 @@ cluster_choice(
 )
 }
 \arguments{
-\item{data}{The sequences, passed to \code{\link[=build_clusters]{build_clusters()}} unchanged: any
-input it takes, such as a wide data frame of sequences or a network
-built from sequences.}
+\item{data}{The sequences passed unchanged to \code{\link[=build_clusters]{build_clusters()}}. It accepts
+any input that \code{\link[=build_clusters]{build_clusters()}} accepts, such as a wide data frame of
+sequences or a network built from sequences.}
 
-\item{k}{The cluster counts to try. Default \code{2:5}. Each must be a whole
-finite number, or an error is raised; \code{\link[=build_clusters]{build_clusters()}} also requires
-each to be at least 2 and at most the number of sequences minus 1.}
+\item{k}{The cluster counts to evaluate, defaulting to \code{2:5}. Each entry
+must be a finite whole number, and \code{\link[=build_clusters]{build_clusters()}} also requires each
+count to be at least \code{2} and at most the number of sequences minus \code{1}.}
 
-\item{dissimilarity}{The dissimilarity measures to try. Default
-\code{"hamming"}. \code{"all"} expands to every supported measure: \code{"hamming"},
-\code{"osa"}, \code{"lv"}, \code{"dl"}, \code{"lcs"}, \code{"qgram"}, \code{"cosine"}, \code{"jaccard"}
-and \code{"jw"}, and may stand beside named ones (each is fitted once).}
+\item{dissimilarity}{The dissimilarity measures to evaluate, defaulting to
+\code{"hamming"}. Passing \code{"all"} expands to \code{"hamming"}, \code{"osa"}, \code{"lv"},
+\code{"dl"}, \code{"lcs"}, \code{"qgram"}, \code{"cosine"}, \code{"jaccard"}, and \code{"jw"}, and it can
+appear alongside named measures without duplicating fits.}
 
-\item{method}{The clustering algorithms to try. Default \code{"ward.D2"}
-(where \code{\link[=build_clusters]{build_clusters()}} defaults to \code{"pam"}). \code{"all"} expands to every
-supported algorithm: \code{"pam"}, \code{"ward.D2"}, \code{"ward.D"}, \code{"complete"},
-\code{"average"}, \code{"single"}, \code{"mcquitty"}, \code{"median"} and \code{"centroid"}.}
+\item{method}{The clustering algorithms to evaluate, defaulting to
+\code{"ward.D2"}, whereas \code{\link[=build_clusters]{build_clusters()}} defaults to \code{"pam"}. Passing \code{"all"}
+expands to \code{"pam"}, \code{"ward.D2"}, \code{"ward.D"}, \code{"complete"}, \code{"average"},
+\code{"single"}, \code{"mcquitty"}, \code{"median"}, and \code{"centroid"}.}
 
-\item{...}{Further arguments of \code{\link[=build_clusters]{build_clusters()}}, used for every
-combination: \code{weighted}, \code{lambda}, \code{q}, \code{p}, \code{seed}, \code{na_syms},
-\code{covariates} and \code{estimator}; any other name raises an error.
-\code{weighted = TRUE} works only with \code{dissimilarity = "hamming"} and is
-refused before any fit when the sweep holds another measure. The
-\code{print()}, \code{summary()} and \code{plot()} methods take no further arguments
-and raise an error on any.}
+\item{...}{Additional arguments forwarded to \code{\link[=build_clusters]{build_clusters()}} for every
+fit: \code{weighted}, \code{lambda}, \code{q}, \code{p}, \code{seed}, \code{na_syms}, \code{covariates}, and
+\code{estimator}. Any other name is refused. Setting \code{weighted = TRUE} works only
+with \code{dissimilarity = "hamming"} and stops before fitting if any other
+dissimilarity is in the sweep. The \code{print()}, \code{summary()}, and \code{plot()}
+methods do not accept extra arguments.}
 
-\item{x}{For the \code{print()} and \code{plot()} methods: a \code{cluster_choice}.}
+\item{x}{A \code{cluster_choice()} result passed to \code{print()} or \code{plot()}.}
 
-\item{digits}{For the \code{print()} method: the decimal places of the
-silhouette, within-cluster distance and size ratio. Default \code{3}. Must
-be a single non-negative whole number.}
+\item{digits}{The number of decimal places shown for silhouette,
+within-cluster distance, and size ratio in \code{print()}, defaulting to \code{3}. It
+must be a single non-negative whole number.}
 
-\item{object}{For the \code{summary()} method: a \code{cluster_choice}.}
+\item{object}{A \code{cluster_choice()} result passed to \code{summary()}.}
 
-\item{type}{For the \code{plot()} method: the kind of plot, one of \code{"auto"}
-(default), \code{"lines"}, \code{"bars"}, \code{"heatmap"}, \code{"tradeoff"} and
-\code{"facet"} (see \emph{Plot types}). A type the sweep cannot support raises
-an error that names the alternatives, and so does a table with a
-single configuration, which has nothing to compare.}
+\item{type}{The plot layout for \code{plot()}, chosen from \code{"auto"} (default),
+\code{"lines"}, \code{"bars"}, \code{"heatmap"}, \code{"tradeoff"}, and \code{"facet"}. A layout that
+does not match the swept settings or a single-configuration table is
+rejected.}
 
-\item{abbrev}{For the \code{plot()} method: whether to shorten the
-dissimilarity and method names (e.g. \code{"hamming"} to \code{"ham"},
-\code{"ward.D2"} to \code{"wD2"}) on the axes, point labels and legend. Default
-\code{FALSE}.}
+\item{abbrev}{Whether \code{plot()} shortens dissimilarity and method labels on
+axes, point labels, and legends, defaulting to \code{FALSE}. For example,
+\code{"hamming"} becomes \code{"ham"} and \code{"ward.D2"} becomes \code{"wD2"}.}
 
-\item{combined}{For \code{plot(type = "facet")}: \code{TRUE} (default) draws one
-panel per method in a single plot; \code{FALSE} returns a named list of
-one-method plots instead. Ignored by the other types, but must still
-be a single logical value.}
+\item{combined}{Controls how \code{plot(type = "facet")} returns its panels,
+defaulting to \code{TRUE}. When \code{TRUE}, it draws one panel per method in one
+plot; when \code{FALSE}, it returns a named list of single-method plots instead,
+and other plot types ignore it after checking that it is a single logical
+value.}
 }
 \value{
-A \code{cluster_choice} (a data frame subclass) with one row per
-combination, \code{k} varying fastest, then \code{dissimilarity}, then \code{method}.
-\code{print()} shows the table, with only the settings that vary as columns,
-and flags the row with the highest silhouette in a \code{best} column;
-\code{summary()} returns the full table as a plain data frame with a
-character \code{best} column that holds \code{"silhouette"} on that row;
-\code{plot()} draws the silhouette across the swept settings (see \emph{Plot
-types}) and returns the \code{ggplot} invisibly (with \code{type = "facet"} and
-\code{combined = FALSE}, a named list of \code{ggplot}s, returned invisibly and
-not drawn). The \code{print()} method returns its input invisibly. The
-columns:
-\describe{
-\item{k, dissimilarity, method}{The configuration of the row.}
-\item{silhouette}{The average silhouette width over all sequences,
-computed by \code{\link[=build_clusters]{build_clusters()}} (from \code{cluster::pam()} for
-\code{"pam"}, with \code{cluster::silhouette()} otherwise).}
-\item{mean_within_dist}{The mean distance between members of the
-same cluster, averaged over clusters weighted by their size (a
-one-member cluster counts as 0), in the units of the row's
-dissimilarity.}
-\item{min_size, max_size, size_ratio}{The sizes of the smallest and
-the largest cluster, and their ratio \code{max_size / min_size}.}
+The function returns a data frame with one row per combination. Calling
+\code{print()} prints the table with only the varying sweep columns, marks the
+highest silhouette row with \verb{<-- best}, and returns \code{x} invisibly. Calling
+\code{summary()} returns the full table as a plain data frame with a character
+\code{best} column set to \code{"silhouette"} on that row. Calling \code{plot()} draws the
+requested \code{ggplot2} figure and returns it invisibly, except that
+\code{type = "facet"} with \code{combined = FALSE} returns the named list of plots
+invisibly without drawing.
+\itemize{
+\item \code{k}, \code{dissimilarity}, \code{method}: Identify the clustering configuration for
+each row.
+\item \code{silhouette}: Gives the average silhouette width across all sequences from
+\code{\link[=build_clusters]{build_clusters()}} (computed by \code{cluster::pam()} for \code{"pam"} and by
+\code{cluster::silhouette()} otherwise).
+\item \code{mean_within_dist}: Gives the average within-cluster distance weighted by
+cluster size, counting single-member clusters as \code{0}, in the row's
+dissimilarity units.
+\item \code{min_size}, \code{max_size}, \code{size_ratio}: Give the smallest cluster size, the
+largest cluster size, and their ratio \code{max_size / min_size}.
 }
 }
 \description{
-\code{cluster_choice()} clusters the same sequences under every combination of
-the cluster counts, dissimilarities and algorithms given, each with
-\code{\link[=build_clusters]{build_clusters()}}, and returns one row per combination with its average
-silhouette width, mean within-cluster distance and cluster-size balance.
-It is the distance-based counterpart of \code{\link[=compare_mmm]{compare_mmm()}}, which compares
-mixtures of Markov chains across k. \code{"all"} expands \code{dissimilarity} or
-\code{method} to every supported option.
+\code{cluster_choice()} runs \code{\link[=build_clusters]{build_clusters()}} on the same sequences for every
+combination of cluster counts, dissimilarities, and clustering algorithms.
+It returns one row per fit with the average silhouette width, mean
+within-cluster distance, and cluster-size balance. This function is the
+distance-based counterpart to \code{\link[=compare_mmm]{compare_mmm()}}, which compares mixtures of
+Markov chains across cluster counts. Setting \code{dissimilarity = "all"} or
+\code{method = "all"} expands that argument to every supported option.
 
-The silhouette of a sequence (Rousseeuw, 1987) compares its mean distance
-to its own cluster with that to the nearest other cluster: near 1 it sits
-well inside its cluster, near 0 between two, and below 0 it is closer to
-another cluster. Rows that share a dissimilarity compare k and algorithms
-on one distance scale; across dissimilarities the silhouettes and
-within-cluster distances rest on different distances and compare less
-directly. The row with the highest silhouette is marked, but that is not
-a decision: also weigh the cluster sizes (\code{min_size}, \code{size_ratio}), as
-a high silhouette can come with a cluster of very few sequences; then
-fit the chosen configuration with \code{\link[=build_clusters]{build_clusters()}} and read it with its
-\code{summary()}, \code{plot()} and \code{\link[=cluster_diagnostics]{cluster_diagnostics()}}.
-}
-\section{Plot types}{
+The silhouette (Rousseeuw, 1987) compares each sequence's mean distance to
+its own cluster with its mean distance to the nearest other cluster. Values
+near \code{1} mean the sequence sits well inside its cluster. Values near \code{0}
+mean it lies between two clusters, and values below \code{0} mean it is closer to
+another cluster. Rows that share a dissimilarity compare cluster counts and
+algorithms on one distance scale. Across different dissimilarities,
+silhouettes and within-cluster distances rest on different distances and
+compare less directly.
 
-The plots show the values only: they carry no "best" marker and no
-recommendation. \code{plot()} needs at least one swept setting.
-\describe{
-\item{\code{"auto"}}{The default. Picks a type from the swept settings:
-\code{"lines"} when k is swept with at most one other setting, \code{"bars"}
-when only \code{dissimilarity} or only \code{method} is swept, \code{"heatmap"}
-when both are swept at a single k, and \code{"facet"} when all three are
-swept.}
-\item{\code{"lines"}}{The silhouette across k, one line per value of the
-other swept setting. When only k is swept, \code{mean_within_dist} is
-drawn as a second line on the same axis. With all three swept, the
-lines follow \code{dissimilarity} and the methods share them; use
-\code{"facet"} instead. Needs k swept.}
-\item{\code{"bars"}}{Horizontal bars of the silhouette per value of the
-swept setting, or per combination when several are swept, sorted by
-silhouette, with the values printed.}
-\item{\code{"heatmap"}}{Tiles of the silhouette over \code{dissimilarity} and
-\code{method}, with the values printed. Needs both swept, and is meant
-for a single k.}
-\item{\code{"tradeoff"}}{The silhouette against \code{size_ratio}, each point
-labelled with its swept settings.}
-\item{\code{"facet"}}{The silhouette across k, one line per dissimilarity
-and one panel per method. Needs all three swept.}
+The table marks the row with the highest silhouette, but that mark is not a
+decision by itself. A high silhouette can accompany a cluster with very few
+sequences, so you should also check \code{min_size} and \code{size_ratio}. After
+choosing a configuration, fit it with \code{\link[=build_clusters]{build_clusters()}} and inspect it with
+\code{summary()}, \code{plot()}, and \code{\link[=cluster_diagnostics]{cluster_diagnostics()}}.
 }
+\details{
+\subsection{Grid order and swept axes}{
+
+The returned table varies \code{k} fastest, then \code{dissimilarity}, then \code{method}.
+The function records which of those three arguments have more than one value
+as the swept settings.
 }
 
+\subsection{Plot types}{
+
+Plots display the computed metrics only; they add no best marker and no
+recommendation. At least one of \code{k}, \code{dissimilarity}, or \code{method} must vary
+before \code{plot()} can draw anything.
+\itemize{
+\item \code{"auto"}: Chooses \code{"lines"} when \code{k} varies with at most one other
+setting, \code{"bars"} when only \code{dissimilarity} or only \code{method} varies,
+\code{"heatmap"} when both vary at one \code{k}, and \code{"facet"} when all three vary.
+\item \code{"lines"}: Plots silhouette across \code{k} with one line per value of the
+other swept setting. When only \code{k} varies, \code{mean_within_dist} appears as a
+second line on the same axis; when all three vary, lines follow
+\code{dissimilarity} and the methods share them, so use \code{"facet"} instead. It
+needs \code{k} to vary.
+\item \code{"bars"}: Draws horizontal bars of silhouette sorted by value, with
+numeric labels, per value of the swept setting or per combination when
+several vary.
+\item \code{"heatmap"}: Draws tiles of silhouette over \code{dissimilarity} and \code{method}
+with printed values. It needs both to vary and is intended for a single
+\code{k}.
+\item \code{"tradeoff"}: Plots silhouette against \code{size_ratio} and labels each point
+with its swept settings.
+\item \code{"facet"}: Plots silhouette across \code{k} with one line per dissimilarity and
+one panel per method. It needs all three to vary.
+}
+}
+}
 \examples{
 seqs <- data.frame(V1 = sample(c("A","B","C"), 40, TRUE),
                    V2 = sample(c("A","B","C"), 40, TRUE))
@@ -168,13 +173,12 @@ cluster_choice(seqs, k = 3, dissimilarity = "all")
 }
 }
 \references{
-Rousseeuw, P. J. (1987). Silhouettes: A graphical aid to the
-interpretation and validation of cluster analysis. \emph{Journal of
-Computational and Applied Mathematics}, 20, 53--65.
-\doi{10.1016/0377-0427(87)90125-7}
+Rousseeuw, P. J. (1987). Silhouettes: A graphical aid to the interpretation
+and validation of cluster analysis. \emph{Journal of Computational and Applied
+Mathematics}, 20, 53-65. \doi{10.1016/0377-0427(87)90125-7}
 }
 \seealso{
-\code{\link{build_clusters}}, \code{\link{compare_mmm}} for
-the model-based equivalent, \code{\link{cluster_diagnostics}} for
-the post-fit diagnostic surface on a single clustering.
+\code{build_clusters}, \code{compare_mmm} for the model-based equivalent,
+\code{cluster_diagnostics} for the post-fit diagnostic surface on a single
+clustering.
 }

@@ -29,246 +29,229 @@ boot_glasso(
 \method{plot}{boot_glasso}(x, type = "edges", measure = NULL, ...)
 }
 \arguments{
-\item{x}{The data: a data frame or numeric matrix with one row per
-observation and one column per variable, cleaned as in
-\code{\link[=build_glasso]{build_glasso()}}: non-numeric columns and a column named \code{rid} are
-set aside; columns with non-syntactic names, all-missing and constant
-columns, and rows with a missing value are dropped, each with a
-message; fewer than 2 variables or 3 complete rows, or no more rows
-than variables, raise an error. A
-square symmetric matrix with matching row and column names is read as a
-correlation or covariance matrix and refused (class
-\code{nestimate_bad_input}): it has no observations to resample. Or a
-\code{netobject} (or \code{cograph_network}) built with \code{method = "glasso"},
-whose data are resampled; any \code{gamma}, \code{nlambda} or \code{cor_method} set in
-its \code{params} replaces the arguments of the same name, and its
-\code{lambda.min.ratio}, \code{penalize.diagonal}, \code{refit} and \code{threshold} are
-used too, as is the network's own \code{threshold} when it has no \code{scaling},
-so \code{original_pcor} is the network's weights (for a scaled network, its
-partial correlations before the scaling) and every resample is
-thresholded alike. Any other network raises an error. A correlation or
-covariance matrix is not accepted: a matrix is always read as data,
-its rows as observations. For the \code{print()}
-and \code{plot()} methods: a \code{boot_glasso}.}
+\item{x}{Input for \code{boot_glasso()}, \code{print()}, or \code{plot()}. For
+\code{boot_glasso()}, supply a data frame or numeric matrix with one row per
+observation and one column per variable, cleaned as in \code{\link[=build_glasso]{build_glasso()}}.
+Non-numeric columns and a column named \code{rid} are set aside; columns with
+non-syntactic names, all-missing columns, constant columns, and rows with
+missing values are dropped with a message. The data must have at least 2
+variables, at least 3 complete rows, and more rows than variables. A square
+symmetric matrix with matching row and column names is treated as a
+correlation or covariance matrix and rejected because it has no observations
+to resample. Alternatively, supply a network object built with
+\code{method = "glasso"}, whose stored data are resampled. Any \code{gamma},
+\code{nlambda}, or \code{cor_method} stored in the network's parameters replaces the
+matching argument, and its \code{lambda.min.ratio}, \code{penalize.diagonal}, \code{refit},
+and \code{threshold} settings are also used. For an unscaled network, the
+network's own threshold is applied too, so \code{original_pcor} matches its
+weights and every resample is thresholded alike. For a scaled network,
+\code{original_pcor} holds the partial correlations before scaling. Other network
+types are rejected. For \code{print()} and \code{plot()}, supply a result of
+\code{boot_glasso()}.}
 
-\item{iter}{The number of nonparametric bootstrap resamples, at least 2.
-Default \code{1000}.}
+\item{iter}{Number of nonparametric bootstrap resamples, at least \code{2}. The
+default is \code{1000L}.}
 
-\item{cs_iter}{The total number of case-dropping iterations, at
-least 1. Default \code{500}. As in \pkg{bootnet}, each iteration draws one
-proportion from \code{cs_drop} at random, so the iterations are spread
-across the proportions (about \code{cs_iter / length(cs_drop)} each) rather
-than repeated \code{cs_iter} times at each one.}
+\item{cs_iter}{Total number of case-dropping iterations, at least \code{1}. The
+default is \code{500L}. Following \code{bootnet}, each iteration draws one proportion
+from \code{cs_drop} at random, so iterations spread across \code{cs_drop} (about
+\code{cs_iter / length(cs_drop)} each) rather than repeating \code{cs_iter} times at
+each proportion.}
 
-\item{cs_drop}{The proportions of cases to drop, each in (0, 1). Default
-\code{seq(0.1, 0.9, by = 0.1)}.}
+\item{cs_drop}{Proportions of cases to drop in the case-dropping bootstrap,
+each strictly between \code{0} and \code{1}. The default is \code{seq(0.1, 0.9, by = 0.1)}.}
 
-\item{alpha}{The significance level: the intervals run from the
-\code{alpha / 2} to the \code{1 - alpha / 2} quantile, and \code{print()} and the
-\code{"edge_diff"} / \code{"centrality_diff"} plots mark the difference tests'
-p-values below it as differing. Default \code{0.05}.}
+\item{alpha}{Significance level used for percentile intervals and difference
+tests, defaulting to \code{0.05}. Intervals run from the \code{alpha / 2} to the
+\code{1 - alpha / 2} quantile. \code{print()} and the \code{"edge_diff"} and
+\code{"centrality_diff"} plots mark difference-test p-values below \code{alpha} as
+differing.}
 
-\item{gamma}{The EBIC hyperparameter; larger values give sparser
-networks. Default \code{0.5}. For a \code{netobject}, the network's own value is
-used (the estimator's default when none is stored) and a different one
-is ignored with a warning of class \code{nestimate_ignored_argument}.}
+\item{gamma}{EBIC hyperparameter controlling sparsity, defaulting to \code{0.5}.
+Larger values produce sparser networks. For a network object, the network's
+own value is used (or the estimator's default if none is stored), and a
+different argument is ignored with a warning.}
 
-\item{nlambda}{The number of lambda values in the regularisation path,
-at least 2. Default \code{100}. For a \code{netobject}, the network's own value,
-as for \code{gamma}.}
+\item{nlambda}{Number of lambda values in the regularisation path, at least
+\code{2}. The default is \code{100L}. For a network object, the network's own value is
+used as described for \code{gamma}.}
 
-\item{centrality}{The centrality measures to compute. Default all four
-built-in ones: \code{"strength"} (sum of absolute edge weights),
-\code{"expected_influence"} (sum of signed edge weights), \code{"betweenness"}
-and \code{"closeness"} (on shortest paths with distance 1 / |weight|).
-Without \code{centrality_fn}, names may be abbreviated. Any other name
-needs \code{centrality_fn}, which then computes it; the built-in measures
-are always computed internally.}
+\item{centrality}{Centrality measures to compute, defaulting to
+\code{c("strength", "expected_influence", "betweenness", "closeness")}. Strength
+sums absolute edge weights; expected influence sums signed edge weights;
+betweenness and closeness use shortest paths with distance \verb{1 / |weight|}.
+Without \code{centrality_fn}, names may be abbreviated. Any other name requires
+\code{centrality_fn} to compute it, while built-in measures are still computed
+internally.}
 
-\item{centrality_fn}{A function for measures beyond the four built-in
-ones: it takes the partial correlation matrix and returns a named list of centrality vectors, such as
-\code{list(my_metric = ...)}. Default \code{NULL}; a measure in \code{centrality}
-that is neither built in nor returned by it raises an error.}
+\item{centrality_fn}{Function for custom centrality measures beyond the four
+built-in ones, defaulting to \code{NULL}. It receives the partial correlation
+matrix and returns a named list of centrality vectors, such as
+\code{list(my_metric = ...)}. Any measure in \code{centrality} that is neither built
+in nor returned by \code{centrality_fn} is rejected.}
 
-\item{cor_method}{The correlation method: \code{"pearson"} (default),
-\code{"spearman"} or \code{"kendall"}. For a \code{netobject}, the network's own value,
-as for \code{gamma}.}
+\item{cor_method}{Correlation method, one of \code{"pearson"} (default),
+\code{"spearman"}, or \code{"kendall"}. For a network object, the network's own value
+is used as described for \code{gamma}.}
 
-\item{ncores}{The number of cores for the resampling, used through
-\code{\link[parallel:mclapply]{parallel::mclapply()}}, which forks the R process; on Windows it
-accepts only 1, and any larger value raises an error. Default \code{1}
-(sequential).}
+\item{ncores}{Number of cores for resampling through \code{parallel::mclapply()},
+which forks the R process, defaulting to \code{1L} (sequential). On Windows, only
+\code{1} is supported; larger values are rejected.}
 
-\item{seed}{A seed for reproducible resampling; the session's random
-state is restored when the call returns. Default \code{NULL} uses the
-current random stream. With \code{ncores > 1} the resamples are
-reproducible only under \code{RNGkind("L'Ecuyer-CMRG")}.}
+\item{seed}{Optional numeric seed for reproducible resampling, defaulting to
+\code{NULL} (current random stream). The session's random state is restored
+before returning. With \code{ncores > 1}, resamples are reproducible only under
+\code{RNGkind("L'Ecuyer-CMRG")}.}
 
-\item{...}{For the \code{plot()} method with \code{type = "edge_diff"} or
-\code{"centrality_diff"}: \code{order}, \code{"sample"} (default) to sort the edges by
-their absolute weight or the nodes by their centrality, or \code{"id"} to
-sort them alphabetically; with \code{type = "edge_diff"} also \code{pos_color}
-and \code{neg_color}, the fills for a cell where the edge on the x-axis has a
-larger or a smaller mean bootstrap weight than the edge on the y-axis
-(defaults
-\code{"#C0392B"} and \code{"#2C6E8A"}). Ignored
-otherwise, and by the \code{print()} and \code{summary()} methods.}
+\item{...}{Additional arguments for \code{plot()}, ignored by the other views and
+by \code{print()} and \code{summary()}. For \code{plot()} with \code{type = "edge_diff"} or
+\code{"centrality_diff"}, \code{order} may be \code{"sample"} (default, sorting edges by
+absolute weight or nodes by centrality) or \code{"id"} (alphabetical). For
+\code{type = "edge_diff"}, \code{pos_color} (default \code{"#C0392B"}) and \code{neg_color}
+(default \code{"#2C6E8A"}) set fills where the x-axis edge has a larger or
+smaller mean bootstrap weight than the y-axis edge.}
 
-\item{object}{For the \code{summary()} method: a \code{boot_glasso}.}
+\item{object}{A result of \code{boot_glasso()} passed to \code{summary()}.}
 
-\item{type}{What to return or draw. For the \code{summary()} method:
-\code{"edges"} (default), the edge intervals sorted by decreasing absolute
-weight; \code{"centrality"}, the centrality intervals; \code{"cs"}, the
-case-dropping table; \code{"predictability"}, the predictability intervals;
-or \code{"all"}, the four together. For the \code{plot()} method: \code{"edges"}
-(default), each edge's weight and interval; \code{"stability"}, the mean
-correlation with the original centralities against the proportion
-dropped, with a dashed line at 0.7; \code{"edge_diff"}, a heatmap of the
-mean bootstrap difference between every pair of edges, faint where the
-pair does not differ at \code{alpha} and starred where it does, with the
-edge weights on the diagonal; \code{"centrality_diff"}, a heatmap of which
-node pairs differ on \code{measure}, with the node values on the diagonal;
-or \code{"inclusion"}, each edge's inclusion probability, with a dashed line
-at 0.5.}
+\item{type}{Output or plot type. For \code{summary()}, choose \code{"edges"} (default,
+edge intervals sorted by decreasing absolute weight), \code{"centrality"}
+(centrality intervals), \code{"cs"} (case-dropping table), \code{"predictability"}
+(predictability intervals), or \code{"all"} (all four together). For \code{plot()},
+choose \code{"edges"} (default, weights and intervals), \code{"stability"} (mean
+correlation against drop proportion with a dashed line at \code{0.7}),
+\code{"edge_diff"} (heatmap of mean bootstrap edge differences, faint when
+non-significant at \code{alpha} and starred when significant, with weights on the
+diagonal), \code{"centrality_diff"} (heatmap of node differences on \code{measure},
+with values on the diagonal), or \code{"inclusion"} (edge inclusion probabilities
+with a dashed line at \code{0.5}).}
 
-\item{measure}{For the \code{plot()} method with \code{type = "centrality_diff"}:
-the centrality measure to compare, one of those computed (names may be
-abbreviated). Default \code{NULL}, the first measure computed.}
+\item{measure}{Centrality measure compared in
+\code{plot(..., type = "centrality_diff")}, defaulting to \code{NULL} (the first
+computed measure). Names may be abbreviated.}
 }
 \value{
-A \code{boot_glasso} object. \code{print()} reports the data size,
-\code{alpha} and \code{gamma}, the number of edges whose interval excludes zero,
-the mean inclusion probability, the failed resamples when there are
-any, each measure's CS-coefficient with its
-label, the number of edge pairs that differ, and the timing;
-\code{\link[=summary]{summary()}} returns the table chosen by \code{type} (edges, centralities,
-case-dropping results or predictability; described at the end of this
-section); \code{plot()} draws one figure chosen by \code{type}. The object's
-fields:
-\describe{
-\item{original_pcor}{The partial correlation matrix of the original
-data.}
-\item{original_precision}{The precision matrix of the original data.}
-\item{original_centrality}{A named list with one vector of node values
-per centrality measure.}
-\item{original_predictability}{A named vector of each node's R-squared.}
-\item{edge_ci}{A data frame with one row per edge: \code{edge}, \code{weight},
-\code{ci_lower}, \code{ci_upper} and \code{inclusion}.}
-\item{edge_inclusion}{A named vector of edge inclusion probabilities.}
-\item{thresholded_pcor}{The partial correlation matrix with every edge
-whose interval includes zero set to zero.}
-\item{centrality_ci}{A named list with one data frame per centrality
-measure: \code{node}, \code{value}, \code{ci_lower}, \code{ci_upper}.}
-\item{cs_coefficient}{A named vector with the CS-coefficient of each
-centrality measure.}
-\item{cs_data}{A data frame of the case-dropping results, one row per
-drop proportion and measure: \code{drop_prop}, \code{measure}, \code{mean_cor},
-\code{prop_above} (the share of that proportion's iterations correlating
-above 0.7) and \code{n_samples} (the iterations that drew that
-proportion).}
-\item{edge_diff_p}{A symmetric matrix of the edge-difference p-values;
-\code{NULL} when the network has more than 500 edges.}
-\item{centrality_diff_p}{A named list with one symmetric matrix of
-node-difference p-values per centrality measure.}
-\item{predictability_ci}{A data frame with one row per node: \code{node},
-\code{r2}, \code{ci_lower}, \code{ci_upper}.}
-\item{boot_edges}{An \code{iter} x edges matrix of the bootstrap edge
-weights.}
-\item{boot_centrality}{A named list with one \code{iter} x nodes matrix of
-bootstrap values per centrality measure.}
-\item{boot_predictability}{An \code{iter} x nodes matrix of bootstrap
-R-squared values.}
-\item{nodes}{The node names.}
-\item{n}{The sample size.}
-\item{p}{The number of variables.}
-\item{iter, cs_iter, cs_drop, alpha, gamma, nlambda}{The settings used.}
-\item{centrality_measures}{The centrality measures computed.}
-\item{cor_method}{The correlation method used.}
-\item{lambda_path}{The lambda path used for every fit.}
-\item{lambda_selected}{The lambda selected on the original data.}
-\item{n_failed, cs_n_failed}{The numbers of bootstrap and
-case-dropping resamples whose estimation failed and that were left
-out.}
-\item{timing}{A named vector of elapsed seconds: \code{total}, \code{phase1}
-(the original fit), \code{bootstrap}, \code{case_drop} and \code{statistics}.}
-}
+A bootstrap result. \code{print()} reports data dimensions, \code{alpha}, \code{gamma},
+edges whose interval excludes zero, mean inclusion probability, failed
+resamples when any occur, each measure's CS-coefficient and label, differing
+edge pairs, and timing; it returns \code{x} invisibly. \code{summary()} returns a data
+frame for \code{type = "edges"} (\code{edge_ci} sorted by decreasing absolute weight),
+\code{"cs"} (\code{cs_data}), or \code{"predictability"} (\code{predictability_ci}), a named
+list of data frames for \code{"centrality"} (\code{centrality_ci}), or a named list of
+all four for \code{"all"}. \code{plot()} returns a \code{ggplot} object, drawn when the
+call is made at the top level; \code{"edge_diff"} is not available when the test
+was skipped for more than \code{500} edges.
 
-\code{print()} returns its input invisibly. \code{summary()} returns a data
-frame: for \code{type = "edges"} the \code{edge_ci} table (\code{edge}, \code{weight},
-\code{ci_lower}, \code{ci_upper}, \code{inclusion}) sorted by decreasing absolute
-weight, for \code{"cs"} the \code{cs_data} table and for \code{"predictability"} the
-\code{predictability_ci} table; \code{"centrality"} returns a named list with one
-data frame per measure (\code{node}, \code{value}, \code{ci_lower}, \code{ci_upper}), and
-\code{"all"} a named list of the four (\code{edges}, \code{centrality}, \code{cs},
-\code{predictability}). \code{plot()} returns a \code{ggplot} object, which is drawn
-when the call is made at the top level. The edge-difference plot raises
-an error when the test was skipped (more than 500 edges).
+The object contains these fields:
+\itemize{
+\item \code{original_pcor}: Partial correlation matrix of the original data.
+\item \code{original_precision}: Precision matrix of the original data.
+\item \code{original_centrality}: Named list of centrality vectors for the original
+data.
+\item \code{original_predictability}: Named vector of each node's R-squared in the
+original data.
+\item \code{edge_ci}: Data frame with columns \code{edge}, \code{weight}, \code{ci_lower},
+\code{ci_upper}, and \code{inclusion}.
+\item \code{edge_inclusion}: Named vector of edge inclusion probabilities.
+\item \code{thresholded_pcor}: Partial correlation matrix with edges whose interval
+includes zero set to \code{0}.
+\item \code{centrality_ci}: Named list of data frames with columns \code{node}, \code{value},
+\code{ci_lower}, and \code{ci_upper}.
+\item \code{cs_coefficient}: Named vector of CS-coefficients by centrality measure.
+\item \code{cs_data}: Data frame with columns \code{drop_prop}, \code{measure}, \code{mean_cor},
+\code{prop_above} (share of iterations at that proportion correlating above
+\code{0.7}), and \code{n_samples} (the iterations that drew that proportion), one
+row per proportion and measure.
+\item \code{edge_diff_p}: Symmetric matrix of edge-difference p-values, or \code{NULL}
+when the network has more than \code{500} edges.
+\item \code{centrality_diff_p}: Named list of symmetric matrices of node-difference
+p-values.
+\item \code{predictability_ci}: Data frame with columns \code{node}, \code{r2}, \code{ci_lower}, and
+\code{ci_upper}.
+\item \code{boot_edges}: Matrix of bootstrap edge weights with \code{iter} rows and one
+column per edge.
+\item \code{boot_centrality}: Named list of matrices of bootstrap centralities, each
+\code{iter} by \code{p}.
+\item \code{boot_predictability}: Matrix of bootstrap R-squared values, \code{iter} by
+\code{p}.
+\item \code{nodes}: Node names.
+\item \code{n}: Sample size.
+\item \code{p}: Number of variables.
+\item \code{iter}, \code{cs_iter}, \code{cs_drop}, \code{alpha}, \code{gamma}, \code{nlambda}: Settings used.
+\item \code{centrality_measures}: Centrality measures computed.
+\item \code{cor_method}: Correlation method used.
+\item \code{lambda_path}: Lambda path used for every fit.
+\item \code{lambda_selected}: Lambda selected on the original data.
+\item \code{n_failed}, \code{cs_n_failed}: Counts of failed bootstrap and case-dropping
+resamples excluded from summaries.
+\item \code{timing}: Named vector of elapsed seconds (\code{total}, \code{phase1}, \code{bootstrap},
+\code{case_drop}, \code{statistics}).
+}
 }
 \description{
-\code{boot_glasso()} assesses how accurately an EBIC graphical lasso network
-is estimated and how stable its centralities are, by resampling the
-observations (Epskamp, Borsboom & Fried, 2018). One call runs a
-nonparametric bootstrap, which gives percentile intervals and inclusion
+\code{boot_glasso()} assesses how accurately an EBIC graphical lasso network is
+estimated and how stable its centralities are by resampling observations
+(Epskamp, Borsboom, & Fried, 2018). A single call runs two procedures. The
+nonparametric bootstrap gives percentile intervals and inclusion
 probabilities for every edge, intervals for each node's centralities and
-predictability, and bootstrap tests of the difference between every pair
-of edges and every pair of nodes; and a case-dropping bootstrap, which
-gives each centrality measure's correlation-stability (CS) coefficient.
-It takes the raw data or a network built with \code{method = "glasso"}.
+predictability, and bootstrap difference tests for every pair of edges and
+nodes. The case-dropping bootstrap gives the correlation-stability (CS)
+coefficient for each centrality measure. The function accepts raw data or a
+network built with \code{method = "glasso"}.
 
-An interval shows how precisely an edge weight is estimated: a wide one
-means the weight changes a good deal between samples. Epskamp et al.
-(2018) caution that, because the lasso shrinks estimates towards zero,
-these intervals are not tests of whether an edge differs from zero; the
-thresholded network (edges whose interval excludes zero) and the
-"significant" count in \code{print()} read them that way, and the inclusion
-probability (how often an edge is non-zero across resamples) is a
-separate summary. The CS-coefficient is the largest proportion of cases
-that can be dropped while more than 95\% of the subsamples keep a
-correlation above 0.7 with the original centralities; Epskamp et al.
-(2018) suggest it should not be below 0.25 and preferably above 0.5
-before the centrality order is interpreted, and \code{print()} labels the
-values accordingly. The difference tests are not corrected for the
-number of pairs compared.
+An edge interval shows how precisely an edge weight is estimated across
+resamples. A wide interval means the weight changes substantially between
+samples. Because the lasso shrinks estimates toward zero, Epskamp et al.
+(2018) caution that these intervals do not test whether an edge differs from
+zero. The thresholded network and the significant count in \code{print()} still
+read them that way, while inclusion probability summarizes how often an edge
+is non-zero in a separate calculation. The CS-coefficient is the largest
+proportion of cases that can be dropped while more than 95\% of subsamples
+keep a correlation above 0.7 with the original centralities. Epskamp et al.
+(2018) recommend values not below 0.25 and preferably above 0.5 before
+interpreting centrality order, and \code{print()} labels the values accordingly.
+Pairwise difference tests are not adjusted for multiple comparisons.
 }
 \details{
-The network is estimated as \code{\link[=build_glasso]{build_glasso()}} estimates it: with a
-\code{netobject}, with its own \code{params} (\code{lambda.min.ratio},
-\code{penalize.diagonal}, \code{refit}); with data, with that function's defaults
-(smallest lambda 0.01 times the largest, no penalty on the diagonal, the
-selected penalty re-solved exactly, no unregularised refit). The lambda
-path is set once from the original data and reused for every resample,
-which is fitted with the same settings; the penalty is chosen on it by
-EBIC with \code{gamma}. Strength is the sum of a node's absolute edge weights and
-expected influence the sum of its signed weights; betweenness and
-closeness use shortest paths with distance 1 / |weight|, computed
-without igraph. Predictability is \eqn{1 - 1 / \Theta_{ii}}, from the
-diagonal of the precision matrix, bounded to 0--1.
+\subsection{Workflow and estimation}{
 
-The case-dropping bootstrap follows \pkg{bootnet}: each of the \code{cs_iter}
-iterations draws one proportion from \code{cs_drop} at random, drops that
-share of the rows and keeps the other \code{floor(n * (1 - proportion))} (at
-least \code{p + 1}), drawn without replacement, and correlates (Pearson) the
-subsample's centralities with the original ones; a centrality that is
-constant across nodes, or not finite, counts as a correlation of 0.
-The difference tests give, for each pair, the two-sided bootstrap p-value
-\code{2 * min(P(d >= 0), P(d <= 0))} of the difference \code{d} between the two
-edges or nodes, capped at 1, with ties counted in both tails. The
-edge-difference test is skipped for networks with more than 500 edges. A
-resample whose estimation fails (for example, a variable constant in the
-resample) is kept as missing and left out of the intervals and the
-case-dropping results; the failures are counted in \code{n_failed} and
-\code{cs_n_failed}, shown by \code{print()}, and reported in a warning of class
-\code{nestimate_resample_failed}. The function was written as a faster, single-call
-alternative to running \pkg{bootnet} several times.
-}
-\section{Methods}{
+The function was written as a faster, single-call alternative to running
+\code{bootnet} several times. A network object is estimated with its stored
+\code{params} (\code{lambda.min.ratio}, \code{penalize.diagonal}, \code{refit}), while raw data
+use \code{\link[=build_glasso]{build_glasso()}} defaults (smallest lambda \code{0.01} times the largest, no
+diagonal penalty, the selected penalty re-solved exactly, no unregularised
+refit). The lambda path is computed once from the original correlation
+matrix and reused across every resample under the same settings. Penalties
+are chosen on that path by EBIC with \code{gamma}.
 
-\itemize{
-\item \code{plot()} draws one figure of the bootstrap results per call, chosen with
-\code{type}.
-}
+Strength sums a node's absolute edge weights, and expected influence sums
+its signed weights. Betweenness and closeness use shortest paths with
+distance \verb{1 / |weight|}, computed without \code{igraph}. Node predictability is
+\code{1 - 1 / Theta[i, i]}, where \code{Theta} is the precision matrix, bounded
+between \code{0} and \code{1}.
 }
 
+\subsection{Case-dropping and difference tests}{
+
+In the case-dropping bootstrap, each of the \code{cs_iter} iterations draws one
+proportion from \code{cs_drop} at random, drops that share of rows, and keeps
+\code{floor(n * (1 - proportion))} rows (at least \code{p + 1}) without replacement.
+It correlates the subsample centralities with the original ones using
+Pearson correlation; constant or non-finite centralities score \code{0}.
+
+Pairwise difference tests return the two-sided bootstrap p-value
+\code{2 * min(P(d >= 0), P(d <= 0))} for the difference \code{d} between two edges or
+nodes, capped at \code{1}, with ties counted in both tails. The edge-difference
+test is skipped when a network has more than \code{500} edges.
+}
+
+\subsection{Failed resamples}{
+
+If a resample fails to estimate (for example, because a variable is constant
+in that resample), it is kept as missing and excluded from intervals and
+case-dropping results. Failures are counted in \code{n_failed} and \code{cs_n_failed},
+shown by \code{print()}, and reported in a warning.
+}
+}
 \examples{
 set.seed(1)
 dat <- as.data.frame(matrix(rnorm(60), ncol = 3))
@@ -288,13 +271,12 @@ summary(boot, type = "edges")
 
 }
 \references{
-Epskamp, S., Borsboom, D., & Fried, E. I. (2018). Estimating
-psychological networks and their accuracy: A tutorial paper.
-\emph{Behavior Research Methods} 50(1), 195-212.
-\doi{10.3758/s13428-017-0862-1}
-(source of the CS-coefficient and of the case-dropping,
-edge-difference and centrality-difference procedures reproduced here.)
+Epskamp, S., Borsboom, D., & Fried, E. I. (2018). Estimating psychological
+networks and their accuracy: A tutorial paper. \emph{Behavior Research Methods}
+50(1), 195-212. \doi{10.3758/s13428-017-0862-1} (source of the
+CS-coefficient and of the case-dropping, edge-difference and
+centrality-difference procedures reproduced here.)
 }
 \seealso{
-\code{\link{build_network}}, \code{\link{bootstrap_network}}
+\code{build_network}, \code{bootstrap_network}
 }

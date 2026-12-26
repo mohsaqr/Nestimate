@@ -28,133 +28,138 @@ outcome_model(
 \method{plot}{net_outcome_model}(x, ...)
 }
 \arguments{
-\item{data}{A data frame with one row per unit of analysis. Rows with a
-missing value in the outcome, a predictor, an \code{adjust} covariate or the
-\code{group} column are left out; when none is left, an error of class
-\code{nestimate_empty_model_frame} is raised. A column that is not in \code{data}
-raises an error.}
+\item{data}{A data frame with one row per unit of analysis. The function
+removes rows that have a missing value in \code{outcome}, any predictor, any
+\code{adjust} covariate, or \code{group}. Every named column must exist in \code{data}, and
+at least one complete row must remain.}
 
-\item{outcome}{The outcome column. With \code{family = "auto"}, an outcome
-with two distinct values is modelled with the binomial family (the
-second value in sort order, level order for a factor, or \code{TRUE},
-coded 1) and any other with the gaussian
-family, which needs a numeric outcome.}
+\item{outcome}{Name of the outcome column. Under \code{family = "auto"}, a
+two-valued outcome uses the binomial family and any other outcome uses the
+gaussian family. A gaussian model accepts a numeric or logical outcome,
+whereas a binomial model should be given a two-valued outcome.}
 
-\item{predictors}{The predictor columns. A predictor that is not numeric
-(a logical column included; convert it with \code{as.integer()}) or has no
-variance in the complete rows is dropped and listed in the result; when
-every predictor is dropped, an error of class \code{nestimate_no_variance} is
-raised.}
+\item{predictors}{Character vector of predictor column names. The function
+keeps only numeric columns with positive variance in the complete rows, so
+convert a logical column with \code{as.integer()} first, and it records any
+removed columns in \code{dropped}. At least one predictor must remain after
+filtering.}
 
-\item{group}{A grouping column, such as the actor the units are nested
-in. When \pkg{lme4} is installed, a random intercept per group is added,
-the right treatment for units nested in actors. \pkg{lme4} is a
-suggested package: without it the random intercept is dropped, a
-warning of class \code{nestimate_no_lme4} is raised, and a plain
-\code{\link[stats:glm]{stats::glm()}} is fitted. Default \code{NULL}.}
+\item{group}{Name of a grouping column, such as the actor in which units are
+nested. When \code{lme4} is installed, the function adds a random intercept per
+group. Without \code{lme4}, the function drops the random intercept, issues a
+warning, and fits a plain regression instead. The default is \code{NULL}.}
 
-\item{adjust}{Covariates entered before the predictors. Use it for
-exposure: a unit observed longer contains more of every pattern, so an
-unadjusted effect can be volume in disguise. Default \code{NULL}.}
+\item{adjust}{Character vector of covariate names entered before the
+predictors. Use it for exposure, because a unit observed longer accumulates
+more of every pattern, so an unadjusted effect can be volume in disguise.
+The default is \code{NULL}.}
 
-\item{family}{The model family: \code{"auto"} (default) reads it from the
-outcome, \code{"binomial"} and \code{"gaussian"} force one. \code{"binomial"} codes the
-second-smallest outcome value (or \code{TRUE}) as 1 and every other value as
-0, so give it a two-valued outcome.}
+\item{family}{Model family, chosen from \code{"auto"}, \code{"binomial"}, or
+\code{"gaussian"}. The default \code{"auto"} infers the family from \code{outcome}. Under
+binomial coding, \code{TRUE} or the second value in sort order (level order for a
+factor) becomes \code{1}, and every other value becomes \code{0}.}
 
-\item{select}{How the predictors are chosen: \code{"none"} (default) fits all
-of them; \code{"split"} ranks them on a random half of the rows (with a
-\code{group}, the rows of a random half of the groups) by the
-absolute z or t statistic of a one-predictor \code{glm()} (without \code{adjust}
-or \code{group}), keeps the best \code{n_select}, and fits the reported model on
-the other half. With a \code{group}, fewer than two groups in the complete
-rows raise an error of class \code{nestimate_bad_input}.}
+\item{select}{Predictor-selection mode, chosen from \code{"none"} or \code{"split"}.
+The default \code{"none"} fits all retained predictors. \code{"split"} ranks
+predictors on a random half of the rows, or of the groups when \code{group} is
+supplied, by the absolute z or t statistic from a one-predictor fit without
+\code{adjust} or \code{group}, keeps \code{n_select} predictors, and fits the reported
+model on the other half. With \code{group}, the complete rows must contain at
+least two groups.}
 
-\item{n_select}{The number of predictors kept when \code{select = "split"}.
-Default \code{10}. Ignored otherwise.}
+\item{n_select}{Number of predictors to retain when \code{select = "split"}. The
+default is \code{10L}, and the argument is ignored when \code{select = "none"}.}
 
-\item{correction}{The multiplicity correction, any method of \link[stats:p.adjust]{p.adjust()}. Default
-\code{"BH"}.}
+\item{correction}{Multiplicity-correction method passed to \code{p.adjust()}. The
+default is \code{"BH"}.}
 
-\item{ci_level}{The confidence level of the intervals, between 0 and 1.
-Default \code{0.95}.}
+\item{ci_level}{Confidence level for the intervals, strictly between \code{0} and
+\code{1}. The default is \code{0.95}.}
 
-\item{seed}{An integer that makes the split reproducible; used only with
-\code{select = "split"}. A random-number state that existed before the call
-is restored afterwards. Default \code{NULL}.}
+\item{seed}{Integer seed that makes the \code{"split"} partition reproducible.
+The function restores the prior random-number state afterwards, and the
+default is \code{NULL}.}
 
-\item{x}{For the \code{print()} and \code{plot()} methods: an \code{outcome_model()}
-result.}
+\item{x}{A fitted model object passed to \code{print()} or \code{plot()}.}
 
-\item{...}{For the \code{print()}, \code{summary()} and \code{plot()} methods: not used.}
+\item{...}{Additional arguments, which are not used by \code{print()},
+\code{summary()}, or \code{plot()}.}
 
-\item{object}{For \code{summary()}: an \code{outcome_model()} result.}
+\item{object}{A fitted model object passed to \code{summary()}.}
 }
 \value{
-A \code{net_outcome_model} object. \code{print()} shows the outcome and
-family, the number of units (and groups), the number of selected terms,
-the adjustments, the dropped predictors and the correction, followed by
-the effect table, and returns its input invisibly. \code{summary()} and
-\code{\link[=effects_table]{effects_table()}} return the effect table without the intercept,
-rounded to three decimals except the p-values; \code{\link[=effects_table]{effects_table()}} also
-keeps the intercept, or only the significant terms, on request.
-\code{plot()} returns a \code{ggplot} forest plot of the effects (odds ratios for
-a binomial fit, against a dashed line at no effect), with filled markers
-for terms whose corrected p-value is below 0.05. The object's fields:
-\describe{
-\item{effects}{The effect table: a data frame with one row per model
-term, the intercept and the \code{adjust} covariates included, and columns
-\code{term}, \code{estimate}, \code{std_error}, \code{statistic}, \code{ci_lower}, \code{ci_upper},
-\code{p_value} and \code{p_adj} (\code{NA} on the intercept row, which is left out
-of the correction), plus \code{odds_ratio}, \code{or_lower} and \code{or_upper} for a
-binomial fit.}
-\item{model}{The fitted model: a \code{glm}, or an \pkg{lme4} fit when a
-random intercept was added.}
-\item{family}{\code{"binomial"} or \code{"gaussian"}.}
-\item{n}{The number of rows the reported model was fitted on.}
-\item{n_groups}{The number of groups; \code{NA} unless a random intercept
-was fitted.}
-\item{selected}{The predictors in the reported model.}
-\item{dropped}{The predictors dropped as non-numeric or constant.}
-\item{adjust, select, correction, ci_level, outcome}{The settings
-used.}
-\item{mixed}{Whether a random intercept was fitted.}
+The function returns a fitted model object whose printed output shows the
+outcome, family, unit count (and group count for mixed fits), selected term
+count, \code{adjust} columns, \code{dropped} columns, correction method, and effect
+table before returning the object invisibly. Calling \code{summary()} returns the
+effect table without the intercept, rounded to three decimals except for
+p-values. \code{\link[=effects_table]{effects_table()}} returns the same table and can also keep the
+intercept, or only the significant terms. Calling \code{plot()} returns a
+\code{ggplot2} forest plot of the estimates (or odds ratios on a log10 scale for
+binomial fits) against a dashed reference line at no effect (\code{0}, or \code{1} for
+odds ratios).
+
+The returned object contains these fields:
+\itemize{
+\item \code{effects}: Data frame with one row per model term, including the intercept
+and \code{adjust} covariates, and columns \code{term}, \code{estimate}, \code{std_error},
+\code{statistic}, \code{ci_lower}, \code{ci_upper}, \code{p_value}, and \code{p_adj} (\code{NA} for the
+intercept), plus \code{odds_ratio}, \code{or_lower}, and \code{or_upper} for binomial
+fits.
+\item \code{model}: The fitted model, from \code{stats::glm()}, or from \code{lme4} when a
+random intercept was added.
+\item \code{family}: Resolved model family, either \code{"binomial"} or \code{"gaussian"}.
+\item \code{n}: Number of rows used to fit the reported model.
+\item \code{n_groups}: Number of groups in the fit, or \code{NA} when no random intercept
+was fitted.
+\item \code{selected}: Predictor names included in the reported model.
+\item \code{dropped}: Predictor names removed because they were non-numeric or had
+zero variance.
+\item \code{adjust}: Copy of the \code{adjust} argument used.
+\item \code{select}: Copy of the \code{select} argument used.
+\item \code{correction}: Copy of the \code{correction} argument used.
+\item \code{ci_level}: Copy of the \code{ci_level} argument used.
+\item \code{outcome}: Copy of the \code{outcome} argument used.
+\item \code{mixed}: Logical flag indicating whether a random intercept was fitted.
 }
 }
 \description{
-\code{outcome_model()} fits a regression of a unit-level outcome on predictor
-columns (pattern indicators, topological features from
-\code{\link[=simplicial_features]{simplicial_features()}}, or any other numeric covariates) and returns a
-tidy effect table with confidence intervals and multiplicity-corrected
-p-values. A two-valued outcome gets a logistic regression and a numeric
-one a linear regression; a \code{group} column adds a random intercept per
-group, and \code{select = "split"} chooses the predictors on one half of the
-data and fits them on the other.
+\code{outcome_model()} regresses a unit-level outcome on predictor columns, such
+as pattern indicators, topological features from \code{\link[=simplicial_features]{simplicial_features()}}, or
+other numeric covariates. It returns a tidy effect table with confidence
+intervals and multiplicity-corrected p-values. A two-valued outcome uses a
+logistic regression, and a numeric outcome uses a linear regression.
+Supplying \code{group} adds a random intercept per group, and \code{select = "split"}
+chooses predictors on one half of the data before fitting on the other.
 
-Each effect is conditional on the other terms in the model; for a
-two-valued outcome, the odds ratio is the factor by which the odds of the
-outcome value coded 1 change per unit of the predictor. The p-values are
-corrected across every term except the intercept, the \code{adjust} covariates
-included. A predictor that counts events also measures how long the unit
-was observed; enter that exposure through \code{adjust}.
+Each effect is conditional on the other terms in the model. For a two-valued
+outcome, the odds ratio is the factor by which the odds of the outcome coded
+\code{1} change per unit of the predictor. P-values are corrected across every
+term except the intercept, including the \code{adjust} covariates. When a
+predictor counts events, it also reflects how long the unit was observed, so
+pass that exposure through \code{adjust}.
 }
 \details{
-Ordinary gaussian fits use Student t confidence limits with the model's
-residual degrees of freedom; binomial and mixed fits use normal (Wald)
-limits. A linear mixed model (\code{lme4::lmer()}) reports no p-values,
-so they are computed from the normal distribution of its t statistics.
-}
-\section{Honest inference}{
+\subsection{Honest inference}{
 
-Choosing predictors by their association with the outcome and then
-testing them on the same rows invalidates the p-values. With
-\code{select = "split"} the data is halved: predictors are ranked on one half
-and the reported model is fitted on the other, so the returned inference
-is valid for the selected set. With a \code{group}, the groups are halved, so
-no group has rows in both halves. \code{select = "none"} (default) fits every
-supplied predictor and needs no split.
+Selecting predictors by their association with the outcome and then testing
+them on the same rows invalidates the p-values. Setting \code{select = "split"}
+divides the data in two so that ranking happens on one half and the reported
+fit uses the other. The returned inference is then valid for the selected
+predictors. When \code{group} is set, the split divides groups rather than rows,
+so no group appears in both halves. Setting \code{select = "none"} fits all
+retained predictors without splitting.
 }
 
+\subsection{Confidence intervals and p-values}{
+
+Ordinary gaussian fits compute confidence limits from the Student t
+distribution using the model's residual degrees of freedom. Binomial fits
+and mixed fits use normal (Wald) limits. Because linear mixed models do not
+report p-values directly, \code{outcome_model()} computes them from the normal
+distribution of the t statistics.
+}
+}
 \examples{
 set.seed(1)
 d <- data.frame(
@@ -170,5 +175,5 @@ fit <- outcome_model(d, outcome = "success",
 effects_table(fit)
 }
 \seealso{
-\code{\link{simplicial_features}}, \code{\link{effects_table}}
+\code{simplicial_features}, \code{effects_table}
 }

@@ -22,95 +22,111 @@ build_wtna(
 )
 }
 \arguments{
-\item{data}{One-hot data: one row per time point and one column of 0 and
-1 per code.}
+\item{data}{Provides one-hot data, with one row per time point and one
+column of \code{0} and \code{1} per code.}
 
-\item{codes}{The code columns (one per state, 1 when the state is
-active). Default \code{NULL}: every column outside \code{actor}, \code{session},
-\code{metadata_cols} and \code{group}, which must then all hold only 0, 1 or
-missing. When one of them holds other values, the frame is not read as
-one-hot: every column is read as a sequence position and its values as
-states (\code{data.frame(A = c(1, 0, 1, 1), B = c(0, 1, 1, 0), s = c("a", "b", "c", "d"))} gives the nodes \code{"0"}, \code{"1"}, \code{"a"}, ...). Name the
-codes, or declare the other columns, whenever the frame holds more than
-the codes.}
+\item{codes}{Names the columns that act as one-hot state indicators,
+defaulting to \code{NULL}. When \code{NULL}, all columns outside \code{actor}, \code{session},
+\code{metadata_cols}, and \code{group} must contain only \code{0}, \code{1}, or missing values.
+If any of those columns contains other values, the table is not read as
+one-hot data. It is then either refused or read as a sequence, where every
+column is a position and its values become states. For example,
+\code{data.frame(A = c(1, 0, 1, 1), B = c(0, 1, 1, 0), s = c("a", "b", "c", "d"))}
+gives the nodes \code{"0"}, \code{"1"}, \code{"a"}, and so on. Supply \code{codes} or declare
+the non-code columns whenever extra columns are present.}
 
-\item{window_size}{How many consecutive rows form one window. Default
-\code{3}.}
+\item{window_size}{Sets how many consecutive rows make up one window,
+defaulting to \code{3L}. Changing it alters the span over which counts are
+accumulated before moving to the next window.}
 
-\item{mode}{\code{"non-overlapping"} (default) or \code{"overlapping"} windows:
-overlapping ones slide by one row, as
-\code{tna::import_onehot(window_type = "sliding")}, and are counted in
+\item{mode}{Chooses \code{"non-overlapping"} (the default) or \code{"overlapping"}
+windows. Overlapping windows slide by one row, as
+\code{tna::import_onehot(window_type = "sliding")} does, and are counted in
 blocks of \code{window_size}.}
 
-\item{type}{\code{"frequency"} (default) keeps the counts; \code{"relative"}
-divides each row by its sum.}
+\item{type}{Chooses \code{"frequency"} (the default) to keep raw counts or
+\code{"relative"} to divide each row by its row sum.}
 
-\item{actor}{The column naming who each row belongs to; windows do not
-cross actors. Default \code{NULL}.}
+\item{actor}{Names the column identifying each actor so windows do not cross
+actors, defaulting to \code{NULL}.}
 
-\item{session}{The column identifying sessions; windows do not cross
-sessions. Default \code{NULL}.}
+\item{session}{Names the column identifying each session so windows do not
+cross sessions, defaulting to \code{NULL}.}
 
-\item{metadata_cols}{Columns to keep as the network's metadata, never
-read as codes. Default \code{NULL}.}
+\item{metadata_cols}{Names columns to retain as network metadata rather than
+codes, defaulting to \code{NULL}.}
 
-\item{group}{A column to split the data by: one network per value,
-returned as a \code{netobject_group}. Default \code{NULL}.}
+\item{group}{Names a column used to split the data and estimate one network
+per value, defaulting to \code{NULL}.}
 
-\item{scaling}{Rescaling applied to the weights after estimation, in the
-order given: \code{"minmax"} rescales the weights to run from 0 to 1, over
-every cell for the transition methods (tna's rule, so with no zero cell
-the smallest weight becomes 0) and over the non-zero weights, into
-(0, 1], for the other methods, \code{"max"} divides by the largest absolute
-weight, \code{"rank"} replaces the non-zero weights by their ranks (1 for
-the smallest; tied weights share the average of their ranks), and
-\code{"normalize"} makes each row's absolute weights sum to 1; an undirected
-network whose matrix it makes asymmetric becomes directed, so both of
-a pair's values are kept as edges. Zero weights stay zero under every
-option. \code{"minmax"} and \code{"rank"} read the signed weight, so on a network
-with negative edges (\code{cor}, \code{pcor}, \code{glasso}, \code{ising}, \code{mgm}) every
-weight comes out positive and the most negative edge gets the lowest
-value: a partial correlation of -0.10 among positive ones becomes a
-small positive weight. \code{"max"} and \code{"normalize"} keep the signs.
-Combine them as in \code{c("rank", "minmax")}. Default \code{NULL} (none).}
+\item{scaling}{Applies post-estimation rescaling to edge weights in the
+order given, defaulting to \code{NULL} for no rescaling. Options can be combined,
+such as \code{c("rank", "minmax")}.}
 
-\item{threshold}{Weights whose absolute value is below this are set to
-zero. The comparison is made after \code{scaling}, on the scaled weights:
-with \code{scaling = "max"} and \code{threshold = 0.5}, every edge under half the
-largest weight is removed. Default \code{0} (none).}
+\item{threshold}{Sets a cutoff below which weights are replaced with \code{0},
+defaulting to \code{0}. The comparison runs after \code{scaling} on the scaled
+weights.}
 
-\item{labels}{New display labels for the nodes, applied after estimation:
-a two-column data frame (\code{name}, \code{label}), a named character vector
-\code{c(name = "label")} or a named list. It rewrites \code{nodes$label}, the
-weight matrix's dimnames, the states in \code{data} and the names of
-\code{initial}; \code{nodes$name} keeps the original names, and nodes not listed
-keep their names everywhere. Default \code{NULL}.}
+\item{labels}{Supplies replacement display labels after estimation as a
+two-column data frame (\code{name}, \code{label}), a named character vector
+\code{c(name = "label")}, or a named list, defaulting to \code{NULL}. Unlisted nodes
+keep their original names.}
 
-\item{params}{Settings for the estimator, as a named list. The network
-keeps them. Default \code{list()}.}
+\item{params}{Passes estimator-specific settings as a named list that the
+network retains, defaulting to \code{list()}.}
 
-\item{...}{Further arguments for \code{\link[=build_network]{build_network()}}. \code{method} cannot be
-given (error of class \code{nestimate_bad_input}).}
+\item{...}{Forwards additional arguments to \code{\link[=build_network]{build_network()}}, excluding
+\code{method}.}
 }
 \value{
-A \code{netobject} (a \code{netobject_group} with \code{group}), as
-\code{\link[=build_network]{build_network()}} returns it.
+Returns a network object, or a grouped network object when \code{group} is
+supplied, matching \code{\link[=build_network]{build_network()}}.
 }
 \description{
-\code{build_network(method = "wtna")}, or for short \code{build_wtna()}, estimates
-a window transition network analysis (WTNA) model from one-hot codes. The
-rows are cut into windows of \code{window_size} rows, and the edge from code A
-to code B counts pairs of rows, one in a window and one in the next
-window, with A active in the first row and B in the second: the product
-of A's active rows in the window and B's active rows in the next one,
-summed over consecutive windows. With \code{window_size = 2}, the rows
-\verb{A, A, B, B} form two windows and give an A-to-B weight of 2 x 2 = 4,
-not 1. A final, shorter window counts as the successor of the last full
-one; \code{\link[=wtna]{wtna()}} gives the details.
+\code{build_wtna()} estimates a window transition network analysis model from
+one-hot encoded event data. It is a shorthand call for
+\code{build_network(method = "wtna")}.
 
-Windows do not cross actors (\code{actor}) or sessions (\code{session}).
-\code{build_network(method = "wtna_cooccurrence")} counts the codes active in
-the same window instead; \code{\link[=wtna]{wtna()}} returns both networks at once.
+The function divides the rows into windows of \code{window_size} rows. An edge
+from code A to code B counts pairs of rows where A is active in one window
+and B is active in the next window. Specifically, it multiplies A's active
+rows in a window by B's active rows in the following window, then sums those
+products across consecutive windows.
+
+With \code{window_size = 2}, the rows A, A, B, B form two windows and yield an
+A-to-B weight of \code{2 * 2 = 4}, not \code{1}. A shorter final window counts as the
+successor of the last full window. Windows never cross actors or sessions.
+
+For co-occurrence within the same window instead of lagged transitions, use
+\code{build_network(method = "wtna_cooccurrence")}. Use \code{\link[=wtna]{wtna()}} when you want
+both the transition network and the co-occurrence network together.
+}
+\details{
+\subsection{Scaling options}{
+\itemize{
+\item \code{"minmax"}: Rescales the non-zero weights of this network into \verb{(0, 1]}.
+\item \code{"max"}: Divides weights by the largest absolute weight while keeping
+signs.
+\item \code{"rank"}: Replaces non-zero weights with their ranks starting at \code{1} for
+the smallest, sharing average ranks on ties.
+\item \code{"normalize"}: Scales each row so its absolute weights sum to \code{1}, keeping
+their signs.
+}
+
+Zero weights remain \code{0} under every scaling option. \code{"minmax"} and \code{"rank"}
+read the signed weight, so on a network with negative edges (\code{cor}, \code{pcor},
+\code{glasso}, \code{ising}, \code{mgm}) every weight comes out positive and the most
+negative edge gets the lowest value. A partial correlation of \code{-0.10} among
+positive ones becomes a small positive weight.
+}
+
+\subsection{Labels and filtering}{
+
+With \code{scaling = "max"} and \code{threshold = 0.5}, any edge below half the
+largest weight becomes \code{0}. Applying \code{labels} updates node labels, matrix
+dimension names, and the code columns of the stored data while keeping
+original identifiers in \code{nodes$name}.
+}
 }
 \examples{
 codes <- c("Reading", "Video", "Forum", "Quiz", "Coding", "Review")
@@ -119,7 +135,7 @@ build_network(learning_activities, method = "wtna", codes = codes,
 build_wtna(learning_activities, codes = codes, actor = "student")
 }
 \seealso{
-\code{\link[=build_network]{build_network()}} for every method; \code{\link[=wtna]{wtna()}} for the transition
-and co-occurrence networks together; \code{\link[=action_to_onehot]{action_to_onehot()}} to turn an
-event log into one-hot codes.
+\code{\link[=build_network]{build_network()}} for all estimation methods, \code{\link[=wtna]{wtna()}} for transition and
+co-occurrence networks together and for the details of the windows, and
+\code{\link[=action_to_onehot]{action_to_onehot()}} for converting event logs to one-hot indicators.
 }

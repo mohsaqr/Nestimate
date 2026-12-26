@@ -85,71 +85,120 @@ utils::globalVariables(c(
 #' Measure how far frequency and probability networks disagree
 #'
 #' @description
-#' `magnitude_difference()` measures, edge by edge, how far the two usual
-#' summaries of one set of sequences disagree: the raw transition counts
-#' (frequency network, FTNA, `build_network(method = "frequency")`) and the
-#' row-conditional probabilities (TNA, `build_network(method = "relative")`).
-#' It builds both networks from the same event log or wide sequences, puts
-#' the two weight matrices on a common scale and returns the per-edge
-#' discrepancy, the *magnitude difference*, under one of five metrics.
+#' `magnitude_difference()` compares two network summaries built from the same
+#' sequence data: raw transition counts and row-conditional probabilities. In
+#' transition network analysis, the count network (FTNA) is built with
+#' `build_network(method = "frequency")`, and the probability network (TNA) is
+#' built with `build_network(method = "relative")`. The function places both
+#' weight matrices on a common scale and returns the discrepancy for each edge.
 #'
-#' The two matrices rank edges differently because row normalisation
-#' divides each count by its source state's total: an edge that is large in
-#' counts can be modest in probability when its source state is frequent,
-#' and an edge from a rare source state can dominate its row in
-#' probability. A large magnitude difference marks an edge whose importance
-#' depends on which view is reported; it says nothing about sampling
-#' uncertainty, which [bootstrap_network()] estimates for each view.
+#' The two views rank edges differently because probability networks divide
+#' each count by the total departures from its source state. A frequent source
+#' state can produce a large count with a modest probability, whereas a rare
+#' source state can produce a high probability from a small count. Large
+#' differences mark edges whose prominence depends on the view reported. They
+#' say nothing about sampling uncertainty, which [bootstrap_network()]
+#' estimates for each view.
 #'
-#' @param data The event log (long format, with `action` set) or wide
-#'   sequences, as a data frame.
-#' @param actor,action,time The columns of a long event log, as in
-#'   [build_network()]. Column names are not read: without `action` the
-#'   data is read as wide sequences, and a frame whose roles cannot be told
-#'   raises an error of class `nestimate_bad_input`, as does a name that is
-#'   not a column of `data`. Default `NULL`.
-#' @param metric The discrepancy metric, computed on the two scaled weight
-#'   vectors. `"abs_diff"` (default) is the absolute difference;
-#'   `"chord_dist"` the absolute difference after each vector is scaled to
-#'   unit length (chord distance on the unit sphere); `"atanh_diff"` the
-#'   absolute difference of the Fisher z (`atanh()`) transforms, with values
-#'   capped at `1 - 1e-6`, so it needs weights in \[0, 1) and is not
-#'   meaningful with `scale = "none"`; `"geom_norm_diff"` the absolute
-#'   difference after each vector is divided by its geometric mean (of the
-#'   weights plus 0.001, so zeros are allowed), which enlarges small edges;
-#'   and `"cv_inflation"` the absolute difference after each vector is
-#'   divided by its standard deviation (at least 0.001).
-#' @param scale How the two weight matrices are put on a common scale before
-#'   differencing. `"tna_range"` (default) rescales the counts linearly into
-#'   the `[min, max]` range of the probabilities and leaves the probabilities
-#'   as they are, so the difference is in probability units. `"rank_minmax"`
-#'   replaces each matrix's values by their ranks scaled to \[0, 1\]
-#'   (ordinal). `"minmax"` scales each matrix to \[0, 1\] separately, so the
-#'   two maxima map to the same value although their native ranges differ.
-#'   `"none"` uses the raw weights. A matrix whose weights are all equal has
-#'   no range to rescale and maps to the middle of the target range (0.5,
-#'   or for `"tna_range"` the middle of the probability range).
-#' @param format The input format passed to [build_network()]. `"auto"`
-#'   (default) reads wide sequences when `action` is `NULL` and an event log
-#'   otherwise; `"long"` and `"wide"` force a reading. `"long"` needs
-#'   `action`; without it, an error of class `nestimate_bad_input` is
-#'   raised.
+#' @details
+#' A single call to `magnitude_difference()` builds both views on the same
+#' data, aligns their weights, and tabulates every ordered pair of states,
+#' including self-transitions and pairs with zero weight.
 #'
-#' @return A `magnitude_difference` object. `print()` reports the metric,
-#'   the scale, the states, the number of edges and the minimum, quartiles,
-#'   mean and maximum of the magnitude differences; `summary()` returns the
-#'   edges, largest difference first; `plot()` draws them.
-#'   The object's fields:
-#' \describe{
-#'   \item{edges}{One row per ordered pair of states (the self-transitions
-#'     and absent edges included), with the columns `from`, `to`, `ftna` and
-#'     `tna` (the scaled weights), `signed` (`tna - ftna`) and `value` (the
-#'     chosen metric).}
-#'   \item{metric, scale}{The metric and scale used.}
-#'   \item{weights_ftna, weights_tna}{The two scaled weight matrices.}
-#'   \item{states}{The state names.}
-#' }
+#' ## Scaling and metrics
 #'
+#' `"tna_range"` rescales the frequency matrix into the range of the
+#' probability matrix while keeping the probability matrix unchanged. That puts
+#' the difference in probability units. The other scaling options transform
+#' both matrices by the same rule. A matrix whose weights are all equal has no
+#' range to rescale and maps to the middle of the target range. That is `0.5`,
+#' or the middle of the probability range for `"tna_range"`.
+#'
+#' ## Plotting
+#'
+#' In `type = "stacked"`, edges whose scaled weight is `0` in both views are
+#' omitted from the drawing. In `print()`, the console summary reports the
+#' metric, scaling rule, states, edge count, and the minimum, quartiles, mean,
+#' and maximum of `edges$value`, then returns `x` invisibly.
+#'
+#' @param data A data frame containing either a long event log or wide
+#'   sequences.
+#' @param actor Column name for actors in a long event log, passed to
+#'   [build_network()]. The default is `NULL`.
+#' @param action Column name for actions in a long event log, passed to
+#'   [build_network()]. The default is `NULL`, and omitting it with
+#'   `format = "auto"` treats the input as wide sequences. Column names are not
+#'   read, so a table whose roles cannot be told is refused, and so is a name
+#'   that is not a column of `data`.
+#' @param time Column name for ordering events within a long event log, passed
+#'   to [build_network()]. The default is `NULL`.
+#' @param metric Discrepancy metric applied to the two scaled weight vectors.
+#'   The default is `"abs_diff"` (absolute difference). `"chord_dist"` computes
+#'   the absolute difference after scaling each vector to unit length.
+#'   `"atanh_diff"` computes the absolute difference after applying `atanh()`,
+#'   the Fisher z transform. It caps values at `1 - 1e-6`, expects weights in
+#'   `[0, 1)`, and is not meaningful with `scale = "none"`. `"geom_norm_diff"`
+#'   divides each vector by the geometric mean of its weights plus `0.001` before
+#'   taking the absolute difference, which allows zeros and magnifies small
+#'   edges. `"cv_inflation"` divides each vector by its standard deviation,
+#'   floored at `0.001`, before taking the absolute difference.
+#' @param scale Rule used to align the two weight matrices before computing
+#'   differences. The default is `"tna_range"`, which rescales the frequency
+#'   weights linearly into the `[min, max]` range of the probability weights
+#'   while leaving the probability weights unscaled. `"rank_minmax"` replaces
+#'   each matrix's entries with ranks scaled to `[0, 1]`. `"minmax"` scales each
+#'   matrix separately to `[0, 1]`, so the two maxima map to the same value
+#'   although their native ranges differ. `"none"` leaves both weight matrices
+#'   unscaled.
+#' @param format Input layout passed to [build_network()]. The default is
+#'   `"auto"`, which reads wide sequences when `action` is `NULL`, and reads a
+#'   long event log otherwise. `"long"` requires `action`, and `"wide"` forces
+#'   wide reading.
+#' @param x A fitted result passed to `print()` or `plot()`.
+#' @param object A fitted result passed to `summary()`.
+#' @param n Maximum number of edges returned by `summary()`, ordered from
+#'   largest to smallest difference. The default is `NULL`, which returns all
+#'   edges.
+#' @param type Plot layout for `plot()`. The default is `"stacked"`, which
+#'   draws a polar portrait with one sector per source state and one wedge per
+#'   edge, shaded grey up to the smaller scaled weight and coloured by the
+#'   difference up to the larger. `"circular"` draws a chord-style diagram of
+#'   `tna - ftna`, with colour for sign and width and opacity for magnitude.
+#' @param min_show Fraction of the largest difference below which edges are
+#'   omitted when `type = "circular"`. The default is `0.01`.
+#' @param title Plot title for `plot()`. The default is `NULL`, which names the
+#'   metric and scaling rule.
+#' @param state_colors Source-state colours for `plot()` when
+#'   `type = "stacked"`, used for this figure only and either named, as in
+#'   `c(state = "#0072B2")`, or ordered to match `states`. The default is `NULL`,
+#'   which uses Okabe-Ito colours in alphabetical order.
+#' @param ... Additional arguments forwarded to the drawing backend in
+#'   `plot()`, and ignored by `print()` and `summary()`.
+#'   * For `type = "stacked"`: `threshold` (the magnitude marked "small" in the
+#'     colour key, by default 10% of the largest), the radii `r_inner`,
+#'     `r_outer`, and `gap_rad`, and the label settings `label_offset`,
+#'     `label_size`, and `src_label_size`.
+#'   * For `type = "circular"`: `self_loops` (default `TRUE`), `label_offset`,
+#'     and `edge_curve`.
+#' @return
+#' A result object containing:
+#'
+#' * `edges`: Data frame with one row per ordered pair of states and columns
+#'   `from`, `to`, `ftna`, `tna`, `signed` (`tna - ftna`), and `value`. The
+#'   columns `ftna` and `tna` hold the scaled weights, and `value` holds the
+#'   chosen metric.
+#' * `metric`: Name of the discrepancy metric used.
+#' * `scale`: Name of the scaling rule used.
+#' * `weights_ftna`: Scaled frequency weight matrix.
+#' * `weights_tna`: Scaled probability weight matrix.
+#' * `states`: Character vector of state names.
+#'
+#' `summary()` returns a data frame with columns `from`, `to`, `ftna`, `tna`,
+#' `signed`, and `value`, sorted by descending `value` with ties broken by
+#' `from` and `to`. Positive `signed` values indicate edges larger in the
+#' probability view than in the count view. `plot()` returns a `ggplot` object.
+#' @seealso
+#' [build_network()], [compare_model()]
 #' @examples
 #' data(group_regulation_long, package = "Nestimate")
 #' fit <- magnitude_difference(group_regulation_long,
@@ -162,7 +211,6 @@ utils::globalVariables(c(
 #' plot(fit)                       # stacked polar portrait
 #' plot(fit, type = "circular")    # chord-style diagram
 #' }
-#' @seealso [build_network()], [compare_model()]
 #' @export
 magnitude_difference <- function(data, actor = NULL, action = NULL,
                                  time = NULL,
@@ -248,32 +296,6 @@ magnitude_difference <- function(data, actor = NULL, action = NULL,
 }
 
 #' @rdname magnitude_difference
-#' @param x For the `print()` and `plot()` methods: a `magnitude_difference`
-#'   object.
-#' @param ... For the `plot()` method: further settings of the drawing.
-#'   
-#' * `"stacked"`: `threshold` (the magnitude marked "small" in the colour key, default 10% of the largest), the radii `r_inner`, `r_outer` and `gap_rad`, and the labels `label_offset`, `label_size` and `src_label_size`;
-#' * `"circular"`: `self_loops` (default `TRUE`), `label_offset` and `edge_curve`.
-#' 
-#'  The `print()` and `summary()` methods ignore it.
-#' @param type For the `plot()` method: the kind of plot. `"stacked"`
-#'   (default) is a polar portrait with one sector per source state and one
-#'   wedge per edge, grey up to the smaller of the two scaled weights and
-#'   coloured by the magnitude difference from there to the larger; edges
-#'   absent from both views are left out. `"circular"` is a chord-style
-#'   diagram of the signed difference (`tna - ftna`), its colour giving the
-#'   sign and its width and opacity the magnitude.
-#' @param min_show For `type = "circular"`: edges whose magnitude difference
-#'   is below this fraction of the largest are left out. Default `0.01`.
-#' @param state_colors For the `plot()` method with `type = "stacked"`:
-#'   colours for the source states, for this figure only, named
-#'   (`c(state = "#0072B2")`) or one per state in `states` order. Default
-#'   `NULL`: Okabe-Ito dealt in alphabetical order, as every figure deals
-#'   them.
-#' @param title For the `plot()` method: the plot title. Default `NULL`,
-#'   which names the metric and the scale.
-#' @return For the `plot()` method: a `ggplot` object. The `print()` method
-#'   returns `x` invisibly.
 #' @export
 print.magnitude_difference <- function(x, ...) {
   cat("magnitude_difference object\n")
@@ -287,15 +309,6 @@ print.magnitude_difference <- function(x, ...) {
 }
 
 #' @rdname magnitude_difference
-#' @param object For the `summary()` method: a `magnitude_difference`
-#'   object.
-#' @param n For the `summary()` method: the number of edges to return, the
-#'   largest differences first. Default `NULL` returns every edge.
-#' @return For the `summary()` method: a data frame with one row per
-#'   ordered pair of states and the columns `from`, `to`, `ftna`, `tna`,
-#'   `signed` and `value`, sorted by `value` from largest to smallest (ties
-#'   by `from`, then `to`). A positive `signed` marks an edge the
-#'   probability view makes larger than the count view.
 #' @export
 summary.magnitude_difference <- function(object, n = NULL, ...) {
   .assert("`n` must be NULL or a single positive whole number" =

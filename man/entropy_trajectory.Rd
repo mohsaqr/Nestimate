@@ -34,174 +34,188 @@ entropy_trajectory(
 )
 }
 \arguments{
-\item{data}{An event log (a data frame with one row per event, read with
-\code{action}), or sequences: a network built from sequences (a \code{netobject},
-a grouped \code{netobject_group}, a \code{tna} model), prepared data, or a wide
-table or character matrix with one row per sequence and one column per
-position. Sequences are read in position order: each row is one actor,
-the position is the time, and the groups of a \code{netobject_group} become
-\code{group}. A network whose data are not sequences of states (an
-association or one-hot network) raises an error of class
-\code{nestimate_bad_input}.}
+\item{data}{Supplies either an event log (one row per event, paired with
+\code{action}) or sequence data. Sequence inputs include a network built from
+sequences, a grouped network, a tna model, prepared data, or a wide table or
+character matrix with one row per sequence and one column per position.
+Sequence inputs are read in position order, treating each row as one actor
+and each position as time, with the groups of a grouped network mapped to
+\code{group}. Networks without state sequences, such as association or one-hot
+networks, are rejected.}
 
-\item{action}{The column of an event log holding each event's state.
-Default \code{NULL}, which reads \code{data} as sequences.}
+\item{action}{Names the event-log column that holds each event's state. The
+default is \code{NULL}, which treats \code{data} as sequence input.}
 
-\item{actor}{The column of an event log identifying sequences:
-transitions are formed only between consecutive events of the same
-actor (within the same group). Default \code{NULL}, which reads the log as
-one sequence. Ignored for sequence input (\code{action = NULL}), where each
-sequence is its own actor.}
+\item{actor}{Names the event-log column that identifies sequences so
+transitions connect only consecutive events of the same actor within the
+same group. The default is \code{NULL}, which treats the entire log as one
+sequence. For sequence input (\code{action = NULL}), this argument is ignored and
+each sequence is its own actor.}
 
-\item{time}{The timestamp column, which orders the events within each
-actor and places the windows on a time axis. Default \code{NULL}, which keeps
-the row order and uses the row number of the event that ends each
-transition as the axis. The column must be numeric, a \code{Date} or a
-\code{POSIXct}; a character timestamp fails, so parse it first. Ignored for
-sequence input (\code{action = NULL}), where the position is the time.}
+\item{time}{Names the timestamp column that orders events within each actor
+and supplies the horizontal axis for windows. The default is \code{NULL}, which
+preserves row order and uses the row index of the event ending each
+transition. Values must be numeric, \code{Date}, or \code{POSIXct} without missing
+entries, so parse character timestamps and handle missing times first. For
+sequence input (\code{action = NULL}), this argument is ignored and position
+serves as time.}
 
-\item{group}{A column splitting the data into parallel trajectories (for
-example a condition or an achievement level), each with its own windows.
-Default \code{NULL} (one trajectory, labelled \code{"all"}). A missing value in it
-raises an error of class \code{nestimate_bad_input}.}
+\item{group}{Names a column that splits the data into parallel trajectories,
+such as study conditions or achievement levels, each with its own windows.
+The default is \code{NULL}, which produces one trajectory labelled \code{"all"}.
+Missing values in this column are not allowed.}
 
-\item{window}{The number of transitions per window, at least 10. Default
-\code{500}.}
+\item{window}{Sets the number of transitions in each window and must be at
+least \code{10}. The default is \code{500L}.}
 
-\item{step}{The number of transitions between the starts of consecutive
-windows. Default \code{NULL}, which uses \code{window \%/\% 5} (at least 1).}
+\item{step}{Sets the number of transitions between the starts of consecutive
+windows. The default is \code{NULL}, which uses \code{max(1L, window \%/\% 5L)}.}
 
-\item{base}{The logarithm base, which sets the unit: \code{2} (default) for
-bits. Any finite number greater than 1; another value raises an error
-of class \code{nestimate_bad_input}.}
+\item{base}{Sets the logarithm base and therefore the entropy unit; the
+default is \code{2} for bits. Any finite number greater than \code{1} is accepted.}
 
-\item{x}{For the \code{print()} and \code{plot()} methods: an
-\code{entropy_trajectory()} result.}
+\item{x}{Supplies the \code{entropy_trajectory()} result to \code{print()} and
+\code{plot()}.}
 
-\item{digits}{For \code{print()}: decimal places of the entropies. Default
-\code{3}.}
+\item{digits}{Sets how many decimal places \code{print()} displays for entropies.
+The default is \code{3}.}
 
-\item{...}{For the \code{print()}, \code{summary()} and \code{plot()} methods: not used.}
+\item{...}{Unused extra arguments passed to \code{print()}, \code{summary()}, or
+\code{plot()}.}
 
-\item{object}{For \code{summary()}: an \code{entropy_trajectory()} result.}
+\item{object}{Supplies the \code{entropy_trajectory()} result to \code{summary()}.}
 
-\item{normalized}{For \code{plot()}: whether to draw \code{entropy_norm} instead of
-the raw entropy. Default \code{FALSE}.}
+\item{normalized}{Controls whether \code{plot()} draws \code{entropy_norm} instead of
+raw \code{entropy}. The default is \code{FALSE}.}
 
-\item{span}{For \code{plot()}: the loess span of the trend line. Default
-\code{0.4}. A group gets a trend line when \code{span} times its number of
-windows is at least 5 (13 windows at the default); a group with fewer
-windows is drawn as its windows joined by a line, with a
-\code{nestimate_sparse_trajectory} warning naming it. A group with enough
-windows whose loess fit still warns is drawn the same way, with a
-\code{nestimate_trend_not_fitted} warning giving loess's message.}
+\item{span}{Controls the loess smoothing span of the trend line in \code{plot()},
+with default \code{0.4}. A group receives a loess trend when \code{span * windows} is
+at least \code{5} (\code{13} windows at the default); shorter groups or fits that
+trigger a loess warning fall back to connecting their windows with a line,
+and a warning names them.}
 
-\item{title}{For \code{plot()}: the plot title. Default
+\item{title}{Sets the plot title in \code{plot()}. The default is
 \code{"Transition entropy over time"}.}
 
-\item{iter}{For \code{plot()}: the number of bootstrap resamples behind the
-confidence band of each trend. Default \code{200}; \code{0} draws the trends
-without a band.}
+\item{iter}{Sets the number of actor bootstrap resamples used for each
+trend's confidence band in \code{plot()}. The default is \code{200L}, and \code{0} omits
+the band.}
 
-\item{ci_level}{For \code{plot()}: the coverage of the band. Default \code{0.95}.}
+\item{ci_level}{Sets the coverage level of the bootstrap confidence band in
+\code{plot()}, strictly between \code{0} and \code{1}. The default is \code{0.95}.}
 
-\item{seed}{For \code{plot()}: a seed for the resampling. It applies to this
-call only: the session's random state is restored afterwards. Default
-\code{NULL}.}
+\item{seed}{Sets a random seed for \code{plot()}'s bootstrap resampling without
+altering the session's random state afterward. The default is \code{NULL}.}
 }
 \value{
-A \code{net_entropy_trajectory} object. \code{print()} shows each group's
-number of windows and its mean and range of entropy, and returns its
-input invisibly. \code{summary()} returns a data frame with one row per
-group: \code{group}, \code{windows}, the \code{mean}, \code{sd}, \code{min} and \code{max} of the
-window entropies, the entropy of the \code{first} and \code{last} windows, and
-their difference \code{change} (negative when the transitions became more
-predictable). \code{plot()} returns a \code{ggplot} with a loess-smoothed trend
-per group and its bootstrap confidence band, each group in an Okabe-Ito
-colour that no state uses and named at the end of its trend; more groups
-than those colours are drawn one panel each. The object's fields:
-\describe{
-\item{trajectory}{Data frame, one row per window: \code{group}, \code{window}
-(index within the group), \code{time} (the window's midpoint; a row number
-when there is no \code{time} column), \code{time_start} and \code{time_end} (the
-time, or row number, of the window's first and last transition),
-\code{n_transitions}, \code{n_states} (distinct states in the window), \code{entropy}
-(in \code{base} units per transition) and \code{entropy_norm} (divided by
-\eqn{\log_b} of the window's number of states, floored at 2 states so
-the ceiling is never zero; in \eqn{[0, 1]}).}
-\item{window, step, base}{The settings used.}
-\item{time_col}{The name of the time column: \code{time} as given for an
-event log (\code{NULL} when the row order was used), and \code{"time"}, the
-position, for sequence input. \code{plot()} labels its axis with it.}
-\item{states}{The states of the whole log.}
-\item{stream}{The transitions in time order within each group (state
-codes, time, group and actor), from which \code{plot()} resamples.}
-\item{state_palette}{The colours of the states (the input network's
-own, or Okabe-Ito dealt over the sorted states). \code{plot()} draws the
-groups in the Okabe-Ito colours these leave, so a group never takes a
-state's colour.}
+Returns a trajectory result. \code{print()} displays each group's window count
+along with the mean and range of entropy, and returns \code{x} invisibly.
+\code{summary()} returns a data frame with one row per group containing \code{group},
+\code{windows}, \code{mean}, \code{sd}, \code{min}, \code{max}, \code{first}, \code{last}, and \code{change}
+(negative when transitions become more predictable). \code{plot()} returns a
+\code{ggplot} object showing each group's loess trend and bootstrap band in an
+Okabe-Ito colour not used by any state, with end labels; if more groups
+exist than available colours, groups are faceted into separate panels.
+
+The object contains these fields:
+\itemize{
+\item \code{trajectory}: Data frame with one row per window.
+\itemize{
+\item \code{group}: Group label for the window.
+\item \code{window}: Window index within the group.
+\item \code{time}: Midpoint time of the window, or row index when no \code{time} column
+is used.
+\item \code{time_start}: Time or row index of the window's first transition.
+\item \code{time_end}: Time or row index of the window's last transition.
+\item \code{n_transitions}: Number of transitions in the window.
+\item \code{n_states}: Number of distinct states in the window.
+\item \code{entropy}: Conditional entropy in \code{base} units per transition.
+\item \code{entropy_norm}: \code{entropy} divided by the logarithm (in \code{base}) of the
+window's state count, floored at \code{2} states so the ceiling is never
+zero, in \verb{[0, 1]}.
+}
+\item \code{window}: Integer window size used.
+\item \code{step}: Integer step size used.
+\item \code{base}: Logarithm base used.
+\item \code{time_col}: Name of the \code{time} column for event logs (\code{NULL} when row
+order was used), or \code{"time"} for sequence input. \code{plot()} labels its axis
+with it when the times are numbers, and with "Time" or "Date" for
+date-times and dates.
+\item \code{states}: Sorted vector of unique states across the log.
+\item \code{stream}: List of time-ordered transitions (\code{from}, \code{to}, \code{time}, \code{group},
+\code{actor}, \code{n_states}) used by \code{plot()} for actor resampling.
+\item \code{state_palette}: Named vector of state colours from the input network or
+Okabe-Ito colours over sorted states. \code{plot()} draws the groups in the
+Okabe-Ito colours these leave.
 }
 }
 \description{
-\code{entropy_trajectory()} tracks transition entropy over time: it forms the
-transitions within each actor's sequence of an event log, pools them in
-time order, and slides a window of a fixed number of transitions across
-the stream, giving one entropy estimate per window. A \code{group} column gives
-one trajectory per group. This turns transition entropy from a snapshot
-into a process measure, as Krejtz et al. (2025) do when they track gaze
-transition entropy through the phases of a task.
+\code{entropy_trajectory()} tracks transition entropy over time in sliding
+windows. It forms transitions within each actor's sequence in an event log,
+pools those transitions in time order, and slides a window of fixed
+transition count across the stream. Each window yields one entropy estimate,
+and a \code{group} column produces one trajectory per group. This turns
+transition entropy from a snapshot into a process measure, as Krejtz et al.
+(2025) do when tracking gaze transition entropy across task phases.
 
-A falling trajectory means the transitions become more predictable
-(routinisation), a rising one less predictable (exploration), and a level
-shift marks a change of phase. Each window's estimate rests on \code{window}
-transitions, and with the default \code{step} neighbouring windows share four
-fifths of them, so their estimates are not independent: read the smoothed trend of \code{plot()} rather
-than single windows. For the whole-process value with credible intervals,
-use \code{\link[=transition_entropy]{transition_entropy()}} and \code{\link[=entropy_bayes]{entropy_bayes()}}.
+A falling trajectory means transitions become more predictable
+(routinisation), while a rising trajectory means they become less
+predictable (exploration). A level shift marks a change of phase. Because
+each window uses \code{window} transitions and consecutive windows overlap by
+four fifths under the default \code{step}, neighbouring estimates are not
+independent. Read the smoothed trend from \code{plot()} rather than single
+windows. For a whole-process estimate with credible intervals, use
+\code{\link[=transition_entropy]{transition_entropy()}} and \code{\link[=entropy_bayes]{entropy_bayes()}}.
 }
 \details{
-Each window's entropy is the empirical conditional entropy
-\eqn{-\sum_{ij} (n_{ij}/N) \log_b(n_{ij}/n_{i\cdot})}, which weights rows
-by their observed occupancy rather than by the stationary distribution
-from the eigenvector. Within a short window the chain is often not ergodic
-(absorbing fragments, unvisited states), where that eigenvector is
-undefined or misleading; the empirical estimator is the standard windowed
-choice and converges to the stationary entropy rate over long stationary
-stretches.
+\subsection{Windowed conditional entropy}{
 
-The transitions of all actors are pooled in time order within each group
-(ties broken by actor, then by input order). A window shorter than
-\code{window} at the end of a stream is dropped; a group whose stream is
-shorter than \code{window} gets one window covering all of it, with a warning
-of class \code{nestimate_short_stream}. Fewer than two transitions in all
-raise an error of class \code{nestimate_bad_input}.
+To see how a window is scored, suppose a window contains \code{N} transitions
+with counts \code{n_ij} from state \code{i} to state \code{j} and row totals \code{n_i}. Its
+empirical conditional entropy is \code{-sum((n_ij / N) * log(n_ij / n_i))}, with
+the logarithm in \code{base}, which weights each row by observed occupancy rather
+than by the stationary distribution from the eigenvector. Short windows are
+often non-ergodic and may contain absorbing fragments or unvisited states
+where that eigenvector is undefined or misleading. This empirical estimator
+is the standard windowed choice and approaches the stationary entropy rate
+over long stationary stretches.
+}
 
-The band of \code{plot()} is a bootstrap over actors (Davison & Hinkley, 1997):
-each resample draws a group's actors with replacement, rebuilds its
-windows from their transitions in time order and fits the same loess
-trend. The band is the basic bootstrap interval of the trend at each
-time: the central \code{ci_level} of the resampled trends, reflected about the
-observed trend. It takes the spread of the resampled trends around the
-observed one as the spread of the observed trend around the true one, so
-a systematic shift of the resamples is carried to the other side of the
-trend rather than kept. The plug-in entropy of a window is biased
-downward (Miller, 1955), by about \eqn{(c - r) / (2N \ln b)} for
-\eqn{c} observed transition types from \eqn{r} states in \eqn{N}
-transitions, and resampled actors (repeated transitions) shift it
-further down, so percentile limits tend to sit below the trend. In a
-simulation (40 datasets of 100 actors with 20 steps of a stationary
-4-state chain, \code{window = 300}, \code{step = 100}) the 95\% band covered the
-true entropy rate at mid-study in 38 of the 40, missing once on each
-side. Whole actors are resampled
-because the windows overlap (each transition sits in about
-\code{window / step} of them) and an actor's
-transitions depend on each other, so a band from the loess standard
-error, which treats the windows as independent, would be too narrow.
-A resample whose trend cannot be fitted (too few windows, or a loess
-warning) is left out of the band, and the plot warns how many were, with
-class \code{nestimate_dropped_resamples}; a time reached by fewer than half of
-the \code{iter} resamples has no band. A group with one actor has no band
-(warning class \code{nestimate_single_actor_band}).
+\subsection{Pooling and windowing}{
+
+Within each group, transitions are ordered by time, with ties broken by
+actor and then by input order. A trailing partial window shorter than
+\code{window} is dropped. If an entire group's stream is shorter than \code{window},
+the function keeps one window covering all transitions in that group and
+emits a warning. Fewer than two transitions overall cannot form a
+trajectory.
+}
+
+\subsection{Bootstrap confidence bands in \code{plot()}}{
+
+\code{plot()} estimates uncertainty by resampling whole actors with replacement
+(Davison & Hinkley, 1997). Each resample rebuilds windows from the drawn
+actors' transitions in time order and fits the same loess curve. The band is
+a basic bootstrap interval: it reflects the central \code{ci_level} of resampled
+trends around the observed trend so a systematic shift in resamples is
+mirrored to the opposite side.
+
+Plug-in transition entropy has a downward bias (Miller, 1955), roughly
+\code{(c - r) / (2 * N * ln(b))} for \code{c} observed transition types from \code{r}
+states in \code{N} transitions, where \code{b} is \code{base}. Resampling actors repeats
+transitions and pulls the resampled entropies further down, so percentile
+limits tend to sit below the trend. In a simulation of 40 datasets (100
+actors, 20 steps, stationary 4-state chain, \code{window = 300}, \code{step = 100}),
+the 95\% band covered the true mid-study entropy rate in 38 datasets, missing
+once on each side.
+
+Whole actors are resampled because overlapping windows (about
+\code{window / step} windows per transition) and within-actor dependence make
+loess standard errors too narrow. Resamples that cannot fit a trend are
+excluded from the band and counted in a warning; a time reached by fewer
+than half of \code{iter} resamples receives no band. A group with one actor
+receives no band.
+}
 }
 \examples{
 tr <- entropy_trajectory(group_regulation_long,
@@ -217,21 +231,20 @@ entropy_trajectory(net, window = 300, step = 50)
 
 }
 \references{
-Krejtz, K., Hughes, C.J., Stasiak, I., Duchowski, A., & Krejtz, I.
-(2025). Real-Time Mobile Transition Matrix Entropy Based on Eye and Head
-Movements. \emph{ETRA '25}. doi:10.1145/3715669.3723128
+Krejtz, K., Hughes, C.J., Stasiak, I., Duchowski, A., & Krejtz, I. (2025).
+Real-Time Mobile Transition Matrix Entropy Based on Eye and Head Movements.
+\emph{ETRA '25}. doi:10.1145/3715669.3723128
 
-Cover, T.M. & Thomas, J.A. (2006). \emph{Elements of Information Theory},
-2nd ed. Wiley.
+Cover, T.M. & Thomas, J.A. (2006). \emph{Elements of Information Theory}, 2nd ed.
+Wiley.
 
 Davison, A.C. & Hinkley, D.V. (1997). \emph{Bootstrap Methods and Their
 Application}. Cambridge University Press.
 
 Miller, G.A. (1955). Note on the bias of information estimates. In H.
-Quastler (Ed.), \emph{Information Theory in Psychology} (pp. 95--100).
-Free Press.
+Quastler (Ed.), \emph{Information Theory in Psychology} (pp. 95-100). Free Press.
 }
 \seealso{
-\code{\link{transition_entropy}} for the whole-process snapshot,
-\code{\link{entropy_bayes}} for credible intervals on it.
+\code{\link[=transition_entropy]{transition_entropy()}} for the whole-process snapshot, \code{\link[=entropy_bayes]{entropy_bayes()}} for
+credible intervals on it.
 }

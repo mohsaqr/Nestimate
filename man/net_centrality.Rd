@@ -61,134 +61,167 @@ net_centrality(
 )
 }
 \arguments{
-\item{x}{The network: a \code{netobject}, \code{netobject_group}, \code{mcml} or
-\code{cograph_network}. A \code{tna} model or a \code{group_tna} (package tna) is first
-rebuilt as a network from its own sequences (see \code{\link[=as_netobject]{as_netobject()}}). For
-the \code{plot()} methods: the result of \code{net_centrality()}.}
+\item{x}{The network to score, or a centrality result when calling \code{print()}
+or \code{plot()}. For \code{net_centrality()}, pass a single network or a group of
+networks; a group can also be the clusters of a multi-cluster model from
+\code{\link[=build_mcml]{build_mcml()}}. A model from the tna package is first rebuilt as a network
+from its own sequences (see \code{\link[=as_netobject]{as_netobject()}}).}
 
-\item{measures}{The measures to compute. The default is \code{"InStrength"},
-\code{"Betweenness"} and \code{"Diffusion"}; \code{"all"} computes every built-in one:
-\code{"OutStrength"} and \code{"InStrength"} (sum of outgoing or incoming weights),
-\code{"ClosenessOut"}, \code{"ClosenessIn"} and \code{"Closeness"} (inverse of the
-summed shortest-path distances from, to, or ignoring the direction of
-edges, summed over the nodes the node reaches or is reached from;
-unreachable nodes are left out, and a node joined to none gets \code{NaN}),
-\code{"Betweenness"} (how many shortest paths pass through the node),
-\code{"BetweennessRSP"} (betweenness over randomised shortest paths, which
-also counts near-shortest routes), \code{"Diffusion"} (the summed weights of
-walks of length 1 to n from the node) and \code{"Clustering"} (weighted
-clustering coefficient, computed on \code{W + t(W)}, so a directed network is
-read as undirected). \code{"InCloseness"} and \code{"OutCloseness"} are
-accepted for \code{"ClosenessIn"} and \code{"ClosenessOut"}. With \code{centrality_fn},
-name its measures here to have them returned.}
+\item{measures}{Character vector of centrality measures to compute. The
+default is \code{"InStrength"}, \code{"Betweenness"}, and \code{"Diffusion"}, while \code{"all"}
+requests every built-in measure. When you supply \code{centrality_fn}, list its
+output names here so they are returned.}
 
-\item{loops}{Whether self-loops (staying in a state) count. With \code{FALSE}
-(default) they are left out of every measure, and a message says so.}
+\item{loops}{Controls whether self-transitions (edges from a node to itself)
+remain in the calculation. The default is \code{FALSE}, which removes them from
+every measure and prints a message. Setting \code{TRUE} includes
+self-transitions.}
 
-\item{normalize}{Whether to range-normalise every measure to 0--1, as
-\code{tna::centralities(normalize = TRUE)} does. Default \code{FALSE}, which
-scales \code{"Diffusion"} only.}
+\item{normalize}{Controls whether every requested measure is rescaled to the
+range \code{0} to \code{1}. The default is \code{FALSE}, which rescales only \code{"Diffusion"}.
+Setting \code{TRUE} rescales all measures to \code{0} to \code{1}.}
 
-\item{invert}{Whether a heavier edge is a shorter step in the
-shortest-path measures (distance = 1 / weight), as in \code{tna}. With
-\code{FALSE}, the weight itself is the distance. Default \code{TRUE}.}
+\item{invert}{Controls whether stronger edges act as shorter steps in
+shortest-path measures (\code{1 / weight}). The default is \code{TRUE}. Setting
+\code{FALSE} uses edge weights directly as distances. It has no effect on
+\code{"BetweennessRSP"}.}
 
-\item{centrality_fn}{A function of your own that takes the weight matrix
-and returns a named list of centrality vectors, one per measure; list
-their names in \code{measures}. Default \code{NULL}.}
+\item{centrality_fn}{Optional user function that takes the weight matrix and
+returns a named list of centrality vectors. The default is \code{NULL}, which
+uses only the built-in measures.}
 
-\item{format}{For a \code{netobject_group} or an \code{mcml}: \code{"long"} (default),
-one row per network and node, or \code{"wide"}, one row per node with a
-\verb{<measure>_<network>} column per measure and network. Ignored for a
-single network.}
+\item{format}{Controls table layout for a group of networks, either \code{"long"}
+(default) or \code{"wide"}. Changing it to \code{"wide"} puts one row per node with
+separate columns per measure and network; for a single network, the argument
+is ignored.}
 
 \item{...}{Not used.}
 
-\item{n}{For \code{print()}: the number of rows shown. Default \code{20}.}
+\item{n}{Number of rows printed by \code{print()}, defaulting to \code{20}. Larger
+values display more rows before truncation.}
 
-\item{digits}{For \code{print()}: the decimals shown. Default \code{2}.}
+\item{digits}{Number of decimal places shown when \code{print()} formats values,
+defaulting to \code{2}. Higher values keep more precision in the console output.}
 
-\item{object}{For \code{summary()}: a \code{net_centrality} or
-\code{net_centrality_group} result.}
+\item{object}{A centrality result passed to \code{summary()}. It determines which
+table is extracted and returned.}
 
-\item{i, j}{For \code{[}: rows and columns, as for a data frame. A subset of a
-centrality result is a plain data frame.}
+\item{i, j}{Row and column indices for subsetting, matching standard
+data-frame indexing. Subsetting returns a plain data frame without
+centrality attributes.}
 
-\item{reorder}{For the \code{plot()} methods: whether to sort the nodes in each
-measure's panel by their value (for a group, by their mean value across
-networks). Default \code{TRUE}.}
+\item{reorder}{Controls whether \code{plot()} sorts nodes in each panel by their
+score (or mean score across groups). The default is \code{TRUE}, which orders the
+nodes from highest to lowest value; setting \code{FALSE} keeps the original
+order. The line plot always sorts the nodes.}
 
-\item{ncol}{For the \code{plot()} methods: the number of panel columns.
-Default \code{3}.}
+\item{ncol}{Number of columns in the facet grid of \code{plot()}, defaulting to
+\code{3}. Changing it widens or narrows the panel layout.}
 
-\item{type}{For the \code{plot()} methods: the kind of plot. \code{"bar"} (default)
-draws one panel of bars per measure, grouped bars for several networks.
-\code{"line"} draws each node's profile across the measures (for several
-networks, one panel per node and one line per network); \code{"profile"} is
-accepted for it. A single network also takes \code{"heatmap"}, a
-nodes-by-measures grid with each measure scaled to 0--1 for the colour
-and its raw value printed in the tile. Several networks also take
-\code{"delta"}, bars of the differences between networks: the second minus
-the first with two, each network's deviation from the per-node mean with
-more.}
+\item{type}{Chooses the chart kind in \code{plot()}. Single-network plots accept
+\code{"bar"} (default), \code{"line"} (also \code{"profile"}), or \code{"heatmap"}; group plots
+accept \code{"bar"} (default), \code{"line"} (also \code{"profile"}), or \code{"delta"}. The
+section Plots describes each kind.}
 
-\item{scales}{For the \code{plot()} methods: \code{"free_x"} (default) gives each
-measure its own value axis, \code{"fixed"} one shared axis.}
+\item{scales}{Controls whether the panels of the bar plot share one axis
+(\code{"fixed"}) or use separate axes (\code{"free_x"}, default). Switching to
+\code{"fixed"} makes magnitudes directly comparable across panels.}
 
-\item{profile_scale}{For \code{type = "line"}: \code{"measure"} (default) rescales
-each measure to 0--1 so the profiles compare across measures; \code{"none"}
-draws raw values.}
+\item{profile_scale}{Controls scaling for \code{type = "line"}, either
+\code{"measure"} (default) or \code{"none"}. Choosing \code{"measure"} rescales each
+measure to \code{0} to \code{1} for profile comparison; choosing \code{"none"} plots raw
+values.}
 
-\item{labels}{For the \code{plot()} methods: whether to print the values on the
-plot. Default \code{TRUE} for one network, \code{FALSE} for several.}
+\item{labels}{Controls whether numeric values are printed on the plot. For a
+single network, the default is \code{TRUE}; for a group of networks, the default
+is \code{FALSE}. The line plot prints them only when you set \code{labels = TRUE}.}
 
-\item{drop_zero}{For the \code{plot()} methods: whether to leave out measures
-that are zero for every node. Default \code{FALSE}.}
+\item{drop_zero}{Controls whether measures that are zero for every node are
+omitted from \code{plot()}. The default is \code{FALSE}; setting \code{TRUE} hides all-zero
+panels. For a single network, only the bar plot reads it.}
 
-\item{palette}{For \code{plot()} of several networks: the ColorBrewer palette
-for the networks. Default \code{"Set2"}. Ignored by \code{type = "delta"} with two
-networks, whose bars are coloured by which network is higher.}
+\item{palette}{ColorBrewer palette name used for group plots, defaulting to
+\code{"Set2"}. For \code{type = "delta"} with two networks, it is ignored, with a
+warning when you supply it, because the bars are coloured by which network
+is higher.}
 }
 \value{
-For a \code{netobject} or \code{cograph_network}: a \code{net_centrality} data
-frame with one row per node, a \code{state} column and one column per
-requested measure (the node names are also the row names). For a
-\code{netobject_group} or an \code{mcml}: a \code{net_centrality_group} data frame with
-one row per network and node, a \code{group} column (the network's name), a
-\code{state} column and one column per measure; with \code{format = "wide"}, one
-row per node. The settings are attributes (\code{measures}, \code{groups},
-\code{format}, ...). \code{print()} shows the first \code{n} rows rounded, \code{summary()}
-returns every row as a plain data frame, and \code{plot()} draws the
-measures per node.
+For a single network, \code{net_centrality()} returns a centrality data frame
+with one row per node, a \code{state} column, and one column per requested
+measure, with node names also set as row names. For a group of networks in
+\code{"long"} format, it returns a grouped centrality data frame with \code{group} and
+\code{state} columns and one column per measure; in \code{"wide"} format, it returns
+one row per node with \verb{<measure>_<network>} columns.
 
-For the \code{plot()} methods: a \code{ggplot} object.
+Result objects store settings as attributes, and \code{print()} shows up to \code{n}
+rounded rows. \code{summary()} returns all rows as a plain data frame, and
+\code{plot()} returns a \code{ggplot} object.
 }
 \description{
-\code{net_centrality()} scores how central each node is in a network, for one
-or more measures, and returns one row per node. Strength sums a node's
-edge weights (incoming or outgoing); closeness and betweenness read the
-shortest paths between nodes, where a heavier edge is a shorter step;
-diffusion counts the weighted walks that start at a node; and clustering
-measures how strongly a node's neighbours are tied to each other. It
-takes a single network or a group of them (a \code{netobject_group}, the
-clusters of an \code{mcml}), scoring each separately.
+\code{net_centrality()} scores how central each node is in a network across one
+or more measures, and returns one row per node. It accepts a single network
+or a group of networks, scoring each one separately.
 
-Centralities describe the estimated network, not the population it was
-estimated from. Rankings built on a few weak edges change from sample to
-sample: check them with \code{\link[=centrality_stability]{centrality_stability()}} before reporting which
+Centralities describe the estimated network rather than the population
+behind it. Because rankings built on a few weak edges can shift from sample
+to sample, check them with \code{\link[=centrality_stability]{centrality_stability()}} before reporting which
 node is most central.
 }
 \details{
-Strength is read from the weight matrix directly, and closeness and
-betweenness from all-pairs shortest paths (Floyd-Warshall), without
-igraph; the values agree with \code{tna::centralities()}. Diffusion is always
-range-normalised to 0--1, as in \code{tna}.
+A centrality measure summarises a node's position in a network from a
+specific angle. Strength sums the incoming or outgoing edge weights of a
+node. Closeness and betweenness rely on shortest paths, where a heavier edge
+is a shorter step by default. Diffusion sums weighted walks starting from a
+node, and clustering measures how tightly a node's neighbours connect to one
+another.
+\subsection{Built-in measures}{
+\itemize{
+\item \code{"OutStrength"} and \code{"InStrength"}: Sum outgoing or incoming edge weights
+for each node.
+\item \code{"ClosenessOut"}, \code{"ClosenessIn"}, and \code{"Closeness"}: Take the inverse of
+summed shortest-path distances from, to, or ignoring edge direction over
+reachable nodes; unreachable nodes are excluded, and a node with no
+reachable nodes in that direction receives \code{NaN}.
+\item \code{"InCloseness"} and \code{"OutCloseness"}: Accepted aliases for \code{"ClosenessIn"}
+and \code{"ClosenessOut"}.
+\item \code{"Betweenness"}: Counts how many shortest paths pass through each node.
+\item \code{"BetweennessRSP"}: Computes betweenness over randomised shortest paths,
+which also accounts for near-shortest routes. It is \code{NA} for every node
+when some node has no outgoing edge.
+\item \code{"Diffusion"}: Sums the weights of walks of length \code{1} to \code{n} starting
+from each node.
+\item \code{"Clustering"}: Computes a weighted clustering coefficient on \code{W + t(W)},
+treating directed networks as undirected.
+}
+}
 
-Range normalisation of a measure that is the same for every node is
-undefined and gives \code{NaN}, with a warning of class
-\code{nestimate_constant_measure}. Diffusion on a \code{"relative"} network with
-\code{loops = TRUE} is such a case when every state is left at least once: each
-row then sums to 1, so every node has the same diffusion.
+\subsection{Computation and scaling}{
+
+Strength is read directly from the weight matrix. Closeness and betweenness
+use all-pairs shortest paths (Floyd-Warshall), without the igraph package.
+The values agree with \code{tna::centralities()}.
+
+Diffusion is always range-normalised to \code{0} to \code{1}, as in \code{tna}.
+Range-normalising a measure that is identical for every node is undefined
+and yields \code{NaN}, with a warning. On a relative network with \code{loops = TRUE},
+if every state is left at least once, each row sums to \code{1} and all nodes
+share the same diffusion.
+}
+
+\subsection{Plots}{
+\itemize{
+\item \code{"bar"}: Draws one panel of bars per measure, with grouped bars for
+several networks.
+\item \code{"line"}: Draws one panel per measure, with the nodes along the axis, and
+one line per network when there are several.
+\item \code{"heatmap"}: Draws a grid of nodes by measures for a single network. The
+colour shows each measure scaled to \code{0} to \code{1}, and the tile prints the
+raw value.
+\item \code{"delta"}: Draws bars of the differences between networks. With two
+networks it shows the second minus the first, and with more it shows each
+network's deviation from the per-node mean.
+}
+}
 }
 \examples{
 seqs <- data.frame(
@@ -200,22 +233,21 @@ net_centrality(net)
 }
 \references{
 Freeman, L. C. (1978). Centrality in social networks: conceptual
-clarification. \emph{Social Networks}, 1(3), 215--239. (betweenness,
-closeness)
+clarification. \emph{Social Networks}, 1(3), 215-239. (betweenness, closeness)
 
 Opsahl, T., Agneessens, F. & Skvoretz, J. (2010). Node centrality in
-weighted networks: generalizing degree and shortest paths.
-\emph{Social Networks}, 32(3), 245--251. (weighted strength and geodesics)
+weighted networks: generalizing degree and shortest paths. \emph{Social
+Networks}, 32(3), 245-251. (weighted strength and geodesics)
 
 Kivimaki, I., Lebichot, B., Saramaki, J. & Saerens, M. (2016). Two
 betweenness centrality measures based on randomized shortest paths.
-\emph{Scientific Reports}, 6, 19668. (\code{BetweennessRSP})
+\emph{Scientific Reports}, 6, 19668. ('BetweennessRSP')
 
 Banerjee, A., Chandrasekhar, A. G., Duflo, E. & Jackson, M. O. (2013). The
-diffusion of microfinance. \emph{Science}, 341(6144), 1236498.
-(\code{Diffusion})
+diffusion of microfinance. \emph{Science}, 341(6144),
+1236498. ('Diffusion')
 
 Onnela, J.-P., Saramaki, J., Kertesz, J. & Kaski, K. (2005). Intensity and
 coherence of motifs in weighted complex networks. \emph{Physical Review E},
-71, 065103. (\code{Clustering})
+71, 065103. ('Clustering')
 }

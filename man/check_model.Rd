@@ -29,102 +29,132 @@ check_model(
 )
 }
 \arguments{
-\item{x}{A network estimated by \code{\link[=build_network]{build_network()}} with method
-\code{"relative"} or \code{"frequency"}. For \code{print()} and \code{plot()}, the
-result of \code{check_model()}.}
+\item{x}{A network object estimated by \code{\link[=build_network]{build_network()}} using the
+\code{"relative"} or \code{"frequency"} method. For \code{print()} and \code{plot()}, pass the
+result returned by \code{check_model()}.}
 
-\item{iter}{Number of bootstrap resamples and of permutations. Default
-\code{1000}.}
+\item{iter}{The number of bootstrap resamples and permutation runs to
+execute. The default is \code{1000L}. Larger values slow the check down and give
+more precise proportions.}
 
-\item{ci_level}{Significance level. Default \code{0.05}.}
+\item{ci_level}{The threshold used by each check when deciding whether an
+edge is supported. The default is \code{0.05}. Lower values require stronger
+evidence before a check supports an edge.}
 
-\item{consistency_range}{The interval in which an edge weight is
-considered stable, as two multipliers of the estimated weight. Default
-\code{c(0.75, 1.25)}, that is, within 25 percent of the estimate.
-\code{"adaptive"} derives the interval from the number of transitions, so
-that it narrows as the data grow; see \code{\link[=bootstrap_network]{bootstrap_network()}}.}
+\item{consistency_range}{Two multipliers of the estimated weight that set
+the interval in which an edge weight is treated as consistent. The default
+is \code{c(0.75, 1.25)}, meaning within 25 percent of the estimate. Passing
+\code{"adaptive"} computes the range from the number of transitions, so that it
+narrows as the data grow, as described in \code{\link[=bootstrap_network]{bootstrap_network()}}.}
 
-\item{seed}{Seed for the random number generator. Default \code{NULL}.}
+\item{seed}{An optional random seed passed to the resampling and permutation
+steps. The default is \code{NULL}, which draws from the current random state of
+the session. Supplying a seed makes the check reproducible.}
 
-\item{...}{Further arguments passed by \code{plot()} to \code{cograph::splot()};
-ignored by \code{print()} and \code{summary()}.}
+\item{...}{Extra arguments forwarded by \code{plot()} to \code{cograph::splot()}.
+\code{print()} and \code{summary()} ignore these arguments.}
 
-\item{object}{The result of \code{check_model()} to summarise.}
+\item{object}{The result object returned by \code{check_model()} that you want to
+inspect.}
 
-\item{tests}{The methods shown by \code{plot()}. By default, all methods are
-compared in one plot. \code{"bootstrap"}, \code{"certainty"} or \code{"permutation"}
-shows the edges supported by that method. Several methods, such as
-\code{c("bootstrap", "certainty")}, show the edges supported by all of them.
-The numbers \code{1}, \code{2} and \code{3} are short for the bootstrap, the bootstrap
-and certainty, and all three methods.}
+\item{tests}{Selects which checks to highlight in \code{plot()}. By default, all
+run checks appear together in one comparison. Pass \code{"bootstrap"},
+\code{"certainty"}, or \code{"permutation"} for one check, or a vector such as
+\code{c("bootstrap", "certainty")} for edges supported by all named checks.
+Numbers from \code{1} up to the number of run checks select the first \code{tests}
+checks in the order bootstrap, certainty, permutation. For a frequency
+network, \code{2} means the bootstrap and the permutation.}
 
-\item{type}{The comparison plot: \code{"network"} (default) or \code{"heatmap"},
-with the origin of each edge in the rows and its destination in the
-columns. Ignored when \code{tests} is given.}
+\item{type}{Chooses \code{"network"} (the default) or \code{"heatmap"} for the
+comparison view. In the heatmap, rows show the starting state and columns
+show the destination state. This argument has no effect when \code{tests} is
+supplied.}
 
-\item{nonsig}{If \code{TRUE}, \code{plot()} also draws the edges that are not
-supported, in red. Default \code{FALSE}.}
+\item{nonsig}{Controls whether \code{plot()} also draws edges that are not
+supported by the selected comparison. The default is \code{FALSE}. Setting it to
+\code{TRUE} adds those edges to the network plot.}
 
-\item{title}{The plot title. By default, the title states the methods and
-the number of edges.}
+\item{title}{An optional title for the plot. When omitted, the network view
+builds a title from the selected check label and the count of kept edges,
+and the heatmap has none.}
 }
 \value{
-An object of class \code{net_model_check}, a list with the elements:
-\describe{
-\item{summary}{A data frame with one row per observed edge, returned by
-\code{summary()}: \code{from}, \code{to} and \code{weight}; \code{bootstrap}, \code{certainty} and
-\code{permutation}, \code{TRUE} when the method supports the edge (\code{certainty}
-is \code{NA} for a frequency network); \code{votes}, the number of methods that
-support it; \code{tests}, the number of methods applied; and \code{stable}.}
-\item{kept}{The number of edges supported by each method.}
-\item{votes}{The number of edges by number of supporting methods.}
-\item{bootstrap, certainty, permutation}{The complete result of each
-method.}
-\item{original, consistency_range, iter, ci_level}{The network and the
-settings.}
+A list containing:
+\itemize{
+\item \code{summary}: A data frame with one row per observed edge, also returned by
+\code{summary()}. Its columns are \code{from}, \code{to}, \code{weight}, \code{bootstrap},
+\code{certainty} (\code{NA} for frequency networks), \code{permutation}, \code{votes} (count
+of supporting checks), \code{tests} (count of checks run), and \code{stable} (\code{TRUE}
+when \code{votes > tests / 2}). The three check columns are \code{TRUE} when the
+check supports the edge.
+\item \code{kept}: The count of edges supported by each check.
+\item \code{votes}: A table of edge counts grouped by the number of supporting
+checks, ordered from highest to lowest.
+\item \code{bootstrap}: The full object returned by \code{\link[=bootstrap_network]{bootstrap_network()}}.
+\item \code{certainty}: The full object returned by \code{\link[=bayes_certainty]{bayes_certainty()}}, or \code{NULL}
+for frequency networks.
+\item \code{permutation}: The full object returned by \code{\link[=permutation_edges]{permutation_edges()}}.
+\item \code{original}: The input network object \code{x}.
+\item \code{consistency_range}: The two multipliers that were used.
+\item \code{iter}: The iteration count stored as an integer.
+\item \code{ci_level}: The significance threshold passed to the checks.
 }
-\code{plot()} returns the plotted network invisibly, or a \code{ggplot} for
-\code{type = "heatmap"}.
+
+\code{plot()} returns the plotted network object invisibly for network plots, or
+a \code{ggplot} object when \code{type = "heatmap"}.
 }
 \description{
-Assesses every edge of a transition network with bootstrapping, Bayesian
-certainty and permutation, and reports which of the three support it. An
-edge supported by at least two of the three is classified as stable.
+\code{check_model()} evaluates every edge in a transition network with three
+checks: bootstrapping, Bayesian certainty, and permutation. It reports which
+checks support each edge and marks edges as stable when more than half of
+the applied checks support them.
 }
 \details{
-\describe{
-\item{Bootstrap}{The sequences are resampled with replacement and the
-network is re-estimated in each resample. An edge is supported when
-its weight falls outside \code{consistency_range} in fewer than \code{ci_level}
-of the resamples. See \code{\link[=bootstrap_network]{bootstrap_network()}}.}
-\item{Certainty}{The posterior distribution of each transition
-probability is obtained analytically from the transition counts. An
-edge is supported when the posterior probability of a weight outside
-\code{consistency_range} is below \code{ci_level}. See \code{\link[=bayes_certainty]{bayes_certainty()}}.}
-\item{Permutation}{The states are shuffled within each sequence, which
-preserves their frequencies and removes their order. An edge is
-supported when it occurs more often than expected under random order,
-at level \code{ci_level}. See \code{\link[=permutation_edges]{permutation_edges()}}.}
-}
-The bootstrap and certainty assess whether the weight of an edge is
-stable. The permutation assesses whether the transition depends on the
-order of the states, and is not evidence of stability by itself.
+\subsection{When to use the checks}{
 
-Certainty is defined for relative networks only. A frequency network is
-assessed with the bootstrap and the permutation, and an edge is stable
-when both support it.
-}
-\section{Plots}{
+Bootstrapping and Bayesian certainty test whether an edge weight stays
+inside \code{consistency_range}. Permutation tests whether transitions occur more
+often than expected when state order is shuffled inside each sequence. It is
+therefore not evidence of stability by itself.
 
-\code{plot(x)} draws the edges supported by at least one method, coloured by
-the methods that support them: dark blue for all methods, blue for two,
-sky blue for the bootstrap only or certainty only, and orange for the
-permutation only. \code{plot(x, tests = )} draws the edges supported by the
-selected methods in dark blue, or in orange for the permutation. The ring
-around each state is the proportion of its outgoing weight on edges
-supported by all methods.
+Relative networks receive all three checks, so an edge is stable when at
+least two support it. Bayesian certainty is defined for relative networks
+only, so frequency networks use only bootstrapping and permutation. For a
+frequency network, an edge is stable only when both checks support it.
 }
 
+\subsection{How each check works}{
+\itemize{
+\item \strong{Bootstrap}: The function resamples sequences with replacement and
+re-estimates the network in each draw. An edge is supported when its
+weight falls outside \code{consistency_range} in fewer than \code{ci_level} of the
+resamples. See \code{\link[=bootstrap_network]{bootstrap_network()}}.
+\item \strong{Certainty}: The function computes the posterior distribution of each
+transition probability analytically from the transition counts. An edge is
+supported when the posterior probability outside \code{consistency_range} is
+below \code{ci_level}. See \code{\link[=bayes_certainty]{bayes_certainty()}}.
+\item \strong{Permutation}: The function shuffles states within each sequence,
+keeping state frequencies intact while removing order. An edge is
+supported when it appears more often than expected under random order at
+level \code{ci_level}. See \code{\link[=permutation_edges]{permutation_edges()}}.
+}
+}
+
+\subsection{Reading the plots}{
+
+\code{plot(x)} draws every edge supported by at least one check, using colour to
+show agreement. Dark blue marks edges supported by all run checks (labelled
+\code{"Both methods"} for a frequency network). Medium blue marks two checks, sky
+blue marks bootstrap only or certainty only, and orange marks permutation
+only.
+
+When \code{tests} is set, \code{plot(x, tests = ...)} draws edges supported by all
+named checks. Permutation-only selections use orange, and other selections
+use dark blue. With \code{nonsig = TRUE}, unsupported edges are drawn in a
+reddish pink. A ring around each state shows the share of that state's
+outgoing weight on edges supported by all run checks.
+}
+}
 \examples{
 net <- build_network(group_regulation_long, method = "relative",
                      actor = "Actor", action = "Action", time = "Time")
@@ -142,6 +172,5 @@ if (requireNamespace("cograph", quietly = TRUE)) {
 }
 }
 \seealso{
-\code{\link[=bootstrap_network]{bootstrap_network()}}, \code{\link[=bayes_certainty]{bayes_certainty()}},
-\code{\link[=permutation_edges]{permutation_edges()}}.
+\code{\link[=bootstrap_network]{bootstrap_network()}}, \code{\link[=bayes_certainty]{bayes_certainty()}}, \code{\link[=permutation_edges]{permutation_edges()}}
 }

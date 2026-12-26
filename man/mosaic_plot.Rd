@@ -133,268 +133,228 @@ mosaic_plot(x, ...)
 )
 }
 \arguments{
-\item{x}{The object to draw: a \code{netobject}, \code{netobject_group}, \code{mcml} or
-\code{htna} network, a contingency \code{table} (two-way, or three-way with the
-clusters as the third dimension), a numeric count \code{matrix}, or a data
-frame in long form (see \code{x_var}, \code{y_var} and \code{weight}). A \code{tna} model or a
-\code{group_tna} (package tna) is first rebuilt as a network from its own
-sequences (see \code{\link[=as_netobject]{as_netobject()}}).}
+\item{x}{The object to draw, such as a network, grouped network, multilevel
+cluster model, HTNA network, two-way contingency table, three-way table with
+the actors as the third dimension, numeric count matrix, or long-form data
+frame. A model or group model from the tna package is first rebuilt as a
+network from its own sequences via \code{\link[=as_netobject]{as_netobject()}}.}
 
-\item{...}{With \code{style = "flat"}: styling arguments for the flat mosaic
-of a network, table or matrix; an unknown name raises an error that
-lists the valid ones. Raises \code{nestimate_bad_input} when the data-frame method, or the \code{mcml} method with \code{style = "classic"}, gets an argument it does not take; the other methods ignore such an argument with a warning.}
+\item{...}{Styling arguments forwarded when \code{style = "flat"} for a network,
+table, or matrix; unknown names are rejected. For a data frame or a
+multilevel cluster model with \code{style = "classic"}, unused arguments are
+rejected; other methods ignore them with a warning.}
 
-\item{xlab, ylab}{Axis titles. The network and \code{mcml} methods draw none
-by default (\code{NULL}); the \code{table} and \code{matrix} methods default to
-\code{"Row"} and \code{"Column"}; a data frame defaults to the \code{x_var} name and
-\code{"Proportion"}. Not drawn with \code{style = "flat"}.}
+\item{xlab, ylab}{Axis titles for the plot. Network and multilevel cluster
+methods omit them by default (\code{NULL}), tables and matrices default to
+\code{"Row"} and \code{"Column"}, and data frames default to \code{x_var} and
+\code{"Proportion"}. They are not drawn when \code{style = "flat"}.}
 
-\item{range}{The lower and upper limits of the residual colour scale, two
-increasing numbers; residuals beyond them take the end colours. Default
-\code{NULL}, which fits the symmetric range \code{c(-M, M)}, with \code{M} the largest
-absolute residual (at least 1), so no tile is clipped. \code{c(-4, 4)}
-matches tna's display.}
+\item{range}{Two increasing numbers giving the lower and upper bounds of the
+residual colour scale; values outside the range clamp to the end colours.
+The default \code{NULL} uses a symmetric range from \code{-M} to \code{M}, where \code{M} is the
+largest absolute residual (at least \code{1}), so no tile is clipped. Passing
+\code{c(-4, 4)} matches the display in \code{tna}.}
 
-\item{top_angle, left_angle}{Rotation, in degrees, of the column labels on
-top and the segment labels on the left. Default \code{NULL}: 90 when an axis
-has more than three levels, 0 otherwise. Not used with \code{style = "flat"}
-or for the per-cluster \code{mcml} panels.}
+\item{top_angle, left_angle}{Rotation angles in degrees for column labels on
+top and segment labels on the left. The default \code{NULL} uses \code{90} when an
+axis has more than three levels and \code{0} otherwise. Neither is used with
+\code{style = "flat"} or for per-cluster multilevel panels.}
 
-\item{residuals}{How the standardised residuals are computed.
-\code{"permutation"} (default) shuffles one variable's labels against the
-other \code{n_perm} times, which keeps both margins, and gives each cell
-\code{(observed - mean) / sd} over the shuffles; a cell that never varies
-gets 0. It does not rely on large expected counts, so it suits sparse
-tables. \code{"asymptotic"} gives the adjusted residuals of
-\code{\link[stats:chisq.test]{stats::chisq.test()}}, \code{(O - E) / sqrt(E (1 - p_row) (1 - p_col))}, as
-vcd and tna do. Used when \code{nested = FALSE}; given with \code{nested = TRUE}
-it is ignored with a warning of class \code{nestimate_ignored_argument}.}
+\item{residuals}{Method for computing standardised residuals.
+\code{"permutation"} (default) shuffles one variable's labels against the other
+\code{n_perm} times while keeping both margins fixed, returning
+\code{(observed - mean) / sd} per cell (or \code{0} when a cell never varies), which
+does not rely on large expected counts and so suits sparse tables.
+\code{"asymptotic"} returns adjusted residuals from \code{stats::chisq.test()},
+\code{(O - E) / sqrt(E * (1 - p_row) * (1 - p_col))}, as in \code{vcd} and \code{tna}; it
+applies only when \code{nested = FALSE} and is ignored with a warning when
+\code{nested = TRUE}.}
 
-\item{n_perm}{The number of shuffles for \code{residuals = "permutation"}, at
-least 2. Default \code{500}; use 1000 or more for stable values in the
-tails.}
+\item{n_perm}{Number of shuffles for \code{residuals = "permutation"}, at least
+\code{2}. The default is \code{500}; use \code{1000} or more for stable tail values.}
 
-\item{seed}{A seed for the shuffles, so the residuals repeat exactly. The
-session's own random stream is left as it was. Default \code{NULL}. Ignored with
-\code{residuals = "asymptotic"}. Also fixes the shuffles of
+\item{seed}{Random seed for reproducible shuffles without altering the
+session's random stream. The default is \code{NULL}; it is ignored with
+\code{residuals = "asymptotic"} and also fixes shuffles for
 \code{nested_method = "permutation"}.}
 
-\item{values}{Whether to print each tile's residual (one decimal) inside
-it. Default \code{FALSE}. In the classic style the text is white on
-strongly coloured tiles (absolute residual above 1.5) and dark grey
-otherwise; with \code{style = "flat"} it is white on tiles whose absolute
-residual exceeds 0.55 of the largest, and tiles too small for a label
-stay blank.}
+\item{values}{Controls whether each tile's residual is printed inside it to
+one decimal place (\code{FALSE} by default). In \code{"classic"} style, text is white
+when the absolute residual exceeds \code{1.5} and dark grey otherwise. In
+\code{"flat"} style, text is white above \code{0.55} of the largest absolute residual,
+and tiles too small for a label stay blank.}
 
-\item{style}{\code{"classic"} (default) draws black-bordered tiles with axis
-labels. \code{"flat"} draws the mosaic of \code{\link[=mosaic_analysis]{mosaic_analysis()}}: white gutters
-between tiles, labels beside them, no axes, and a ColorBrewer red-blue
-residual ramp; \code{values = TRUE} then prints the residuals in the tiles,
-and its styling arguments (\code{tile_label}, \code{col_label_side},
-\code{row_label_side}, \code{legend_position}, \code{legend_size}, \code{label_size}, ...)
-go in \code{...}. An \code{mcml} with \code{level = "clusters"} and more than one
-panel is drawn classic, with a message; an \code{htna} drawn flat loses its
-actor-coloured labels, with a warning.}
+\item{style}{Visual layout of the mosaic. \code{"classic"} (default) draws
+black-bordered tiles with axis labels, whereas \code{"flat"} matches
+\code{\link[=mosaic_analysis]{mosaic_analysis()}} with white gutters, side labels, no axes, and a
+ColorBrewer red-blue scale. It accepts styling options such as \code{tile_label},
+\code{col_label_side}, \code{row_label_side}, \code{legend_position}, \code{legend_size}, and
+\code{label_size} in \code{...}. A multilevel cluster model with \code{level = "clusters"}
+and multiple panels falls back to \code{"classic"} with a message, and an HTNA
+network drawn in \code{"flat"} style loses actor-coloured labels with a warning.}
 
-\item{nested}{Whether the counts are nested in actors (transitions in
-sequences, sequences in students or teams) and the residuals should
-allow for it. Default \code{FALSE}: every count is an independent draw, as
-before. \code{TRUE} draws the residuals of \code{nested_method}; see \emph{Nested
-data}.}
+\item{nested}{Indicates whether counts are nested within actors, such as
+transitions in sequences or sequences in students or teams (\code{FALSE} by
+default). When \code{TRUE}, residuals come from \code{nested_method}.}
 
-\item{nested_method}{With \code{nested = TRUE}, the method: \code{"rao_scott"}
-(default), \code{"donner_klar"}, \code{"cmh"}, \code{"gee"}, \code{"glmm"},
-\code{"permutation"} or \code{"gee_adjusted"}; see \emph{Nested data}. A method that cannot run on the design raises an error of class
-\code{nestimate_bad_input}.}
+\item{nested_method}{Nesting adjustment used when \code{nested = TRUE}:
+\code{"rao_scott"} (default), \code{"donner_klar"}, \code{"cmh"}, \code{"gee"}, \code{"glmm"},
+\code{"permutation"}, or \code{"gee_adjusted"}. Methods that cannot fit the design are
+rejected.}
 
-\item{actor}{With \code{nested = TRUE}, on a network or \code{netobject_group}:
-\code{NULL} (default) makes every sequence its own actor; the name of a
-column of the network's metadata (such as \code{"Actor"} or a team column,
-as \code{actor} in \code{\link[=permutation]{permutation()}} and \code{\link[=bootstrap_network]{bootstrap_network()}}) pools the
-sequences that share its value; several names give nested levels,
-outermost first, which \code{"glmm"} models level by level and the other
-methods reduce to the outermost. A name that is not a column raises an
-error of class \code{nestimate_actor_missing}. \code{nested_method} and \code{actor}
-given with \code{nested = FALSE} are ignored with a warning of class
-\code{nestimate_ignored_argument}.}
+\item{actor}{For a network or grouped network with \code{nested = TRUE}, \code{NULL}
+(default) treats each sequence as its own actor. A column name from network
+metadata (such as \code{"Actor"} or a team column) pools sequences sharing that
+value, and multiple names define nested levels from outermost to innermost
+(\code{"glmm"} models each level; other methods reduce to the outermost). Missing
+column names are rejected, and both \code{actor} and \code{nested_method} are ignored
+with a warning when \code{nested = FALSE}.}
 
-\item{report}{Whether to report the overall test: \code{TRUE} adds it as the
-plot subtitle and prints it as a one-row data frame with the columns
-of \code{\link[=mosaic_test]{mosaic_test()}} but \code{note}. The test is \code{nested_method} with
-\code{nested = TRUE}, Pearson's chi-square otherwise. Default \code{FALSE}. Not
-available for an \code{mcml}.}
+\item{report}{Controls whether the overall test is added as the plot
+subtitle and printed as a one-row data frame matching \code{\link[=mosaic_test]{mosaic_test()}}
+without \code{note} (\code{FALSE} by default). It uses \code{nested_method} when
+\code{nested = TRUE} and Pearson's chi-square otherwise, and is not available for
+multilevel cluster models.}
 
-\item{level}{For an \code{mcml}: \code{"macro"} (default) draws one mosaic of the
-cluster-by-cluster counts; \code{"clusters"} draws one mosaic per cluster,
-as panels of one plot that share the residual scale.}
+\item{level}{For a multilevel cluster model, \code{"macro"} (default) draws one
+mosaic of cluster-by-cluster counts, while \code{"clusters"} draws a faceted
+panel per cluster on a shared residual scale.}
 
-\item{ncol}{For an \code{mcml} with \code{level = "clusters"}: the number of panel
-columns. Default \code{2}. Accepted by the \code{netobject_group} method, whose
-single mosaic does not use it.}
+\item{ncol}{Number of panel columns when \code{level = "clusters"} for a
+multilevel cluster model (\code{2} by default). The grouped network method
+accepts it without using it for its single mosaic.}
 
-\item{x_var, y_var, weight}{For a data frame: the column whose levels form
-the mosaic's columns (each as wide as its total \code{weight}), the column
-whose levels are stacked within each column (in proportion to their
-share), and the column holding each row's weight, such as a count.
-Levels keep their factor order, or sort alphabetically. \code{x_var},
-\code{y_var}, \code{weight}, \code{fill}, \code{colors} and \code{show_labels} given with any
-other input raise an error of class \code{nestimate_bad_input}, as does
-\code{label_size} outside \code{style = "flat"}.}
+\item{x_var, y_var, weight}{For a data frame, the column defining column
+widths, the column defining stacked segment shares, and the column holding
+row weights such as counts. Factor levels keep their order, or characters
+sort alphabetically; passing these (or \code{fill}, \code{colors}, \code{show_labels}, or
+\code{label_size} outside \code{"flat"}) for other inputs is rejected.}
 
-\item{fill}{For a data frame: \code{"y"} (default) colours the segments by
-\code{y_var}; the name of another column maps that column to the fill
-instead (the first value per cell).}
+\item{fill}{For a data frame, \code{"y"} (default) colours segments by \code{y_var},
+while another column name maps that column's first value per cell to the
+fill.}
 
-\item{colors}{For a data frame with \code{fill = "y"}: fill colours, either an
-unnamed vector in level order (at least one per level) or a named
-lookup such as \code{c(plan = "#0072B2")} that sets the colours of the
-levels it names. The levels it does not name are dealt the Okabe-Ito
-colours afresh, in level order, skipping any colour given to a named
-level, so they can differ from their default colours; name every level
-whose colour must stay fixed. Default \code{NULL}, the Okabe-Ito palette,
-recycled past its nine colours.}
+\item{colors}{Fill colours for a data frame with \code{fill = "y"}, either an
+unnamed vector of at least one colour per level or a named lookup such as
+\code{c(plan = "#0072B2")}. Unnamed levels receive Okabe-Ito colours in level
+order while skipping any colour already assigned to named levels, so name
+every level whose colour must stay fixed; defaults to \code{NULL} (recycled
+Okabe-Ito palette).}
 
-\item{show_labels, label_size}{For a data frame: whether to print each
-segment's percentage inside it (default \code{TRUE}; segments under 4\% stay
-unlabelled), and the label size (default \code{3.5}). With
-\code{style = "flat"}, \code{label_size} also sizes the flat mosaic's tile
-labels.}
+\item{show_labels, label_size}{For a data frame, \code{show_labels} prints each
+segment's percentage inside it (\code{TRUE} by default; segments under \verb{4\%} stay
+unlabelled), and \code{label_size} sets text size (\code{3.5} by default, also sizing
+flat-mosaic tile labels).}
 }
 \value{
-A \code{ggplot} object, one rectangle per cell (empty cells are left
-out of the flat and data-frame mosaics), filled by the standardised
-residual (by category for a data frame). Print it to draw
-it, or add ggplot2 layers and themes. An \code{mcml} with
-\code{level = "clusters"} gives one faceted \code{ggplot} with a panel per
-cluster and one shared fill scale. An object of an unsupported class
-raises an error.
+A \code{ggplot} object with one rectangle per cell (omitting empty cells in flat
+and data-frame mosaics), filled by standardised residual or by category for
+a data frame. Print it to render, or add \code{ggplot2} layers and themes. A
+multilevel cluster model with \code{level = "clusters"} returns one faceted
+\code{ggplot} sharing a fill scale. Other classes of input are not accepted.
 }
 \description{
-\code{mosaic_plot()} draws a mosaic display of a contingency table and fills
-each tile with its standardised residual under independence: blue tiles
-hold more cases than independence predicts, red tiles fewer. It reads the
-transition or co-occurrence counts of a \code{netobject} or \code{htna} network, the
-state counts of each group of a \code{netobject_group}, the cluster-level or
-per-cluster counts of an \code{mcml}, or a \code{table} or count \code{matrix} given
-directly. A data frame in long form is drawn as a plain marimekko of
-shares instead, coloured by the stacked variable (or the \code{fill}
-column), without residuals.
+\code{mosaic_plot()} draws a mosaic display of a contingency table and fills each
+tile with its standardised residual under independence. Blue tiles hold more
+cases than independence predicts, and red tiles hold fewer. The function
+reads the transition or co-occurrence counts of a network object or an HTNA
+network (see \code{\link[=as_htna]{as_htna()}}), the state counts of each group in a grouped
+network, the cluster-level or per-cluster counts of a multilevel cluster
+model from \code{\link[=build_mcml]{build_mcml()}}, or a contingency table or count matrix passed
+directly. A data frame in long form is drawn as a plain marimekko chart of
+shares instead, coloured by the stacked variable or the fill column, without
+residuals.
 
-In a network's mosaic each column is a target state, its width
-proportional to the transitions into it, and its segments are the source
-states, stacked in proportion to their share of those transitions. For a
-\code{netobject_group} the columns are the groups and the segments the states,
-counted from each group's sequences, so the mosaic shows how the state
-mix differs between groups. For a \code{table} or \code{matrix}, its rows are the
-columns of the mosaic and its columns the stacked segments. An \code{htna}
-network has its states ordered by actor, with each state's label set in
-bold in its actor's colour.
+In a network mosaic, each column represents a target state with width
+proportional to the transitions into it. The segments inside each column
+represent the source states, stacked by their share of those transitions.
+For a grouped network, columns represent groups and segments represent
+states counted from each group's sequences, showing how the state mix
+differs between groups. For a table or matrix, rows form the columns of the
+mosaic and columns form the stacked segments. An HTNA network orders its
+states by actor, with each state label set in bold in its actor's colour.
 
-The residuals describe where the counts depart from independence; they
-are not tests of single cells. The default residuals treat every
-transition or state as an independent draw, but those of one sequence
-(or one student, or one team) are not. With \code{nested = TRUE} the
-residuals allow for that nesting; \code{report = TRUE} adds the overall test
-as the subtitle and prints it; see \emph{Nested data}. To test edges or group
-differences, use \code{\link[=permutation]{permutation()}}; for a chi-square or Fisher test with
-Cram\enc{é}{e}r's V on two variables of a data frame, use
+The residuals show where counts depart from independence; they are not tests
+of single cells. By default, residuals treat every transition or state as an
+independent draw, even though transitions within one sequence, student, or
+team are not independent. Setting \code{nested = TRUE} accounts for that nesting,
+and \code{report = TRUE} adds the overall test to the subtitle and prints it. To
+test edges or group differences, use \code{\link[=permutation]{permutation()}}. For a chi-square or
+Fisher test with Cram\enc{é}{e}r's V on two variables of a data frame, use
 \code{\link[=mosaic_analysis]{mosaic_analysis()}}.
 }
 \details{
-A mosaic needs counts, never probabilities. A network is drawn from the
-transition counts stored with it at estimation; failing that from its
-weights, when its method counts (such as \code{"frequency"}) and they are not
-scaled, thresholded or weighted; and failing that from first-order
-transitions recounted from its sequence data. A network that records no
-method is drawn from its weights if they are whole numbers. A
-\code{netobject_group} is counted from each group's sequences, or
-from the column sums of its weights when they are counts. A single
-network with none of these, such as an association network (\code{cor},
-\code{pcor}, \code{glasso}, \code{ising}, \code{mgm}), raises an error.
+A mosaic display requires counts rather than probabilities. A network is
+read from the transition counts stored at estimation, or else from its
+weights when the method counts (such as \code{"frequency"}) without scaling,
+thresholding, or weighting, or else from first-order transitions recounted
+from its sequences. A network without a recorded method uses whole-number
+weights. A grouped network is counted from each group's sequences or from
+integer column sums of its weights. A single network lacking these counts,
+such as an association network (\code{cor}, \code{pcor}, \code{glasso}, \code{ising}, \code{mgm}),
+cannot be drawn.
 
-A co-occurrence network (\code{method = "co_occurrence"}) is undirected: it
-stores each unordered pair of positions in both mirrored cells and the
-same-state pairs once on the diagonal, so its matrix is not a table of
-row-by-column counts. The mosaic draws its table of pairs instead, each
-pair counted once and split equally between its two mirrored cells (so a
-cell can hold a half; Newman, 2003), and the residuals compare it with
-random pairing of the pair ends, which keeps how often each state ends a
-pair: \code{"permutation"} re-pairs the ends at random \code{n_perm} times, and
-\code{"asymptotic"} gives each unordered pair's multinomial residual under
-that null, as for genotypes under Hardy-Weinberg proportions (Guo &
-Thompson, 1992). The pairs of a sequence share its positions, so they
-are not independent counts, and \code{report = TRUE} or \code{nested = TRUE} on a
-co-occurrence network raises an error of class
-\code{nestimate_mosaic_undirected}. So does any mosaic of an undirected
-network whose diagonal holds each state's own occurrences rather than
-pairs: a windowed or one-hot co-occurrence network, \code{"wtna_cooccurrence"}
-and \code{\link[=cooccurrence]{cooccurrence()}}.
+A co-occurrence network (\code{method = "co_occurrence"}) is undirected and
+stores each unordered pair in mirrored cells plus same-state pairs on the
+diagonal. Its mosaic uses the table of unordered pairs, each pair counted
+once and split evenly across mirrored cells (so a cell can hold a half;
+Newman, 2003). Residuals compare observed pairs against random re-pairing of
+pair ends, which keeps how often each state ends a pair: \code{"permutation"}
+shuffles ends \code{n_perm} times, and \code{"asymptotic"} gives multinomial
+Hardy-Weinberg residuals (Guo & Thompson, 1992). Because pairs within a
+sequence share positions, \code{report = TRUE} or \code{nested = TRUE} is rejected, as
+is any mosaic of an undirected network whose diagonal stores state
+occurrences rather than pairs. These are windowed or one-hot co-occurrence
+networks, \code{"wtna_cooccurrence"}, and \code{\link[=cooccurrence]{cooccurrence()}}.
 
-A \code{netobject_group}
-must hold sequence networks: a group of association networks (\code{cor},
-\code{pcor}, \code{glasso}, \code{ising}, \code{mgm}) raises an error of class
-\code{nestimate_bad_input}. An
-\code{mcml} is counted the same way as a network, layer by layer; a cluster
-with a single state has no table to draw: when it holds self-transitions
-it is left out of the per-cluster figure with a warning, and when it holds
-no transition at all the call stops with an error. When a row or
-column of the table is empty, its cells have no asymptotic residual and
-are drawn at 0; the other cells keep theirs. The geometry and the asymptotic
-residuals follow \code{tna::plot_mosaic()}; the function has its own name so
-the two packages can be attached together.
-}
-\section{Nested data}{
+A grouped network must contain sequence networks rather than association
+networks. A multilevel cluster model is counted layer by layer like a
+network; a single-state cluster is omitted from per-cluster panels with a
+warning, and every other cluster must hold at least one transition. Empty
+rows or columns have no asymptotic residuals and are drawn at \code{0}, while
+other cells keep theirs. Geometry and asymptotic residuals follow
+\code{tna::plot_mosaic()} under a distinct name so both packages can be attached.
+\subsection{Nested data}{
 
-A network's counts are summed over sequences. With \code{nested = TRUE}
-the counts are taken sequence by sequence (as the network counted them),
-summed within the actors named by \code{actor} (each sequence on its own
-by default), and \code{nested_method} reads the table of each actor.
-With \code{report = TRUE} the subtitle names the test, its statistic, degrees
-of freedom and p-value, the number of actors, and the design effect or
-intracluster correlation where the method gives one. For a network,
-the source state is treated as the predictor and the target as the
-response; for a \code{netobject_group}, the group is the predictor and the
-state the response. The \code{nested_method} choices:
-\describe{
-\item{\code{"rao_scott"} (default)}{Rao-Scott second-order corrected
-chi-square, an F statistic on fractional degrees of freedom (as
-\code{survey::svychisq()}).}
-\item{\code{"donner_klar"}}{Pearson's chi-square divided by the
-cluster-size inflation factor \code{1 + (m - 1) * rho}. Needs one variable
-that is constant within every cluster, as the group of a
-\code{netobject_group}.}
-\item{\code{"cmh"}}{Generalised Cochran-Mantel-Haenszel test with each
-cluster as a stratum. Needs both variables to vary within clusters,
-as the states of a network.}
-\item{\code{"gee"}}{Wald chi-square of a marginal model (identity link,
-independence working correlation) with the cluster-robust
-covariance.}
-\item{\code{"glmm"}}{Wald chi-square on the interaction of a log-linear
-Poisson mixed model with cluster random effects at every level of
-\code{actor}; needs lme4.}
-\item{\code{"gee_adjusted"}}{The \code{"gee"} Wald statistic with the bias-reduced
-cluster-robust covariance, as an F statistic with estimated
-denominator degrees of freedom.}
-\item{\code{"permutation"}}{Pearson's chi-square referred to 10,000
-shuffles of whole actors between the levels of the variable that is
-constant within actors; \code{seed} fixes the shuffles.}
-}
-The methods and their residuals are described under \emph{Nested data} in
-\code{\link[=mosaic_analysis]{mosaic_analysis()}}. \code{nested = TRUE} needs per-sequence counts: a
-network built with \code{method = "relative"} or \code{"frequency"} that keeps its
-sequence data, or a \code{netobject_group} whose groups keep theirs. Other
-networks, and per-sequence counts that do not add up to the drawn table,
-raise an error of class \code{nestimate_bad_input}; a co-occurrence network
-raises one of class \code{nestimate_mosaic_undirected} (see Details). An
-\code{mcml} takes no \code{nested}. A \code{table} or
-\code{matrix} (or a plain array) takes it as a three-way table, rows x columns x actors (e.g.
-\code{table(var1, var2, actor)}); the mosaic draws the table summed over
-actors. A three-way table without \code{nested = TRUE}, or a two-way table
-with it, raises an error.
-Residuals a method leaves undefined are drawn at 0. For the tests as a
-table, all methods side by side, use \code{\link[=mosaic_test]{mosaic_test()}}.
+Without \code{nested = TRUE}, network counts are pooled across sequences. With
+\code{nested = TRUE}, the counts are taken sequence by sequence, as the network
+counted them, summed within \code{actor} groups (each sequence by default) and
+passed to \code{nested_method}. When \code{report = TRUE}, the subtitle reports the
+test name, statistic, degrees of freedom, p-value, actor count, and design
+effect or intracluster correlation when available. Source state acts as
+predictor and target as response for a network; group acts as predictor and
+state as response for a grouped network.
+\itemize{
+\item \code{"rao_scott"} (default): Rao-Scott second-order corrected chi-square as an
+F statistic with fractional degrees of freedom (as in
+\code{survey::svychisq()}).
+\item \code{"donner_klar"}: Pearson's chi-square divided by the cluster-size
+inflation factor \code{1 + (m - 1) * rho}, requiring one variable constant
+within each cluster, as the group of a grouped network.
+\item \code{"cmh"}: Generalised Cochran-Mantel-Haenszel test stratified by cluster,
+requiring both variables to vary within clusters, as the states of a
+network.
+\item \code{"gee"}: Wald chi-square from a marginal model with identity link,
+independence working correlation, and cluster-robust covariance.
+\item \code{"glmm"}: Wald chi-square on the interaction of a log-linear Poisson mixed
+model with cluster random effects at every \code{actor} level; requires \code{lme4}.
+\item \code{"gee_adjusted"}: Bias-reduced cluster-robust Wald statistic expressed as
+an F statistic with estimated denominator degrees of freedom.
+\item \code{"permutation"}: Pearson's chi-square compared against \verb{10,000} shuffles
+of whole actors across levels of the cluster-constant variable, fixed by
+\code{seed}.
 }
 
+See Nested data in \code{\link[=mosaic_analysis]{mosaic_analysis()}} for full method and residual details.
+\code{nested = TRUE} requires per-sequence counts from \code{"relative"} or
+\code{"frequency"} networks (or grouped networks) that sum to the drawn table;
+other cases are rejected, and multilevel cluster models do not accept
+\code{nested}. Tables, matrices, or arrays with three dimensions
+(\verb{rows x columns x actors}) require \code{nested = TRUE} and draw the summed
+table; two-way tables with \code{nested = TRUE} are rejected. Undefined residuals
+are drawn at \code{0}, and \code{\link[=mosaic_test]{mosaic_test()}} tabulates all methods side by side.
+}
+}
 \examples{
 data(group_regulation_long, package = "Nestimate")
 net <- build_network(group_regulation_long, method = "frequency",
@@ -415,33 +375,35 @@ mosaic_plot(df, x_var = "group", y_var = "state", weight = "count")
 }
 \references{
 Friendly, M. (1994). Mosaic displays for multi-way contingency tables.
-\emph{Journal of the American Statistical Association}, 89(425),
-190--200. \doi{10.1080/01621459.1994.10476460}
+\emph{Journal of the American Statistical Association}, 89(425), 190-200.
+\doi{10.1080/01621459.1994.10476460}
 
 Guo, S. W., & Thompson, E. A. (1992). Performing the exact test of
-Hardy-Weinberg proportion for multiple alleles. \emph{Biometrics},
-48(2), 361--372. \doi{10.2307/2532296}
+Hardy-Weinberg proportion for multiple alleles. \emph{Biometrics}, 48(2),
+361-372. \doi{10.2307/2532296}
 
-Newman, M. E. J. (2003). Mixing patterns in networks.
-\emph{Physical Review E}, 67(2), 026126.
-\doi{10.1103/PhysRevE.67.026126}
+Newman, M. E. J. (2003). Mixing patterns in networks. \emph{Physical Review E},
+67(2), 026126. \doi{10.1103/PhysRevE.67.026126}
 
 Rao, J. N. K., & Scott, A. J. (1984). On chi-squared tests for multiway
-contingency tables with cell proportions estimated from survey data.
-\emph{The Annals of Statistics}, 12(1), 46--60.
-\doi{10.1214/aos/1176346391}
+contingency tables with cell proportions estimated from survey data. \emph{The
+Annals of Statistics}, 12(1), 46-60. \doi{10.1214/aos/1176346391}
 
 Donner, A., & Klar, N. (1994). Methods for comparing event rates in
-intervention studies when the unit of allocation is a cluster.
-\emph{American Journal of Epidemiology}, 140(3), 279--289.
+intervention studies when the unit of allocation is a cluster. \emph{American
+Journal of Epidemiology}, 140(3), 279-289.
 \doi{10.1093/oxfordjournals.aje.a117247}
 
 Landis, J. R., Heyman, E. R., & Koch, G. G. (1978). Average partial
 association in three-way contingency tables: A review and discussion of
-alternative tests. \emph{International Statistical Review}, 46(3),
-237--254. \doi{10.2307/1402373}
+alternative tests. \emph{International Statistical Review}, 46(3), 237-254.
+\doi{10.2307/1402373}
 
 Liang, K.-Y., & Zeger, S. L. (1986). Longitudinal data analysis using
-generalized linear models. \emph{Biometrika}, 73(1), 13--22.
+generalized linear models. \emph{Biometrika}, 73(1), 13-22.
 \doi{10.1093/biomet/73.1.13}
+}
+\seealso{
+\code{\link[=mosaic_analysis]{mosaic_analysis()}}, \code{\link[=mosaic_test]{mosaic_test()}}, \code{\link[=permutation]{permutation()}},
+\code{\link[=bootstrap_network]{bootstrap_network()}}, \code{\link[=as_netobject]{as_netobject()}}
 }

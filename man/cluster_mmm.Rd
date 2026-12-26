@@ -20,71 +20,73 @@ cluster_mmm(
 )
 }
 \arguments{
-\item{data}{The sequences: a data frame with one row per sequence and one
-column per position, a \code{netobject} or bare \code{cograph_network} built from
-sequences, or a \code{tna} model (whose stored states are decoded to their
-labels). Columns take the same roles as in \code{\link[=build_network]{build_network()}}: an id or a
-covariate is not a position, and the columns set aside are named in a
-message and kept as metadata. Association networks (\code{cor}, \code{pcor},
-\code{glasso}, \code{ising}, \code{mgm}) hold variables, not sequences, and raise an
-error of class \code{nestimate_bad_input}, as do other fitted objects (an
-\code{mcml}, a \code{group_tna}, a \code{netobject_group}).}
+\item{data}{The sequences to cluster. It can be a data frame with one row
+per sequence and one column per position, a network object or bare network
+built from sequences, or a \code{tna} model whose stored states are decoded to
+their labels (a windowed \code{tna} model, or one without its sequence data, is
+rejected). Columns take the same roles as in \code{\link[=build_network]{build_network()}}: an
+identifier or covariate column is not a position, and columns set aside are
+named in a message and kept as metadata. Association networks hold variables
+rather than sequences and are rejected, as are multi-network collections and
+other fitted objects.}
 
-\item{k}{The number of subgroups (mixture components), a whole number of
-at least 2. Default \code{2}.}
+\item{k}{The number of subgroups in the mixture, given as a whole finite
+number of at least \code{2}. The default is \code{2}.}
 
-\item{n_starts}{How many starting configurations to try, a positive whole
-number. More starts make it likelier that the best local maximum is
-found. Default \code{50}. On Unix the starts are screened in parallel on at
-most \code{getOption("mc.cores", 2L)} cores; the fit does not depend on the
-number of cores. A start whose EM stops with an error is left out with
-a warning of class \code{nestimate_mmm_start_failed} that counts them; when
-every start fails the error has class \code{nestimate_mmm_failed}.}
+\item{n_starts}{The number of starting configurations to try, given as a
+positive whole finite number. More starts make it more likely that the best
+local maximum is found. The default is \code{50}. On Unix systems, starts are
+screened in parallel on at most \code{getOption("mc.cores", 2L)} cores, and the
+fit does not depend on the number of cores. Starts that fail during
+screening are left out with a warning that counts them, and the function
+stops with an error when every start fails.}
 
-\item{max_iter}{The most EM iterations a start may run, a positive whole
-number. Default \code{200}.}
+\item{max_iter}{The maximum number of expectation-maximisation iterations a
+start may run, given as a positive whole finite number. The default is
+\code{200}.}
 
-\item{tol}{The convergence tolerance: EM stops when the log-likelihood
-changes by less than this between iterations (with \code{covariate_effect = "em"}, also when its relative change does). A finite positive number;
-default \code{1e-6}.}
+\item{tol}{The convergence tolerance for stopping iterations. Iterations
+stop when the log-likelihood changes by less than \code{tol} between steps, and
+under \code{covariate_effect = "em"} also when its relative change falls below
+\code{tol}. It must be a finite positive number, with default \code{1e-6}.}
 
-\item{smooth}{A pseudo-count added to every (posterior-weighted)
-transition count and every initial-state count of each subgroup before
-its transition matrix and initial-state probabilities are estimated, so
-a transition or first state unseen in a subgroup gets a small
-probability instead of zero. A finite non-negative number; default
-\code{0.01}.}
+\item{smooth}{A pseudo-count added to every posterior-weighted transition
+count and every initial-state count of each subgroup before estimating its
+transition matrix and initial-state probabilities. This gives a transition
+or first state unseen in a subgroup a small probability instead of zero. It
+must be a finite non-negative number, with default \code{0.01}.}
 
-\item{seed}{An integer that makes the random starts reproducible.
-Default \code{NULL}. The session's own random stream is left as it was.}
+\item{seed}{An integer that makes the random starts reproducible. The
+default is \code{NULL}, and the session's own random stream is left as it was.}
 
-\item{covariates}{Variables describing each sequence (such as a course or
-a grade), given as a column name, a character vector of names, a
-one-sided formula or a data frame, as in \code{\link[=build_clusters]{build_clusters()}}. For a
-\code{netobject}, names are looked up in its metadata first, so a typical call
-is \code{build_mmm(net, k = 3, covariates = "session_label")}. How they enter
-the model is set by \code{covariate_effect}. Default \code{NULL}.}
+\item{covariates}{Variables describing each sequence, such as a course or a
+grade. They can be a column name, a character vector of names, a one-sided
+formula, or a data frame, as in \code{\link[=build_clusters]{build_clusters()}}. For a network object,
+names are looked up in its metadata first, so a typical call is
+\code{build_mmm(net, k = 3, covariates = "session_label")}. How they enter the
+model is controlled by \code{covariate_effect}, and the default is \code{NULL}.}
 
-\item{covariate_effect}{How \code{covariates} enter the model. \code{"em"}
-(default) makes the mixing proportions depend on them during EM, so they
-shape the subgroups found and add \code{(k - 1) * p} parameters, where \code{p}
-counts the columns of the covariates' design matrix (a numeric
-covariate counts 1, a factor with L levels counts L - 1, and a
-collinear column or unused level counts 0); rows with a missing
-covariate are dropped first, with
-a warning. \code{"posthoc"} fits a plain mixture on every sequence and relates
-the covariates to the subgroups only afterwards, with a multinomial logit,
-so neither their values nor their missingness change the subgroups.
-Ignored without \code{covariates}.}
+\item{covariate_effect}{Controls how \code{covariates} enter the model. \code{"em"}
+(the default) makes the mixing proportions depend on the covariates during
+estimation, so they shape the subgroups found and add \code{(k - 1) * p}
+parameters, where \code{p} is the number of columns in the covariates' design
+matrix. In that count, a numeric covariate adds \code{1}, a factor with \code{L}
+levels adds \code{L - 1}, and a collinear column or unused level adds \code{0}; rows
+with a missing covariate are dropped first with a warning. \code{"posthoc"} fits
+a plain mixture on every sequence and relates the covariates to the
+subgroups afterwards with a multinomial logit, so neither their values nor
+their missingness change the subgroups. This argument is ignored when
+\code{covariates} is \code{NULL}.}
 
-\item{estimator}{How the after-fit multinomial logit is estimated; it never
-affects the EM. \code{"auto"} (default) uses Firth's penalised likelihood
-(\code{brglm2::brmultinom()}, finite under separation) when a cell of the
-subgroup-by-covariate table has fewer than 5 sequences, and
-\code{nnet::multinom()} otherwise. \code{"firth"} and \code{"multinom"} force one of
-them (\code{"multinom"} warns about separation risk), and \code{"chisq"} runs
-descriptive tests instead of a logit. \code{\link[=build_clusters]{build_clusters()}} has the details.
-Ignored without \code{covariates}.}
+\item{estimator}{Controls how the after-fit multinomial logit is estimated,
+without affecting the mixture estimation itself. \code{"auto"} (the default) uses
+Firth's penalised likelihood (\code{brglm2::brmultinom()}, finite under
+separation) when a cell in the subgroup-by-covariate table has fewer than
+\code{5} sequences, and a standard multinomial logit (\code{nnet::multinom()})
+otherwise. \code{"firth"} and \code{"multinom"} force their respective estimator, with
+\code{"multinom"} warning about separation risk, while \code{"chisq"} runs descriptive
+tests instead of a logit. See \code{\link[=build_clusters]{build_clusters()}} for details; this argument
+is ignored when \code{covariates} is \code{NULL}.}
 
 \item{cluster_by}{The clustering family. Only \code{"mmm"} (the default) is
 accepted; it is there so \code{cluster_mmm()} and \code{\link[=cluster_network]{cluster_network()}} share

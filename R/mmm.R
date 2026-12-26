@@ -359,167 +359,239 @@
 #'
 #' @description
 #' `build_mmm()` fits a mixture of first-order Markov chains to a set of
-#' sequences by expectation-maximisation: it looks for `k` subgroups whose
-#' members move between states in different ways, each with its own
-#' transition matrix and initial-state distribution. Every sequence gets a
-#' posterior probability of belonging to each subgroup and is assigned to the
-#' most probable one. Covariates can shape the mixing proportions during
-#' estimation or be related to the subgroups afterwards (see
-#' `covariate_effect`).
+#' sequences by expectation-maximisation. It looks for `k` subgroups whose
+#' members move between states in different ways, each with its own transition
+#' matrix and initial-state distribution. Every sequence receives a posterior
+#' probability of belonging to each subgroup and is assigned to the most
+#' probable one. Covariates can shape the mixing proportions during estimation
+#' or be related to the subgroups afterwards.
 #'
-#' EM finds a local maximum, so the fit is started `n_starts` times (one
-#' start from k-means on the transition counts, the rest random). Each start
-#' is first screened with `min(25, max_iter)` EM iterations. The
-#' `max(3, n_starts %/% 10)` starts with the highest log-likelihood after
-#' screening, together with every start that already converged, are then
-#' continued from where they stopped for up to `max_iter` further
-#' iterations (a converged start is kept as it is, unless `covariate_effect
-#' = "em"`, whose screening runs without the covariates), and the one with
-#' the highest log-likelihood is kept. `print()` reports whether it converged within
-#' `max_iter`; a fit that did not is not a result. The information criteria
-#' (BIC, AIC, ICL) compare fits with different `k` -- [compare_mmm()] fits a
-#' range of them -- while average posterior probability (AvePP), entropy and
-#' classification error describe how cleanly the sequences separate within
-#' one fit. None of them picks `k` alone: also check that the subgroups'
-#' transition matrices differ in ways that can be interpreted, and that
-#' each subgroup holds enough sequences to estimate its matrix.
+#' Because expectation-maximisation finds a local maximum, the fit runs from
+#' `n_starts` starting configurations. One start comes from k-means on the
+#' transition counts, and the rest are random. Each start is first screened
+#' with `min(25, max_iter)` iterations. The `max(3, n_starts %/% 10)` starts
+#' with the highest log-likelihood after screening, together with every start
+#' that already converged, then continue from where they stopped for up to
+#' `max_iter` further iterations. A start that already converged is kept as it
+#' is, unless `covariate_effect = "em"`, whose screening runs without the
+#' covariates. The function keeps the fit with the highest log-likelihood.
 #'
-#' @param data The sequences: a data frame with one row per sequence and one
-#'   column per position, a `netobject` or bare `cograph_network` built from
-#'   sequences, or a `tna` model (whose stored states are decoded to their
-#'   labels). Columns take the same roles as in [build_network()]: an id or a
-#'   covariate is not a position, and the columns set aside are named in a
-#'   message and kept as metadata. Association networks (`cor`, `pcor`,
-#'   `glasso`, `ising`, `mgm`) hold variables, not sequences, and raise an
-#'   error of class `nestimate_bad_input`, as do other fitted objects (an
-#'   `mcml`, a `group_tna`, a `netobject_group`).
-#' @param k The number of subgroups (mixture components), a whole number of
-#'   at least 2. Default `2`.
-#' @param n_starts How many starting configurations to try, a positive whole
-#'   number. More starts make it likelier that the best local maximum is
-#'   found. Default `50`. On Unix the starts are screened in parallel on at
-#'   most `getOption("mc.cores", 2L)` cores; the fit does not depend on the
-#'   number of cores. A start whose EM stops with an error is left out with
-#'   a warning of class `nestimate_mmm_start_failed` that counts them; when
-#'   every start fails the error has class `nestimate_mmm_failed`.
-#' @param max_iter The most EM iterations a start may run, a positive whole
-#'   number. Default `200`.
-#' @param tol The convergence tolerance: EM stops when the log-likelihood
-#'   changes by less than this between iterations (with `covariate_effect =
-#'   "em"`, also when its relative change does). A finite positive number;
-#'   default `1e-6`.
-#' @param smooth A pseudo-count added to every (posterior-weighted)
-#'   transition count and every initial-state count of each subgroup before
-#'   its transition matrix and initial-state probabilities are estimated, so
-#'   a transition or first state unseen in a subgroup gets a small
-#'   probability instead of zero. A finite non-negative number; default
-#'   `0.01`.
-#' @param seed An integer that makes the random starts reproducible.
-#'   Default `NULL`. The session's own random stream is left as it was.
-#' @param covariates Variables describing each sequence (such as a course or
-#'   a grade), given as a column name, a character vector of names, a
-#'   one-sided formula or a data frame, as in [build_clusters()]. For a
-#'   `netobject`, names are looked up in its metadata first, so a typical call
-#'   is `build_mmm(net, k = 3, covariates = "session_label")`. How they enter
-#'   the model is set by `covariate_effect`. Default `NULL`.
-#' @param covariate_effect How `covariates` enter the model. `"em"`
-#'   (default) makes the mixing proportions depend on them during EM, so they
-#'   shape the subgroups found and add `(k - 1) * p` parameters, where `p`
-#'   counts the columns of the covariates' design matrix (a numeric
-#'   covariate counts 1, a factor with L levels counts L - 1, and a
-#'   collinear column or unused level counts 0); rows with a missing
-#'   covariate are dropped first, with
-#'   a warning. `"posthoc"` fits a plain mixture on every sequence and relates
-#'   the covariates to the subgroups only afterwards, with a multinomial logit,
-#'   so neither their values nor their missingness change the subgroups.
-#'   Ignored without `covariates`.
-#' @param estimator How the after-fit multinomial logit is estimated; it never
-#'   affects the EM. `"auto"` (default) uses Firth's penalised likelihood
-#'   (`brglm2::brmultinom()`, finite under separation) when a cell of the
-#'   subgroup-by-covariate table has fewer than 5 sequences, and
-#'   `nnet::multinom()` otherwise. `"firth"` and `"multinom"` force one of
-#'   them (`"multinom"` warns about separation risk), and `"chisq"` runs
-#'   descriptive tests instead of a logit. [build_clusters()] has the details.
-#'   Ignored without `covariates`.
+#' The `print()` method reports when the fit did not converge within
+#' `max_iter`; such a fit is not a result. Information criteria (`BIC`, `AIC`,
+#' and `ICL`) compare fits with different values of `k`, and [compare_mmm()]
+#' fits a range of them. Average posterior probability, entropy, and
+#' classification error describe how cleanly the sequences separate within one
+#' fit. None of these measures picks `k` alone, so also check that the
+#' subgroups differ in interpretable ways and that each subgroup has enough
+#' sequences to estimate its matrix.
 #'
-#' @return A `net_mmm` object. `print()` shows the fit statistics,
-#'   classification quality and subgroup sizes; [summary()] prints the same
-#'   and each subgroup's transition matrix, and returns a data frame with one
-#'   row per subgroup and the columns `component` (the subgroup number),
-#'   `prior` (its mixing proportion), `n_assigned` (the sequences assigned
-#'   to it), and `mean_posterior` and `avepp`, which hold the same value: the
-#'   mean posterior probability of this subgroup over the sequences assigned
-#'   to it (`NA` for a subgroup with none); `plot()` draws
-#'   the posterior probabilities or the covariate effects;
-#'   [build_network()] turns the fit into one network per subgroup (a
-#'   `netobject_group`); [cluster_diagnostics()] and [session_ids()] give the
-#'   classification and each sequence's subgroup. The object's fields:
-#'   \describe{
-#'     \item{data}{The full N-row sequence frame used for estimation.}
-#'     \item{models}{List of \code{netobject}s, one per component. Each
-#'       component carries the rows assigned to that component in its
-#'       \code{$data} slot, while its transition matrix is the EM-estimated
-#'       component transition matrix.}
-#'     \item{k}{Number of components.}
-#'     \item{mixing}{Numeric vector of mixing proportions, summing to 1 (with
-#'       \code{covariate_effect = "em"}, the mean over the sequences of each
-#'       sequence's covariate-dependent proportions).}
-#'     \item{posterior}{N x k matrix of posterior probabilities
-#'       \eqn{p_{im}}, the probability that sequence i belongs to subgroup
-#'       m; each row sums to 1.}
-#'     \item{assignments}{Integer vector of hard assignments (1..k): each
-#'       sequence's most probable subgroup, the lowest-numbered one on a
-#'       tie.}
-#'     \item{quality}{List of the classification measures, for N sequences
-#'       and k subgroups: \code{avepp}, per subgroup the mean of
-#'       \eqn{p_{im}} over the sequences assigned to m (\code{NA} for an
-#'       empty subgroup); \code{avepp_overall}, the mean over all sequences
-#'       of their largest posterior; \code{entropy}, the normalised entropy
-#'       \eqn{-\sum_i \sum_m p_{im} \log p_{im} / (N \log k)}, 0 when every
-#'       sequence is assigned with certainty and 1 when all posteriors are
-#'       equal; \code{relative_entropy}, \code{1 - entropy} (the form usually
-#'       reported for latent class models, where 1 is a clean separation);
-#'       \code{classification_error}, the mean over all sequences of one
-#'       minus the largest posterior, which equals \code{1 - avepp_overall};
-#'       and \code{class_entropy}, \eqn{-\sum_i \log p_{i, c_i}} for the
-#'       assigned subgroup \eqn{c_i}, the term ICL adds.}
-#'     \item{log_likelihood, BIC, AIC, ICL}{The log-likelihood \eqn{LL} of
-#'       the retained fit (a sequence without an observed first state adds no
-#'       initial-state term); \eqn{BIC = -2 LL + n_{params} \log N} with N the
-#'       number of sequences fitted; \eqn{AIC = -2 LL + 2 n_{params}}; and
-#'       \code{ICL = BIC + 2 * class_entropy} (Biernacki, Celeux & Govaert,
-#'       2000). Lower is better for all three.}
-#'     \item{n_params}{Number of free parameters behind BIC/AIC/ICL: for S
-#'       states, \eqn{k S (S - 1)} transition probabilities, \eqn{k (S - 1)}
-#'       initial-state probabilities and \eqn{k - 1} mixing proportions. With
-#'       \code{covariate_effect = "em"} the mixing part is \eqn{(k - 1)} times
-#'       the rank of the covariate design matrix with its intercept, so it
-#'       grows by \code{(k - 1) * p} for \code{p} design columns (see
-#'       \code{covariate_effect}). For example, k = 2 and S = 3 give
-#'       \eqn{12 + 4 + 1 = 17}, and a four-level factor covariate under
-#'       \code{"em"} adds 3.}
-#'     \item{iterations, converged}{EM iterations used by the retained fit
-#'       and whether it met \code{tol}.}
-#'     \item{states}{Character vector of state names.}
-#'     \item{n_sequences}{Number of sequences actually fitted (rows with
-#'       missing covariates are dropped under
-#'       \code{covariate_effect = "em"}).}
-#'     \item{covariates}{The post-hoc covariate analysis (list), or NULL
-#'       when \code{covariates = NULL}.}
-#'     \item{network_method, build_args, htna_partition}{Provenance kept
-#'       from \code{netobject} / HTNA input so per-cluster networks are of
-#'       the same type; NULL otherwise.}
-#'     \item{network_settings}{For \code{netobject} input, the network's
-#'       \code{threshold} and \code{scaling} when they are not the defaults
-#'       and its estimator settings in \code{params}, which
-#'       \code{build_network(x, inherit = TRUE)} uses; NULL when there are
-#'       none.}
-#'     \item{metadata}{The \code{netobject}'s per-sequence metadata, one row
-#'       per fitted sequence in the row order of \code{posterior}, so
-#'       \code{\link{session_ids}} can name each sequence; NULL for other
-#'       input.}
-#'   }
+#' @details
+#' ## Initial states
 #'
+#' Each sequence's initial state is the value in its first position column,
+#' read as it stands. The function does not scan forward to the first observed
+#' state, and it does not convert missing-value symbols as [build_clusters()]
+#' does. The states are the distinct non-missing values across all position
+#' columns, so a placeholder such as `"*"` or `"%"` for an empty cell becomes a
+#' state. Recode such placeholders to `NA` first: a missing first position
+#' leaves the sequence without an initial state, so its subgroup comes from the
+#' transitions alone. You can also trim leading empty cells so every first
+#' position holds an observed state.
+#'
+#' A one-hot network works differently because its units are windows of codes
+#' rather than positions. Its initial state is the single code active in the
+#' first window, and none when that window holds several codes or none.
+#'
+#' ## Methods
+#'
+#' Printing a fitted model shows a header with the counts of sequences,
+#' subgroups, and states, the log-likelihood, and the information criteria. It
+#' also shows a quality line with overall average posterior probability,
+#' normalised entropy (`0` when every sequence is classified with certainty,
+#' `1` when all posteriors are equal), and classification error (the expected
+#' share of misclassified sequences, equal to `1 - avepp_overall`; Vermunt &
+#' Magidson, 2005). If estimation did not converge, a status line reports the
+#' iteration count. A table then lists each subgroup's size, mixing proportion,
+#' and average posterior probability, followed for covariate models by a line
+#' naming the covariates, their count, and whether they entered estimation or
+#' were analysed post hoc. This layout matches `print()` for
+#' dissimilarity-based clusterings from [build_clusters()].
+#'
+#' Building a grouped network from a fit with [build_network()], or clustering
+#' a network with [cluster_network()] and `cluster_by = "mmm"`, attaches a
+#' clustering object (the attribute `"clustering"`) without the per-subgroup
+#' networks. Its `print()` method shows the same quality line, information
+#' criteria, and subgroup table, without the state count, log-likelihood, or
+#' non-convergence line. Its `plot()` method provides the same two views as
+#' `plot()` for a fitted model, while asking for the distance-based views
+#' `"silhouette"`, `"mds"`, and `"heatmap"` raises an error because the fit has
+#' no distance matrix.
+#'
+#' @param data The sequences to cluster. It can be a data frame with one row
+#'   per sequence and one column per position, a network object or bare network
+#'   built from sequences, or a `tna` model whose stored states are decoded to
+#'   their labels (a windowed `tna` model, or one without its sequence data, is
+#'   rejected). Columns take the same roles as in [build_network()]: an
+#'   identifier or covariate column is not a position, and columns set aside are
+#'   named in a message and kept as metadata. Association networks hold variables
+#'   rather than sequences and are rejected, as are multi-network collections and
+#'   other fitted objects.
+#' @param k The number of subgroups in the mixture, given as a whole finite
+#'   number of at least `2`. The default is `2`.
+#' @param n_starts The number of starting configurations to try, given as a
+#'   positive whole finite number. More starts make it more likely that the best
+#'   local maximum is found. The default is `50`. On Unix systems, starts are
+#'   screened in parallel on at most `getOption("mc.cores", 2L)` cores, and the
+#'   fit does not depend on the number of cores. Starts that fail during
+#'   screening are left out with a warning that counts them, and the function
+#'   stops with an error when every start fails.
+#' @param max_iter The maximum number of expectation-maximisation iterations a
+#'   start may run, given as a positive whole finite number. The default is
+#'   `200`.
+#' @param tol The convergence tolerance for stopping iterations. Iterations
+#'   stop when the log-likelihood changes by less than `tol` between steps, and
+#'   under `covariate_effect = "em"` also when its relative change falls below
+#'   `tol`. It must be a finite positive number, with default `1e-6`.
+#' @param smooth A pseudo-count added to every posterior-weighted transition
+#'   count and every initial-state count of each subgroup before estimating its
+#'   transition matrix and initial-state probabilities. This gives a transition
+#'   or first state unseen in a subgroup a small probability instead of zero. It
+#'   must be a finite non-negative number, with default `0.01`.
+#' @param seed An integer that makes the random starts reproducible. The
+#'   default is `NULL`, and the session's own random stream is left as it was.
+#' @param covariates Variables describing each sequence, such as a course or a
+#'   grade. They can be a column name, a character vector of names, a one-sided
+#'   formula, or a data frame, as in [build_clusters()]. For a network object,
+#'   names are looked up in its metadata first, so a typical call is
+#'   `build_mmm(net, k = 3, covariates = "session_label")`. How they enter the
+#'   model is controlled by `covariate_effect`, and the default is `NULL`.
+#' @param covariate_effect Controls how `covariates` enter the model. `"em"`
+#'   (the default) makes the mixing proportions depend on the covariates during
+#'   estimation, so they shape the subgroups found and add `(k - 1) * p`
+#'   parameters, where `p` is the number of columns in the covariates' design
+#'   matrix. In that count, a numeric covariate adds `1`, a factor with `L`
+#'   levels adds `L - 1`, and a collinear column or unused level adds `0`; rows
+#'   with a missing covariate are dropped first with a warning. `"posthoc"` fits
+#'   a plain mixture on every sequence and relates the covariates to the
+#'   subgroups afterwards with a multinomial logit, so neither their values nor
+#'   their missingness change the subgroups. This argument is ignored when
+#'   `covariates` is `NULL`.
+#' @param estimator Controls how the after-fit multinomial logit is estimated,
+#'   without affecting the mixture estimation itself. `"auto"` (the default) uses
+#'   Firth's penalised likelihood (`brglm2::brmultinom()`, finite under
+#'   separation) when a cell in the subgroup-by-covariate table has fewer than
+#'   `5` sequences, and a standard multinomial logit (`nnet::multinom()`)
+#'   otherwise. `"firth"` and `"multinom"` force their respective estimator, with
+#'   `"multinom"` warning about separation risk, while `"chisq"` runs descriptive
+#'   tests instead of a logit. See [build_clusters()] for details; this argument
+#'   is ignored when `covariates` is `NULL`.
+#' @param x For the `print()` and `plot()` methods, a fitted model from
+#'   `build_mmm()` or the clustering attribute of a grouped network built from
+#'   one.
+#' @param digits For the `print()` methods, the number of decimal places shown
+#'   for statistics. Percentages always have one. The default is `3`.
+#' @param ... Not used by `print()`, `summary()`, and `plot()`; any extra
+#'   argument raises an error.
+#' @param object For the `summary()` method, a fitted model from `build_mmm()`.
+#' @param type For the `plot()` methods, `"posterior"` (the default) draws a
+#'   histogram of each sequence's largest posterior probability coloured by
+#'   cluster. `"covariates"` draws a forest plot of covariate effects for a model
+#'   fitted with covariates, and `"predictors"` is an alias for `"covariates"` on
+#'   the clustering attribute.
+#' @param combined For the `plot()` methods with `type = "covariates"`, `TRUE`
+#'   (the default) draws the forest panels as one faceted plot. `FALSE` returns a
+#'   list of plots, one per cluster.
+#' @return
+#' An object containing the fitted mixture and diagnostics. Its `print()`
+#' method shows fit statistics, classification quality, and subgroup sizes, and
+#' returns its input invisibly. Its `summary()` method prints the same summary
+#' plus each subgroup's transition matrix, and returns a data frame with one
+#' row per subgroup and columns `component` (the subgroup number), `prior` (its
+#' mixing proportion), `n_assigned` (the sequences assigned to it),
+#' `mean_posterior`, and `avepp` (`mean_posterior` and `avepp` hold the same
+#' value, the mean posterior probability of the subgroup over the sequences
+#' assigned to it, `NA` when no sequences are assigned). For a model with
+#' covariates, `summary()` also prints covariate profiles and effects and
+#' invisibly returns a data frame of effects with a `cluster_stats` attribute
+#' holding that per-subgroup table. It has one row per subgroup other than the
+#' reference and per predictor term, or one row per covariate test with
+#' `estimator = "chisq"`. Its `plot()` method draws the posterior probabilities
+#' or covariate effects and invisibly returns the plot (a `ggplot`), or
+#' invisibly and without printing returns a list of plots named by subgroup
+#' when `type = "covariates"` and `combined = FALSE`. [build_network()] turns
+#' the fit into one network per subgroup, and [cluster_diagnostics()] and
+#' [session_ids()] give the classification and each sequence's subgroup.
+#'
+#' The object contains the following fields:
+#'
+#' * `data`: The sequence data frame used for estimation, with rows in the
+#'   fitted order.
+#' * `models`: List of per-subgroup network objects, each holding the rows
+#'   assigned to that subgroup in its data slot and the estimated component
+#'   transition matrix.
+#' * `k`: Number of subgroups.
+#' * `mixing`: Numeric vector of mixing proportions summing to `1`; under
+#'   `covariate_effect = "em"`, this is the mean over sequences of each
+#'   sequence's covariate-dependent proportions.
+#' * `posterior`: Matrix of posterior probabilities with `N` rows and `k`
+#'   columns, where entry `(i, m)` is the probability that sequence `i` belongs
+#'   to subgroup `m` and each row sums to `1`.
+#' * `assignments`: Integer vector of hard assignments in `1..k`, giving each
+#'   sequence's most probable subgroup with ties broken toward the lowest
+#'   index.
+#' * `quality`: List of classification measures for `N` sequences and `k`
+#'   subgroups: `avepp` (per-subgroup mean posterior over assigned sequences,
+#'   `NA` if empty), `avepp_overall` (mean of the largest posterior across all
+#'   sequences), `entropy` (normalised entropy
+#'   `-sum_i sum_m p_im log(p_im) / (N log(k))`, where `p_im` is entry `(i, m)`
+#'   of `posterior`, `0` under certainty and `1` when equal),
+#'   `relative_entropy` (`1 - entropy`), `classification_error`
+#'   (`1 - avepp_overall`), and `class_entropy` (minus the sum over sequences
+#'   of the log posterior probability of the assigned subgroup).
+#' * `log_likelihood`, `BIC`, `AIC`, `ICL`: Log-likelihood `LL` of the retained
+#'   fit (sequences without an observed first state contribute no initial-state
+#'   term), `BIC = -2 * LL + n_params * log(N)`,
+#'   `AIC = -2 * LL + 2 * n_params`, and `ICL = BIC + 2 * class_entropy`
+#'   (Biernacki, Celeux & Govaert, 2000), where `N` is the number of sequences
+#'   fitted; lower values are better for all three.
+#' * `n_params`: Number of free parameters used in the information criteria.
+#'   For `S` states, this is `k * S * (S - 1)` transition probabilities,
+#'   `k * (S - 1)` initial-state probabilities, and `k - 1` mixing proportions,
+#'   or `(k - 1) * rank(X)` under `covariate_effect = "em"`, where `X` is the
+#'   covariates' design matrix with its intercept. For example, `k = 2` and
+#'   `S = 3` give `12 + 4 + 1 = 17`, and a four-level factor covariate under
+#'   `"em"` adds `3`.
+#' * `iterations`, `converged`: Number of expectation-maximisation iterations
+#'   used by the retained fit and whether it met `tol`. For a start that was
+#'   continued after screening, the screening iterations are not counted.
+#' * `states`: Character vector of state names.
+#' * `n_sequences`: Number of sequences actually fitted, after dropping rows
+#'   with missing covariates under `covariate_effect = "em"`.
+#' * `covariates`: List with the post-hoc covariate analysis, or `NULL` when
+#'   `covariates` is `NULL`.
+#' * `network_method`, `build_args`, `htna_partition`: Provenance kept from
+#'   network or partitioned inputs so per-subgroup networks match their type,
+#'   or `NULL` otherwise.
+#' * `network_settings`: Non-default threshold, scaling, and estimator settings
+#'   from a network input, used by `build_network(x, inherit = TRUE)`, or
+#'   `NULL` when none apply.
+#' * `metadata`: Per-sequence metadata from a network input, or the columns set
+#'   aside from a data frame, one row per fitted sequence in `posterior` row
+#'   order, or `NULL` otherwise.
+#' @references
+#' Biernacki, C., Celeux, G., & Govaert, G. (2000). Assessing a mixture model
+#' for clustering with the integrated completed likelihood. _IEEE Transactions
+#' on Pattern Analysis and Machine Intelligence_, 22(7), 719-725.
+#' \doi{10.1109/34.865189}
+#'
+#' Helske, S., & Helske, J. (2019). Mixture hidden Markov models for sequence
+#' data: The seqHMM package in R. _Journal of Statistical Software_, 88(3),
+#' 1-32. \doi{10.18637/jss.v088.i03}
+#'
+#' Vermunt, J. K., & Magidson, J. (2005). _Latent GOLD 4.0 User's Guide_.
+#' Statistical Innovations.
+#' @seealso
+#' `compare_mmm`, `build_network`
 #' @examples
 #' seqs <- data.frame(V1 = sample(c("A","B","C"), 30, TRUE),
 #'                    V2 = sample(c("A","B","C"), 30, TRUE))
@@ -534,36 +606,6 @@
 #' print(mmm)
 #' summary(mmm)
 #' }
-#'
-#' @section Initial states:
-#' Each sequence's initial state is the value in its first position column,
-#' read as it is: the function does not look ahead to the first observed
-#' state, and it does not convert missing-value symbols as [build_clusters()]
-#' does. The states are the distinct non-missing values of all position
-#' columns, so a placeholder such as `"*"` or `"%"` for an empty cell becomes
-#' a state, and a sequence starting with it starts in that state. Recode such
-#' placeholders to `NA` first: a missing first position gives the sequence
-#' no initial state, which leaves its subgroup to the transitions alone. Or
-#' trim leading empty cells so every first position holds an observed state.
-#'
-#' A one-hot network is different: its units are windows of codes, not
-#' positions, so its initial state is the one code active in the first
-#' window, and none when that window holds several codes or none.
-#'
-#' @references
-#' Biernacki, C., Celeux, G., & Govaert, G. (2000). Assessing a mixture
-#' model for clustering with the integrated completed likelihood.
-#' \emph{IEEE Transactions on Pattern Analysis and Machine Intelligence},
-#' 22(7), 719--725. \doi{10.1109/34.865189}
-#'
-#' Helske, S., & Helske, J. (2019). Mixture hidden Markov models for
-#' sequence data: The seqHMM package in R. \emph{Journal of Statistical
-#' Software}, 88(3), 1--32. \doi{10.18637/jss.v088.i03}
-#'
-#' Vermunt, J. K., & Magidson, J. (2005). \emph{Latent GOLD 4.0 User's
-#' Guide}. Statistical Innovations.
-#'
-#' @seealso \code{\link{compare_mmm}}, \code{\link{build_network}}
 #'
 #' @export
 build_mmm <- function(data,
@@ -1061,61 +1103,132 @@ build_mmm <- function(data,
 #' Compare mixed Markov models across numbers of subgroups
 #'
 #' @description
-#' `compare_mmm()` fits a mixed Markov model with [build_mmm()] for each
-#' number of subgroups in `k` and returns one row per fit with its
-#' log-likelihood, information criteria (AIC, BIC, ICL), overall average
-#' posterior probability (AvePP), entropy and convergence. Every fit uses
-#' the same data and the same [build_mmm()] settings.
+#' `compare_mmm()` fits a mixed Markov model for each candidate number of
+#' subgroups in `k`. It calls [build_mmm()] once per value of `k` and returns
+#' one row per fit with the log-likelihood, information criteria (AIC, BIC, and
+#' ICL), overall average posterior probability (`AvePP`), `Entropy`, and
+#' convergence status. Every fit uses the same sequence data and the same
+#' [build_mmm()] settings.
 #'
-#' Lower AIC, BIC and ICL indicate more support relative to the other fits.
-#' ICL adds a penalty for uncertain classification to BIC, so it favours
-#' subgroups that separate cleanly (Biernacki, Celeux & Govaert, 2000);
-#' AvePP and entropy describe that separation within each fit. The criteria
-#' do not settle `k` on their own: check that every fit converged, that the
-#' subgroups' transition matrices of the chosen fit differ in interpretable
-#' ways (`summary()` of that fit prints them), and, when the criteria keep
-#' falling at the largest `k`, extend the range.
+#' Lower AIC, BIC, and ICL indicate stronger support relative to the other fits
+#' in the comparison. ICL adds a penalty for uncertain classification to BIC,
+#' so it favours subgroups that separate cleanly (Biernacki, Celeux, & Govaert,
+#' 2000). `AvePP` and `Entropy` describe how cleanly the model separates
+#' sequences within each fit. These criteria do not choose `k` on their own.
+#' Check that every fit converged and that the subgroup transition matrices of
+#' the chosen fit, which its `summary()` prints, differ in interpretable ways.
+#' If the criteria keep falling at the largest value of `k`, extend the range.
 #'
-#' @param data The sequences, in any form [build_mmm()] accepts: a wide data
-#'   frame, a `netobject` or `cograph_network` built from sequences, or a
-#'   `tna` model.
-#' @param k The numbers of subgroups to fit, a non-empty vector of whole
-#'   numbers of at least 2; one model is fitted per value. Default `2:5`.
-#' @param return_fits Whether to keep the fitted models. With `TRUE`, the
-#'   `net_mmm` fits are attached to the result as its `"fits"` attribute, a
-#'   list named by `k`, so the chosen model needs no second run of the EM.
-#'   Default `FALSE`, which returns only the comparison table.
-#' @inheritParams build_mmm
-#' @param seed A seed for reproducible starts, applied afresh to each fit
-#'   (every `k` starts from the same random state). Default `NULL`.
-#' @param ... For the `print()`, `summary()` and `plot()` methods: not used;
-#'   any extra argument raises an error.
-#' @return An `mmm_compare` object, a data frame with one row per value of
-#'   `k`. `print()` shows the table with a `best`
-#'   column marking the lowest BIC (`"<-- BIC"`) and, when it falls on a
-#'   different row, the lowest ICL (`"<-- ICL"`), and returns that marked
-#'   table invisibly. `summary()` returns the same table as a plain data
-#'   frame with a `best` column holding `"BIC"`, `"ICL"` or `""`; when one
-#'   row has both minima it is marked `"BIC"` only. `plot()` draws BIC, AIC
-#'   and ICL against `k`, and returns the `ggplot` invisibly after printing
-#'   it. The table's columns are `k`, `log_likelihood`, `AIC`, `BIC`,
-#'   `ICL` (defined under [build_mmm()]; lower is better), `AvePP` (the mean
-#'   over all sequences of their largest posterior probability; higher is a
-#'   cleaner separation), `Entropy` and `converged` (whether the retained
-#'   EM run met `tol`). `Entropy` is the normalised entropy of the posterior
-#'   probabilities: 0 when every sequence is classified with certainty, 1
-#'   when all posteriors are equal, so lower is cleaner. It is the reverse of
-#'   the relative entropy often reported for latent class models, which is
-#'   `1 - Entropy`. `return_fits = TRUE` adds the `"fits"` attribute.
+#' @details
+#' ## Starting values and estimation
 #'
+#' On Unix systems, starting configurations are screened in parallel on at most
+#' `getOption("mc.cores", 2L)` cores. The fitted model does not depend on the
+#' number of cores used.
+#'
+#' ## Output methods
+#'
+#' `print()` displays the comparison table and marks the lowest BIC row with
+#' `<-- BIC`. When the lowest ICL falls on a different row, it marks that row
+#' with `<-- ICL`. It returns the marked table invisibly.
+#'
+#' `summary()` returns the comparison table as a plain data frame with a `best`
+#' column containing `"BIC"`, `"ICL"`, or `""`. When one row has both minima,
+#' it is marked `"BIC"` only.
+#'
+#' `plot()` draws BIC, AIC, and ICL against `k` using distinct colours and
+#' point shapes, then prints the plot and returns it invisibly.
+#'
+#' @param data The sequence data to fit, in any format accepted by
+#'   [build_mmm()]. You can pass a wide data frame, a network object built from
+#'   sequences, or a `tna` model.
+#' @param k A non-empty vector of whole finite numbers of at least `2`, giving
+#'   the numbers of subgroups to compare. One model is fitted for each value, and
+#'   the default is `2:5`.
+#' @param return_fits Controls whether the fitted models are kept with the
+#'   comparison table. The default is `FALSE`, which returns only the table.
+#'   Setting `TRUE` attaches the fitted models as a named list in the `fits`
+#'   attribute so you do not need to re-run estimation for the chosen model.
+#' @param n_starts The number of starting configurations to try for each fit,
+#'   given as a positive whole number. The default is `50`. More starts make it
+#'   more likely that estimation finds the best local maximum. A start that stops
+#'   with an error is left out, with a warning that counts such starts.
+#' @param max_iter The maximum number of expectation-maximisation iterations
+#'   for a start that is run to convergence, as a positive whole number. The
+#'   default is `200`. All starts are first screened with at most `25`
+#'   iterations, and only the best ones and those that already converged are
+#'   kept.
+#' @param tol The convergence tolerance for expectation-maximisation, given as
+#'   a finite positive number with default `1e-6`. Iteration stops when the
+#'   log-likelihood changes by less than `tol` between iterations. When
+#'   `covariate_effect = "em"`, iteration also stops when the relative change in
+#'   the log-likelihood is smaller than `tol`.
+#' @param smooth A finite non-negative pseudo-count added to each
+#'   posterior-weighted transition count and initial-state count before
+#'   estimating a subgroup's transition matrix and initial-state probabilities.
+#'   The default is `0.01`. Adding a pseudo-count gives transitions or starting
+#'   states not observed in a subgroup a small non-zero probability.
+#' @param seed A random seed for reproducible starting configurations,
+#'   defaulting to `NULL`. The seed is applied afresh to each value of `k`, so
+#'   every model starts from the same random state.
+#' @param covariates Variables describing each sequence, such as a course or a
+#'   grade, defaulting to `NULL`. You may supply a column name, a character
+#'   vector of column names, a one-sided formula, or a data frame. For a sequence
+#'   network object, names are looked up in its metadata first. How these
+#'   variables enter the model depends on `covariate_effect`.
+#' @param covariate_effect Controls how `covariates` enter the model, and is
+#'   ignored when `covariates` is `NULL`. The default `"em"` lets the mixing
+#'   proportions depend on the covariates during estimation, shaping the
+#'   subgroups and adding `(k - 1) * p` parameters. Here `p` is the number of
+#'   columns in the covariate design matrix: a numeric covariate adds `1`, a
+#'   factor with `L` levels adds `L - 1`, and collinear columns or unused levels
+#'   add `0`. Rows with missing covariate values are dropped before estimation,
+#'   with a warning. `"posthoc"` fits an unadjusted mixture on all sequences
+#'   first and relates the covariates to the subgroups afterwards with a
+#'   multinomial logit, so covariate values and missingness do not change the
+#'   subgroups.
+#' @param estimator Controls how the post-hoc multinomial logit is estimated,
+#'   and never affects estimation during the mixture fit; it is ignored when
+#'   `covariates` is `NULL`. `"auto"` (the default) uses Firth's penalised
+#'   likelihood (`brglm2::brmultinom()`), which stays finite under separation,
+#'   whenever any cell of the subgroup-by-covariate table has fewer than `5`
+#'   sequences, and uses `nnet::multinom()` otherwise. `"firth"` and `"multinom"`
+#'   force the corresponding estimator, with a warning about separation risk for
+#'   `"multinom"`, and `"chisq"` runs descriptive tests instead of a logit.
+#'   [build_clusters()] has the details.
+#' @param x The comparison table passed to `print()` or `plot()`.
+#' @param ... Not used by `print()`, `summary()`, and `plot()`, which refuse
+#'   any extra argument.
+#' @param object The comparison table passed to `summary()`.
+#' @return
+#' A data frame with one row per value of `k`, containing these columns:
+#'
+#' * `k`: The number of subgroups in the fit.
+#' * `log_likelihood`: The log-likelihood of the retained fit.
+#' * `AIC`: The Akaike information criterion of the fit; lower values indicate
+#'   stronger support.
+#' * `BIC`: The Bayesian information criterion of the fit; lower values
+#'   indicate stronger support.
+#' * `ICL`: The integrated completed likelihood of the fit; lower values
+#'   indicate stronger support.
+#' * `AvePP`: The mean across all sequences of each sequence's highest
+#'   posterior subgroup probability; higher values indicate cleaner separation.
+#' * `Entropy`: The normalised entropy of the posterior probabilities, ranging
+#'   from `0` (certain classification for every sequence) to `1` (equal
+#'   posterior probabilities), so lower values indicate cleaner separation.
+#'   This is the reverse of the relative entropy often reported for latent
+#'   class models, which equals `1 - Entropy`.
+#' * `converged`: Whether the retained fit met the convergence tolerance.
+#'
+#' When `return_fits = TRUE`, the fitted models are attached as a list named by
+#' `k` in the `fits` attribute.
 #' @references
-#' Biernacki, C., Celeux, G., & Govaert, G. (2000). Assessing a mixture
-#' model for clustering with the integrated completed likelihood.
-#' \emph{IEEE Transactions on Pattern Analysis and Machine Intelligence},
-#' 22(7), 719--725. \doi{10.1109/34.865189}
-#'
-#' @seealso [build_mmm()], [cluster_mmm()]
-#'
+#' Biernacki, C., Celeux, G., & Govaert, G. (2000). Assessing a mixture model
+#' for clustering with the integrated completed likelihood. _IEEE Transactions
+#' on Pattern Analysis and Machine Intelligence_, 22(7), 719-725.
+#' \doi{10.1109/34.865189}
+#' @seealso
+#' [build_mmm()], [cluster_mmm()]
 #' @examples
 #' seqs <- data.frame(V1 = sample(c("A","B","C"), 30, TRUE),
 #'                    V2 = sample(c("A","B","C"), 30, TRUE))
@@ -1189,34 +1302,6 @@ compare_mmm <- function(data, k = 2:5, return_fits = FALSE, n_starts = 50L,
 # ---------------------------------------------------------------------------
 
 #' @rdname build_mmm
-#' @param x For the \code{print()} and \code{plot()} methods: a
-#'   \code{net_mmm} fit, or the \code{net_mmm_clustering} attribute of the
-#'   \code{netobject_group} built from one.
-#' @param digits For the \code{print()} methods: decimal places of the
-#'   statistics. Default \code{3}.
-#' @param ... For the \code{print()}, \code{summary()} and \code{plot()}
-#'   methods: not used; any extra argument raises an error.
-#' @param object For the \code{summary()} method: a \code{net_mmm} fit.
-#' @param type For the \code{plot()} methods: \code{"posterior"} (default), a
-#'   histogram of each sequence's largest posterior probability, coloured by
-#'   cluster; or \code{"covariates"}, a forest plot of the covariate effects,
-#'   for a model fitted with \code{covariates}. On a
-#'   \code{net_mmm_clustering}, \code{"predictors"} is an alias of
-#'   \code{"covariates"}.
-#' @param combined For the \code{plot()} methods with
-#'   \code{type = "covariates"}: \code{TRUE} (default) draws the forest panels
-#'   as one faceted plot; \code{FALSE} returns a list of ggplots, one per
-#'   cluster.
-#' @return The `print()` methods return their input invisibly. For a model
-#'   fitted with `covariates`, `summary()` also prints the covariate profiles
-#'   and effects and returns, invisibly, a `tidy_covariates` data frame of
-#'   the effects (one row per subgroup other than the reference and per
-#'   predictor term, so a factor gives one row per non-reference level; one
-#'   row per covariate test with `estimator = "chisq"`), with the
-#'   per-subgroup table as its `cluster_stats` attribute. The `plot()`
-#'   methods print the plot and return the `ggplot` invisibly; with
-#'   `type = "covariates"` and `combined = FALSE` they return, invisibly and
-#'   without printing, a list of `ggplot`s named by subgroup.
 #' @export
 print.net_mmm <- function(x, digits = 3L, ...) {
   .net_mmm_check_unused_dots("print.net_mmm", ...)
@@ -1372,8 +1457,6 @@ plot.net_mmm <- function(x, type = c("posterior", "covariates"),
 }
 
 #' @rdname compare_mmm
-#' @param x For the `print()` and `plot()` methods: an `mmm_compare` table.
-#' @param object For the `summary()` method: an `mmm_compare` table.
 #' @export
 print.mmm_compare <- function(x, ...) {
   .mmm_compare_check_unused_dots(...)
@@ -1634,31 +1717,6 @@ print.net_mmm_clustering <- function(x, digits = 3L, ...) {
 }
 
 #' @rdname build_mmm
-#' @section Methods:
-#' `print()` of a `net_mmm` shows a header with the numbers of sequences,
-#' subgroups and states, the log-likelihood and the information criteria; a
-#' quality line with the overall AvePP, the normalised entropy (0 when every
-#' sequence is classified with certainty, 1 when all posteriors are equal)
-#' and the classification error (the expected share of sequences
-#' misclassified when each is assigned to its most likely subgroup, the mean
-#' of one minus the largest posterior; Vermunt & Magidson, 2005); a line when the EM did not converge;
-#' and one row per subgroup with its size, mixing proportion and AvePP. For a
-#' model fitted with `covariates`, a last line names them, says whether they
-#' entered the EM (integrated) or were related post hoc, and gives their
-#' number. The layout follows `print()` of a `net_clustering` from
-#' [build_clusters()], so dissimilarity-based and model-based clusterings read
-#' alike.
-#'
-#' [build_network()] on a fit, and [cluster_network()] with
-#' `cluster_by = "mmm"`, return a `netobject_group` whose `"clustering"`
-#' attribute is a `net_mmm_clustering`: the fit without its
-#' subgroup networks. Its `print()` shows the same quality line,
-#' information criteria and subgroup table, without the state count, the
-#' log-likelihood or the convergence line, and its `plot()` draws the same
-#' two views as `plot()` of a `net_mmm`. The `"silhouette"`, `"mds"` and
-#' `"heatmap"` views of a dissimilarity-based clustering need a distance
-#' matrix, which an MMM clustering does not have, so asking for them raises
-#' an error.
 #' @export
 plot.net_mmm_clustering <- function(x, type = c("posterior", "covariates",
                                                  "predictors"),

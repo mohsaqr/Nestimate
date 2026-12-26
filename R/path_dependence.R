@@ -79,128 +79,127 @@
 #' Measure the path dependence of each context at order k
 #'
 #' @description
-#' `path_dependence()` shows, context by context, where a first-order
-#' Markov chain misses what longer histories say about the next state. For
-#' every context of k = `order` consecutive states
-#' \eqn{c = (s_1, \ldots, s_k)}{c = (s_1, ..., s_k)}, it compares the
-#' observed distribution of the next state after that context,
-#' \eqn{P_k(s_{k+1} \mid c)}{P_k(s_(k+1) | c)}, with the first-order
-#' prediction \eqn{P_1(s_{k+1} \mid s_k)}{P_1(s_(k+1) | s_k)} from the last
-#' state alone. Its table has one row per context, sorted by the
-#' Kullback-Leibler divergence between the two, with both entropies and
-#' whether the most likely next state changes. It reads wide sequence data
-#' or a network built from sequences.
+#' `path_dependence()` shows, context by context, where a first-order Markov
+#' chain misses what longer histories say about the next state. For every
+#' context of `k = order` consecutive states `c = (s_1, ..., s_k)`, it compares
+#' the observed distribution of the next state after that context,
+#' `P_k(s_(k+1) | c)`, with the first-order prediction `P_1(s_(k+1) | s_k)`
+#' from the last state alone. Its table has one row per context, sorted by the
+#' Kullback-Leibler divergence between the two, with both entropies and whether
+#' the most likely next state changes. It reads wide sequence data or a network
+#' built from sequences.
 #'
-#' A KL of 0 means the longer history adds nothing in that context; a
-#' positive entropy drop means it sharpens the prediction; and a flip means
-#' it changes which next state is most likely, not only how confident the
-#' prediction is. The values are computed from the observed counts and
-#' come without a test, and a context seen a few times gives a noisy KL:
-#' read `n` beside it and raise `min_count` when small contexts lead the
-#' table. Whether order k is needed for the chain as a whole is tested by
-#' [markov_order_test()]; `path_dependence()` breaks that decision down by
-#' context.
-#'
-#' @param x The sequences: a wide data frame or matrix (one row per sequence,
-#'   one column per time step), or a `netobject` built from sequences, whose
-#'   stored data are read. A data frame must hold only position columns
-#'   named as a numbered run (`T1`, `T2`, ...), with no other column beside
-#'   them; for a frame with an id or covariate column, build the network
-#'   with [build_network()] first and pass it. Any other frame, a one-hot
-#'   network and an
-#'   association network raise an error of class `nestimate_bad_input`, and a
-#'   network without its data stops `path_dependence()`. Paths that touch a
-#'   missing cell are left out. A `tna` model (package tna) or a bare
-#'   `cograph_network` gives the sequences it carries. For the `print()`
-#'   methods: a `net_path_dependence` object or its `summary()`; for the
-#'   `plot()` method: a `net_path_dependence` object.
-#' @param order The length k of the conditioning context, a whole number of
-#'   at least 2; a non-integer value is an error, not truncated. Default
-#'   `2`, which compares a two-state history with the last state alone; `3`
-#'   compares a three-state history, and so on. The data need at least
-#'   `order + 1` time steps.
-#' @param min_count The number of times a context must be observed to be
-#'   reported, a number of at least 1; a non-integer value is truncated.
-#'   Default `5`. Contexts seen less
-#'   often give noisy KL estimates; when no context reaches `min_count`,
-#'   `path_dependence()` stops with an error of class
-#'   `nestimate_bad_input`.
-#' @param base The logarithm base for the entropies and the KL divergence:
-#'   `2` (default) gives bits, `exp(1)` nats and `10` hartleys. A positive
-#'   number other than 1.
-#'
-#' @return A `net_path_dependence` object. `print()` shows the chain-level
-#'   summaries and the `top` contexts by KL; `summary()` returns a
-#'   `summary.net_path_dependence`, a list with `contexts` (the full table,
-#'   sorted by KL), `chain`, `order`, `base`, `min_count` and `n_states`
-#'   (the number of states), whose `print()` method prints every context
-#'   and the chain-level summaries; `plot()` returns a ggplot lollipop chart
-#'   of each context's KL, highest first, with point size increasing with
-#'   the context's count and the contexts whose modal
-#'   next state flips coloured and labelled with the change. The `print()`
-#'   methods return their input invisibly. The object's fields:
-#' \describe{
-#'   \item{contexts}{Data frame with one row per context, sorted by KL
-#'     (descending), with columns `context` (such as `"A -> B"`), `n` (the
-#'     number of times the context is followed by an observed next state,
-#'     the denominator of \eqn{P_k}; an occurrence at the end of a sequence
-#'     or before a missing cell is not counted), `H_order1` (entropy of \eqn{P_1(\cdot \mid s_k)}{P_1(. | s_k)}),
-#'     `H_orderk` (entropy of \eqn{P_k(\cdot \mid c)}{P_k(. | c)}), `H_drop`
-#'     (`H_order1 - H_orderk`), `KL`
-#'     (\eqn{D_{KL}(P_k \| P_1)}{KL(P_k || P_1)}), `top_o1` (the most
-#'     likely next state under order 1), `top_ok` (the most likely next
-#'     state under order k) and `flips` (whether the two differ). On a tie
-#'     for the most likely next state, `top_o1` and `top_ok` take the first
-#'     of the tied states in alphabetical order, so a tie alone can make
-#'     `flips` `TRUE`; check the probabilities before reading a flip.}
-#'   \item{chain}{List of chain-level summaries: `KL_weighted` (the mean KL
-#'     over the reported contexts, those seen at least `min_count` times,
-#'     each weighted by its `n`; a context with infinite KL is left out),
-#'     `H_drop_weighted` (the mean `H_drop` over the same contexts with the
-#'     same weights), `n_contexts` and `n_flips` (the number of contexts
-#'     whose most likely next state changes).}
-#'   \item{order}{The context length used.}
-#'   \item{base}{The logarithm base used.}
-#'   \item{min_count}{The minimum context count used.}
-#'   \item{states}{The states observed.}
-#' }
+#' A divergence of `0` means the longer history adds nothing in that context. A
+#' positive entropy drop means it sharpens the prediction. A flip means it
+#' changes which next state is most likely, not only how confident the
+#' prediction is. The values come from observed counts without a test, and a
+#' context seen a few times gives a noisy divergence. Read `n` beside it and
+#' raise `min_count` when small contexts lead the table. [markov_order_test()]
+#' tests whether order `k` is needed for the chain as a whole, and
+#' `path_dependence()` breaks that decision down by context.
 #'
 #' @details
-#' For each context \eqn{c} observed at least `min_count` times, the
-#' function computes:
-#' \itemize{
-#'   \item the empirical conditional \eqn{P_k(\cdot \mid c)}{P_k(. | c)}
-#'     from the counts of the paths of k + 1 states;
-#'   \item the first-order prediction \eqn{P_1(\cdot \mid s_k)}{P_1(. | s_k)}
-#'     from the most recent state alone, estimated from all pairs of
-#'     consecutive states;
-#'   \item the entropy drop \eqn{H(P_1) - H(P_k)}{H(P_1) - H(P_k)}, the
-#'     uncertainty removed by the longer memory in this context;
-#'   \item the Kullback-Leibler divergence
-#'     \eqn{D_{KL}(P_k \,\|\, P_1)}{KL(P_k || P_1)}, the expected extra
-#'     surprise of predicting with the first-order model when the order-k
-#'     distribution holds.
-#' }
+#' ## What the comparison measures
 #'
-#' A negative `H_drop` means the next state is less predictable (higher
-#' entropy) after the order-k context than after the last state alone,
-#' which can be
-#' small-sample noise or uncertainty the context adds; inspect `n`.
+#' For each context `c` observed at least `min_count` times, the function
+#' computes:
 #'
+#' * the empirical conditional `P_k(. | c)` from counts of paths of `k + 1`
+#'   states;
+#' * the first-order prediction `P_1(. | s_k)` from the most recent state
+#'   alone, estimated from all pairs of consecutive states;
+#' * the entropy drop `H(P_1) - H(P_k)`, the uncertainty removed by the longer
+#'   memory in this context;
+#' * the Kullback-Leibler divergence `KL(P_k || P_1)`, the expected extra
+#'   surprise of predicting with the first-order model when the order-`k`
+#'   distribution holds.
+#'
+#' A negative `H_drop` means the next state is less predictable after the
+#' order-`k` context than after the last state alone. That pattern can reflect
+#' small-sample noise or uncertainty added by the context, so inspect `n`.
+#'
+#' ## Chain-level weighting
+#'
+#' Weighted chain summaries average across reported contexts using their `n`
+#' values as weights. Any context with non-finite divergence is left out of
+#' those weighted averages.
+#'
+#' @param x The sequences as a wide data frame or matrix, or a network built
+#'   from sequences whose stored data are read. A data frame must hold only
+#'   numbered position columns (`T1`, `T2`, ...) with no other column beside
+#'   them. When a frame has an ID or covariate column, build the network with
+#'   [build_network()] first and pass it. A sequence table from a verb such as
+#'   [extract_sequences()] is accepted as it is. Other data frames, one-hot
+#'   networks, matrices of only 0 and 1, and association networks are rejected,
+#'   and a network without data stops `path_dependence()`. Paths that touch a
+#'   missing cell are left out. A `tna` model or a cograph network supplies the
+#'   sequences it carries. For the print methods, `x` is the fitted result or its
+#'   summary. For the plot method, it is the fitted result.
+#' @param order The length `k` of the conditioning context, a whole number of
+#'   at least `2`. Non-integer values are rejected rather than truncated. The
+#'   default is `2`, which compares a two-state history with the last state
+#'   alone; `3` compares a three-state history, and so on. The data need at least
+#'   `order + 1` time steps.
+#' @param min_count The number of times a context must be observed to be
+#'   reported, a number of at least `1`. Non-integer values are truncated to an
+#'   integer. The default is `5`. Contexts seen less often give noisy estimates,
+#'   and the call stops when no context reaches `min_count`.
+#' @param base The logarithm base for the entropies and the divergence, a
+#'   positive number other than `1`. The default is `2` for bits; `exp(1)` gives
+#'   nats and `10` gives hartleys.
+#' @param top For the print and plot methods, how many contexts to show,
+#'   highest divergence first. The default is `10` for printing and `15` for
+#'   plotting.
+#' @param digits For the print methods, the number of decimal places for the
+#'   entropies, entropy drop, and divergence in the table and chain summaries.
+#'   The default is `3`.
+#' @param ... Additional arguments for the print, summary, and plot methods,
+#'   which are ignored.
+#' @param object For the summary method, the fitted result returned by
+#'   `path_dependence()`.
+#' @param title For the plot method, the plot title. The default is `NULL`,
+#'   which builds `"Path dependence: order k vs order 1"` from the fitted order.
+#' @return
+#' The function returns a fitted result object with the fields below. Printing
+#' it shows the chain summaries and the `top` contexts by divergence.
+#' `summary()` returns a summary list with `contexts`, `chain`, `order`,
+#' `base`, `min_count`, and `n_states`, and printing that summary shows every
+#' context and the chain summaries. `plot()` returns a `ggplot2` lollipop chart
+#' of each context's divergence, highest first, with point size growing with
+#' `n` and flipping contexts coloured and labelled with the change. Both print
+#' methods return their input invisibly.
+#'
+#' * `contexts`: A data frame with one row per context, sorted by `KL`
+#'   descending. Its columns are `context` (such as `"A -> B"`), `n` (the
+#'   number of times the context is followed by an observed next state, the
+#'   denominator of `P_k`; an occurrence at the end of a sequence or before a
+#'   missing cell is not counted), `H_order1` (entropy of `P_1(. | s_k)`),
+#'   `H_orderk` (entropy of `P_k(. | c)`), `H_drop` (`H_order1 - H_orderk`),
+#'   `KL` (`KL(P_k || P_1)`), `top_o1` (most likely next state under order 1),
+#'   `top_ok` (most likely next state under order `k`), and `flips` (whether
+#'   `top_o1` and `top_ok` differ). Ties for the most likely next state go to
+#'   the first tied state in alphabetical order, so a tie alone can set `flips`
+#'   to `TRUE`. Check the probabilities before reading a flip.
+#' * `chain`: A list of chain-level summaries: `KL_weighted` (mean `KL` over
+#'   reported contexts weighted by `n`, excluding non-finite `KL`),
+#'   `H_drop_weighted` (mean `H_drop` over those same contexts with the same
+#'   weights), `n_contexts` (number of reported contexts), and `n_flips`
+#'   (number of contexts whose most likely next state changes).
+#' * `order`: The context length used.
+#' * `base`: The logarithm base used.
+#' * `min_count`: The minimum context count used.
+#' * `states`: The states observed.
+#' @references
+#' Cover, T.M. & Thomas, J.A. (2006). _Elements of Information Theory_, 2nd
+#' ed., chapters 2 and 4. Wiley. (KL divergence and conditional entropy.)
+#' @seealso
+#' `markov_order_test`, `transition_entropy`, `build_mogen`
 #' @examples
 #' data(trajectories, package = "Nestimate")
 #' pd <- path_dependence(as.data.frame(trajectories), order = 2)
 #' print(pd)
 #' summary(pd)
 #' plot(pd)
-#'
-#' @seealso \code{\link{markov_order_test}}, \code{\link{transition_entropy}},
-#'   \code{\link{build_mogen}}
-#'
-#' @references
-#' Cover, T.M. & Thomas, J.A. (2006). \emph{Elements of Information
-#' Theory}, 2nd ed., chapters 2 and 4. Wiley. (KL divergence and
-#' conditional entropy.)
 #'
 #' @export
 path_dependence <- function(x, order = 2L, min_count = 5L, base = 2) {
@@ -338,18 +337,6 @@ path_dependence <- function(x, order = 2L, min_count = 5L, base = 2) {
 
 
 #' @rdname path_dependence
-#' @param top For the `print()` and `plot()` methods: how many contexts to
-#'   show, highest KL first. Default `10` for `print()` and `15` for
-#'   `plot()`.
-#' @param digits For the `print()` methods: decimal places of the
-#'   entropies, the entropy drop and the KL, in the table and in the
-#'   chain-level summaries. Default `3`.
-#' @param ... For the `print()`, `summary()` and `plot()` methods: ignored.
-#' @param object For the `summary()` method: a `net_path_dependence`
-#'   object.
-#' @param title For the `plot()` method: the plot title. Default `NULL`,
-#'   which builds `"Path dependence: order k vs order 1"` from the fitted
-#'   order.
 #' @export
 print.net_path_dependence <- function(x, top = 10L, digits = 3L, ...) {
   unit <- switch(as.character(x$base),

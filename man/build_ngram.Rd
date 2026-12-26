@@ -27,147 +27,160 @@ build_ngram(
 )
 }
 \arguments{
-\item{data}{The sequences: a data frame with one row per sequence and one
-column per position, or an event log (one row per event, with \code{action}
-set).}
+\item{data}{Supplies the sequences as a data frame with one row per sequence
+and one column per position, or as an event log with one row per event when
+\code{action} is set. One-hot data cannot be used with this method.}
 
-\item{start}{A start state put before every sequence, so the network
-shows where sequences begin (an edge from it to each sequence's first
-state). \code{FALSE} (default) adds none, \code{TRUE} adds one labelled
-\code{"Start"}, and a single string adds one with that label. One-hot data,
-whose rows are time points rather than sequences, raises an error.}
+\item{start}{Controls whether a start state is placed before every sequence
+so the network shows where sequences begin. The default is \code{FALSE} for no
+start state; \code{TRUE} adds \code{"Start"}, and a single string uses that label,
+creating an edge from the start state to each sequence's first state.}
 
-\item{end}{An end state put in the cell after each sequence's last
-observed state, so the network shows where sequences stop. It has no
-outgoing edges and no self-loop, unlike \code{\link[=mark_terminal_state]{mark_terminal_state()}}, which
-fills all trailing missing cells with an absorbing state. \code{FALSE}
-(default), \code{TRUE} (\code{"End"}) or a single string, as \code{start}.}
+\item{end}{Controls whether an end state is placed in the cell after each
+sequence's last observed state to show where sequences stop. The default is
+\code{FALSE}; \code{TRUE} uses \code{"End"}, and a single string uses that label. Unlike
+\code{\link[=mark_terminal_state]{mark_terminal_state()}}, which fills all trailing missing cells with an
+absorbing state, this state has no outgoing edges and no self-loop.}
 
-\item{actor}{The column naming who each row belongs to (a person, a
-team). In an event log, each actor's events form a sequence, split
-further by \code{session} or \code{time_threshold}; in one-hot data, each actor's
-rows. Default \code{NULL}.}
+\item{actor}{Names the column that identifies who owns each row, such as a
+person or team. The default is \code{NULL}. Setting it groups event logs by actor
+before any \code{session} or \code{time_threshold} split.}
 
-\item{action}{The column holding each event's state; setting it declares
-the data an event log. Column names give no role: \code{action}, \code{actor},
-\code{time} and \code{session} are read only when set. A column called \code{Action}
-with nothing declared raises an error of class \code{nestimate_bad_input},
-and an undeclared time or session column beside \code{action} is named in a
-message of class \code{nestimate_column_role}. Default \code{NULL}.}
+\item{action}{Names the column holding each event's state and marks the data
+as an event log. The default is \code{NULL}, and column names alone do not assign
+roles. \code{actor}, \code{time}, and \code{session} are read only when declared. A column
+called \code{Action} that is not declared is refused, and a message names a time
+or session column left undeclared beside \code{action}.}
 
-\item{time}{The timestamp column of an event log. Events are ordered by
-it, and a gap longer than \code{time_threshold} starts a new sequence.
-Default \code{NULL}.}
+\item{time}{Names the timestamp column of an event log. The default is
+\code{NULL}. When supplied, events are ordered by time and gaps longer than
+\code{time_threshold} start a new sequence.}
 
-\item{session}{The column identifying sessions in an event log; each
-session is its own sequence, also without \code{actor}. Default \code{NULL}.}
+\item{session}{Names the column that identifies sessions in an event log.
+The default is \code{NULL}. Each session forms its own sequence, even when
+\code{actor} is not set.}
 
-\item{order}{The column that orders events sharing a timestamp; without
-it, those events keep their row order. Default \code{NULL}.}
+\item{order}{Names the column that breaks ties among events sharing a
+timestamp. The default is \code{NULL}, which leaves tied events in their original
+row order.}
 
-\item{time_threshold}{The longest gap, in seconds, between two events of
-the same sequence in an event log; a longer gap starts a new sequence.
-\code{FALSE} turns the split off, so each actor (or actor-session) is one
-sequence. Default \code{900}.}
+\item{time_threshold}{Sets the longest allowed gap in seconds between two
+events of the same sequence in an event log. The default is \code{900}. Longer
+gaps start a new sequence, while \code{FALSE} disables the split so each actor or
+actor-session stays one sequence.}
 
-\item{timezone}{The Olson time zone for timestamps without an offset
-(passed to \code{\link[=prepare]{prepare()}}); timestamps with an offset, such as \code{...Z} or
-\code{+02:00}, are converted from it. Default \code{"UTC"}.}
+\item{timezone}{Sets the Olson time zone used for timestamps without an
+offset. The default is \code{"UTC"}. Timestamps that already include an offset,
+such as \code{...Z} or \code{+02:00}, are converted from that offset.}
 
-\item{state_cols}{The columns of a wide table that are sequence
-positions; every other column goes to the network's metadata. Declared
-columns are positions even when they hold only 0 and 1. With nothing
-declared, the frame must be one column or hold position columns named
-as a numbered run (a shared prefix and a number, \code{T1}, \code{T2}, ..., or
-\code{1}, \code{2}, ...); numeric columns beside the run and character or factor
-columns outside it are then covariates. Any other frame, and columns of
-only 0 and 1, raise an error of class \code{nestimate_bad_input}: nothing
-says whether they are positions or one-hot codes. Default \code{NULL}.}
+\item{state_cols}{Names the columns of a wide table that hold sequence
+positions, sending all other columns to network metadata. The default is
+\code{NULL}. Declared columns count as positions even if they contain only \code{0}
+and \code{1}, whereas leaving it \code{NULL} expects one column or a numbered run such
+as \verb{T1, T2} or \verb{1, 2}. Numeric columns beside the run, and character or
+factor columns outside it, are then covariates. Any other frame, and a frame
+of only \code{0} and \code{1}, needs its columns declared.}
 
-\item{metadata_cols}{Columns to keep as the network's metadata
-(covariates), never as positions; they cannot overlap \code{state_cols}. A
-column left out of a numbered run of positions is named in a message of
-class \code{nestimate_column_role}, and listing it here or in \code{state_cols}
-settles it. Default \code{NULL}.}
+\item{metadata_cols}{Names columns to retain as network metadata rather than
+sequence positions. The default is \code{NULL}. These columns cannot overlap
+\code{state_cols}, and a message names a column left out of a numbered run of
+positions. Listing it here or in \code{state_cols} settles its role.}
 
-\item{n_gram}{The window length, a whole number of at least 2. Default
-\code{2}.}
+\item{n_gram}{Sets the window length as a whole number of at least \code{2}. The
+default is \code{2L}. Larger values allow an adjacent pair inside a sequence to
+be counted across more overlapping windows.}
 
-\item{group}{A column to split the data by: one network per value,
-returned as a \code{netobject_group}. Default \code{NULL}.}
+\item{group}{Names a column used to split the data and estimate one network
+per value. The default is \code{NULL}. Setting it changes the return object to a
+grouped network collection.}
 
-\item{scaling}{Rescaling applied to the weights after estimation, in the
-order given: \code{"minmax"} rescales the weights to run from 0 to 1, over
-every cell for the transition methods (tna's rule, so with no zero cell
-the smallest weight becomes 0) and over the non-zero weights, into
-(0, 1], for the other methods, \code{"max"} divides by the largest absolute
-weight, \code{"rank"} replaces the non-zero weights by their ranks (1 for
-the smallest; tied weights share the average of their ranks), and
-\code{"normalize"} makes each row's absolute weights sum to 1; an undirected
-network whose matrix it makes asymmetric becomes directed, so both of
-a pair's values are kept as edges. Zero weights stay zero under every
-option. \code{"minmax"} and \code{"rank"} read the signed weight, so on a network
-with negative edges (\code{cor}, \code{pcor}, \code{glasso}, \code{ising}, \code{mgm}) every
-weight comes out positive and the most negative edge gets the lowest
-value: a partial correlation of -0.10 among positive ones becomes a
-small positive weight. \code{"max"} and \code{"normalize"} keep the signs.
-Combine them as in \code{c("rank", "minmax")}. Default \code{NULL} (none).}
+\item{scaling}{Controls post-estimation rescaling of edge weights in the
+order listed. The default is \code{NULL}.
+\itemize{
+\item \code{"minmax"}: Rescales weights to \verb{[0, 1]} across all cells, so with no zero
+cell the smallest weight becomes \code{0}.
+\item \code{"max"}: Divides weights by the largest absolute weight while keeping
+signs.
+\item \code{"rank"}: Replaces non-zero weights with their ranks, starting at \code{1} for
+the smallest and averaging ties.
+\item \code{"normalize"}: Scales each row so its absolute weights sum to \code{1}, keeping
+signs.
+\item Zero weights remain zero under every option, \code{"minmax"} and \code{"rank"} read
+signed weights so negative edges can become positive, and options can be
+combined such as \code{c("rank", "minmax")}.
+}}
 
-\item{threshold}{Weights whose absolute value is below this are set to
-zero. The comparison is made after \code{scaling}, on the scaled weights:
-with \code{scaling = "max"} and \code{threshold = 0.5}, every edge under half the
-largest weight is removed. Default \code{0} (none).}
+\item{threshold}{Sets the cutoff below which scaled weights are set to zero
+by absolute value. The default is \code{0}. Applying it after \code{scaling} removes
+edges below the cutoff on the rescaled weights. With \code{scaling = "max"} and
+\code{threshold = 0.5}, every edge under half the largest weight is removed.}
 
-\item{labels}{New display labels for the nodes, applied after estimation:
-a two-column data frame (\code{name}, \code{label}), a named character vector
-\code{c(name = "label")} or a named list. It rewrites \code{nodes$label}, the
-weight matrix's dimnames, the states in \code{data} and the names of
-\code{initial}; \code{nodes$name} keeps the original names, and nodes not listed
-keep their names everywhere. Default \code{NULL}.}
+\item{labels}{Supplies replacement display labels after estimation as a
+two-column data frame (\code{name}, \code{label}), a named character vector
+\code{c(name = "label")}, or a named list. The default is \code{NULL}. It updates node
+display labels, weight matrix dimension names, states in \code{data}, and names
+of \code{initial}, while keeping original node names and leaving unlisted nodes
+unchanged.}
 
-\item{params}{Settings for the estimator, as a named list, as for
-\code{\link[=build_tna]{build_tna()}}; also \code{duration} (one value per position, accumulated
-into times) or \code{time_matrix} (one row per sequence, one column per
-position), which measure the distance in time instead of positions.
-Default \code{list()}.}
+\item{params}{Supplies estimator settings as a named list, such as the
+\code{concat} option of \code{tna}. The default is \code{list()}. The windows of this
+method are set with \code{n_gram}, not with \code{window_size} in \code{params}.}
 
-\item{...}{Further arguments for \code{\link[=build_network]{build_network()}}: \code{format} (\code{"auto"},
-\code{"wide"}, \code{"long"} or \code{"onehot"}, to force a reading of \code{data}), and for
-event logs \code{\link[=prepare]{prepare()}}'s time options \code{unix_time_unit}, \code{is_unix_time}
-and \code{custom_format}. \code{method} cannot be given: each alias has its own
-(error of class \code{nestimate_bad_input}).}
+\item{...}{Passes extra arguments to the underlying network builder,
+including \code{format} (\code{"auto"}, \code{"wide"}, or \code{"long"}) and event-log time
+options (\code{unix_time_unit}, \code{is_unix_time}, \code{custom_format}). A separate
+method argument cannot be supplied here.}
 }
 \value{
-A \code{netobject} (a \code{netobject_group} with \code{group}), as
-\code{\link[=build_network]{build_network()}} returns it.
+Returns a network object representing the estimated n-gram model, or a
+grouped network object when \code{group} is supplied, as \code{\link[=build_network]{build_network()}}
+returns it.
 }
 \description{
-\code{build_network(method = "ngram")}, or for short \code{build_ngram()},
-estimates an n-gram transition network analysis model from windows of
-\code{n_gram} consecutive states. Each window adds each of its adjacent pairs
-once, so a pair inside a sequence is counted up to \code{n_gram - 1} times, as
-\code{tna::build_model(type = "n-gram")} counts it.
+\code{build_ngram()} estimates an n-gram transition network analysis model from
+windows of \code{n_gram} consecutive states. It is a short call for
+\code{build_network(method = "ngram")}. Each window adds each of its adjacent
+pairs once, so a pair inside a sequence is counted up to \code{n_gram - 1} times,
+as \code{tna::build_model(type = "n-gram")} counts it.
 
-Windows run over every position of the row, missing cells included, so
-a pair near the end of a sequence that is followed by missing cells is
-counted more often than the same pair at the end of a full row: with
-\code{n_gram = 3}, the row \verb{A, B, C} gives \code{B -> C} a count of 1, and the row
-\verb{A, B, C, NA, NA} a count of 2 (the windows \verb{A B C} and \verb{B C NA}), as in
-tna.
+Windows run over every position of the row, including missing cells. Because
+of this rule, a pair near the end of a sequence followed by missing cells
+can be counted more often than the same pair at the end of a full row. With
+\code{n_gram = 3}, the row \verb{A, B, C} gives \code{B -> C} a count of \code{1}, and the row
+\verb{A, B, C, NA, NA} gives a count of \code{2} from the windows \verb{A B C} and
+\verb{B C NA}.
 
-The weights are raw counts; add \code{scaling = "normalize"} for row
-probabilities. With \code{n_gram = 2} the network equals \code{\link[=build_ftna]{build_ftna()}}.
+The returned weights are raw counts by default. Set \code{scaling = "normalize"}
+to obtain row probabilities. When \code{n_gram = 2}, the network matches
+\code{\link[=build_ftna]{build_ftna()}}.
+}
+\details{
+\subsection{How to read the result}{
+
+Start with the edge weights and node labels in the returned object. Raw
+counts show how often each transition appeared inside overlapping windows of
+length \code{n_gram}. Use \code{scaling = "normalize"} when you want row-wise
+transition shares.
+}
+
+\subsection{Window counting and missing values}{
+
+Each window of \code{n_gram} consecutive cells contributes each adjacent pair
+once. Because trailing missing values stay inside the sliding window, short
+sequences with \code{NA} padding can accumulate higher counts on late pairs than
+complete rows of the same length.
+}
 }
 \examples{
 build_network(trajectories, method = "ngram", n_gram = 3)
 build_ngram(trajectories, n_gram = 3)
 }
 \references{
-Tikka, S., L\enc{ó}{o}pez-Pernas, S., & Saqr, M. (2025). tna: An R
-package for transition network analysis. \emph{Applied Psychological
-Measurement}. \doi{10.1177/01466216251348840}
+Tikka, S., L\enc{ó}{o}pez-Pernas, S., & Saqr, M. (2025). tna: An R package
+for transition network analysis. \emph{Applied Psychological Measurement}.
+\doi{10.1177/01466216251348840}
 }
 \seealso{
-\code{\link[=build_network]{build_network()}} for every method; \code{\link[=build_gap]{build_gap()}} and
-\code{\link[=build_reverse]{build_reverse()}} for the other tna model types.
+\code{\link[=build_network]{build_network()}} for every method; \code{\link[=build_gap]{build_gap()}} and \code{\link[=build_reverse]{build_reverse()}} for
+the other tna model types.
 }

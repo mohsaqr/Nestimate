@@ -3,163 +3,165 @@
 #' Predict missing or future links in a network
 #'
 #' @description
-#' `predict_links()` scores every pair of nodes for how strongly the
-#' network's structure suggests a link between them, with one or more
-#' similarity indices: common neighbours, resource allocation, Adamic-Adar,
-#' Jaccard, preferential attachment and Katz (Liben-Nowell & Kleinberg,
-#' 2007). It returns one row per pair and index, ranked within each index,
-#' and a consensus ranking across the indices. It takes a `netobject`, a
-#' `cograph_network`, a `tna` model or a square weight matrix, weighted or
-#' binary, directed or undirected.
+#' `predict_links()` scores every pair of nodes by how strongly the network
+#' structure suggests a link between them. It computes one or more similarity
+#' indices from Liben-Nowell and Kleinberg (2007): common neighbours, resource
+#' allocation, Adamic-Adar, Jaccard, preferential attachment, and Katz. The
+#' function returns one row per node pair and index, ranked within each index,
+#' together with a consensus ranking across indices. It accepts a network from
+#' [build_network()], a cograph network, a `tna` model, or a square weight
+#' matrix, whether weighted or binary, directed or undirected.
 #'
-#' A high score says that a pair resembles linked pairs in the network's
-#' structure (shared neighbours, busy endpoints, many connecting paths), not
-#' that the link exists in the population or will form. The indices are
-#' heuristics and often disagree; the consensus rank shows the pairs on which
-#' they agree. How well an index recovers links is measured by scoring
-#' held-out edges with [evaluate_links()]; [pathways()] writes the top
-#' predictions as pathway strings.
-#'
-#' @param x The network: a `netobject`, a `cograph_network`, a `tna` model,
-#'   or a numeric square weight matrix. A network keeps its own direction; a
-#'   matrix or `tna` model is directed unless it is symmetric. A
-#'   `netobject_group` or an `mcml` raises an error of class
-#'   `nestimate_bad_input`: predict each network separately. For the `print()`
-#'   method: a `predict_links()` result.
-#' @param methods The indices to compute, one or more of
-#'   `"common_neighbors"`, `"resource_allocation"`, `"adamic_adar"`,
-#'   `"jaccard"`, `"preferential_attachment"` and `"katz"` (defined under
-#'   *Details*). By default all six.
-#' @param weighted Whether common neighbours, resource allocation,
-#'   Adamic-Adar and Jaccard use the edge weights (`TRUE`, default) or the
-#'   binary adjacency (`FALSE`). Preferential attachment, Katz and the degrees
-#'   that resource allocation and Adamic-Adar divide by always use the binary
-#'   adjacency.
-#' @param top_n The number of predictions kept per index, the highest
-#'   scores. Default `NULL` (every pair). The ranks are computed before the
-#'   cut, so they stay the same.
-#' @param exclude_existing Whether pairs that already have an edge are left
-#'   out of the predictions. Default `TRUE`.
-#' @param include_self Whether self-pairs (a node with itself) are listed for
-#'   a directed network; an undirected network never lists them. All indices
-#'   score self-pairs 0. It also decides whether self-loops count in the
-#'   number of existing edges. Default `FALSE`.
-#' @param katz_damping The attenuation factor \eqn{\beta} of the Katz index.
-#'   Default `NULL`, which uses \eqn{0.9 / \rho(A)} for the spectral radius
-#'   \eqn{\rho(A)} of the adjacency (`0.1` when it is 0). A value at or above
-#'   \eqn{1 / \rho(A)}, where the series diverges, is replaced by
-#'   \eqn{0.9 / \rho(A)} with a warning of class
-#'   `nestimate_ignored_argument`. If the closed form cannot be solved, the
-#'   scores are the first six terms of the series and a warning of class
-#'   `nestimate_no_converge` says so.
-#'
-#' @return A `net_link_prediction` object. `print()` lists the top ten
-#'   predicted links (by consensus rank with several indices, by score with
-#'   one) and returns its input invisibly. `summary()` returns a data frame
-#'   with one row per index: `method`, `n_predictions`, and the `score_mean`,
-#'   `score_sd`, `score_max` and `score_min` of its predictions; an index
-#'   with no predictions (every possible link already exists) has
-#'   `n_predictions = 0` and `NA` scores. [evaluate_links()] scores the
-#'   predictions against known edges, and [pathways()] writes them as pathway
-#'   strings. The object's fields:
-#' \describe{
-#'   \item{predictions}{Data frame, one row per node pair and index:
-#'     `from`, `to`, `method`, `score`, `existing` (whether the pair already
-#'     has an edge) and `rank` (pairs with the same score share the lowest
-#'     of their ranks), sorted by score (highest first) within each index,
-#'     tied pairs by name. An undirected network lists each pair once.}
-#'   \item{consensus}{Data frame, one row per node pair: `from`, `to`,
-#'     `avg_rank` (the pair's mean rank over the indices that list it),
-#'     `n_methods` (how many do) and `consensus_rank` (shared by equal
-#'     `avg_rank`s), ordered by `avg_rank`.
-#'     `NULL` when only one index was computed.}
-#'   \item{scores}{Named list of score matrices, one per index.}
-#'   \item{adjacency}{The 0/1 adjacency matrix of the input network.}
-#'   \item{weights}{The weight matrix of the input network.}
-#'   \item{methods}{The indices computed.}
-#'   \item{nodes}{The node names.}
-#'   \item{directed, weighted}{Whether the network was read as directed, and
-#'     whether weights were used.}
-#'   \item{n_nodes}{The number of nodes.}
-#'   \item{n_existing}{The number of existing edges: non-zero cells of the
-#'     adjacency matrix, each undirected edge counted once, self-loops
-#'     counted only with `include_self = TRUE`.}
-#' }
+#' A high score means the pair resembles linked pairs in the observed structure
+#' through shared neighbours, busy endpoints, or many connecting paths. It does
+#' not mean that the link exists in the population or will form. The indices
+#' are heuristics and often disagree, so the consensus ranking highlights pairs
+#' where multiple indices agree. Use [evaluate_links()] to score predictions
+#' against held-out edges, and [pathways()] to format top predictions as
+#' pathway strings.
 #'
 #' @details
-#' ## Methods
+#' All indices are calculated at once using matrix operations on the full
+#' network.
 #'
-#' \describe{
-#'   \item{common_neighbors}{With `weighted = FALSE`, the number of shared
-#'     neighbours. With `weighted = TRUE` (default), the sum over the shared
-#'     neighbours z of the product of the two edge weights,
-#'     \eqn{\sum_z w_{iz} w_{jz}}, so a pair joined through strong edges
-#'     outranks a pair with as many shared neighbours joined through weak
-#'     ones. For a directed network, shared out-neighbours plus shared
-#'     in-neighbours, computed as \code{M \%*\% t(M) + t(M) \%*\% M} for the
-#'     weight matrix (or the 0/1 adjacency) \code{M}.}
-#'   \item{resource_allocation}{Zhou et al. (2009). Like common neighbours,
-#'     but each shared neighbour z is divided by \code{degree(z)}, its number
-#'     of neighbours in the binary adjacency (in- plus out-degree for a
-#'     directed network): \eqn{\sum_z w_{iz} w_{zj} / \mathrm{degree}(z)}
-#'     with `weighted = TRUE`, \eqn{\sum_z 1 / \mathrm{degree}(z)} with
-#'     `weighted = FALSE`. It penalises hubs and rewards rare shared
-#'     connections.}
-#'   \item{adamic_adar}{Adamic & Adar (2003). Like resource allocation, but
-#'     divided by \code{log(degree(z))}, a milder penalty; a neighbour of
-#'     degree 1 adds nothing.}
-#'   \item{jaccard}{Shared neighbours divided by all neighbours of the two
-#'     nodes. With `weighted = TRUE` it is the weighted Jaccard (Ruzicka)
-#'     index, \eqn{\sum_z \min(|w_{iz}|, |w_{jz}|) / \sum_z \max(|w_{iz}|,
-#'     |w_{jz}|)}, which equals the binary index on 0/1 weights and lies
-#'     between 0 and 1. For a directed network, computed on the combined (out +
-#'     in) neighbourhoods, each neighbour weighted by the larger of its two
-#'     directions.}
-#'   \item{preferential_attachment}{The source's out-degree times the
-#'     target's in-degree (Barabasi & Albert, 1999): the "rich get richer"
-#'     effect.}
-#'   \item{katz}{Katz (1953). A sum over all paths between the two nodes,
-#'     damped exponentially by path length, computed by matrix inversion as
-#'     \code{(I - beta * A)^{-1} - I}. It reads the global structure. If the
-#'     inversion fails, the series is truncated after six terms.}
-#' }
+#' Consider a small undirected example with edges `A-C` (weight `3`), `B-C`
+#' (weight `2`), `A-D` (weight `0.5`), and `B-D` (weight `0.5`). Both `A-B` and
+#' `C-D` share two neighbours, so `weighted = FALSE` gives both a
+#' common-neighbours score of `2` and a tied rank of `1`. With
+#' `weighted = TRUE`, `A-B` scores `3 * 2 + 0.5 * 0.5 = 6.25` and `C-D` scores
+#' `3 * 0.5 + 2 * 0.5 = 2.5`, placing `A-B` first. Dividing each term by the
+#' shared neighbour's degree (`2`) for resource allocation yields `3.125` and
+#' `1.25`.
 #'
-#' Every index is computed with matrix operations on the whole network at
-#' once.
+#' ## Local neighbourhood indices
 #'
-#' A worked example of the weighting: in an undirected network with edges
-#' A-C (weight 3), B-C (2), A-D (0.5) and B-D (0.5), the pairs A-B and C-D
-#' each have two shared neighbours, so with `weighted = FALSE` both score 2
-#' on common neighbours and share rank 1. With `weighted = TRUE`, A-B scores
-#' \eqn{3 \times 2 + 0.5 \times 0.5 = 6.25} and C-D
-#' \eqn{3 \times 0.5 + 2 \times 0.5 = 2.5}, so A-B ranks first; resource
-#' allocation divides each term by the degree of the shared neighbour (2
-#' here), giving 3.125 and 1.25.
+#' * `common_neighbors`: With `weighted = FALSE`, counts shared neighbours.
+#'   With `weighted = TRUE`, sums `w_{iz} * w_{jz}` over shared neighbours `z`,
+#'   so strong shared connections outrank weak ones. For directed networks, it
+#'   adds shared out-neighbours and shared in-neighbours via
+#'   `M %*% t(M) + t(M) %*% M`, where `M` is the weight matrix or, with
+#'   `weighted = FALSE`, the binary adjacency matrix.
+#' * `resource_allocation`: Following Zhou et al. (2009), divides each shared
+#'   neighbour `z` by its binary degree (`degree(z)`, or in-degree plus
+#'   out-degree for directed networks). It computes
+#'   `sum_z (w_{iz} * w_{zj}) / degree(z)` when weighted and
+#'   `sum_z (1 / degree(z))` when unweighted, penalising high-degree hubs and
+#'   rewarding rare shared connections.
+#' * `adamic_adar`: Following Adamic and Adar (2003), divides by
+#'   `log(degree(z))` instead of `degree(z)` for a milder hub penalty. A
+#'   neighbour with degree `1` contributes `0`.
+#' * `jaccard`: Divides shared neighbours by the combined neighbourhood of both
+#'   nodes. With `weighted = TRUE`, it uses the Ruzicka weighted index
+#'   `sum_z min(|w_{iz}|, |w_{jz}|) / sum_z max(|w_{iz}|, |w_{jz}|)`, which
+#'   lies between `0` and `1` and matches the binary index on `0/1` weights;
+#'   directed networks combine out- and in-neighbourhoods using the larger
+#'   directional weight per neighbour.
 #'
+#' ## Global and degree indices
+#'
+#' * `preferential_attachment`: Multiplies the source node's out-degree by the
+#'   target node's in-degree (Barabasi and Albert, 1999), the "rich get richer"
+#'   effect.
+#' * `katz`: Needs a weight matrix without missing values. Sums all paths
+#'   between two nodes with exponential damping by path length (Katz, 1953),
+#'   evaluated via `(I - beta * A)^{-1} - I`. If inversion fails, the series is
+#'   truncated to six terms.
+#'
+#' @param x The input network, supplied as a network from [build_network()], a
+#'   cograph network, a `tna` model, or a numeric square weight matrix. A network
+#'   keeps its own direction, while a matrix or `tna` model is treated as
+#'   directed unless it is symmetric. A grouped network or a [build_mcml()]
+#'   result is not accepted. Predict each of its networks separately. For
+#'   `print()`, pass a result returned by `predict_links()`.
+#' @param methods The similarity indices to calculate, chosen from
+#'   `"common_neighbors"`, `"resource_allocation"`, `"adamic_adar"`, `"jaccard"`,
+#'   `"preferential_attachment"`, and `"katz"`. By default, all six indices are
+#'   computed. Changing `methods` alters which scores appear in the output and
+#'   disables the consensus table when only one index is requested.
+#' @param weighted Controls whether `common_neighbors`, `resource_allocation`,
+#'   `adamic_adar`, and `jaccard` use edge weights (`TRUE`, the default) or the
+#'   binary adjacency matrix (`FALSE`). Preferential attachment, Katz, and the
+#'   denominator degrees in resource allocation and Adamic-Adar always use the
+#'   binary adjacency matrix. Setting `weighted = FALSE` ignores edge magnitude
+#'   during scoring.
+#' @param top_n The maximum number of highest-scoring predictions kept per
+#'   index. The default is `NULL`, which keeps every pair. Ranks are computed
+#'   before truncation, so remaining rows keep their original ranks.
+#' @param exclude_existing Controls whether node pairs that already have an
+#'   edge are omitted from the predictions. The default is `TRUE`. Setting it to
+#'   `FALSE` retains existing pairs and marks them in the output.
+#' @param include_self Controls whether self-pairs (a node paired with itself)
+#'   are listed for a directed network; undirected networks never list
+#'   self-pairs. The default is `FALSE`. All indices assign a score of `0` to
+#'   self-pairs, and this setting also determines whether self-loops are
+#'   subtracted when counting existing edges.
+#' @param katz_damping The attenuation factor `beta` for the Katz index. The
+#'   default is `NULL`, which uses `0.9 / rho(A)` based on the spectral radius
+#'   `rho(A)` of the adjacency matrix, or `0.1` when `rho(A)` is `0`. Values at
+#'   or above `1 / rho(A)` diverge and are replaced by `0.9 / rho(A)` with a
+#'   warning; if matrix inversion fails, the function falls back to the first six
+#'   terms of the series with a warning.
+#' @param ... Arguments passed to `print()` and `summary()`, which are not
+#'   used.
+#' @param object For `summary()`, a result returned by `predict_links()`.
+#' @return
+#' A link prediction result object. Calling `print()` displays the top ten
+#' predicted links (by consensus rank when multiple indices are used, or by
+#' score for a single index) and returns the input invisibly. Calling
+#' `summary()` returns a data frame with one row per index containing `method`,
+#' `n_predictions`, `score_mean`, `score_sd`, `score_max`, and `score_min`;
+#' when no predictions remain, `n_predictions` is `0` and the score summaries
+#' are `NA`. Use [evaluate_links()] to assess accuracy against known edges and
+#' [pathways()] to format pathway strings.
+#'
+#' * `predictions`: A data frame with one row per node pair and index,
+#'   containing `from`, `to`, `method`, `score`, `existing` (whether the pair
+#'   already has an edge), and `rank` (ties share the lowest rank), ordered by
+#'   descending `score` within each index and then by node name; undirected
+#'   pairs appear once.
+#' * `consensus`: A data frame with one row per node pair containing `from`,
+#'   `to`, `avg_rank`, `n_methods`, and `consensus_rank` (ties share rank),
+#'   ordered by `avg_rank`. The column `avg_rank` is the mean rank of the pair
+#'   over the indices that list it, and `n_methods` is the number of these
+#'   indices. The field is `NULL` when only one index is computed or when no
+#'   pair is left to predict.
+#' * `scores`: A named list of score matrices, one per index.
+#' * `adjacency`: The binary `0/1` adjacency matrix of the input network.
+#' * `weights`: The numeric weight matrix of the input network.
+#' * `methods`: The character vector of computed indices.
+#' * `nodes`: The node names.
+#' * `directed`: Logical flag indicating whether the network was treated as
+#'   directed.
+#' * `weighted`: Logical flag indicating whether edge weights were used.
+#' * `n_nodes`: The number of nodes.
+#' * `n_existing`: The count of existing edges from non-zero adjacency entries,
+#'   with each undirected edge counted once and self-loops excluded unless
+#'   `include_self = TRUE`.
 #' @references
 #' Liben-Nowell, D. & Kleinberg, J. (2007). The link-prediction problem for
-#' social networks. \emph{JASIST}, 58(7), 1019--1031.
+#' social networks. _JASIST_, 58(7), 1019-1031.
 #'
 #' Zhou, T., Lu, L. & Zhang, Y.-C. (2009). Network topology and link
-#' prediction. \emph{European Physical Journal B}, 71, 623--630.
+#' prediction. _European Physical Journal B_, 71, 623-630.
 #'
-#' Adamic, L. A. & Adar, E. (2003). Friends and neighbors on the Web.
-#' \emph{Social Networks}, 25(3), 211--230.
+#' Adamic, L. A. & Adar, E. (2003). Friends and neighbors on the Web. _Social
+#' Networks_, 25(3), 211-230.
 #'
 #' Katz, L. (1953). A new status index derived from sociometric analysis.
-#' \emph{Psychometrika}, 18(1), 39--43.
+#' _Psychometrika_, 18(1), 39-43.
 #'
 #' Jaccard, P. (1901). Etude comparative de la distribution florale dans une
-#' portion des Alpes et des Jura. \emph{Bulletin de la Societe Vaudoise des
-#' Sciences Naturelles}, 37, 547--579.
+#' portion des Alpes et des Jura. _Bulletin de la Societe Vaudoise des Sciences
+#' Naturelles_, 37, 547-579.
 #'
 #' Ioffe, S. (2010). Improved consistent sampling, weighted minhash and L1
-#' sketching. \emph{IEEE International Conference on Data Mining},
-#' 246--255.
+#' sketching. _IEEE International Conference on Data Mining_, 246-255.
 #'
 #' Barabasi, A.-L. & Albert, R. (1999). Emergence of scaling in random
-#' networks. \emph{Science}, 286(5439), 509--512.
-#'
+#' networks. _Science_, 286(5439), 509-512.
+#' @seealso
+#' `evaluate_links` for prediction evaluation, `build_network` for network
+#' estimation.
 #' @examples
 #' seqs <- data.frame(
 #'   V1 = c("A", "B", "C", "D", "A", "C", "E", "B"),
@@ -170,9 +172,6 @@
 #' pred <- predict_links(net)
 #' print(pred)
 #' summary(pred)
-#'
-#' @seealso \code{\link{evaluate_links}} for prediction evaluation,
-#'   \code{\link{build_network}} for network estimation.
 #'
 #' @export
 predict_links <- function(x,
@@ -695,8 +694,6 @@ evaluate_links <- function(pred, true_edges, k = c(5L, 10L, 20L)) {
 # ---- S3 Methods ----
 
 #' @rdname predict_links
-#' @param ... For the `print()` and `summary()` methods: not used.
-#' @param object For `summary()`: a `predict_links()` result.
 #' @export
 print.net_link_prediction <- function(x, ...) {
   dir_lbl <- if (x$directed) "directed" else "undirected"

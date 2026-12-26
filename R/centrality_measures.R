@@ -332,99 +332,161 @@ centrality <- function(x, ...) {
 #' Compute centrality measures for a network
 #'
 #' @description
-#' `net_centrality()` scores how central each node is in a network, for one
-#' or more measures, and returns one row per node. Strength sums a node's
-#' edge weights (incoming or outgoing); closeness and betweenness read the
-#' shortest paths between nodes, where a heavier edge is a shorter step;
-#' diffusion counts the weighted walks that start at a node; and clustering
-#' measures how strongly a node's neighbours are tied to each other. It
-#' takes a single network or a group of them (a `netobject_group`, the
-#' clusters of an `mcml`), scoring each separately.
+#' `net_centrality()` scores how central each node is in a network across one
+#' or more measures, and returns one row per node. It accepts a single network
+#' or a group of networks, scoring each one separately.
 #'
-#' Centralities describe the estimated network, not the population it was
-#' estimated from. Rankings built on a few weak edges change from sample to
-#' sample: check them with [centrality_stability()] before reporting which
+#' Centralities describe the estimated network rather than the population
+#' behind it. Because rankings built on a few weak edges can shift from sample
+#' to sample, check them with [centrality_stability()] before reporting which
 #' node is most central.
 #'
 #' @details
-#' Strength is read from the weight matrix directly, and closeness and
-#' betweenness from all-pairs shortest paths (Floyd-Warshall), without
-#' igraph; the values agree with `tna::centralities()`. Diffusion is always
-#' range-normalised to 0--1, as in `tna`.
+#' A centrality measure summarises a node's position in a network from a
+#' specific angle. Strength sums the incoming or outgoing edge weights of a
+#' node. Closeness and betweenness rely on shortest paths, where a heavier edge
+#' is a shorter step by default. Diffusion sums weighted walks starting from a
+#' node, and clustering measures how tightly a node's neighbours connect to one
+#' another.
 #'
-#' Range normalisation of a measure that is the same for every node is
-#' undefined and gives `NaN`, with a warning of class
-#' `nestimate_constant_measure`. Diffusion on a `"relative"` network with
-#' `loops = TRUE` is such a case when every state is left at least once: each
-#' row then sums to 1, so every node has the same diffusion.
+#' ## Built-in measures
 #'
-#' @param x The network: a `netobject`, `netobject_group`, `mcml` or
-#'   `cograph_network`. A `tna` model or a `group_tna` (package tna) is first
-#'   rebuilt as a network from its own sequences (see [as_netobject()]). For
-#'   the `plot()` methods: the result of `net_centrality()`.
-#' @param measures The measures to compute. The default is `"InStrength"`,
-#'   `"Betweenness"` and `"Diffusion"`; `"all"` computes every built-in one:
-#'   `"OutStrength"` and `"InStrength"` (sum of outgoing or incoming weights),
-#'   `"ClosenessOut"`, `"ClosenessIn"` and `"Closeness"` (inverse of the
-#'   summed shortest-path distances from, to, or ignoring the direction of
-#'   edges, summed over the nodes the node reaches or is reached from;
-#'   unreachable nodes are left out, and a node joined to none gets `NaN`),
-#'   `"Betweenness"` (how many shortest paths pass through the node),
-#'   `"BetweennessRSP"` (betweenness over randomised shortest paths, which
-#'   also counts near-shortest routes), `"Diffusion"` (the summed weights of
-#'   walks of length 1 to n from the node) and `"Clustering"` (weighted
-#'   clustering coefficient, computed on `W + t(W)`, so a directed network is
-#'   read as undirected). `"InCloseness"` and `"OutCloseness"` are
-#'   accepted for `"ClosenessIn"` and `"ClosenessOut"`. With `centrality_fn`,
-#'   name its measures here to have them returned.
-#' @param loops Whether self-loops (staying in a state) count. With `FALSE`
-#'   (default) they are left out of every measure, and a message says so.
-#' @param normalize Whether to range-normalise every measure to 0--1, as
-#'   `tna::centralities(normalize = TRUE)` does. Default `FALSE`, which
-#'   scales `"Diffusion"` only.
-#' @param invert Whether a heavier edge is a shorter step in the
-#'   shortest-path measures (distance = 1 / weight), as in `tna`. With
-#'   `FALSE`, the weight itself is the distance. Default `TRUE`.
-#' @param centrality_fn A function of your own that takes the weight matrix
-#'   and returns a named list of centrality vectors, one per measure; list
-#'   their names in `measures`. Default `NULL`.
+#' * `"OutStrength"` and `"InStrength"`: Sum outgoing or incoming edge weights
+#'   for each node.
+#' * `"ClosenessOut"`, `"ClosenessIn"`, and `"Closeness"`: Take the inverse of
+#'   summed shortest-path distances from, to, or ignoring edge direction over
+#'   reachable nodes; unreachable nodes are excluded, and a node with no
+#'   reachable nodes in that direction receives `NaN`.
+#' * `"InCloseness"` and `"OutCloseness"`: Accepted aliases for `"ClosenessIn"`
+#'   and `"ClosenessOut"`.
+#' * `"Betweenness"`: Counts how many shortest paths pass through each node.
+#' * `"BetweennessRSP"`: Computes betweenness over randomised shortest paths,
+#'   which also accounts for near-shortest routes. It is `NA` for every node
+#'   when some node has no outgoing edge.
+#' * `"Diffusion"`: Sums the weights of walks of length `1` to `n` starting
+#'   from each node.
+#' * `"Clustering"`: Computes a weighted clustering coefficient on `W + t(W)`,
+#'   treating directed networks as undirected.
+#'
+#' ## Computation and scaling
+#'
+#' Strength is read directly from the weight matrix. Closeness and betweenness
+#' use all-pairs shortest paths (Floyd-Warshall), without the igraph package.
+#' The values agree with `tna::centralities()`.
+#'
+#' Diffusion is always range-normalised to `0` to `1`, as in `tna`.
+#' Range-normalising a measure that is identical for every node is undefined
+#' and yields `NaN`, with a warning. On a relative network with `loops = TRUE`,
+#' if every state is left at least once, each row sums to `1` and all nodes
+#' share the same diffusion.
+#'
+#' ## Plots
+#'
+#' * `"bar"`: Draws one panel of bars per measure, with grouped bars for
+#'   several networks.
+#' * `"line"`: Draws one panel per measure, with the nodes along the axis, and
+#'   one line per network when there are several.
+#' * `"heatmap"`: Draws a grid of nodes by measures for a single network. The
+#'   colour shows each measure scaled to `0` to `1`, and the tile prints the
+#'   raw value.
+#' * `"delta"`: Draws bars of the differences between networks. With two
+#'   networks it shows the second minus the first, and with more it shows each
+#'   network's deviation from the per-node mean.
+#'
+#' @param x The network to score, or a centrality result when calling `print()`
+#'   or `plot()`. For `net_centrality()`, pass a single network or a group of
+#'   networks; a group can also be the clusters of a multi-cluster model from
+#'   [build_mcml()]. A model from the tna package is first rebuilt as a network
+#'   from its own sequences (see [as_netobject()]).
+#' @param measures Character vector of centrality measures to compute. The
+#'   default is `"InStrength"`, `"Betweenness"`, and `"Diffusion"`, while `"all"`
+#'   requests every built-in measure. When you supply `centrality_fn`, list its
+#'   output names here so they are returned.
+#' @param loops Controls whether self-transitions (edges from a node to itself)
+#'   remain in the calculation. The default is `FALSE`, which removes them from
+#'   every measure and prints a message. Setting `TRUE` includes
+#'   self-transitions.
+#' @param normalize Controls whether every requested measure is rescaled to the
+#'   range `0` to `1`. The default is `FALSE`, which rescales only `"Diffusion"`.
+#'   Setting `TRUE` rescales all measures to `0` to `1`.
+#' @param invert Controls whether stronger edges act as shorter steps in
+#'   shortest-path measures (`1 / weight`). The default is `TRUE`. Setting
+#'   `FALSE` uses edge weights directly as distances. It has no effect on
+#'   `"BetweennessRSP"`.
+#' @param centrality_fn Optional user function that takes the weight matrix and
+#'   returns a named list of centrality vectors. The default is `NULL`, which
+#'   uses only the built-in measures.
+#' @param format Controls table layout for a group of networks, either `"long"`
+#'   (default) or `"wide"`. Changing it to `"wide"` puts one row per node with
+#'   separate columns per measure and network; for a single network, the argument
+#'   is ignored.
 #' @param ... Not used.
-#' @param format For a `netobject_group` or an `mcml`: `"long"` (default),
-#'   one row per network and node, or `"wide"`, one row per node with a
-#'   `<measure>_<network>` column per measure and network. Ignored for a
-#'   single network.
-#' @return For a `netobject` or `cograph_network`: a `net_centrality` data
-#'   frame with one row per node, a `state` column and one column per
-#'   requested measure (the node names are also the row names). For a
-#'   `netobject_group` or an `mcml`: a `net_centrality_group` data frame with
-#'   one row per network and node, a `group` column (the network's name), a
-#'   `state` column and one column per measure; with `format = "wide"`, one
-#'   row per node. The settings are attributes (`measures`, `groups`,
-#'   `format`, ...). `print()` shows the first `n` rows rounded, `summary()`
-#'   returns every row as a plain data frame, and `plot()` draws the
-#'   measures per node.
+#' @param n Number of rows printed by `print()`, defaulting to `20`. Larger
+#'   values display more rows before truncation.
+#' @param digits Number of decimal places shown when `print()` formats values,
+#'   defaulting to `2`. Higher values keep more precision in the console output.
+#' @param object A centrality result passed to `summary()`. It determines which
+#'   table is extracted and returned.
+#' @param i,j Row and column indices for subsetting, matching standard
+#'   data-frame indexing. Subsetting returns a plain data frame without
+#'   centrality attributes.
+#' @param reorder Controls whether `plot()` sorts nodes in each panel by their
+#'   score (or mean score across groups). The default is `TRUE`, which orders the
+#'   nodes from highest to lowest value; setting `FALSE` keeps the original
+#'   order. The line plot always sorts the nodes.
+#' @param ncol Number of columns in the facet grid of `plot()`, defaulting to
+#'   `3`. Changing it widens or narrows the panel layout.
+#' @param type Chooses the chart kind in `plot()`. Single-network plots accept
+#'   `"bar"` (default), `"line"` (also `"profile"`), or `"heatmap"`; group plots
+#'   accept `"bar"` (default), `"line"` (also `"profile"`), or `"delta"`. The
+#'   section Plots describes each kind.
+#' @param scales Controls whether the panels of the bar plot share one axis
+#'   (`"fixed"`) or use separate axes (`"free_x"`, default). Switching to
+#'   `"fixed"` makes magnitudes directly comparable across panels.
+#' @param profile_scale Controls scaling for `type = "line"`, either
+#'   `"measure"` (default) or `"none"`. Choosing `"measure"` rescales each
+#'   measure to `0` to `1` for profile comparison; choosing `"none"` plots raw
+#'   values.
+#' @param labels Controls whether numeric values are printed on the plot. For a
+#'   single network, the default is `TRUE`; for a group of networks, the default
+#'   is `FALSE`. The line plot prints them only when you set `labels = TRUE`.
+#' @param drop_zero Controls whether measures that are zero for every node are
+#'   omitted from `plot()`. The default is `FALSE`; setting `TRUE` hides all-zero
+#'   panels. For a single network, only the bar plot reads it.
+#' @param palette ColorBrewer palette name used for group plots, defaulting to
+#'   `"Set2"`. For `type = "delta"` with two networks, it is ignored, with a
+#'   warning when you supply it, because the bars are coloured by which network
+#'   is higher.
+#' @return
+#' For a single network, `net_centrality()` returns a centrality data frame
+#' with one row per node, a `state` column, and one column per requested
+#' measure, with node names also set as row names. For a group of networks in
+#' `"long"` format, it returns a grouped centrality data frame with `group` and
+#' `state` columns and one column per measure; in `"wide"` format, it returns
+#' one row per node with `<measure>_<network>` columns.
 #'
+#' Result objects store settings as attributes, and `print()` shows up to `n`
+#' rounded rows. `summary()` returns all rows as a plain data frame, and
+#' `plot()` returns a `ggplot` object.
 #' @references
 #' Freeman, L. C. (1978). Centrality in social networks: conceptual
-#' clarification. \emph{Social Networks}, 1(3), 215--239. (betweenness,
-#' closeness)
+#' clarification. _Social Networks_, 1(3), 215-239. (betweenness, closeness)
 #'
 #' Opsahl, T., Agneessens, F. & Skvoretz, J. (2010). Node centrality in
-#' weighted networks: generalizing degree and shortest paths.
-#' \emph{Social Networks}, 32(3), 245--251. (weighted strength and geodesics)
+#' weighted networks: generalizing degree and shortest paths. _Social
+#' Networks_, 32(3), 245-251. (weighted strength and geodesics)
 #'
 #' Kivimaki, I., Lebichot, B., Saramaki, J. & Saerens, M. (2016). Two
 #' betweenness centrality measures based on randomized shortest paths.
-#' \emph{Scientific Reports}, 6, 19668. (\code{BetweennessRSP})
+#' _Scientific Reports_, 6, 19668. ('BetweennessRSP')
 #'
 #' Banerjee, A., Chandrasekhar, A. G., Duflo, E. & Jackson, M. O. (2013). The
-#' diffusion of microfinance. \emph{Science}, 341(6144), 1236498.
-#' (\code{Diffusion})
+#' diffusion of microfinance. _Science_, 341(6144),
+#' 1236498. ('Diffusion')
 #'
 #' Onnela, J.-P., Saramaki, J., Kertesz, J. & Kaski, K. (2005). Intensity and
-#' coherence of motifs in weighted complex networks. \emph{Physical Review E},
-#' 71, 065103. (\code{Clustering})
-#'
+#' coherence of motifs in weighted complex networks. _Physical Review E_,
+#' 71, 065103. ('Clustering')
 #' @examples
 #' seqs <- data.frame(
 #'   V1 = c("A","B","A","C"), V2 = c("B","C","B","A"),
@@ -595,8 +657,6 @@ centrality.mcml <- function(x, measures = NULL, loops = FALSE,
 }
 
 #' @rdname net_centrality
-#' @param n For `print()`: the number of rows shown. Default `20`.
-#' @param digits For `print()`: the decimals shown. Default `2`.
 #' @export
 print.net_centrality <- function(x, n = 20L, digits = 2L, ...) {
   .check_print_args(n, digits)
@@ -611,8 +671,6 @@ print.net_centrality <- function(x, n = 20L, digits = 2L, ...) {
 }
 
 #' @rdname net_centrality
-#' @param object For `summary()`: a `net_centrality` or
-#'   `net_centrality_group` result.
 #' @export
 summary.net_centrality <- function(object, ...) {
   table <- .plain_df(object)
@@ -646,8 +704,6 @@ summary.net_centrality_group <- function(object, ...) {
 }
 
 #' @rdname net_centrality
-#' @param i,j For `[`: rows and columns, as for a data frame. A subset of a
-#'   centrality result is a plain data frame.
 #' @export
 `[.net_centrality_group` <- function(x, i, j, ...) {
   out <- NextMethod()
@@ -662,34 +718,6 @@ summary.net_centrality_group <- function(object, ...) {
 }
 
 #' @rdname net_centrality
-#' @param reorder For the `plot()` methods: whether to sort the nodes in each
-#'   measure's panel by their value (for a group, by their mean value across
-#'   networks). Default `TRUE`.
-#' @param type For the `plot()` methods: the kind of plot. `"bar"` (default)
-#'   draws one panel of bars per measure, grouped bars for several networks.
-#'   `"line"` draws each node's profile across the measures (for several
-#'   networks, one panel per node and one line per network); `"profile"` is
-#'   accepted for it. A single network also takes `"heatmap"`, a
-#'   nodes-by-measures grid with each measure scaled to 0--1 for the colour
-#'   and its raw value printed in the tile. Several networks also take
-#'   `"delta"`, bars of the differences between networks: the second minus
-#'   the first with two, each network's deviation from the per-node mean with
-#'   more.
-#' @param ncol For the `plot()` methods: the number of panel columns.
-#'   Default `3`.
-#' @param scales For the `plot()` methods: `"free_x"` (default) gives each
-#'   measure its own value axis, `"fixed"` one shared axis.
-#' @param profile_scale For `type = "line"`: `"measure"` (default) rescales
-#'   each measure to 0--1 so the profiles compare across measures; `"none"`
-#'   draws raw values.
-#' @param labels For the `plot()` methods: whether to print the values on the
-#'   plot. Default `TRUE` for one network, `FALSE` for several.
-#' @param drop_zero For the `plot()` methods: whether to leave out measures
-#'   that are zero for every node. Default `FALSE`.
-#' @param palette For `plot()` of several networks: the ColorBrewer palette
-#'   for the networks. Default `"Set2"`. Ignored by `type = "delta"` with two
-#'   networks, whose bars are coloured by which network is higher.
-#' @return For the `plot()` methods: a `ggplot` object.
 #' @export
 plot.net_centrality <- function(x, reorder = TRUE, ncol = 3L,
                                 type = c("bar", "line", "heatmap"),

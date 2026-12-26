@@ -20,94 +20,99 @@ build_cor(
 )
 }
 \arguments{
-\item{data}{The variables: a data frame with one row per observation and
-one column per variable, or a square symmetric correlation or
-covariance matrix, which needs the sample size in \code{params} (as in
-\code{params = list(n = 250)}). Non-numeric columns and a column named
-\code{rid} are left out of the variables and dropped (the network keeps no
-metadata); a frame of two or more character or factor columns and
-fewer than two numeric ones is read as sequences and turned into
-per-row state counts first. Columns with non-syntactic names,
-all-missing and constant columns, and rows with a missing value are
-dropped, each with a message; fewer than 2 variables or 3 complete rows
-raise an error. A numeric id column that is not named in \code{actor} or
-\code{metadata_cols} is read as a variable.}
+\item{data}{Supplies the variables as a data frame with one row per
+observation and one column per variable. It can also take a square symmetric
+correlation or covariance matrix, which requires a sample size in \code{params},
+such as \code{params = list(n = 250)}. Non-numeric columns and a column named
+\code{rid} are excluded from the variables and dropped because the network keeps
+no metadata. A data frame with at least two character or factor columns and
+fewer than two numeric columns is treated as sequences and converted to
+per-row state counts first. Columns with non-syntactic names, all-missing
+columns, constant columns, and rows with missing values are dropped with a
+message. At least 2 variables and 3 complete rows must remain. A numeric
+identifier column that is not listed in \code{actor} or \code{metadata_cols} is
+treated as a variable.}
 
-\item{actor}{The id column naming whose observation each row is (a
-person). With \code{level}, the decomposition groups by it; without, it is
-left out of the variables and dropped, not modelled. Default \code{NULL}.}
+\item{actor}{Names the identifier column indicating which person produced
+each row. When paired with \code{level}, decomposition groups by this column.
+Without \code{level}, the column is excluded from the variables and dropped
+rather than modelled. The default is \code{NULL}.}
 
-\item{level}{Multilevel decomposition, with \code{actor}: \code{"between"}
-estimates the network of person means, \code{"within"} the network of
-deviations from them, and \code{"both"} returns the two as a
-\code{netobject_ml}. Default \code{NULL} (no decomposition).}
+\item{level}{Controls multilevel decomposition using \code{actor}. Setting
+\code{"between"} estimates the network of person means, \code{"within"} estimates the
+network of deviations from those means, and \code{"both"} returns both networks
+together. Persons with a single row are left out of the within network, with
+a message. The default is \code{NULL}, which performs no decomposition.}
 
-\item{...}{Further arguments for \code{\link[=build_network]{build_network()}}. \code{method} cannot be
-given (error of class \code{nestimate_bad_input}).}
+\item{...}{Passes additional arguments to \code{\link[=build_network]{build_network()}}. Supplying
+\code{method} is not allowed.}
 
-\item{cor_method}{\code{"pearson"} (default), \code{"spearman"} or \code{"kendall"},
-passed to \code{\link[stats:cor]{stats::cor()}}.}
+\item{cor_method}{Sets the correlation estimator passed to \code{stats::cor()}.
+Accepted values are \code{"pearson"} (the default), \code{"spearman"}, and
+\code{"kendall"}.}
 
-\item{predictability}{Whether to compute each node's predictability (the
-R-squared of the node on its neighbours). It is stored on the network,
-and \code{cograph::splot()} draws it as a ring around each node. Default
-\code{TRUE}.}
+\item{predictability}{Controls whether each node's predictability, defined
+as its R-squared on its neighbours, is calculated and stored on the network.
+When enabled, \code{cograph::splot()} draws this value as a ring around each
+node. The default is \code{TRUE}.}
 
-\item{metadata_cols}{Columns left out of the variables. Association
-networks keep no metadata, so these columns are dropped: the network's
-\code{metadata} is \code{NULL}. Default \code{NULL}.}
+\item{metadata_cols}{Lists columns to exclude from the variables. Because
+association networks keep no metadata, these columns are dropped and the
+network metadata remains \code{NULL}. The default is \code{NULL}.}
 
-\item{group}{A column to split the data by: one network per value,
-returned as a \code{netobject_group}. Default \code{NULL}.}
+\item{group}{Names a column used to split the data into subsets, fitting one
+network per value. The default is \code{NULL}.}
 
-\item{scaling}{Rescaling applied to the weights after estimation, in the
-order given: \code{"minmax"} rescales the weights to run from 0 to 1, over
-every cell for the transition methods (tna's rule, so with no zero cell
-the smallest weight becomes 0) and over the non-zero weights, into
-(0, 1], for the other methods, \code{"max"} divides by the largest absolute
-weight, \code{"rank"} replaces the non-zero weights by their ranks (1 for
-the smallest; tied weights share the average of their ranks), and
-\code{"normalize"} makes each row's absolute weights sum to 1; an undirected
-network whose matrix it makes asymmetric becomes directed, so both of
-a pair's values are kept as edges. Zero weights stay zero under every
-option. \code{"minmax"} and \code{"rank"} read the signed weight, so on a network
-with negative edges (\code{cor}, \code{pcor}, \code{glasso}, \code{ising}, \code{mgm}) every
-weight comes out positive and the most negative edge gets the lowest
-value: a partial correlation of -0.10 among positive ones becomes a
-small positive weight. \code{"max"} and \code{"normalize"} keep the signs.
-Combine them as in \code{c("rank", "minmax")}. Default \code{NULL} (none).}
+\item{scaling}{Applies post-estimation weight rescaling in the order listed.
+Accepted options are:
+\itemize{
+\item \code{"minmax"}: rescales weights to \verb{[0, 1]}, over every cell for transition
+methods or over non-zero weights into \verb{(0, 1]} for other methods.
+\item \code{"max"}: divides weights by the largest absolute weight while keeping
+signs.
+\item \code{"rank"}: replaces non-zero weights with their ranks, starting at \code{1} for
+the smallest and averaging ties.
+\item \code{"normalize"}: scales each row so absolute weights sum to \code{1}, while
+keeping signs. When the matrix becomes asymmetric, the network becomes
+directed, so both of a pair's values are kept as edges.
+}
 
-\item{threshold}{Weights whose absolute value is below this are set to
-zero. The comparison is made after \code{scaling}, on the scaled weights:
-with \code{scaling = "max"} and \code{threshold = 0.5}, every edge under half the
-largest weight is removed. Default \code{0} (none).}
+Zero weights stay zero under every option. Both \code{"minmax"} and \code{"rank"} read
+signed weights, so on a network with negative edges (\code{cor}, \code{pcor},
+\code{glasso}, \code{ising}, \code{mgm}) every weight comes out positive and the most
+negative edge gets the lowest value. A partial correlation of \code{-0.10} among
+positive ones becomes a small positive weight. Options can be combined, as
+in \code{c("rank", "minmax")}. The default is \code{NULL}.}
 
-\item{labels}{New display labels for the nodes, applied after estimation:
-a two-column data frame (\code{name}, \code{label}), a named character vector
-\code{c(name = "label")} or a named list. It rewrites \code{nodes$label}, the
-weight matrix's dimnames, the states in \code{data} and the names of
-\code{initial}; \code{nodes$name} keeps the original names, and nodes not listed
-keep their names everywhere. Default \code{NULL}.}
+\item{threshold}{Sets weights whose absolute value falls below this cutoff
+to zero after \code{scaling}. With \code{scaling = "max"} and \code{threshold = 0.5}, any
+edge below half the largest weight is removed. The default is \code{0}.}
 
-\item{params}{Settings for the estimator, as a named list, such as \code{n},
-the sample size when \code{data} is a correlation or covariance matrix. The
-network stores them, so \code{\link[=bootstrap_network]{bootstrap_network()}} re-estimates with the
-same settings. Default \code{list()}.}
+\item{labels}{Supplies replacement display labels after estimation as a
+two-column data frame (\code{name}, \code{label}), a named character vector
+\code{c(name = "label")}, or a named list. It updates node display labels, weight
+matrix dimension names, states in \code{data}, and names of \code{initial}, while
+leaving original node names intact and unlisted nodes unchanged. The default
+is \code{NULL}.}
+
+\item{params}{Supplies estimator settings as a named list, such as \code{n} for
+the sample size of a matrix input. The network stores these settings so
+\code{\link[=bootstrap_network]{bootstrap_network()}} can re-estimate with them. The default is \code{list()}.}
 }
 \value{
-A \code{netobject} (a \code{netobject_group} with \code{group}, a \code{netobject_ml}
-with \code{level = "both"}), as \code{\link[=build_network]{build_network()}} returns it: print it for
-an overview, read the edges with \code{\link[=extract_edges]{extract_edges()}}, and draw it with
-\code{cograph::splot()}.
+Returns the network object produced by \code{\link[=build_network]{build_network()}}, including a
+grouped object when \code{group} is set or a multilevel object when
+\code{level = "both"}. Print it for an overview, read edges with
+\code{\link[=extract_edges]{extract_edges()}}, and plot it with \code{cograph::splot()}.
 }
 \description{
-\code{build_network(method = "cor")}, or for short \code{build_cor()}, estimates a
-correlation network of numeric variables. The edge between two variables
-is their correlation (Epskamp & Fried, 2018).
+\code{build_cor()} estimates a correlation network of numeric variables. It is a
+shorthand for \code{build_network(method = "cor")}. An edge between two variables
+represents their correlation (Epskamp & Fried, 2018).
 
-A correlation edge is a marginal association: it can come from a shared
-link with a third variable. To separate direct from indirect links, use
-\code{\link[=build_pcor]{build_pcor()}} or \code{\link[=build_glasso]{build_glasso()}}. Check the stability of the edges with
+Because a correlation edge is a marginal association, it can arise from a
+shared link with a third variable. Use \code{\link[=build_pcor]{build_pcor()}} or \code{\link[=build_glasso]{build_glasso()}} to
+separate direct from indirect links. Check edge stability with
 \code{\link[=bootstrap_network]{bootstrap_network()}}.
 }
 \examples{
@@ -118,17 +123,17 @@ build_cor(srl_strategies, cor_method = "spearman", threshold = 0.2)
 }
 \references{
 Epskamp, S., & Fried, E. I. (2018). A tutorial on regularized partial
-correlation networks. \emph{Psychological Methods}, 23(4), 617--634.
+correlation networks. \emph{Psychological Methods}, 23(4), 617-634.
 \doi{10.1037/met0000167}
 
 Saqr, M., Beck, E., & L\enc{ó}{o}pez-Pernas, S. (2024). Psychological
 networks: A modern approach to analysis of learning and complex learning
-processes. In M. Saqr & S. L\enc{ó}{o}pez-Pernas (Eds.), \emph{Learning
-Analytics Methods and Tutorials: A Practical Guide Using R}. Springer.
+processes. In M. Saqr & S. L\enc{ó}{o}pez-Pernas (Eds.), \emph{Learning Analytics
+Methods and Tutorials: A Practical Guide Using R}. Springer.
 \doi{10.1007/978-3-031-54464-4_19}
 }
 \seealso{
-\code{\link[=build_network]{build_network()}} for every method; \code{\link[=build_pcor]{build_pcor()}},
-\code{\link[=build_glasso]{build_glasso()}} and \code{\link[=build_ising]{build_ising()}} for the other association
-networks; \code{\link[=bootstrap_network]{bootstrap_network()}} and \code{\link[=nct]{nct()}} for inference.
+\code{\link[=build_network]{build_network()}} for every method; \code{\link[=build_pcor]{build_pcor()}}, \code{\link[=build_glasso]{build_glasso()}}, and
+\code{\link[=build_ising]{build_ising()}} for the other association networks; \code{\link[=bootstrap_network]{bootstrap_network()}}
+and \code{\link[=nct]{nct()}} for inference.
 }

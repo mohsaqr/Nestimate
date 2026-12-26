@@ -43,311 +43,270 @@ bootstrap_network(
 \method{plot}{net_bootstrap_group}(x, ...)
 }
 \arguments{
-\item{x}{The network: a \code{netobject} that carries its data (any network from
-\code{\link[=build_network]{build_network()}}), or a \code{cograph_network}, which is converted first. A
-\code{netobject_group} or \code{mcml} bootstraps every network it holds (for an
-\code{mcml}, the macro network and each cluster's), and a \code{wtna_mixed}
-bootstraps both of its components (see \emph{Value}). A \code{tna} model or a
-\code{group_tna} (package tna) is first rebuilt as a network from its own
-sequences (see \code{\link[=as_netobject]{as_netobject()}}). \code{actor} is read from the metadata the
-model keeps (\code{attr(model$data, "meta")}, kept when the model is built
-from \code{tna::prepare_data()}); a model without it raises
-\code{nestimate_actor_missing}. A network without its data raises an error,
-and one that rests on a single sequence, or one-hot data with no actor or
-session, has nothing to resample and raises an error of class
-\code{nestimate_single_sequence}. A sequence network with no observed
-transition raises an error of class \code{nestimate_no_transition}, and a
-network built with \code{level} one of class
-\code{nestimate_multilevel_resampling}. For the \code{print()} methods: the result of
-\code{bootstrap_network()}.}
+\item{x}{The network to bootstrap, or the result of \code{bootstrap_network()}
+for \code{print()} methods. It accepts a network with stored data from
+\code{\link[=build_network]{build_network()}}, a bare network object (converted first), a grouped
+network (where every network is bootstrapped, including the macro and
+cluster networks of an \code{mcml}), or a mixed window network (where both
+components are bootstrapped). A \code{tna} model or \code{group_tna} is first rebuilt
+from its own sequences, and its \code{actor} metadata must be present when
+\code{actor} is requested. A network must contain its data, have more than one
+sequence or a valid one-hot grouping, have at least one observed transition
+for sequence networks, and not be built with \code{level}; anything else stops
+with an error.}
 
-\item{iter}{The number of bootstrap replicates, at least 2. Default
-\code{1000}.}
+\item{iter}{The number of bootstrap replicates to draw, at least \code{2}. The
+default is \code{1000L}. Increasing \code{iter} lowers the smallest possible p-value
+(\code{1 / (iter + 1)}) and tightens quantile estimates.}
 
-\item{ci_level}{The significance level, between 0 and 1: the confidence
-intervals cover \code{1 - ci_level}, and an edge is significant when its
-p-value is below \code{ci_level}. Default \code{0.05}.}
+\item{ci_level}{The significance level between \code{0} and \code{1}, with default
+\code{0.05}. Confidence intervals cover \code{1 - ci_level}, and an edge counts as
+significant when its p-value is below \code{ci_level}. Lowering \code{ci_level}
+demands stronger evidence for significance and widens the intervals.}
 
-\item{inference}{The test behind the p-values. \code{"stability"} (default)
-counts the replicates outside the consistency range around the
-original weight; \code{"threshold"} counts the replicates whose absolute
-weight is below \code{edge_threshold}.}
+\item{inference}{The test used to compute p-values. \code{"stability"} (the
+default) counts replicates outside the consistency range around the original
+weight, whereas \code{"threshold"} counts replicates whose absolute weight is
+below \code{edge_threshold}. Switching to \code{"threshold"} tests magnitude against a
+cutoff instead of proportional reproduction.}
 
-\item{consistency_range}{For \code{inference = "stability"}: the two
-multipliers of the original weight that bound the consistency range.
-Default \code{c(0.75, 1.25)}. For a negative weight the bounds are swapped,
-so the range still runs from the lower to the upper value. Not used by
-\code{"threshold"}. \code{"adaptive"} (relative and frequency networks) sets the
-range from the number of transitions \code{N}: the lower multiplier is
-\code{0.51 + 0.44 * N / (N + 4400)} and the upper one mirrors it around 1.
-The range narrows as the data grow, quickly at first, from 0.51-1.49
-for very few transitions towards 0.95-1.05 (0.59-1.41 at 1,000,
-0.74-1.26 at 5,000, 0.87-1.13 at 20,000). When a numeric
-range is wider than the adaptive one, a message of class
-\code{nestimate_adaptive_recommended} recommends \code{"adaptive"}.}
+\item{consistency_range}{Two multipliers of the original weight that define
+the consistency band for \code{inference = "stability"}, defaulting to
+\code{c(0.75, 1.25)}. For negative weights, the bounds swap so the range still
+runs from lower to upper, and \code{"threshold"} ignores this argument. Setting
+\code{"adaptive"} (for relative and frequency networks) computes the lower bound
+as \code{0.51 + 0.44 * N / (N + 4400)} from the number of transitions \code{N} and
+mirrors it around \code{1} for the upper bound. The adaptive band narrows as \code{N}
+grows: \code{0.51-1.49} for very few transitions, \code{0.59-1.41} at \verb{1,000},
+\code{0.74-1.26} at \verb{5,000}, \code{0.87-1.13} at \verb{20,000}, approaching \code{0.95-1.05}. A
+numeric range wider than the adaptive band triggers a recommendation message
+to use \code{"adaptive"}.}
 
-\item{edge_threshold}{For \code{inference = "threshold"}: the absolute weight
-a replicate must reach. Default \code{NULL}, the 10th percentile of the
-non-zero absolute original weights. Not used by \code{"stability"}.}
+\item{edge_threshold}{The minimum absolute weight a replicate must reach
+under \code{inference = "threshold"}. The default is \code{NULL}, which uses the 10th
+percentile of non-zero absolute original weights. \code{"stability"} does not use
+this argument.}
 
-\item{seed}{A number that makes the resamples reproducible. The session's
-own random stream is left as it was. For a \code{netobject_group} or \code{mcml}, each network
-is bootstrapped from the same seed; for a \code{wtna_mixed}, the seed is set
-once, before both components. Default \code{NULL}.}
+\item{seed}{A single number that makes resampling reproducible while leaving
+the session's random stream unchanged. For grouped networks, each network
+uses the same seed unless the groups share one scale
+(\code{scaling_scope = "all"}), where one stream runs over all groups; for mixed
+window networks, the seed is set once before both components. The default is
+\code{NULL}.}
 
-\item{boundary}{For \code{inference = "stability"}: how a replicate that lands
-exactly on a bound of the consistency range counts. \code{"inclusive"}
-(default, as in tna) counts it as outside (\eqn{\le} / \eqn{\ge});
-\code{"strict"} counts only replicates strictly outside (\eqn{<} /
-\eqn{>}).}
+\item{boundary}{Controls whether a replicate landing exactly on a
+consistency-range bound counts as outside under \code{inference = "stability"}.
+\code{"inclusive"} (the default) counts boundary hits as outside (\code{<=} or \code{>=}),
+while \code{"strict"} counts only strictly outside values (\code{<} or \code{>}).}
 
-\item{ci_method}{The confidence interval for the edge weights.
-\code{"percentile"} (default) uses the empirical bootstrap quantiles
-(Efron). \code{"basic"} reflects those quantiles around the observed weight,
-\eqn{(2\hat{\theta} - q_{1-\alpha/2}, 2\hat{\theta} - q_{\alpha/2})}
-(Davison & Hinkley 1997, eq. 5.6), which corrects first-order bootstrap
-bias but can give bounds outside the natural weight range near its
-limits (for example below 0 for a transition probability close to 0).}
+\item{ci_method}{The method used to build confidence intervals for edge
+weights. \code{"percentile"} (the default) uses empirical bootstrap quantiles
+(Efron), while \code{"basic"} reflects those quantiles around the observed weight
+as \verb{(2 * theta_hat - q_\{1 - alpha/2\}, 2 * theta_hat - q_\{alpha/2\})} (Davison
+& Hinkley 1997, eq. 5.6). Basic intervals correct first-order bootstrap bias
+but can fall outside natural weight limits, such as below \code{0} near a
+boundary.}
 
-\item{actor}{The column identifying the actor each sequence belongs to
-(for example \code{"student_id"} for sessions nested in students, \code{"Group"}
-for students nested in teams), looked up in the network's metadata or
-its wide sequence data. With it, whole actors are resampled; see
-\emph{Nested data and \code{actor}}. Several column names, outermost first (such
-as \code{c("Group", "Student")}), are nested levels, of which the outermost
-is resampled; the reported number of actors, ICC and design effect are
-those of the outermost level, and levels that are not nested outermost
-first raise an error of class \code{nestimate_bad_actor}. Default \code{NULL}:
-sequences are resampled one
-by one. It is available for sequence-based transition networks
-(\code{"relative"}, \code{"frequency"}, \code{"co_occurrence"}); a method outside the
-fast path (see \emph{Details}) raises an error of class
-\code{nestimate_actor_unsupported}. A value that is not one or more distinct
-column names, or whose outermost column names fewer than two actors, raises an error of class
-\code{nestimate_bad_actor}; a column that is absent or has missing values,
-one of class \code{nestimate_actor_missing}; and ids that do not give one
-actor per sequence, one of class \code{nestimate_actor_misaligned}.}
+\item{actor}{One or more column names identifying the actor for each
+sequence (outermost first for nested levels, such as
+\code{c("Group", "Student")}), looked up in metadata or wide sequence data.
+Supplying \code{actor} resamples whole actors with replacement instead of
+individual sequences, and for nested columns only the outermost level is
+resampled and reported for actor count, ICC, and design effect. The default
+is \code{NULL} (sequence-level resampling). It applies to fast-path transition
+networks (\code{"relative"}, \code{"frequency"}, \code{"co_occurrence"}), and columns must
+exist, have no missing values, name distinct levels nested outermost first
+with at least two outermost actors, and map one actor per sequence.}
 
-\item{equal_actors}{Whether every group of a grouped network is
-resampled at the same number of actors. \code{"none"} (default) resamples
-each group's own actors. \code{"mean"} draws, in every replicate, as many
-actors as the smallest group has (with replacement, whole actors), so
-every group's intervals describe a network of that many actors. The
-actors are \code{actor}, or the column the network was built with when
-\code{actor} is \code{NULL}; under \code{actor_weight} they must be the weighting
-actors. The design-effect reference is not drawn. Only for grouped
-networks counted from sequences (class \code{nestimate_bad_input} for one
-network, \code{nestimate_unsupported_setting} for other methods).}
+\item{equal_actors}{Controls whether every group in a grouped network is
+resampled at the same actor count. \code{"none"} (the default) resamples each
+group's own actors, whereas \code{"mean"} draws as many whole actors with
+replacement in every replicate as the smallest group has. Under \code{"mean"},
+intervals describe a common actor count, design-effect references are
+omitted, and the actors are those of \code{actor}, or of the column the network
+was built with when \code{actor} is \code{NULL}. Under \code{actor_weight} they must be the
+weighting actors. This option applies only to grouped networks counted from
+sequences; a single network or another method stops with an error.}
 
-\item{...}{For the \code{print()} and \code{summary()} methods: ignored. For the
-\code{plot()} methods: passed to \code{cograph::splot()} (a \code{net_bootstrap}) or
-\code{cograph::plot_net_bootstrap_group()}.}
+\item{...}{Extra arguments ignored by \code{print()} and \code{summary()}, or
+forwarded to \code{cograph::splot()} and \code{cograph::plot_net_bootstrap_group()} by
+\code{plot()}.}
 
-\item{object}{For the \code{summary()} methods: the result of
-\code{bootstrap_network()}.}
+\item{object}{The result of \code{bootstrap_network()}, passed to \code{summary()}
+methods.}
 }
 \value{
-A \code{net_bootstrap} object. \code{print()} lists the five strongest
-significant edges (by absolute bootstrap mean, with their interval)
-and reports the iterations, the number of significant edges, the
-interval level and the test, and with \code{actor} the ICC and design
-effect; \code{\link[=summary]{summary()}} returns one row per edge of the original network;
-\code{cograph::splot()} draws the bootstrapped network; \code{\link[=net_prune]{net_prune()}} with
-\code{method = "bootstrap"} removes the non-significant edges from the
-original network. The fields:
-\describe{
-\item{original}{The original \code{netobject}.}
-\item{mean, sd}{The bootstrap mean and standard deviation of each
-weight, as matrices.}
-\item{p_values}{The matrix of p-values.}
-\item{significant}{The original weights where the p-value is below
-\code{ci_level}, and 0 elsewhere, self-loops included.}
-\item{ci_lower, ci_upper}{The matrices of interval bounds.}
-\item{cr_lower, cr_upper}{The matrices of consistency-range bounds
-(used by \code{"stability"} only).}
-\item{summary}{A data frame with one row per non-zero original edge
-(one row per unordered pair in an undirected network) and the
-columns \code{from}, \code{to}, \code{weight}, \code{mean}, \code{sd}, \code{p_value}, \code{sig},
-\code{ci_lower} and \code{ci_upper}, plus \code{cr_lower} and \code{cr_upper} with
-\code{inference = "stability"}.}
-\item{model}{The pruned \code{netobject}, whose weights are \code{significant}:
-its non-significant edges, self-loops included, are zero. (The
-network \code{\link[=net_prune]{net_prune()}} returns keeps every self-loop.)}
-\item{method, params, iter, ci_level, inference, ci_method}{The
-bootstrap settings.}
-\item{consistency_range, edge_threshold}{The test settings.}
-\item{actor, n_actors}{The \code{actor} column (or columns, outermost first)
-and the number of actors resampled (at the outermost level); \code{NULL}
-without \code{actor}.}
-\item{equal_actors}{Only with \code{equal_actors = "mean"}: a list holding
-\code{n_actors}, the number of actors drawn in every replicate of every
-group.}
-\item{latency_cap}{Only for a latency network: \code{"resolved"} when the
-cap was resolved again in every resample, \code{"held"} when it kept its
-value.}
-\item{meta}{The drawing defaults for \code{cograph::splot()}: the source
-network's state colours and, for a latency network, its edge-width
-rule.}
-\item{clustering}{Only with \code{actor}, and not with \code{equal_actors}
-(which draws no sequence-level reference): a one-row data frame of
-\code{n_sequences}, \code{n_actors}, \code{icc}, \code{icc_ci_lower}, \code{icc_ci_upper} and
-\code{deff_edges}.}
-\item{clustering_edges}{Only with \code{actor}, as \code{clustering}: one row
-per edge of
-\code{summary}, with \code{from}, \code{to}, \code{icc}, \code{sd_actor}, \code{sd_sequence} and
-\code{deff}.}
+Returns the bootstrap result. \code{print()} lists up to five strongest
+significant edges by absolute bootstrap mean with their intervals,
+iterations, significant-to-total edge counts, interval level, test settings,
+and (when present) equal-actor counts and outermost nesting metrics.
+\code{summary()} returns the per-edge \code{summary} table, \code{plot()} draws the network
+with \code{cograph::splot()} (it needs the cograph package) and returns \code{x}
+invisibly, and \code{net_prune(..., method = "bootstrap")} removes
+non-significant edges.
+\itemize{
+\item \code{original}: The original network object.
+\item \code{mean}, \code{sd}: Matrices of bootstrap means and standard deviations for each
+edge weight.
+\item \code{p_values}: Matrix of bootstrap p-values.
+\item \code{significant}: Matrix of original weights where \code{p_value < ci_level}, and
+\code{0} elsewhere (including self-loops).
+\item \code{ci_lower}, \code{ci_upper}: Matrices of lower and upper confidence-interval
+bounds.
+\item \code{cr_lower}, \code{cr_upper}: Matrices of consistency-range bounds (used by
+\code{"stability"} only).
+\item \code{summary}: Data frame with one row per non-zero original edge (or
+unordered pair when undirected) and columns \code{from}, \code{to}, \code{weight},
+\code{mean}, \code{sd}, \code{p_value}, \code{sig}, \code{ci_lower}, \code{ci_upper}, plus \code{cr_lower}
+and \code{cr_upper} under \code{"stability"}.
+\item \code{model}: Pruned network object whose weights equal \code{significant} (setting
+non-significant edges and self-loops to \code{0}, unlike \code{\link[=net_prune]{net_prune()}} which
+keeps self-loops).
+\item \code{method}, \code{params}, \code{iter}, \code{ci_level}, \code{inference}, \code{ci_method}: Stored
+estimation and bootstrap settings.
+\item \code{consistency_range}, \code{edge_threshold}: Stored test settings.
+\item \code{actor}, \code{n_actors}: The \code{actor} column names (outermost first) and
+outermost actor count, or \code{NULL} when no actors are resampled.
+\item \code{equal_actors}: Present only with \code{equal_actors = "mean"}, a list
+containing \code{n_actors} drawn in every replicate of every group.
+\item \code{latency_cap}: Present only for latency networks, \code{"resolved"} if
+re-resolved per replicate or \code{"held"} if kept fixed.
+\item \code{meta}: Drawing defaults for \code{cograph::splot()}, including state colors
+and latency edge-width rules.
+\item \code{clustering}: Present only with \code{actor} and without \code{equal_actors}, a
+one-row data frame with \code{n_sequences}, \code{n_actors}, \code{icc}, \code{icc_ci_lower},
+\code{icc_ci_upper}, and \code{deff_edges}.
+\item \code{clustering_edges}: Present only with \code{actor} and without \code{equal_actors},
+a data frame with one row per \code{summary} edge and columns \code{from}, \code{to},
+\code{icc}, \code{sd_actor}, \code{sd_sequence}, and \code{deff}.
 }
-A \code{netobject_group} or \code{mcml} gives a \code{net_bootstrap_group}, a named list
-of \code{net_bootstrap} results: its \code{print()} reports each network's
-significant and total edges and the significant edges all networks
-share (when the networks have edges in common); its \code{summary()} is
-described with the methods below. A \code{wtna_mixed} gives a
-\code{wtna_boot_mixed} holding the \code{transition} and \code{cooccurrence} results.
 
-The \code{print()} methods return their input invisibly. The
-\code{summary()} method of a \code{net_bootstrap} returns its per-edge table, the
-\code{summary} field described above. For a \code{net_bootstrap_group}
-it returns the tables of all groups stacked into one data frame, with a
-first column \code{group} naming the network each row comes from; the group
-object keeps that table from the start (its \code{"summary"} attribute); for
-a \code{wtna_boot_mixed} it
-returns a list of the \code{transition} and \code{cooccurrence} tables. The
-\code{plot()} methods draw a \code{net_bootstrap} or \code{net_bootstrap_group} with
-the cograph package and return \code{x} invisibly; without cograph they
-raise an error of class \code{nestimate_missing_package}.
+Grouped networks, an \code{mcml} included, return a named list of such results;
+\code{print()} reports per-group counts, nesting metrics, and shared significant
+edges when edge spaces overlap, \code{summary()} returns the stacked table with a
+leading \code{group} column (stored in the \code{"summary"} attribute), and \code{plot()}
+calls \code{cograph::plot_net_bootstrap_group()}. Mixed window networks return an
+object holding \code{transition} and \code{cooccurrence} results, and \code{summary()}
+returns a list of their two tables. \code{print()} methods return their input
+invisibly.
 }
 \description{
-\code{bootstrap_network()} resamples the cases a network was estimated from,
-re-estimates the network on every resample with the same method and
-settings, and reports for each edge its bootstrap mean, standard
-deviation, confidence interval and a p-value, together with the network
-pruned to the edges that pass. It reads any network from
-\code{\link[=build_network]{build_network()}}, built-in method or registered estimator, as well as a
-\code{netobject_group} or \code{mcml} (every network is bootstrapped) and a
-\code{wtna_mixed} (both of its components). The cases are the sequences of a
-transition network (for one-hot data, its actors or sessions) and the
-rows of the data otherwise; with \code{actor}, whole actors are resampled (see
-\emph{Nested data and \code{actor}}).
+\code{bootstrap_network()} resamples the cases used to estimate a network,
+re-estimates the network on each resample with the same method and settings,
+and reports each edge's bootstrap mean, standard deviation, confidence
+interval, and p-value, together with a pruned network of passing edges. It
+accepts any network from \code{\link[=build_network]{build_network()}}, built-in or registered
+estimators, grouped networks (an \code{mcml} included), and mixed window networks
+from \code{\link[=wtna]{wtna()}}. Resampling draws sequences for transition networks (or actors
+and sessions for one-hot data), rows for other networks, and whole actors
+when \code{actor} is set.
 
-The p-value comes from one of two tests. With \code{inference = "stability"}
-it counts the replicates that fall outside a consistency range around
-the original weight (by default 75\% to 125\% of it), so a significant edge
-is one whose weight the resamples reproduce within that range. With
-\code{inference = "threshold"} it counts the replicates whose absolute weight
-falls below \code{edge_threshold}, so a significant edge stays above that
-threshold. In both, the p-value is that count plus one, divided by the
-number of replicates plus one, so it is never 0. Edges with a p-value
-below \code{ci_level} are kept in the pruned network.
-
-The p-value counts replicates, so it cannot fall below
-\code{1 / (iter + 1)}: with too few iterations no edge can pass a small
-\code{ci_level}. The stability test asks whether a weight is reproduced
-within a range, not whether it differs from zero, and because the range
-is a proportion of the weight, a weak edge has to be reproduced within a
-narrow band; read the interval beside the test. The bootstrap describes
-how the estimate varies over resamples of one sample; to compare groups,
-use \code{\link[=permutation]{permutation()}}.
+Two tests produce the p-value. Under \code{inference = "stability"}, the test
+counts replicates outside a consistency range around the original weight
+(default \code{0.75} to \code{1.25}), so a significant edge is one that resamples
+reproduce within that band. Under \code{inference = "threshold"}, the test counts
+replicates whose absolute weight falls below \code{edge_threshold}, so a
+significant edge stays above it. In both tests, the p-value is
+\code{(count + 1) / (replicates + 1)}, so it can never be \code{0} and cannot fall
+below \code{1 / (iter + 1)}. Edges with a p-value below \code{ci_level} stay in the
+pruned network. The stability test asks whether a weight is reproduced
+within a range, not whether it differs from zero. Because the stability band
+scales with the original weight, a weak edge must match within a narrow
+range, so read the confidence interval beside the p-value. Bootstrap
+measures variation within one sample; use \code{\link[=permutation]{permutation()}} to compare groups.
 }
 \details{
-The two tests and the inclusive boundary rule follow \code{tna::bootstrap()}.
+\subsection{How to read a bootstrap result}{
 
-A latency network (\code{method = "latency"}) is resampled by its sequences, and
-every edge's weight is recomputed from the replies of the drawn sequences.
-A percentile cap the network resolved from its own replies is resolved
-again in every resample; a cap in seconds, or one pooled over the groups of
-a grouped build, keeps its value. A resample whose resolved cap is 0
-seconds (its replies mostly instant) stops the bootstrap with an error of
-class \code{nestimate_latency_zero_cap}; give the cap in seconds. Per-unit caps (\code{latency_scope} other than
-\code{"global"}) and \code{actor} raise an error of class
-\code{nestimate_latency_resampling} or \code{nestimate_actor_unsupported}; to resample
-within groups, build the network with \code{group} and bootstrap the group. With
-the default \code{aggregate = "mean"}, the stability test is run on the speed
-score \code{(weight - floor) / (1 - floor)}, which runs from 0 (every reply at or
-past the cap) to 1 (every reply instant), because a band around a mean
-weight between the floor and 1 passes almost every edge. An edge whose
-replies come from fewer than 5 sequences cannot vary across resamples and
-gets a p-value of 1. The summary adds each edge's \code{n_replies},
-\code{n_sequences} and \code{cv}, the coefficient of variation of its resampled
-speed scores. These rules were checked by simulation against known reply
-speeds: with a percentile cap the 95\% intervals covered 0.91-0.95 of the
-true weights from 30 sequences on, and an edge called stable was within
-25\% of its true score in 97-100\% of datasets from 300 sequences on.
-Bootstrapping latency networks is experimental: every call says so in a
-message of class \code{nestimate_experimental} (once for a group of networks).
+Start with the pruned network and the per-edge table together. The p-value
+shows whether replicates stayed inside the consistency band or above the
+threshold, and the confidence interval shows the plausible range of the
+weight.
+}
+
+\subsection{Nested data and actor resampling}{
+
+The two tests and the inclusive boundary rule follow \code{tna::bootstrap()}.
+When sequences are nested inside actors (such as sessions in students or
+students in teams), setting \code{actor} resamples whole actors with replacement
+so all of an actor's sequences stay together (Davison & Hinkley, 1997,
+section 3.8; Field & Welsh, 2007). A replicate can contain an actor twice or
+not at all. The number of sequences per replicate then varies across
+replicates.
+
+With nested actor columns (\code{actor = c("Group", "Student")}), every column is
+checked, but only the outermost level is resampled. Resampling inside
+already drawn clusters would double-count within-cluster variation and
+inflate uncertainty. Reporting therefore reflects the outermost level.
+
+With \code{actor}, the output also summarizes nesting:
+\itemize{
+\item Intraclass correlation (ICC) measures the share of total variance lying
+between actors (Shrout & Fleiss, 1979), near \code{0} when nesting is weak. It
+is computed as in \code{\link[=permutation]{permutation()}}.
+\item Design effect is the ratio of nested-resample variance to independent
+sequence-resample variance (Kish, 1965), both drawn in the same run,
+reported as the median across edges.
+}
+
+Choose \code{actor} when you want results to generalize beyond the observed
+actors rather than only describe their sequences. Even a small ICC can widen
+intervals when clusters are large, following Kish's approximation
+\code{1 + (m - 1) * ICC} for clusters of \code{m} equally informative units. In one
+dataset of student sessions, within-student transition correlation was about
+\code{0.01} with roughly \code{59} transitions per student (size-weighted mean;
+Rao-Scott design effect of the transition table about \code{1.5}, see
+\code{\link[=mosaic_test]{mosaic_test()}}), and the printed sequence-level values were ICC \code{0.05} and
+design effect \code{1.24}; actor resampling widened intervals by about a quarter
+and left \code{18} significant edges instead of \code{22}.
+}
+
+\subsection{Latency networks}{
+
+Latency networks resample sequences and recompute edge weights from the
+drawn sequences' replies. A percentile cap resolved from replies is
+re-resolved in each replicate, whereas a cap in seconds or pooled across
+groups stays fixed. A replicate whose resolved cap is \code{0} seconds stops
+resampling; supply the cap in seconds instead. Per-unit caps
+(\code{latency_scope} other than \code{"global"}) and \code{actor} are not supported for
+latency resampling; to resample within groups, build the network with
+\code{group} and bootstrap the group.
+
+With the default \code{aggregate = "mean"}, stability testing uses the speed
+score \code{(weight - floor) / (1 - floor)}, which runs from \code{0} (replies at or
+past the cap) to \code{1} (instant replies), because raw mean bands pass almost
+every edge. Edges with replies from fewer than \code{5} sequences receive a
+p-value of \code{1}. Summaries add \code{n_replies}, \code{n_sequences}, and \code{cv}
+(coefficient of variation of resampled speed scores). Latency bootstrapping
+is experimental, and every call says so in a message (once for a group of
+networks). In simulation against known speeds with a percentile cap, the 95\%
+intervals covered \code{0.91-0.95} of the true weights from \code{30} sequences
+onward, and an edge called stable was within \verb{25\%} of its true score in
+\verb{97-100\%} of datasets from \code{300} sequences onward.
+}
+
+\subsection{Estimation paths and edge lists}{
 
 Transition networks (\code{"relative"}, \code{"frequency"}, \code{"co_occurrence"}, and
-\code{wtna} networks, which hold the same one-hot counts) take a fast path:
-the count matrix of every sequence is computed once, and each replicate
-sums the counts of the sequences drawn, then applies the network's
-normalisation, scaling and threshold. With \code{params = list(concat = k)},
-the consecutive groups of up to \code{k} rows merged by the estimator are the
-sequences resampled; joins inside each merged sequence are retained.
-With \code{actor}, a merged sequence must belong entirely to one actor. Every
-other method (the association methods, \code{"attention"}, \code{"ngram"}, \code{"gap"},
-\code{"reverse"} and registered estimators) is re-estimated in full on
-resampled rows. A replicate whose estimation fails, or
-that loses a node, is left out of the p-values, with a warning of class
-\code{nestimate_resample_failed} that counts them, and the bootstrap
-statistics are computed over the remaining replicates; if every
-replicate fails, every p-value is 1.
+\code{wtna}) use a fast path that computes per-sequence counts once, sums drawn
+sequences per replicate, and reapplies normalization, scaling, and
+thresholding. Under \code{params = list(concat = k)}, merged blocks of up to \code{k}
+rows are resampled with internal joins preserved, and with \code{actor} each
+merged block must belong to one actor. Other estimators (association
+methods, \code{"attention"}, \code{"ngram"}, \code{"gap"}, \code{"reverse"}, and registered
+estimators) re-estimate from scratch on resampled rows. Replicates that fail
+estimation or drop a node are omitted from p-values with a count warning,
+and remaining replicates supply the statistics (all p-values become \code{1} if
+every replicate fails).
 
-A network built from an edge list (for example an \code{mcml} from
-\code{\link[=build_mcml]{build_mcml()}} with \code{from} and \code{to}) has no sequences, so each
-transition is resampled as an independent case, with a warning of class
-\code{nestimate_edgelist_resampling} that points to the alternatives. An
-\code{mcml} built with a \code{method} other than \code{"sum"} (such as \code{"mean"} or
-\code{"max"}) combines the transitions of each resample by that method, so
-every replicate is the \code{mcml} that \code{\link[=build_mcml]{build_mcml()}} gives on the resampled
-rows; \code{actor} is then not supported and raises an error of class
-\code{nestimate_actor_unsupported}.
+Networks built from edge lists lack sequences, so resampling treats each
+transition as independent and warns with alternatives (rebuilding sequences
+for \code{\link[=build_mcml]{build_mcml()}}, case-dropping, centrality stability, or
+\code{\link[=permutation]{permutation()}}). For \code{mcml} networks using a non-\code{"sum"} method (such as
+\code{"mean"} or \code{"max"}), each replicate re-applies that method to resampled
+rows and does not support \code{actor}.
 }
-\section{Nested data and \code{actor}}{
-
-The bootstrap resamples sequences as independent units. When sequences
-are nested in actors (sessions in students, students in teams),
-\code{actor} names the column identifying the actor, and whole actors
-are resampled with replacement, keeping all their sequences together:
-the cluster bootstrap that resamples at the top level only (Davison &
-Hinkley, 1997, section 3.8; Field & Welsh, 2007). The number of
-sequences per replicate then varies with the actors drawn.
-
-Several columns, outermost first (\code{actor = c("Group", "Student")}, students
-within teams), name nested levels. Every column is checked, but only the
-outermost level is resampled: whole teams, each with all its students
-and sessions. Resampling inside the drawn clusters as well (students
-within teams) adds their variation a second time and overstates the
-variance (Davison & Hinkley, 1997, section 3.8). The ICC and design
-effect are then those of the outermost level, and \code{print()} names it as
-the resampled level.
-
-With \code{actor}, the result also reports the nesting effect. The ICC
-is the proportion of the total variance that lies between actors (Shrout
-& Fleiss, 1979); an ICC close to 0 indicates little evidence of a nesting
-effect. It is computed as in \code{\link{permutation}}. The design effect
-is the ratio of the variance under the nested design to the variance had
-the sequences been sampled independently (Kish, 1965): here, the variance
-of the edge weights over actor-level replicates divided by their variance
-over sequence-level replicates drawn in the same run, reported as the
-median over edges. \code{actor} is available for transition networks
-(\code{"relative"}, \code{"frequency"}, \code{"co_occurrence"}).
-
-When to set \code{actor}: resampling sequences describes the variability
-of these actors' sequences; to generalise to other actors (other
-students, other teams), resample actors. A drawn actor brings all of
-their sequences, so a replicate can contain an actor twice or not at
-all. The design effect, not the ICC alone, decides how much this
-matters: Kish's approximation \code{1 + (m - 1) * ICC} for clusters of m
-equally informative units grows with the cluster size, so a small ICC
-over large clusters still widens the intervals. In one data set of
-sessions nested in students, the transitions of one student correlated
-at about 0.01, yet with about 59 transitions per student (size-weighted
-mean) the Rao-Scott design effect of the transition table was about 1.5
-(\code{\link[=mosaic_test]{mosaic_test()}}). The printed values, which take the sequence as the
-unit, were an ICC of 0.05 and a design effect of 1.24; resampling
-students gave intervals about a quarter wider than resampling sessions,
-and fewer significant edges (18 against 22).
 }
-
 \examples{
 net <- build_network(data.frame(V1 = c("A","B","C"), V2 = c("B","C","A")),
   method = "relative")
@@ -372,21 +331,18 @@ bootstrap_network(teams, iter = 20, actor = "Group", seed = 1)
 
 }
 \references{
-Davison, A. C., & Hinkley, D. V. (1997). \emph{Bootstrap Methods and
-Their Application}. Cambridge University Press.
+Davison, A. C., & Hinkley, D. V. (1997). \emph{Bootstrap Methods and Their
+Application}. Cambridge University Press.
 
-Field, C. A., & Welsh, A. H. (2007). Bootstrapping clustered data.
-\emph{Journal of the Royal Statistical Society: Series B}, 69(3),
-369-390.
+Field, C. A., & Welsh, A. H. (2007). Bootstrapping clustered data. \emph{Journal
+of the Royal Statistical Society: Series B}, 69(3), 369-390.
 
 Kish, L. (1965). \emph{Survey Sampling}. Wiley.
 
 Shrout, P. E., & Fleiss, J. L. (1979). Intraclass correlations: Uses in
-assessing rater reliability. \emph{Psychological Bulletin}, 86(2),
-420-428.
+assessing rater reliability. \emph{Psychological Bulletin}, 86(2), 420-428.
 }
 \seealso{
-\code{\link{bayes_certainty}} for the closed-form Bayesian counterpart
-(same result layout, no resampling);
-\code{\link{build_network}}
+\code{bayes_certainty} for the closed-form Bayesian counterpart (same result
+layout, no resampling); \code{build_network}.
 }

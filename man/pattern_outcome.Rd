@@ -32,128 +32,163 @@ pattern_outcome(
 )
 }
 \arguments{
-\item{x}{The sequence data, in any form \code{\link[=extract_sequences]{extract_sequences()}} accepts:
-prepared data, a long event log, a wide data frame, a \code{netobject},
-\code{netobject_group} or \code{tna} model.}
+\item{x}{Sequence data in any form accepted by \code{\link[=extract_sequences]{extract_sequences()}}:
+prepared data, a long event log, a wide data frame, a network or group of
+networks from \code{\link[=build_network]{build_network()}}, or a \code{tna} model.}
 
-\item{outcome}{The outcome, with exactly two distinct values: the name of
-a column stored with the sequences (a covariate of a wide data frame or
-long event log, or of a network's metadata), or a vector with one value
-per sequence; use a vector for a model that stores no covariates, such
-as a \code{tna} model. The default, \code{"last_obs"}, uses each sequence's last
-observed state as the outcome and removes the states that end some
-sequence from all sequences, as codyna does; it suits data whose final
-state codes the outcome, such as an appended \code{"pass"} or \code{"fail"}. An
-outcome without exactly two values, a vector of the wrong length or a
-column that is not stored with the sequences raises an error of class
-\code{nestimate_bad_input}.}
+\item{outcome}{The outcome with exactly two distinct values, given as a
+column name stored with the sequences or as a vector with one value per
+sequence. Use a vector when the input stores no covariates, such as a \code{tna}
+model. The default \code{"last_obs"} uses each sequence's last observed state as
+the outcome and removes the states that end some sequence from all
+sequences, as in \code{codyna}; it fits data whose final state codes the outcome,
+such as \code{"pass"} or \code{"fail"}.}
 
-\item{type, len, gap, min_freq, min_support, start, end, contain}{The pattern
-definition and filters; see \code{\link[=sequence_patterns]{sequence_patterns()}}. The defaults are
-codyna's: \code{type = "ngram"}, \code{len = 1:2}, \code{gap = 1}, \code{min_freq = 5} and
-\code{min_support = 0.01}. When no pattern passes the filters under both
-outcome values, an error of class \code{nestimate_no_patterns} is raised.}
+\item{type}{The pattern family to extract, passed to \code{\link[=sequence_patterns]{sequence_patterns()}};
+defaults to \code{"ngram"}, with \code{"gapped"} and \code{"repeated"} also supported.}
 
-\item{n}{The number of patterns entered into the model, a positive whole
-number. Default \code{10}.}
+\item{len}{Pattern lengths, in states, for \code{"ngram"} and \code{"repeated"}
+patterns, passed to \code{\link[=sequence_patterns]{sequence_patterns()}}; defaults to \code{1:2}.}
 
-\item{priority}{The columns ranking the patterns for selection, applied
-in order: \code{"chisq"} (default), \code{"p_value"}, \code{"support"},
-\code{"n_sequences"}, \code{"occurrences"}, \code{"proportion"}, \code{"lift"} and
-\code{"length"}. \code{"chisq"} and \code{"p_value"} are the selection statistic of
-step 2 and its p-value (one degree of freedom); this p-value is not the
-\code{p_value} column of the result, which is the Wald p-value of the fitted
-model. The other columns are those of \code{\link[=sequence_patterns]{sequence_patterns()}}.}
+\item{gap}{Gap sizes, in positions, for \code{"gapped"} patterns, passed to
+\code{\link[=sequence_patterns]{sequence_patterns()}}; defaults to \code{1}.}
 
-\item{desc}{Whether each \code{priority} column ranks in descending order,
-recycled to the length of \code{priority}. Default \code{TRUE}, so \code{"p_value"}
-needs \code{desc = FALSE} to select the smallest p-values.}
+\item{min_freq}{Minimum total occurrence count across sequences, passed to
+\code{\link[=sequence_patterns]{sequence_patterns()}}; defaults to \code{5}.}
 
-\item{occurrences}{Whether each pattern enters the model as its number of
-occurrences in the sequence instead of its presence (0/1). Default
-\code{FALSE}.}
+\item{min_support}{Minimum share of sequences containing a pattern, passed
+to \code{\link[=sequence_patterns]{sequence_patterns()}}; defaults to \code{0.01}.}
 
-\item{adjust}{Covariate columns added to the model. Default \code{NULL}. A
-name that is not a column stored with the sequences raises an error of
-class \code{nestimate_bad_input}.}
+\item{start}{States of which a pattern must begin with one, passed to
+\code{\link[=sequence_patterns]{sequence_patterns()}}; defaults to \code{NULL}.}
 
-\item{adjust_length}{Whether to add the number of observed states per
-sequence as a covariate. Default \code{FALSE}, as in codyna.}
+\item{end}{States of which a pattern must end with one, passed to
+\code{\link[=sequence_patterns]{sequence_patterns()}}; defaults to \code{NULL}.}
 
-\item{group}{The column identifying the actor (or other cluster) each
-sequence belongs to; it adds a random intercept per group. It needs
-\pkg{lme4}, otherwise an error of class \code{nestimate_no_lme4} is raised.
-Default \code{NULL}. A name that is not a column stored with the sequences
-raises an error of class \code{nestimate_bad_input}.}
+\item{contain}{States of which a pattern must include at least one, passed
+to \code{\link[=sequence_patterns]{sequence_patterns()}}; defaults to \code{NULL}.}
 
-\item{reference}{The reference outcome value; the odds ratios are for
-the other value. Default \code{NULL}, the first value in sorted order; a
-value that does not occur raises an error of class
-\code{nestimate_bad_input}.}
+\item{n}{Number of patterns entered into the model, as a single positive
+whole number; defaults to \code{10}. Changing \code{n} changes how many pattern terms
+appear in the regression.}
 
-\item{ci_level}{The confidence level of the Wald intervals, a number
-between 0 and 1. Default \code{0.95}.}
+\item{priority}{Columns used to rank candidate patterns for selection,
+applied in order; defaults to \code{"chisq"}. Accepted values are \code{"chisq"},
+\code{"p_value"}, \code{"support"}, \code{"n_sequences"}, \code{"occurrences"}, \code{"proportion"},
+\code{"lift"}, and \code{"length"}. \code{"chisq"} and \code{"p_value"} refer to the selection
+statistic of step 2 and its one-degree-of-freedom p-value, not the Wald
+\code{p_value} column of the returned table; the other names match
+\code{\link[=sequence_patterns]{sequence_patterns()}}.}
 
-\item{cols}{The state columns of a wide data frame; see
-\code{\link[=extract_sequences]{extract_sequences()}}. Default \code{NULL}.}
+\item{desc}{Logical vector indicating whether each \code{priority} column ranks
+in descending order, recycled to the length of \code{priority}; defaults to
+\code{TRUE}. Set \code{desc = FALSE} with \code{priority = "p_value"} to select the
+smallest p-values.}
 
-\item{actor, action, time}{The actor, action and timestamp columns of a
-long event log; setting \code{action} marks \code{x} as one. Default \code{NULL}.}
+\item{occurrences}{Logical flag controlling whether each pattern enters the
+model as its occurrence count instead of a \code{0}/\code{1} presence indicator;
+defaults to \code{FALSE}.}
 
-\item{...}{Further arguments passed to \code{\link[=prepare]{prepare()}} for a long event log,
-such as \code{time_threshold} or \code{order}.}
+\item{adjust}{Character vector of covariate column names, stored with the
+sequences, added to the model; defaults to \code{NULL}. Supplying names adjusts
+every selected pattern for those covariates.}
+
+\item{adjust_length}{Logical flag controlling whether the number of observed
+states per sequence is added as a covariate; defaults to \code{FALSE}, matching
+\code{codyna}.}
+
+\item{group}{Single column name, stored with the sequences, identifying the
+actor or cluster for a random intercept in the model; defaults to \code{NULL}.
+Supplying \code{group} requires the \code{lme4} package.}
+
+\item{reference}{Reference value of \code{outcome}, so odds ratios compare the
+other value against it; defaults to \code{NULL}, which uses the first value in
+sorted order.}
+
+\item{ci_level}{Confidence level for the Wald intervals, as a single number
+strictly between \code{0} and \code{1}; defaults to \code{0.95}.}
+
+\item{cols}{State columns of a wide data frame, as in \code{\link[=extract_sequences]{extract_sequences()}};
+defaults to \code{NULL}.}
+
+\item{actor}{Actor column name of a long event log; defaults to \code{NULL}.}
+
+\item{action}{Action column name of a long event log; setting it marks \code{x}
+as a long event log, and it defaults to \code{NULL}.}
+
+\item{time}{Timestamp column name of a long event log; defaults to \code{NULL}.}
+
+\item{...}{Further arguments passed to \code{\link[=prepare]{prepare()}} when \code{x} is a long event
+log, such as \code{time_threshold} or \code{order}.}
 }
 \value{
-A data frame with one row per selected pattern, ordered by
-pattern name, with the columns \code{pattern}, \code{length}, \code{occurrences},
-\code{n_sequences}, \code{support} and \code{lift} (as in \code{\link[=sequence_patterns]{sequence_patterns()}}); the
-share of the sequences of each outcome value that contain the pattern
-(\verb{support_<value>}); \code{chisq} (the selection statistic); \code{estimate} (the
-log odds ratio, adjusted for the other terms), \code{std_error}, \code{ci_lower},
-\code{ci_upper} and \code{p_value} (Wald z); and \code{odds_ratio}, \code{or_lower} and
-\code{or_upper}.
-
-Raises the warning \code{nestimate_missing_outcome} when it drops sequences with a missing outcome, covariate or group. A selected pattern collinear with the other terms keeps its descriptive columns but gets \code{NA} estimates, intervals, p-value and odds ratios, with a warning of class \code{nestimate_aliased_pattern}. Warnings from the model fit (such as
-separation) are passed on unchanged.
+A data frame with one row per selected pattern, ordered by pattern name,
+containing these columns:
+\itemize{
+\item \code{pattern}: Pattern label.
+\item \code{length}: Pattern length.
+\item \code{occurrences}: Total occurrence count across sequences.
+\item \code{n_sequences}: Number of sequences containing the pattern.
+\item \code{support}: Overall share of sequences containing the pattern.
+\item \code{lift}: Lift statistic from \code{\link[=sequence_patterns]{sequence_patterns()}}.
+\item \verb{support_<value>}: Share of sequences with each outcome value that contain
+the pattern.
+\item \code{chisq}: Selection chi-square statistic from step 2.
+\item \code{estimate}: Log odds ratio from the fitted model, adjusted for the other
+terms.
+\item \code{std_error}: Standard error of \code{estimate} from the model summary.
+\item \code{ci_lower}: Lower Wald confidence bound for \code{estimate} at \code{ci_level}.
+\item \code{ci_upper}: Upper Wald confidence bound for \code{estimate} at \code{ci_level}.
+\item \code{p_value}: Two-sided Wald z p-value computed from \code{estimate / std_error}.
+\item \code{odds_ratio}: Exponentiation of \code{estimate} (\code{exp(estimate)}).
+\item \code{or_lower}: Exponentiation of \code{ci_lower} (\code{exp(ci_lower)}).
+\item \code{or_upper}: Exponentiation of \code{ci_upper} (\code{exp(ci_upper)}).
+}
 }
 \description{
-\code{pattern_outcome()} selects the \code{n} sequential patterns most associated
-with a two-valued outcome and fits one logistic regression of the
-outcome on their presence (or their counts), returning one row per
-selected pattern with its log odds ratio, odds ratio and Wald interval.
-It reads any sequence data \code{\link[=extract_sequences]{extract_sequences()}} reads, takes the
-outcome from a stored covariate, a vector or each sequence's last state,
-and can adjust for covariates and add a random intercept per actor.
+\code{pattern_outcome()} selects the \code{n} sequential patterns most associated with
+a two-valued outcome and fits one logistic regression of the outcome on
+their presence or counts. Each row of the returned table holds one selected
+pattern with its log odds ratio, odds ratio, and Wald interval. The function
+accepts any sequence data that \code{\link[=extract_sequences]{extract_sequences()}} reads, takes the
+outcome from a stored column, a vector, or each sequence's last observed
+state, and can adjust for covariates or add a random intercept per actor.
 
-Each estimate is the association of one pattern with the outcome,
-adjusted for the other selected patterns and the covariates; it is not a
-causal effect. The patterns are chosen by their association with the
-outcome in the same data the model is fitted to, so the p-values do not
-account for that selection and overstate the evidence: treat them as a
-ranking, or confirm the selected patterns on new data. A pattern and a
-longer pattern containing it often occur together, and each coefficient
-is then adjusted for the other; \code{\link[=sequence_patterns]{sequence_patterns()}} shows how often
-each pattern occurs, overall and by group.
+Each estimate is the association of one pattern with the outcome, adjusted
+for the other selected patterns and any covariates. Because selection uses
+the same data as the fit, the reported p-values do not account for selection
+and overstate the evidence; treat them as a ranking, or confirm the patterns
+on new data. A pattern and a longer pattern containing it often co-occur,
+and each coefficient is then adjusted for the other. \code{\link[=sequence_patterns]{sequence_patterns()}}
+shows how often each pattern occurs overall and by group.
 }
 \details{
-\code{pattern_outcome()} reproduces \code{codyna::analyze_outcome()}: the same
-pattern discovery and filters, the same ranking and the same model, so
-the coefficients agree. The steps:
+\code{pattern_outcome()} reproduces \code{codyna::analyze_outcome()} using the same
+pattern discovery, filters, ranking, and model so the coefficients agree.
+Sequences with a missing value in the outcome, any \code{adjust} covariate, or
+\code{group} are dropped before discovery and modeling, and a warning is issued.
 \enumerate{
-\item Patterns are found as in \code{\link[=sequence_patterns]{sequence_patterns()}} and filtered by
-\code{min_freq}, \code{min_support}, \code{start}, \code{end} and \code{contain}. Patterns
-absent from all sequences of one outcome value are dropped.
-\item Each pattern gets the chi-square statistic of the number of
-sequences containing it under each outcome value, against an equal
-split across the values (codyna's statistic; it does not weight by
-the size of each outcome group).
-\item The top \code{n} patterns by \code{priority} enter one model,
-\code{outcome ~ adjust + pattern_1 + ... + pattern_n}, as presence
-indicators (or occurrence counts with \code{occurrences = TRUE}). Ties
-keep codyna's order: more occurrences first, then first appearance.
-With \code{group}, a random intercept per group is added
-(\code{lme4::glmer()}); otherwise the model is a plain \code{glm()}.
+\item Candidate patterns are extracted as in \code{\link[=sequence_patterns]{sequence_patterns()}} and filtered
+by \code{min_freq}, \code{min_support}, \code{start}, \code{end}, and \code{contain}. Patterns
+absent from every sequence of at least one outcome value are dropped, and
+at least one must remain.
+\item Each remaining pattern receives a chi-square statistic comparing its
+containing-sequence counts across outcome values against an equal split
+across those values. This follows \code{codyna} and does not weight by outcome
+group size; its upper-tail p-value uses one degree of freedom.
+\item Candidates are first ordered by descending \code{occurrences} and original
+appearance to preserve \code{codyna} tie order, then sorted by \code{priority} and
+\code{desc}. The top \code{n} patterns are reordered by pattern name and entered
+into one binomial model of the outcome on \code{adjust}, optional observed
+sequence length, the \code{n} pattern terms, and, when \code{group} is given,
+\code{(1 | group)}.
 }
+
+Without \code{group}, the model is fitted with
+\code{stats::glm(..., family = stats::binomial())}. With \code{group}, it is fitted
+with \code{lme4::glmer(..., family = stats::binomial())}. Patterns collinear with
+other terms receive \code{NA} estimates and trigger a warning; model-fitting
+warnings such as separation are passed through unchanged.
 }
 \examples{
 pattern_outcome(group_regulation_long, outcome = "Achiever",
@@ -161,9 +196,9 @@ pattern_outcome(group_regulation_long, outcome = "Achiever",
 
 }
 \references{
-Saqr, M., Tikka, S., & L\enc{ó}{o}pez-Pernas, S. (2026). codyna: Complex Dynamic
-Systems. R package version 1.0.0.
+Saqr, M., Tikka, S., & L\enc{ó}{o}pez-Pernas, S. (2026). codyna: Complex
+Dynamic Systems. R package version 1.0.0.
 }
 \seealso{
-\code{\link{sequence_patterns}}
+\code{sequence_patterns}
 }

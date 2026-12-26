@@ -25,184 +25,184 @@ coef_table(
 \method{plot}{net_coef_table}(x, title = NULL, ...)
 }
 \arguments{
-\item{x}{A fitted model: a \code{\link[=transition_regression]{transition_regression()}}, with or without
-random intercepts; a \code{\link[=build_clusters]{build_clusters()}} or \code{\link[=build_mmm]{build_mmm()}} result fitted with
-\code{covariates} and an estimator other than \code{"chisq"}, which gives no
-coefficients; an \code{\link[=outcome_model]{outcome_model()}}; or a \code{\link[=build_mlvar]{build_mlvar()}} fit. For the
-methods, the table that \code{coef_table()} returns.}
+\item{x}{A fitted model passed to \code{coef_table()}. Supported inputs are a
+\code{\link[=transition_regression]{transition_regression()}} fit with or without random intercepts, a
+\code{\link[=build_clusters]{build_clusters()}} or \code{\link[=build_mmm]{build_mmm()}} fit with \code{covariates} and an estimator
+other than \code{"chisq"}, an \code{\link[=outcome_model]{outcome_model()}} fit, or a \code{\link[=build_mlvar]{build_mlvar()}} fit.
+For \code{print()}, \code{knit_print()}, and \code{plot()}, \code{x} is the table returned by
+\code{coef_table()}.}
 
-\item{intercept}{Whether to keep the intercepts (default \code{FALSE}). An
-intercept describes the case where every numeric covariate is 0 and every
-categorical one is at its reference level, which is often not of interest.}
+\item{intercept}{Controls whether to keep intercept rows, with default
+\code{FALSE}. An intercept describes a case where every numeric covariate is \code{0}
+and every categorical covariate is at its reference level, which is often
+not of interest.}
 
-\item{level}{Coverage of the confidence interval (default 0.95).}
+\item{level}{Sets the coverage of the confidence interval, with default
+\code{0.95}. Changing it widens or narrows the intervals.}
 
-\item{adjust}{The correction of the p-values for the number of coefficients: a
-method of \code{\link[stats:p.adjust]{stats::p.adjust()}} such as \code{"holm"} or \code{"BH"}, or \code{"none"}
-(default). It covers all rows of the table together, not each block on its
-own, and adds the column \code{p_adjusted}, which then decides the stars. The
-intervals are not adjusted. Without a correction, about 5\% of the
-coefficients that are truly 0 have a star.}
+\item{adjust}{Sets the multiple-testing correction for p-values using a
+method from \code{stats::p.adjust()} such as \code{"holm"} or \code{"BH"}, or \code{"none"} by
+default. The adjustment spans all rows of the table together rather than
+each block separately, adds \code{p_adjusted}, and governs the significance
+stars. Confidence intervals are not adjusted, and without a correction about
+5\% of coefficients that are truly \code{0} receive a star.}
 
-\item{baseline}{For a transition regression, the next state that the others are
-compared with in each block. \code{"first"} (default) takes the first one in the
-order of the network's states, however rare it is. \code{"common"} takes the most
-common next state of each origin state, which gives more precise comparisons
-when the first one is rare. The model stays the same; only the comparisons
-change.}
+\item{baseline}{Chooses the comparison next state in each block of a
+transition regression. \code{"first"} (default) uses the first next state in the
+network's state order, regardless of how rare it is, while \code{"common"} uses
+the most common next state for each origin state, which gives more precise
+comparisons when the first one is rare. The fitted model does not change;
+only the contrasts change.}
 
-\item{min_count}{For a transition regression, the number of times a
-transition must occur for its coefficients to be shown (default 0, all). A
-coefficient of a transition that occurs a few times can be very large and
-still have a small p-value. When the baseline itself is rarer than this, the
-whole block is left out; \code{baseline = "common"} avoids that.}
+\item{min_count}{Sets the minimum number of times a transition must occur to
+appear in a transition regression table, with default \code{0} (all transitions).
+Rare transitions can produce very large coefficients with small p-values,
+and when the baseline itself is rarer than \code{min_count}, the whole block is
+omitted; using \code{baseline = "common"} avoids that.}
 
-\item{significant}{\code{TRUE} keeps only the coefficients with a star. Default
-\code{FALSE}. The p-values are those of the full table, and a coefficient that is
-left out is not shown to be 0.}
+\item{significant}{Controls whether to keep only rows that have a
+significance star, with default \code{FALSE}. Filtering uses the p-values from
+the full table, and a coefficient that is left out is not shown to be \code{0}.}
 
-\item{style}{The look of the formatted table in an HTML document and of
-\code{print(html = TRUE)}. \code{"plain"} (default) is one ruled table. \code{"bars"} groups
-the rows under a heading for each origin state, cluster or outcome, adds a bar
-for each estimate, blue above 0 and red below, and sets a separate table for
-each term of a transition regression. The longest bar of each table is its
-largest estimate, so bars cannot be compared between tables. Printing to the
-console and other document formats use the plain table.}
+\item{style}{Sets the layout of the formatted HTML table and of
+\code{print(html = TRUE)}. \code{"plain"} (default) produces one ruled table, whereas
+\code{"bars"} groups rows under headings for origin state, cluster, or outcome,
+adds a bar for each estimate (blue above \code{0}, red below, grey without a
+star), and splits a transition regression into one table per term; because
+each table scales its longest bar to its largest estimate, bars cannot be
+compared across tables. Console printing and other document formats use the
+plain table.}
 
-\item{digits}{For \code{print()}: the number of decimals (default 2). The p-values
-always have three significant digits, and those below 0.001 are shown as
-\verb{< 0.001}.}
+\item{digits}{Sets the number of decimal places of the table that \code{print()}
+writes to the console, with default \code{2}. P-values in it always display three
+significant digits, and values below \code{0.001} appear as \verb{< 0.001}.}
 
-\item{html}{For \code{print()}: \code{TRUE} opens the table as a web page in the viewer
-or browser, from where it can be copied into a text. In a session that is
-not interactive the page is written and its location reported. Default
-\code{FALSE}.}
+\item{html}{Controls whether \code{print()} opens the table as a web page in the
+viewer or browser for copying, with default \code{FALSE}. In a non-interactive
+session, the file is written and its path is reported.}
 
-\item{file}{For \code{print(html = TRUE)}: the file to write. \code{NULL} (default)
-uses a temporary file.}
+\item{file}{Sets the output path when \code{print(html = TRUE)} writes a web
+page, with default \code{NULL} for a temporary file.}
 
-\item{title}{The title of the formatted table and of the figure. \code{NULL}
-(default) names the model.}
+\item{title}{Sets the title of the formatted table and the figure, with
+default \code{NULL} to name the model. With \code{style = "bars"}, the tables of a
+transition regression are headed by their terms instead.}
 
-\item{...}{Not used.}
+\item{...}{Unused extra arguments.}
 
-\item{options}{For documents: the chunk options, which knitr supplies.}
+\item{options}{Chunk options supplied by \code{knitr} during document rendering.}
 }
 \value{
-A \code{net_coef_table}, a data frame with one row per coefficient. The
-first columns say which coefficient it is and depend on the model:
-\describe{
-\item{Transition regression}{\code{from}, the origin state; \code{to}, the next
-state; and \code{baseline}, the next state it is compared with, chosen with the
-argument \code{baseline}.}
-\item{Clusters}{\code{cluster}, and \code{reference}, the cluster it is compared
-with.}
-\item{Outcome model}{\code{outcome}, the name of the outcome.}
-\item{Multilevel VAR}{\code{outcome}, and \code{predictor}, the variable whose earlier
-value predicts it. The term adds the lag, as in \verb{happy (lag 1)}.}
+\code{coef_table()} returns a data frame with one row per coefficient. The
+leading columns identify the coefficient and depend on the model:
+\itemize{
+\item Transition regression: \code{from} (origin state), \code{to} (next state), and
+\code{baseline} (comparison next state chosen by \code{baseline}).
+\item Clusters: \code{cluster} and \code{reference} (comparison cluster).
+\item Outcome model: \code{outcome} (outcome name).
+\item Multilevel VAR: \code{outcome} and \code{predictor} (variable whose earlier value
+predicts \code{outcome}).
 }
-The other columns are the same for all models:
-\describe{
-\item{\code{term}}{The covariate. For a categorical covariate the level is added
-to its name, so \code{AchieverLow} compares low achievers with the reference
-level.}
-\item{\code{estimate}}{The coefficient. In a logit model it is the change in
-the log odds for one unit of the covariate, or for its level against the
-reference level. In an outcome model of a numeric outcome and in a
-multilevel VAR it is the change in the outcome itself.}
-\item{\code{std_error}}{The standard error of the coefficient. See \emph{Standard
-errors}.}
-\item{\code{statistic}}{The estimate divided by its standard error.}
-\item{\code{lower}, \code{upper}}{The confidence interval of the estimate.}
-\item{\code{odds_ratio}}{Only for logit models: \code{exp(estimate)}, the number the
-odds are multiplied by for one unit of the covariate. 1 means no change.
-It is a ratio of odds and not of probabilities, so an odds ratio of 2 does
-not mean twice as likely.}
-\item{\code{p}}{The p-value of the test that the coefficient is 0.}
-\item{\code{p_adjusted}}{Only with \code{adjust}: the corrected p-value.}
-\item{\code{stars}}{\code{"***"} for a p-value below 0.001, \code{"**"} below 0.01, \code{"*"}
-below 0.05.}
-}
-The interval, the test and the stars are missing when the standard error
-cannot be computed. \code{print()} returns the table invisibly and \code{plot()} a
-ggplot.
 
-A model without covariates gives a table without rows, unless
-\code{intercept = TRUE}. Another object, or a
-clustering without a covariate model, raises an error of class
-\code{nestimate_bad_input}, and so do \code{plot()} of a table without rows, and
-\code{baseline} or \code{min_count} for a model other than a transition regression.
+The remaining columns are shared across models:
+\itemize{
+\item \code{term}: The covariate, with the level appended for categorical predictors
+(for example, \code{AchieverLow} compares low achievers to the reference
+level). In a multilevel VAR it is the predictor with its lag, such as
+\verb{happy (lag 1)}.
+\item \code{estimate}: The coefficient, on the log-odds scale for logit models and on
+the outcome scale for numeric outcome models and multilevel VAR. It is the
+change for one unit of the covariate, or for its level against the
+reference level.
+\item \code{std_error}: The standard error of the coefficient.
+\item \code{statistic}: \code{estimate / std_error}.
+\item \code{lower}, \code{upper}: Bounds of the confidence interval for \code{estimate}.
+\item \code{odds_ratio}: Present only for logit models, equal to \code{exp(estimate)} (the
+multiplier on the odds per unit change in the covariate, where \code{1} means
+no change; an odds ratio of \code{2} does not mean twice as likely).
+\item \code{p}: The two-sided p-value for testing \code{estimate = 0}.
+\item \code{p_adjusted}: Present only when \code{adjust} is not \code{"none"}, holding the
+adjusted p-value.
+\item \code{stars}: \code{"***"} for \code{p < 0.001} (or \code{p_adjusted < 0.001}), \code{"**"} for
+\verb{< 0.01}, and \code{"*"} for \verb{< 0.05}.
+}
+
+Intervals and test statistics are missing, and the stars are empty, when the
+standard error cannot be computed. \code{print()} returns the table invisibly,
+and \code{plot()} returns a \code{ggplot}. A model without covariates produces zero
+rows unless \code{intercept = TRUE}. A table without rows cannot be plotted, and
+\code{baseline} and \code{min_count} can be changed only for a transition regression.
 }
 \description{
-\code{coef_table()} puts the coefficients of a fitted model in one table, with one
-row per coefficient and its standard error, confidence interval, p-value and,
-for a logit model, odds ratio. The table prints in blocks, one per part of the
-model, becomes a formatted table in an R Markdown or Quarto document, and can
-be drawn as a figure. Use it to report a model in full.
+\code{coef_table()} collects the coefficients of a fitted model into one table.
+Each row holds one coefficient along with its standard error, confidence
+interval, p-value, and, for a logit model, odds ratio. The table prints in
+blocks, one per part of the model, renders in R Markdown or Quarto
+documents, and can be drawn as a figure. Use it to report a model in full.
 
-For a transition regression, first read the results as probabilities with
-\code{\link[=transition_effects]{transition_effects()}}. A coefficient compares two next states with each other,
-so its sign does not say whether a transition becomes more or less likely; see
-\emph{How to read a coefficient}.
+For a transition regression, read the results as probabilities with
+\code{\link[=transition_effects]{transition_effects()}} first. A coefficient compares two next states against
+each other, so its sign does not show whether a transition becomes more or
+less likely. See How to read a coefficient below.
 }
-\section{How to read a coefficient}{
+\details{
+\subsection{How to read a coefficient}{
 
-In the example, \code{progress} runs from close to 0 at the start of a program to 1
-at its end. From Disengaged, the coefficient for the next state Average is
--1.58 with the baseline Active, an odds ratio of 0.21. Late in the program the
-odds that a disengaged student moves to Average rather than to Active are
-about a fifth of what they are at the start.
+In the example, \code{progress} runs from near \code{0} at the start of a program to
+\code{1} at the end. Starting from \code{Disengaged}, the coefficient for moving to
+\code{Average} against baseline \code{Active} is \code{-1.58}, an odds ratio of \code{0.21}.
+Late in the program, the odds that a disengaged student moves to \code{Average}
+rather than \code{Active} are about a fifth of their value at the start.
 
-The sign alone can mislead. The coefficient for staying Disengaged is -0.26,
-which seems to say that staying becomes less likely. The predicted probability
-of staying in fact rises, from 0.37 at a progress of 0.1 to 0.58 at the end. The
-coefficient is negative only because the move to Active, the baseline, increases
-even more in proportion. \code{\link[=transition_effects]{transition_effects()}} gives such probabilities.
+The sign alone can mislead. The coefficient for staying \code{Disengaged} is
+\code{-0.26}, which seems to mean staying becomes less likely. In fact, the
+predicted probability of staying rises from \code{0.37} at \code{progress = 0.1} to
+\code{0.58} at the end, because the baseline move to \code{Active} grows even faster
+in proportion. Use \code{\link[=transition_effects]{transition_effects()}} to inspect those probabilities.
 
-Every row of a block is compared with the same baseline, so another baseline
-would change all of them, although the model is the same. In a clustering, the
-reference cluster has this role.
-
-A coefficient without a star is not shown to be 0. Its interval gives the
-values that fit the data.
-}
-
-\section{Standard errors}{
-
-\describe{
-\item{Transition regression without \code{actor}}{The usual ones of a
-multinomial logit, which treat the transitions as independent. For a state
-fitted with the penalty they take it into account.}
-\item{Transition regression with \code{actor}}{Clustered by actor (Liang &
-Zeger, 1986). The estimates are the same, and the standard errors allow
-for the likeness of one actor's transitions. They are often too small with
-few actors, and missing for a state that only one actor leaves, with a
-warning of class \code{nestimate_few_actors}. When a next state never occurs at
-some value of a covariate, the actors cannot differ there and the
-clustered error becomes far too small. In an origin state fitted with
-\code{"penalized"} or \code{"firth"}, or where maximum likelihood has no finite
-estimate, the larger of the clustered and the usual one is therefore
-given.}
-\item{Mixed transition regression}{Those of the fixed coefficients, which
-describe a typical actor. The random intercepts already allow for the
-likeness of one actor's sequences.}
-\item{Clusters, outcome model, multilevel VAR}{Those the fitted model
-reports. In a clustering they take the clusters as known, although the
-clusters were found in the same data.}
-}
-The intervals and tests use the normal distribution. An outcome model of a
-numeric outcome without groups uses the t distribution with its residual
-degrees of freedom.
+Every row in a block uses the same baseline, so switching baselines changes
+all rows in the block while leaving the model unchanged. In a clustering
+model, the reference cluster plays the same role. A coefficient without a
+star is not shown to equal \code{0}; its confidence interval shows the values
+consistent with the data.
 }
 
-\section{The figure}{
-
-\code{plot()} draws every estimate with its interval, in one panel per origin
-state, cluster or outcome. The dotted line marks 0, no association. Estimates
-without a star are faded. In a transition regression, colour and shape show the
-term.
+\subsection{Standard errors}{
+\itemize{
+\item Transition regression without \code{actor}: Uses the usual multinomial logit
+standard errors, treating transitions as independent and incorporating any
+penalty used to fit the state.
+\item Transition regression with \code{actor}: Clusters standard errors by actor
+following Liang and Zeger (1986). Point estimates stay unchanged, while
+standard errors allow for similarity within an actor's transitions. With
+few actors they are often too small, and they are missing, with a warning,
+when only one actor leaves a state. When a next state never occurs at some
+covariate value, actors cannot differ there and clustered errors become
+far too small, so for origin states fitted with \code{"penalized"} or
+\code{"firth"}, or where maximum likelihood lacks a finite estimate, the larger
+of the clustered and usual errors is reported.
+\item Mixed transition regression: Reports the standard errors of the fixed
+coefficients, which describe a typical actor. The random intercepts
+already account for similarity within an actor's sequences.
+\item Clusters, outcome model, multilevel VAR: Reports the standard errors from
+the fitted model. For clusters, those errors treat the clusters as known
+even though they were estimated from the same data.
 }
 
+Confidence intervals and tests use the reference distribution of the fitted
+model: a \code{t} distribution on the residual degrees of freedom for an outcome
+model of a numeric outcome without groups, and the normal distribution
+otherwise.
+}
+
+\subsection{The figure}{
+
+\code{plot()} draws every estimate with its confidence interval in one panel per
+origin state, cluster, or outcome. A dotted vertical line marks \code{0} (no
+association), and estimates without a star are faded. In a transition
+regression, colour and shape distinguish the terms.
+}
+}
 \examples{
 # does the next engagement state depend on how far the program has progressed?
 net <- build_ftna(trajectories)
@@ -225,7 +225,7 @@ generalized linear models. \emph{Biometrika}, 73(1), 13-22.
 \doi{10.1093/biomet/73.1.13}
 }
 \seealso{
-\code{\link[=transition_effects]{transition_effects()}} for the same model as differences in
-probability; \code{\link[=transition_regression]{transition_regression()}}, \code{\link[=build_clusters]{build_clusters()}}, \code{\link[=build_mmm]{build_mmm()}},
+\code{\link[=transition_effects]{transition_effects()}} for the same model as differences in probability;
+\code{\link[=transition_regression]{transition_regression()}}, \code{\link[=build_clusters]{build_clusters()}}, \code{\link[=build_mmm]{build_mmm()}},
 \code{\link[=outcome_model]{outcome_model()}} and \code{\link[=build_mlvar]{build_mlvar()}} for the models.
 }

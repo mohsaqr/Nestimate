@@ -187,8 +187,6 @@ print.summary.netobject <- function(x, ...) {
 }
 
 #' @rdname build_network
-#' @param i,j For `[` on a grouped summary: rows and columns, as for a data
-#'   frame. A subset is a plain data frame.
 #' @export
 `[.summary.netobject_group` <- function(x, i, j, ...) {
   out <- NextMethod()

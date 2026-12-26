@@ -16,79 +16,69 @@ as_htna(x, clusters = NULL, method = "relative", ...)
 \method{as_htna}{default}(x, clusters = NULL, method = "relative", ...)
 }
 \arguments{
-\item{x}{The data, in any form \code{\link[=build_network]{build_network()}} accepts (a sequence data
-frame, an event log, an edge list, a transition matrix, a \code{netobject}
-or a \code{tna} model); or an \code{mcml} object, which provides the cluster
-membership and, when it was built from a wide sequence frame or an
-event log, the data as well (see \code{data}); or a \code{net_mmm} fitted by
-\code{\link[=cluster_mmm]{cluster_mmm()}} on an HTNA network, which is materialised into one HTNA
-per sequence cluster using its preserved actor partition.}
+\item{x}{Supplies the input to convert into a node-level network. It accepts
+data that \code{\link[=build_network]{build_network()}} reads (a sequence data frame, an event log, or a
+transition matrix), a \code{\link[=build_mcml]{build_mcml()}} result, or a mixture fitted by
+\code{\link[=cluster_mmm]{cluster_mmm()}} on an HTNA network. A \code{\link[=build_mcml]{build_mcml()}} result provides the
+cluster of each node and, when it keeps its source, the data as well. When
+\code{x} is a fitted mixture, the function materialises one HTNA network per
+sequence cluster using its preserved actor partition.}
 
-\item{clusters}{The cluster of each node: a named list of node-name
-vectors, a membership vector with one value per node (in the order of
-the built network's nodes, alphabetical for sequence data, or named by
-node), or a two-column data frame of node and cluster names. Default \code{NULL}, under which the
-node groups of the network (\code{node_groups} with \code{node} and \code{group}
-columns) or an \code{mcml}'s clusters are used; with neither, an error is
-raised. Every node must belong to a cluster, and unassigned nodes are
-named in an error. A fitted \code{net_mmm} takes no \code{clusters}: passing them
-raises an error.}
+\item{clusters}{Defines which cluster each node belongs to. By default
+(\code{NULL}), the function uses the clusters stored in a \code{\link[=build_mcml]{build_mcml()}} result.
+For any other data, \code{clusters} is required. You can supply a named list of
+node-name vectors, a membership vector with one value per node, in the node
+order of the network (alphabetical for sequence data) or named by node, or a
+two-column data frame of node and cluster names; every node must be
+assigned, and a fitted mixture does not accept \code{clusters}.}
 
-\item{method}{The estimator passed to \code{\link[=build_network]{build_network()}}. Default
-\code{"relative"} (row-normalised transitions).}
+\item{method}{Sets the network estimator passed to \code{\link[=build_network]{build_network()}}. The
+default is \code{"relative"}, which computes row-normalised transitions.}
 
-\item{...}{Further arguments for \code{\link[=build_network]{build_network()}}, such as \code{actor},
-\code{action} and \code{time} for an event log. A \code{group} argument raises an
-error, because a single network is expected.}
+\item{...}{Passes additional arguments to \code{\link[=build_network]{build_network()}}, such as
+\code{actor}, \code{action}, and \code{time} for an event log. Supplying a \code{group} argument
+is not supported because \code{as_htna()} expects a single network.}
 
-\item{data}{For the \code{mcml} method: the original data the \code{mcml} was built
-from. Optional when it was built from a wide sequence frame, a
-character sequence matrix, or an event log (which
-\code{build_mcml()} turns into sequences first): that source is kept on the
-object, so \code{as_htna(mcml)} works on its own, except for an \code{mcml} built
-with \code{labels}, whose kept source holds the original state names (pass
-\code{clusters} with those names then). Required for
-an \code{mcml} built from a matrix, an edge list, a \code{netobject} or a \code{tna}
-model, which keep no usable node-level source; without it an error is
-raised. Default \code{NULL}.}
+\item{data}{Provides the original data when \code{x} is a \code{\link[=build_mcml]{build_mcml()}} result.
+The default is \code{NULL}. The argument is optional when \code{x} was built from a
+wide sequence frame, a character sequence matrix, or an event log, because
+that source is kept on the object. It is required when \code{x} was built from a
+transition matrix, an edge list, a network, or a \code{tna} model. The data you
+pass must be of a kind that \code{x} accepts, such as the original sequences.}
 }
 \value{
-For data and \code{mcml} input, a single \code{htna} network (class
-\code{c("htna", "netobject", "cograph_network")}) over all nodes. Print it for
-an overview, call \code{\link[=summary]{summary()}} for its network metrics, and draw it with
-\code{cograph::plot_htna()}. The clusters are stored as a factor in the
-\code{groups} column of the node table and as character values in the
-\code{group} column of \code{node_groups}; \code{actor_levels} records their order and
-is also attached to \code{node_groups}, so the partition survives a round
-trip. For compatibility, the node table also keeps a \code{cluster} column,
-and the membership is kept in the \code{"cluster_members"} attribute. A
-fitted \code{net_mmm} returns an \code{htna_group}, one HTNA network per sequence
-cluster, with the MMM diagnostics kept; a \code{net_mmm} fitted on data
-without an HTNA actor partition raises an error.
+For data and \code{\link[=build_mcml]{build_mcml()}} results, \code{as_htna()} returns a single HTNA
+network over all nodes. Printing the object shows an overview, \code{summary()}
+reports network metrics, and \code{cograph::plot_htna()} draws the grouped
+network. Cluster labels are stored as a factor in the \code{groups} column of the
+node table and as character values in \code{group} inside \code{node_groups}, with
+\code{actor_levels} recording their order on both the object and \code{node_groups}.
+For backward compatibility, the node table also includes a \code{cluster} column,
+and membership is stored in the \code{"cluster_members"} attribute. For a fitted
+mixture, the function returns a group containing one HTNA network per
+sequence cluster along with the mixture diagnostics, provided the model
+carries an HTNA actor partition.
 }
 \description{
-\code{as_htna()} builds the full node-level network from the original data
-with \code{\link[=build_network]{build_network()}} and attaches a cluster to every node, returning a
-single \code{htna} network: every state is a node, and the clusters group the
-nodes. It is the node-level counterpart of \code{\link[=build_mcml]{build_mcml()}}: where
-\code{build_mcml()} collapses the network to a cluster-level (macro) summary,
-\code{as_htna()} keeps every node and every transition, including the
-between-cluster transitions an \code{mcml} keeps only in aggregate. It takes
-data with a clustering, an \code{mcml} (which supplies the clustering, and
-often the data), or a fitted \code{net_mmm}.
-
-The result is an ordinary \code{netobject}, so the inference verbs apply to it
-(\code{\link[=bootstrap_network]{bootstrap_network()}}, \code{\link[=net_centrality]{net_centrality()}}, \code{\link[=permutation]{permutation()}}), and \code{cograph::plot_htna()} draws it as a grouped network.
+\code{as_htna()} builds a single node-level network from your data and attaches a
+cluster label to each node. Researchers use it when they want to keep every
+state and every transition, including transitions between clusters, rather
+than collapsing the network to cluster-level summaries as \code{\link[=build_mcml]{build_mcml()}}
+does. You can pass data with a clustering, a \code{\link[=build_mcml]{build_mcml()}} result that
+already holds cluster assignments, or a mixture fitted by \code{\link[=cluster_mmm]{cluster_mmm()}}.
+The returned network works with the package's inference and plotting
+functions, including \code{\link[=bootstrap_network]{bootstrap_network()}}, \code{\link[=net_centrality]{net_centrality()}},
+\code{\link[=permutation]{permutation()}}, and \code{cograph::plot_htna()}.
 }
 \details{
 \subsection{Why it rebuilds from data}{
 
-It rebuilds from data because an \code{mcml} holds no faithful node-level
-network: its macro sequences are recoded to cluster labels, and its
-per-cluster data keep only that cluster's states, so the node-level
-transitions between clusters survive only in the original data. An
-\code{mcml} therefore supplies the cluster membership, and either the source
-it retained or the \code{data} passed supplies the transitions.
+A \code{\link[=build_mcml]{build_mcml()}} result does not preserve a complete node-level network
+because its macro sequences are recoded to cluster labels and its
+per-cluster data keep only states within each cluster. As a result,
+transitions between states in different clusters remain only in the original
+data. \code{as_htna()} takes the cluster membership from the \code{\link[=build_mcml]{build_mcml()}}
+result and rebuilds the transitions from the retained source or from \code{data}.
 }
 }
 \examples{
@@ -102,6 +92,5 @@ net
 if (requireNamespace("cograph", quietly = TRUE)) cograph::plot_htna(net)
 }
 \seealso{
-\code{\link{build_mcml}}, \code{\link{build_network}}; plot with
-\code{cograph::plot_htna()}.
+\code{build_mcml}, \code{build_network}; plot with \code{cograph::plot_htna()}.
 }

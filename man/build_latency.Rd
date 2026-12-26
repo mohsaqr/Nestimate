@@ -25,131 +25,153 @@ build_latency(
 )
 }
 \arguments{
-\item{data}{A message log: one row per message, \code{action} the sender.}
+\item{data}{A message log with one row per message, where \code{action} names the
+sender. It has no default and must be supplied. Changing it changes the
+events used to build the network.}
 
-\item{action}{The column holding each message's sender.}
+\item{action}{The column in \code{data} that holds each message's sender. It has
+no default and must be supplied. Changing it changes which senders form the
+nodes and edges.}
 
-\item{time}{The timestamp column. Events are ordered by it, and a gap
-longer than \code{time_threshold} starts a new sequence.}
+\item{time}{The timestamp column used to order events. It has no default and
+must be supplied. Every message needs a timestamp. A gap longer than
+\code{time_threshold} between consecutive events starts a new sequence.}
 
-\item{actor}{The column naming who each row belongs to (a person, a
-team). In an event log, each actor's events form a sequence, split
-further by \code{session} or \code{time_threshold}; in one-hot data, each actor's
-rows. Default \code{NULL}.}
+\item{actor}{The column naming who owns each row, such as a person or a
+team. The default is \code{NULL}. Each actor's events form a sequence that
+\code{session} or \code{time_threshold} can split further.}
 
-\item{session}{The column identifying sessions in an event log; each
-session is its own sequence, also without \code{actor}. Default \code{NULL}.}
+\item{session}{The column identifying sessions in an event log. The default
+is \code{NULL}. Each session forms its own sequence, even when \code{actor} is
+omitted.}
 
-\item{order}{The column that orders events sharing a timestamp; without
-it, those events keep their row order. Default \code{NULL}.}
+\item{order}{The column that breaks ties when events share the same
+timestamp. The default is \code{NULL}, which keeps tied events in their original
+row order.}
 
-\item{time_threshold}{The longest gap, in seconds, between two events of
-the same sequence in an event log; a longer gap starts a new sequence.
-\code{FALSE} turns the split off, so each actor (or actor-session) is one
-sequence. Default \code{900}.}
+\item{time_threshold}{The longest gap, in seconds, allowed between two
+events in the same event-log sequence. The default is \code{900}. Setting it to
+\code{FALSE} disables gap splitting, so each actor or actor-session stays one
+sequence.}
 
-\item{timezone}{The Olson time zone for timestamps without an offset
-(passed to \code{\link[=prepare]{prepare()}}); timestamps with an offset, such as \code{...Z} or
-\code{+02:00}, are converted from it. Default \code{"UTC"}.}
+\item{timezone}{The Olson time zone applied to timestamps that lack an
+offset, passed to \code{\link[=prepare]{prepare()}}. The default is \code{"UTC"}. Timestamps that
+already include an offset, such as \code{...Z} or \code{+02:00}, are converted from
+that offset instead.}
 
-\item{floor}{The weight of a reply that takes \code{cap} or longer, a single
-number from 0 to 1. \code{1} ignores time (with \code{aggregate = "sum"}, the
-counts of \code{\link[=build_reverse]{build_reverse()}}); \code{0} gives replies at or past the cap no
-weight.
-Default \code{0.5}.}
+\item{floor}{The weight assigned to a reply whose latency is at or above
+\code{cap}, given as a single number from \code{0} to \code{1}. The default is \code{0.5}.
+Setting \code{floor} to \code{1} ignores response time, matching \code{\link[=build_reverse]{build_reverse()}}
+counts under \code{aggregate = "sum"}, while \code{0} gives replies at or past the cap
+zero weight.}
 
-\item{cap}{The time at which a reply's weight reaches \code{floor}. A number in
-(0, 1] is a percentile of the latencies of the replies to another
-sender, pooled over all of \code{data} (with \code{group}, over every group, so
-the groups share one cap); a string such as \code{"120s"} is a number of
-seconds. The resolved cap, in seconds, is stored on the network.
-Default \code{0.95}.}
+\item{cap}{The response time at which a reply's weight reaches \code{floor}. The
+default is \code{0.95}. A number in \verb{(0, 1]} sets a percentile of reply latencies
+to another sender across \code{data} (or across every group when \code{group} is set,
+sharing one cap); a string such as \code{"120s"} sets a fixed cap in seconds, and
+the resolved cap in seconds is stored on the network. A percentile needs at
+least one reply to another sender and must not come out as 0 seconds;
+otherwise give the cap in seconds.}
 
-\item{aggregate}{How the replies of a pair of senders make one weight:
-\code{"mean"} (default) averages their weights, the pair's typical reply
-speed; \code{"sum"} adds them, so an edge grows with both the speed and the
-number of replies.}
+\item{aggregate}{Controls how reply weights for a sender pair are combined
+into one edge weight. The default is \code{"mean"}, which averages weights to
+reflect typical reply speed. Choosing \code{"sum"} adds weights so edges grow
+with both speed and reply count.}
 
-\item{scope}{With a percentile \code{cap}: the units that get their own cap.
-\code{"global"} (default) takes one cap from all of \code{data}; \code{"actor"} one per
-value of \code{actor}; \code{"session"} one per sequence; \code{"responder"} one per
-responding sender. A unit with fewer than 5 replies to another sender
-takes the global cap, and a message of class
-\code{nestimate_latency_fallback} says how many units did. A cap in seconds
-applies to every reply, so a scope other than \code{"global"} is then
-ignored with a message of class \code{nestimate_ignored_argument}.}
+\item{scope}{Controls which units receive their own percentile \code{cap}. The
+default is \code{"global"}, which uses one cap for all of \code{data}. Other options
+are \code{"actor"} (one cap per \code{actor} value, which needs \code{actor}), \code{"session"}
+(one cap per sequence), and \code{"responder"} (one cap per responding sender);
+units with fewer than 5 replies to another sender fall back to the global
+cap, and a fixed-second \code{cap} ignores non-global scopes. A message reports
+both cases.}
 
-\item{group}{A column to split the data by: one network per value,
-returned as a \code{netobject_group}. Default \code{NULL}.}
+\item{group}{A column used to split the data before estimation. The default
+is \code{NULL}. Supplying it produces one network per group value as a grouped
+network object.}
 
-\item{scaling}{Rescaling applied to the weights after estimation, in the
-order given: \code{"minmax"} rescales the weights to run from 0 to 1, over
-every cell for the transition methods (tna's rule, so with no zero cell
-the smallest weight becomes 0) and over the non-zero weights, into
-(0, 1], for the other methods, \code{"max"} divides by the largest absolute
-weight, \code{"rank"} replaces the non-zero weights by their ranks (1 for
-the smallest; tied weights share the average of their ranks), and
-\code{"normalize"} makes each row's absolute weights sum to 1; an undirected
-network whose matrix it makes asymmetric becomes directed, so both of
-a pair's values are kept as edges. Zero weights stay zero under every
-option. \code{"minmax"} and \code{"rank"} read the signed weight, so on a network
-with negative edges (\code{cor}, \code{pcor}, \code{glasso}, \code{ising}, \code{mgm}) every
-weight comes out positive and the most negative edge gets the lowest
-value: a partial correlation of -0.10 among positive ones becomes a
-small positive weight. \code{"max"} and \code{"normalize"} keep the signs.
-Combine them as in \code{c("rank", "minmax")}. Default \code{NULL} (none).}
+\item{scaling}{Rescaling steps applied to weights after estimation, in the
+order listed. The default is \code{NULL} (no rescaling), and options can be
+combined such as \code{c("rank", "minmax")}. Zero weights remain zero under every
+option, and details of each rule appear below.}
 
-\item{threshold}{Weights whose absolute value is below this are set to
-zero. The comparison is made after \code{scaling}, on the scaled weights:
-with \code{scaling = "max"} and \code{threshold = 0.5}, every edge under half the
-largest weight is removed. Default \code{0} (none).}
+\item{threshold}{A cutoff below which scaled weights are set to zero by
+absolute value. The default is \code{0} (no thresholding). For example,
+\code{scaling = "max"} with \code{threshold = 0.5} removes every edge below half the
+largest weight.}
 
-\item{labels}{New display labels for the nodes, applied after estimation:
-a two-column data frame (\code{name}, \code{label}), a named character vector
-\code{c(name = "label")} or a named list. It rewrites \code{nodes$label}, the
-weight matrix's dimnames, the states in \code{data} and the names of
-\code{initial}; \code{nodes$name} keeps the original names, and nodes not listed
-keep their names everywhere. Default \code{NULL}.}
+\item{labels}{Replacement display labels for nodes, applied after estimation
+as a two-column data frame (\code{name}, \code{label}), a named character vector
+\code{c(name = "label")}, or a named list. The default is \code{NULL}. It updates node
+display labels, weight-matrix dimension names, states in \code{data}, and names
+of \code{initial}, while keeping original names in \code{nodes$name} and leaving
+unlisted nodes unchanged.}
 
-\item{...}{Further arguments for \code{\link[=build_network]{build_network()}}: \code{\link[=prepare]{prepare()}}'s time
-options \code{unix_time_unit}, \code{is_unix_time} and \code{custom_format}. \code{method}
-cannot be given (error of class \code{nestimate_bad_input}).}
+\item{...}{Extra arguments forwarded to \code{\link[=build_network]{build_network()}}, including the
+time options \code{unix_time_unit}, \code{is_unix_time}, and \code{custom_format} from
+\code{\link[=prepare]{prepare()}}. \code{method}, \code{start}, \code{end}, and \code{params = list(weighted = TRUE)}
+cannot be used.}
 }
 \value{
-A \code{netobject} (a \code{netobject_group} with \code{group}), as
-\code{\link[=build_network]{build_network()}} returns it. Beside the weights it keeps \code{initial},
-\code{n_replies} and \code{median_latency} (matrices laid out as the weights),
-\code{latency_cap_seconds} (the resolved global cap), \code{latency_unit_caps}
-(the per-unit caps of a non-global \code{scope}) and \code{latency_time}, the
-event times in seconds.
+The function returns a network object, or a grouped network object when
+\code{group} is supplied, matching \code{\link[=build_network]{build_network()}}. Alongside the weights, it
+stores the following components:
+\itemize{
+\item \code{initial}: The initial probabilities.
+\item \code{n_replies}: Matrix of reply counts laid out like the weights.
+\item \code{median_latency}: Matrix of median reply latencies in seconds laid out
+like the weights.
+\item \code{latency_cap_seconds}: The resolved global cap in seconds.
+\item \code{latency_unit_caps}: The per-unit caps when \code{scope} is not \code{"global"}.
+\item \code{latency_time}: Event times in seconds.
+}
+
+\code{\link[=extract_edges]{extract_edges()}} adds each edge's reply count (\code{n_replies}) and median
+latency in seconds (\code{median_latency}). \code{\link[=bootstrap_network]{bootstrap_network()}} resamples
+latency networks by sequence and evaluates stability using the speed score.
+The other resampling functions, such as \code{\link[=permutation]{permutation()}}, refuse a latency
+network.
 }
 \description{
-\code{build_network(method = "latency")}, or for short \code{build_latency()},
-estimates a latency network analysis model from a message log. The edge
-from sender A to sender B is the average weight of A's replies to B,
-each reply weighted by its speed: 1 for an immediate reply, falling
-linearly to \code{floor} at \code{cap} (Templeton et al., 2022).
+\code{build_latency()}, which is shorthand for
+\code{build_network(method = "latency")}, estimates a latency network analysis
+model from a message log. It helps researchers measure how quickly senders
+respond to one another in sequences of messages. In the resulting network,
+the edge from sender A to sender B holds the average weight of A's replies
+to B, where faster replies receive higher weights. An immediate reply weighs
+\code{1}, and the weight falls linearly to \code{floor} at \code{cap} (Templeton et al.,
+2022).
 
-Its edges are the replies of \code{\link[=build_reverse]{build_reverse()}}: within each sequence (an
-\code{actor}'s events, split by \code{session} or \code{time_threshold}), each event
-points from its sender, the responder, to the sender of the event before
-it. A reply that takes \eqn{t} seconds weighs
-\eqn{1 - (1 - f) \min(t / c, 1)}{1 - (1 - f) * min(t / c, 1)}, with
-\eqn{f} the \code{floor} and \eqn{c} the \code{cap} in seconds, and the weights of
-a pair are averaged, or summed with \code{aggregate = "sum"}. A sender who posts twice in
-a row is a self-loop on the diagonal, weighted by the same rule. Shifting
-every time by a constant leaves the weights unchanged, and so does a
-change of time unit when the cap is a percentile. \code{\link[=extract_edges]{extract_edges()}} adds
-each edge's number of replies (\code{n_replies}) and their median latency in
-seconds (\code{median_latency}). \code{start}, \code{end} and
-\code{params = list(weighted = TRUE)} raise an error of class
-\code{nestimate_bad_input}. \code{\link[=bootstrap_network]{bootstrap_network()}} resamples latency networks
-by their sequences and judges stability on the speed score; the other
-resampling verbs, such as \code{\link[=permutation]{permutation()}}, raise an error of class
-\code{nestimate_latency_resampling} on one.
+In \code{\link[=build_network]{build_network()}}, the four latency settings are named \code{latency_floor},
+\code{latency_cap}, \code{latency_aggregate}, and \code{latency_scope}.
+}
+\details{
+\subsection{Reply weights and sequences}{
 
-In \code{\link[=build_network]{build_network()}} the four settings are named \code{latency_floor},
-\code{latency_cap}, \code{latency_aggregate} and \code{latency_scope}.
+The edges come from the directed replies of \code{\link[=build_reverse]{build_reverse()}}. Within each
+sequence, an event points from its sender (the responder) to the sender of
+the preceding event. A sender who posts twice in a row produces a self-loop
+on the diagonal using the same rule.
+
+For a reply taking \code{t} seconds, the weight is \code{1 - (1 - f) * min(t / c, 1)},
+where \code{f} is \code{floor} and \code{c} is \code{cap} in seconds. Shifting all timestamps by
+a constant leaves weights unchanged. Changing the time unit also leaves
+weights unchanged when \code{cap} is a percentile.
+}
+
+\subsection{Scaling options}{
+\itemize{
+\item \code{"minmax"}: Rescales weights to \verb{[0, 1]} over every cell, so with no zero
+cell the smallest weight becomes \code{0}.
+\item \code{"max"}: Divides weights by the largest absolute weight while keeping
+signs.
+\item \code{"rank"}: Replaces non-zero weights with their ranks (\code{1} for the
+smallest; ties share the average rank).
+\item \code{"normalize"}: Scales each row so absolute weights sum to \code{1}, which can
+turn an undirected symmetric matrix into a directed one and keep both
+directions as edges.
+}
+}
 }
 \examples{
 build_network(group_regulation_long, method = "latency", actor = "Actor",
@@ -158,12 +180,12 @@ build_latency(group_regulation_long, action = "Action", time = "Time",
               actor = "Actor")
 }
 \references{
-Templeton, E. M., Chang, L. J., Reynolds, E. A., Cone LeBeaumont, M. D.,
-& Wheatley, T. (2022). Fast response times signal social connection in
-conversation. \emph{Proceedings of the National Academy of Sciences},
-119(4), e2116915119. \doi{10.1073/pnas.2116915119}
+Templeton, E. M., Chang, L. J., Reynolds, E. A., Cone LeBeaumont, M. D., &
+Wheatley, T. (2022). Fast response times signal social connection in
+conversation. \emph{Proceedings of the National Academy of Sciences}, 119(4),
+e2116915119. \doi{10.1073/pnas.2116915119}
 }
 \seealso{
-\code{\link[=build_network]{build_network()}} for every method; \code{\link[=build_reverse]{build_reverse()}} for the
-unweighted replies.
+\code{\link[=build_network]{build_network()}} for every method; \code{\link[=build_reverse]{build_reverse()}} for the unweighted
+replies.
 }

@@ -28,112 +28,143 @@ compare_mmm(
 \method{plot}{mmm_compare}(x, ...)
 }
 \arguments{
-\item{data}{The sequences, in any form \code{\link[=build_mmm]{build_mmm()}} accepts: a wide data
-frame, a \code{netobject} or \code{cograph_network} built from sequences, or a
-\code{tna} model.}
+\item{data}{The sequence data to fit, in any format accepted by
+\code{\link[=build_mmm]{build_mmm()}}. You can pass a wide data frame, a network object built from
+sequences, or a \code{tna} model.}
 
-\item{k}{The numbers of subgroups to fit, a non-empty vector of whole
-numbers of at least 2; one model is fitted per value. Default \code{2:5}.}
+\item{k}{A non-empty vector of whole finite numbers of at least \code{2}, giving
+the numbers of subgroups to compare. One model is fitted for each value, and
+the default is \code{2:5}.}
 
-\item{return_fits}{Whether to keep the fitted models. With \code{TRUE}, the
-\code{net_mmm} fits are attached to the result as its \code{"fits"} attribute, a
-list named by \code{k}, so the chosen model needs no second run of the EM.
-Default \code{FALSE}, which returns only the comparison table.}
+\item{return_fits}{Controls whether the fitted models are kept with the
+comparison table. The default is \code{FALSE}, which returns only the table.
+Setting \code{TRUE} attaches the fitted models as a named list in the \code{fits}
+attribute so you do not need to re-run estimation for the chosen model.}
 
-\item{n_starts}{How many starting configurations to try, a positive whole
-number. More starts make it likelier that the best local maximum is
-found. Default \code{50}. On Unix the starts are screened in parallel on at
-most \code{getOption("mc.cores", 2L)} cores; the fit does not depend on the
-number of cores. A start whose EM stops with an error is left out with
-a warning of class \code{nestimate_mmm_start_failed} that counts them; when
-every start fails the error has class \code{nestimate_mmm_failed}.}
+\item{n_starts}{The number of starting configurations to try for each fit,
+given as a positive whole number. The default is \code{50}. More starts make it
+more likely that estimation finds the best local maximum. A start that stops
+with an error is left out, with a warning that counts such starts.}
 
-\item{max_iter}{The most EM iterations a start may run, a positive whole
-number. Default \code{200}.}
+\item{max_iter}{The maximum number of expectation-maximisation iterations
+for a start that is run to convergence, as a positive whole number. The
+default is \code{200}. All starts are first screened with at most \code{25}
+iterations, and only the best ones and those that already converged are
+kept.}
 
-\item{tol}{The convergence tolerance: EM stops when the log-likelihood
-changes by less than this between iterations (with \code{covariate_effect = "em"}, also when its relative change does). A finite positive number;
-default \code{1e-6}.}
+\item{tol}{The convergence tolerance for expectation-maximisation, given as
+a finite positive number with default \code{1e-6}. Iteration stops when the
+log-likelihood changes by less than \code{tol} between iterations. When
+\code{covariate_effect = "em"}, iteration also stops when the relative change in
+the log-likelihood is smaller than \code{tol}.}
 
-\item{smooth}{A pseudo-count added to every (posterior-weighted)
-transition count and every initial-state count of each subgroup before
-its transition matrix and initial-state probabilities are estimated, so
-a transition or first state unseen in a subgroup gets a small
-probability instead of zero. A finite non-negative number; default
-\code{0.01}.}
+\item{smooth}{A finite non-negative pseudo-count added to each
+posterior-weighted transition count and initial-state count before
+estimating a subgroup's transition matrix and initial-state probabilities.
+The default is \code{0.01}. Adding a pseudo-count gives transitions or starting
+states not observed in a subgroup a small non-zero probability.}
 
-\item{seed}{A seed for reproducible starts, applied afresh to each fit
-(every \code{k} starts from the same random state). Default \code{NULL}.}
+\item{seed}{A random seed for reproducible starting configurations,
+defaulting to \code{NULL}. The seed is applied afresh to each value of \code{k}, so
+every model starts from the same random state.}
 
-\item{covariates}{Variables describing each sequence (such as a course or
-a grade), given as a column name, a character vector of names, a
-one-sided formula or a data frame, as in \code{\link[=build_clusters]{build_clusters()}}. For a
-\code{netobject}, names are looked up in its metadata first, so a typical call
-is \code{build_mmm(net, k = 3, covariates = "session_label")}. How they enter
-the model is set by \code{covariate_effect}. Default \code{NULL}.}
+\item{covariates}{Variables describing each sequence, such as a course or a
+grade, defaulting to \code{NULL}. You may supply a column name, a character
+vector of column names, a one-sided formula, or a data frame. For a sequence
+network object, names are looked up in its metadata first. How these
+variables enter the model depends on \code{covariate_effect}.}
 
-\item{covariate_effect}{How \code{covariates} enter the model. \code{"em"}
-(default) makes the mixing proportions depend on them during EM, so they
-shape the subgroups found and add \code{(k - 1) * p} parameters, where \code{p}
-counts the columns of the covariates' design matrix (a numeric
-covariate counts 1, a factor with L levels counts L - 1, and a
-collinear column or unused level counts 0); rows with a missing
-covariate are dropped first, with
-a warning. \code{"posthoc"} fits a plain mixture on every sequence and relates
-the covariates to the subgroups only afterwards, with a multinomial logit,
-so neither their values nor their missingness change the subgroups.
-Ignored without \code{covariates}.}
+\item{covariate_effect}{Controls how \code{covariates} enter the model, and is
+ignored when \code{covariates} is \code{NULL}. The default \code{"em"} lets the mixing
+proportions depend on the covariates during estimation, shaping the
+subgroups and adding \code{(k - 1) * p} parameters. Here \code{p} is the number of
+columns in the covariate design matrix: a numeric covariate adds \code{1}, a
+factor with \code{L} levels adds \code{L - 1}, and collinear columns or unused levels
+add \code{0}. Rows with missing covariate values are dropped before estimation,
+with a warning. \code{"posthoc"} fits an unadjusted mixture on all sequences
+first and relates the covariates to the subgroups afterwards with a
+multinomial logit, so covariate values and missingness do not change the
+subgroups.}
 
-\item{estimator}{How the after-fit multinomial logit is estimated; it never
-affects the EM. \code{"auto"} (default) uses Firth's penalised likelihood
-(\code{brglm2::brmultinom()}, finite under separation) when a cell of the
-subgroup-by-covariate table has fewer than 5 sequences, and
-\code{nnet::multinom()} otherwise. \code{"firth"} and \code{"multinom"} force one of
-them (\code{"multinom"} warns about separation risk), and \code{"chisq"} runs
-descriptive tests instead of a logit. \code{\link[=build_clusters]{build_clusters()}} has the details.
-Ignored without \code{covariates}.}
+\item{estimator}{Controls how the post-hoc multinomial logit is estimated,
+and never affects estimation during the mixture fit; it is ignored when
+\code{covariates} is \code{NULL}. \code{"auto"} (the default) uses Firth's penalised
+likelihood (\code{brglm2::brmultinom()}), which stays finite under separation,
+whenever any cell of the subgroup-by-covariate table has fewer than \code{5}
+sequences, and uses \code{nnet::multinom()} otherwise. \code{"firth"} and \code{"multinom"}
+force the corresponding estimator, with a warning about separation risk for
+\code{"multinom"}, and \code{"chisq"} runs descriptive tests instead of a logit.
+\code{\link[=build_clusters]{build_clusters()}} has the details.}
 
-\item{x}{For the \code{print()} and \code{plot()} methods: an \code{mmm_compare} table.}
+\item{x}{The comparison table passed to \code{print()} or \code{plot()}.}
 
-\item{...}{For the \code{print()}, \code{summary()} and \code{plot()} methods: not used;
-any extra argument raises an error.}
+\item{...}{Not used by \code{print()}, \code{summary()}, and \code{plot()}, which refuse
+any extra argument.}
 
-\item{object}{For the \code{summary()} method: an \code{mmm_compare} table.}
+\item{object}{The comparison table passed to \code{summary()}.}
 }
 \value{
-An \code{mmm_compare} object, a data frame with one row per value of
-\code{k}. \code{print()} shows the table with a \code{best}
-column marking the lowest BIC (\code{"<-- BIC"}) and, when it falls on a
-different row, the lowest ICL (\code{"<-- ICL"}), and returns that marked
-table invisibly. \code{summary()} returns the same table as a plain data
-frame with a \code{best} column holding \code{"BIC"}, \code{"ICL"} or \code{""}; when one
-row has both minima it is marked \code{"BIC"} only. \code{plot()} draws BIC, AIC
-and ICL against \code{k}, and returns the \code{ggplot} invisibly after printing
-it. The table's columns are \code{k}, \code{log_likelihood}, \code{AIC}, \code{BIC},
-\code{ICL} (defined under \code{\link[=build_mmm]{build_mmm()}}; lower is better), \code{AvePP} (the mean
-over all sequences of their largest posterior probability; higher is a
-cleaner separation), \code{Entropy} and \code{converged} (whether the retained
-EM run met \code{tol}). \code{Entropy} is the normalised entropy of the posterior
-probabilities: 0 when every sequence is classified with certainty, 1
-when all posteriors are equal, so lower is cleaner. It is the reverse of
-the relative entropy often reported for latent class models, which is
-\code{1 - Entropy}. \code{return_fits = TRUE} adds the \code{"fits"} attribute.
+A data frame with one row per value of \code{k}, containing these columns:
+\itemize{
+\item \code{k}: The number of subgroups in the fit.
+\item \code{log_likelihood}: The log-likelihood of the retained fit.
+\item \code{AIC}: The Akaike information criterion of the fit; lower values indicate
+stronger support.
+\item \code{BIC}: The Bayesian information criterion of the fit; lower values
+indicate stronger support.
+\item \code{ICL}: The integrated completed likelihood of the fit; lower values
+indicate stronger support.
+\item \code{AvePP}: The mean across all sequences of each sequence's highest
+posterior subgroup probability; higher values indicate cleaner separation.
+\item \code{Entropy}: The normalised entropy of the posterior probabilities, ranging
+from \code{0} (certain classification for every sequence) to \code{1} (equal
+posterior probabilities), so lower values indicate cleaner separation.
+This is the reverse of the relative entropy often reported for latent
+class models, which equals \code{1 - Entropy}.
+\item \code{converged}: Whether the retained fit met the convergence tolerance.
+}
+
+When \code{return_fits = TRUE}, the fitted models are attached as a list named by
+\code{k} in the \code{fits} attribute.
 }
 \description{
-\code{compare_mmm()} fits a mixed Markov model with \code{\link[=build_mmm]{build_mmm()}} for each
-number of subgroups in \code{k} and returns one row per fit with its
-log-likelihood, information criteria (AIC, BIC, ICL), overall average
-posterior probability (AvePP), entropy and convergence. Every fit uses
-the same data and the same \code{\link[=build_mmm]{build_mmm()}} settings.
+\code{compare_mmm()} fits a mixed Markov model for each candidate number of
+subgroups in \code{k}. It calls \code{\link[=build_mmm]{build_mmm()}} once per value of \code{k} and returns
+one row per fit with the log-likelihood, information criteria (AIC, BIC, and
+ICL), overall average posterior probability (\code{AvePP}), \code{Entropy}, and
+convergence status. Every fit uses the same sequence data and the same
+\code{\link[=build_mmm]{build_mmm()}} settings.
 
-Lower AIC, BIC and ICL indicate more support relative to the other fits.
-ICL adds a penalty for uncertain classification to BIC, so it favours
-subgroups that separate cleanly (Biernacki, Celeux & Govaert, 2000);
-AvePP and entropy describe that separation within each fit. The criteria
-do not settle \code{k} on their own: check that every fit converged, that the
-subgroups' transition matrices of the chosen fit differ in interpretable
-ways (\code{summary()} of that fit prints them), and, when the criteria keep
-falling at the largest \code{k}, extend the range.
+Lower AIC, BIC, and ICL indicate stronger support relative to the other fits
+in the comparison. ICL adds a penalty for uncertain classification to BIC,
+so it favours subgroups that separate cleanly (Biernacki, Celeux, & Govaert,
+2000). \code{AvePP} and \code{Entropy} describe how cleanly the model separates
+sequences within each fit. These criteria do not choose \code{k} on their own.
+Check that every fit converged and that the subgroup transition matrices of
+the chosen fit, which its \code{summary()} prints, differ in interpretable ways.
+If the criteria keep falling at the largest value of \code{k}, extend the range.
+}
+\details{
+\subsection{Starting values and estimation}{
+
+On Unix systems, starting configurations are screened in parallel on at most
+\code{getOption("mc.cores", 2L)} cores. The fitted model does not depend on the
+number of cores used.
+}
+
+\subsection{Output methods}{
+
+\code{print()} displays the comparison table and marks the lowest BIC row with
+\verb{<-- BIC}. When the lowest ICL falls on a different row, it marks that row
+with \verb{<-- ICL}. It returns the marked table invisibly.
+
+\code{summary()} returns the comparison table as a plain data frame with a \code{best}
+column containing \code{"BIC"}, \code{"ICL"}, or \code{""}. When one row has both minima,
+it is marked \code{"BIC"} only.
+
+\code{plot()} draws BIC, AIC, and ICL against \code{k} using distinct colours and
+point shapes, then prints the plot and returns it invisibly.
+}
 }
 \examples{
 seqs <- data.frame(V1 = sample(c("A","B","C"), 30, TRUE),
@@ -156,10 +187,10 @@ summary(comp_with_fits)
 
 }
 \references{
-Biernacki, C., Celeux, G., & Govaert, G. (2000). Assessing a mixture
-model for clustering with the integrated completed likelihood.
-\emph{IEEE Transactions on Pattern Analysis and Machine Intelligence},
-22(7), 719--725. \doi{10.1109/34.865189}
+Biernacki, C., Celeux, G., & Govaert, G. (2000). Assessing a mixture model
+for clustering with the integrated completed likelihood. \emph{IEEE Transactions
+on Pattern Analysis and Machine Intelligence}, 22(7), 719-725.
+\doi{10.1109/34.865189}
 }
 \seealso{
 \code{\link[=build_mmm]{build_mmm()}}, \code{\link[=cluster_mmm]{cluster_mmm()}}

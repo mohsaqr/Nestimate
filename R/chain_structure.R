@@ -211,110 +211,164 @@
 #' Classify the states and structure of a Markov chain
 #'
 #' @description
-#' `chain_structure()` describes the qualitative structure of a
-#' discrete-time Markov chain: the properties that depend only on which
-#' transitions are possible (the support of the transition matrix), not on
-#' any starting distribution. It classifies every state as absorbing,
-#' recurrent or transient, finds the communicating classes and the period of
-#' each recurrent state, says whether the chain is irreducible, aperiodic,
-#' regular and reversible, and computes the hitting probabilities and, when
-#' transient states exist, the probability that each ends in each closed
-#' class (an absorbing state or a closed class of several states) and the
-#' expected number of steps it takes to enter one. It reads a transition network, a `tna` model, a transition
-#' matrix or sequences, and analyses a grouped network one network at a
-#' time.
+#' `chain_structure()` describes the qualitative structure of a discrete-time
+#' Markov chain. These properties depend only on which transitions are
+#' possible, not on any starting distribution. The function classifies every
+#' state as absorbing, recurrent, or transient. It finds the communicating
+#' classes and the period of each recurrent state. It also reports whether the
+#' chain is irreducible, aperiodic, regular, and reversible. It computes the
+#' hitting probabilities and, when transient states exist, the probability that
+#' each ends in each closed class and the expected number of steps to enter
+#' one.
 #'
-#' It is a diagnostic to run before trusting [passage_time()] or
-#' [markov_stability()]. They give finite passage times between all states
-#' only for an irreducible chain (`is_irreducible`), periodic ones included;
-#' in any other chain the times into states that are not reached with
-#' certainty are `Inf`. The stationary distribution is unique only when the
-#' chain has one closed class (`recurrent_classes`). The structure follows the estimated matrix: a
-#' transition never observed in the data counts as impossible, so a chain
-#' estimated from few sequences can look reducible because a rare move was
-#' not seen.
+#' Run this diagnostic before trusting [passage_time()] or
+#' [markov_stability()]. Those functions give finite passage times between all
+#' states only for an irreducible chain, including periodic ones. In any other
+#' chain, passage times into states not reached with certainty are `Inf`. The
+#' stationary distribution is unique only when the chain has one closed class.
+#' Because structure follows the estimated matrix, a transition never observed
+#' in the data counts as impossible, so a chain from few sequences can look
+#' reducible.
 #'
 #' @details
-#' The fundamental-matrix absorption analysis follows Kemeny & Snell (1976),
-#' with every closed class lumped into one absorbing state, so each
-#' transient state's absorption probabilities sum to 1;
-#' the hitting probabilities are the minimal non-negative solution of the
-#' linear system in Norris (1997), solved over the states that can reach the
-#' target. The diagonal of the hitting matrix uses the return-time
-#' convention, the probability of returning to the state in one or more
-#' steps, as `markovchain::hittingProbabilities()` does.
+#' A **communicating class** is a set of states that can all reach one another
+#' along allowed transitions. A class is **closed** when no transition leaves
+#' it. A **recurrent** state belongs to a closed class and returns to itself
+#' with probability `1`. An **absorbing** state is a single-state closed class
+#' that stays in itself on every step. A **transient** state can leave its
+#' class and has a positive chance of never returning. The **period** of a
+#' recurrent state is the greatest common divisor of the lengths of all return
+#' paths back to it.
 #'
-#' @param x The chain: a `netobject`, bare `cograph_network` or `tna` model
-#'   with transition weights, a numeric transition matrix, or a wide
+#' The absorption analysis follows Kemeny and Snell (1976), lumping every
+#' closed class into one absorbing state so each transient state's absorption
+#' probabilities sum to `1`. Hitting probabilities are the minimal non-negative
+#' solution of the linear system in Norris (1997) over states that can reach
+#' the target. Diagonal entries use the return-time convention, giving the
+#' probability of returning in one or more steps, as
+#' `markovchain::hittingProbabilities()` does.
+#'
+#' ## Plot colours
+#'
+#' The `plot()` method draws the hitting-probability matrix as a heatmap. Rows
+#' and columns are ordered by communicating class, with closed classes first
+#' and larger classes before smaller ones, so block structure stands out. Cell
+#' fill runs from white (`0`) to dark blue (`1`) for the probability of
+#' reaching the column state from the row state, with the diagonal showing
+#' return probability. Axis labels include each state's class in parentheses,
+#' and the subtitle lists the chain-level flags. A chain that is not
+#' irreducible shows zero probabilities between classes that cannot reach each
+#' other; when every state ends in one absorbing state, that state's column is
+#' all `1`s.
+#'
+#' ## Summary columns
+#'
+#' * `summary()` for a single chain with `table = "states"` returns one row per
+#'   state:
+#'   * `state`: State name.
+#'   * `classification`: State class (`"absorbing"`, `"recurrent"`, or
+#'     `"transient"`).
+#'   * `period`: Period for recurrent states, or `NA` for transient states.
+#'   * `persistence`: Diagonal entry of the transition matrix, rounded to 4
+#'     decimals.
+#'   * `return_probability`: Diagonal entry of the hitting matrix, rounded to 4
+#'     decimals.
+#'   * `sojourn_steps`: Expected steps `1 / (1 - persistence)` before leaving,
+#'     or `Inf` for absorbing states, rounded to 2 decimals.
+#'   * `stationary_probability`: Stationary probability, present only for an
+#'     irreducible chain, rounded to 4 decimals.
+#'   * `mean_absorption_time`: Expected steps to enter a closed class for
+#'     transient states, or `NA` otherwise, rounded to 2 decimals; present only
+#'     for a chain with transient states.
+#' * `summary()` with `table = "absorption"` returns one row per transient
+#'   state and closed class:
+#'   * `state`: Transient state name.
+#'   * `class`: Closed-class states joined with `+`.
+#'   * `probability`: Unrounded probability of ending in that class; no rows
+#'     exist when there are no transient states.
+#' * `summary()` for a grouped object stacks these tables with a `group` column
+#'   first, one row per group and state or per group, state, and class. Columns
+#'   present in only some groups are `NA` in the others.
+#'
+#' @param x The chain to inspect, or a fitted result for `print()` and
+#'   `plot()`. For `chain_structure()`, pass a network object, a bare network or
+#'   `tna` model with transition weights, a numeric transition matrix, or a wide
 #'   sequence data frame or character matrix (estimated with
-#'   `build_network(method = "relative")`). A `netobject_group` is analysed
-#'   network by network. An association network (`cor`, `pcor`, `glasso`,
-#'   `ising`, `mgm`) or a matrix with negative entries raises an error of
-#'   class `nestimate_not_markov`. For the `print()` and `plot()` methods: a
-#'   `chain_structure` object (`print()` also takes a
-#'   `chain_structure_group` or a `summary_chain_structure`).
-#' @param normalize Whether to rescale rows that do not sum to 1 so that
-#'   they do, with a warning, as [passage_time()] does. Default `TRUE`. With
-#'   `FALSE`, such a matrix raises an error. A state with no outgoing
-#'   transitions (a row of zeros) raises an error either way.
-#' @param tol The tolerance below which a transition probability counts as
-#'   zero when the support graph is built. Every structural result is read from that graph, and the absorption results from the chain with those transitions removed and each row rescaled to sum to 1. `tol` is also the tolerance of the reversibility check (detailed balance). Default
-#'   `1e-10`. It does **not** govern the absorbing-state test: a state is
-#'   absorbing only when `P[i, i]` equals 1 to within a fixed tolerance of about 1.5e-8, so raising `tol` to ignore tiny transition
-#'   probabilities never reclassifies a near-deterministic state as
-#'   absorbing.
-#' @return A `chain_structure` object, or for a `netobject_group` a
-#'   `chain_structure_group`, a named list holding one `chain_structure` per network. `print()` shows
-#'   the chain-level properties (for a group, one block per network);
-#'   `summary()` returns a data frame (see *Summary columns*): for a
-#'   `chain_structure`, a `summary_chain_structure` data frame with one row per state, carrying the chain-level flags as attributes that its `print()` method shows above the table (with `table = "absorption"`, a plain data frame); for a
-#'   `chain_structure_group`, a plain data frame with one row per group and
-#'   state. `plot()` returns a `ggplot` heatmap of the hitting probabilities
-#'   (see *Plot colours*). The `print()` methods return their input
-#'   invisibly.
+#'   `build_network(method = "relative")`). A grouped network object is analysed
+#'   one network at a time. An association network (`cor`, `pcor`, `glasso`,
+#'   `ising`, `mgm`) or a matrix with negative entries is rejected. For `plot()`,
+#'   pass a single-chain result. For `print()`, pass a single-chain result, a
+#'   grouped result, or a summary table.
+#' @param normalize Controls whether rows that do not sum to `1` are rescaled
+#'   with a warning, matching [passage_time()]. The default is `TRUE`. When set
+#'   to `FALSE`, a matrix with rows not summing to `1` is rejected, and a row of
+#'   zeros is always rejected.
+#' @param tol Sets the probability threshold below which a transition counts as
+#'   zero when building the support graph and checking reversibility. The default
+#'   is `1e-10`. Every structural result and absorption calculation uses the
+#'   thresholded graph with rows rescaled to sum to `1`. It does not control the
+#'   absorbing-state check, which tests whether the diagonal entry equals `1`
+#'   within about `1.5e-8`, so raising `tol` never turns a near-deterministic
+#'   state into an absorbing one.
+#' @param ... Additional arguments are ignored, except in two print methods.
+#'   The grouped-result print method passes them to each network's print method,
+#'   and the summary print method passes them to data-frame printing.
+#' @param show_values Controls whether `plot()` prints each cell's probability
+#'   inside the heatmap. The default is `TRUE`. A probability of `0` is left
+#'   blank. Values are never printed when the matrix has more than 20 states, and
+#'   setting `FALSE` earlier helps avoid overlapping labels from about 10 states.
+#' @param digits Sets how many decimal places `plot()` formats inside each
+#'   heatmap cell. The default is `2`.
+#' @param object The result object passed to `summary()`, either a single-chain
+#'   structure or a grouped structure.
+#' @param table Chooses which table `summary()` returns. Use `"states"` (the
+#'   default) for one row per state, or `"absorption"` for one row per transient
+#'   state and closed class.
+#' @return
+#' Returns a single-chain result, or a named list of single-chain results for a
+#' grouped network. `print()` displays the chain-level properties and returns
+#' its input invisibly. `summary()` returns a data frame with identifiers
+#' first, classification second, and per-state results last; for a single chain
+#' with `table = "states"`, chain-level flags are attached as attributes shown
+#' above the table when printed. `plot()` returns a `ggplot` heatmap of hitting
+#' probabilities.
 #'
-#'   The fields of a `chain_structure`:
-#'   \describe{
-#'     \item{`states`}{Character vector of state names.}
-#'     \item{`classification`}{Named character vector, one of
-#'       `"absorbing"`, `"recurrent"` or `"transient"` per state.}
-#'     \item{`communicating_classes`}{List of state-name vectors, one per
-#'       strongly connected component of the support graph.}
-#'     \item{`recurrent_classes`}{The communicating classes that are closed
-#'       (no transition leaves the class).}
-#'     \item{`transient_classes`}{The communicating classes that are not
-#'       closed.}
-#'     \item{`absorbing_states`}{Character vector of states with
-#'       `P[i, i]` equal to 1, to within about 1.5e-8; `tol`
-#'       does not relax this.}
-#'     \item{`period`}{Named integer vector: the period of each recurrent
-#'       state, `NA` for transient states.}
-#'     \item{`is_irreducible`}{`TRUE` when there is exactly one
-#'       communicating class.}
-#'     \item{`is_aperiodic`}{`TRUE` when every recurrent state has period
-#'       1.}
-#'     \item{`is_regular`}{`is_irreducible && is_aperiodic`.}
-#'     \item{`is_reversible`}{`TRUE` when the chain satisfies detailed
-#'       balance against its stationary distribution; `NA` for a chain that
-#'       is not irreducible (no unique stationary distribution).}
-#'     \item{`hitting_probabilities`}{`n x n` matrix whose `[i, j]` entry is
-#'       the probability of ever reaching `j` from `i`, computed over the
-#'       same `tol`-thresholded support graph as `classification`, so the
-#'       two agree: a state in a closed class has hitting probability 0 to
-#'       every state outside it. The absorption probabilities and times use
-#'       the same thresholded chain.}
-#'     \item{`absorption_probabilities`}{`n_transient x n_closed` matrix
-#'       whose `[i, j]` entry is the probability that the chain started in
-#'       transient state `i` ends in closed class `j`; each row sums to 1.
-#'       An absorbing state is a column named after it; a closed class of
-#'       several states is one column named by its states joined with `+`
-#'       (for example `B+C`). `NULL` when the chain has no transient state.}
-#'     \item{`mean_absorption_time`}{Named numeric vector of the expected
-#'       number of steps each transient state takes to enter a closed class,
-#'       whichever it is. `NULL` when `absorption_probabilities` is.}
-#'     \item{`P`}{The transition matrix analysed (after any row
-#'       normalisation).}
-#'   }
+#' A single-chain result contains these fields:
+#'
+#' * `states`: Character vector of state names.
+#' * `classification`: Named character vector with `"absorbing"`,
+#'   `"recurrent"`, or `"transient"` for each state.
+#' * `communicating_classes`: List of state-name vectors for each strongly
+#'   connected component of the support graph.
+#' * `recurrent_classes`: Communicating classes that are closed.
+#' * `transient_classes`: Communicating classes that are not closed.
+#' * `absorbing_states`: Character vector of states whose diagonal entry equals
+#'   `1` within about `1.5e-8`.
+#' * `period`: Named integer vector of periods for recurrent states, and `NA`
+#'   for transient states.
+#' * `is_irreducible`: `TRUE` when there is exactly one communicating class.
+#' * `is_aperiodic`: `TRUE` when every recurrent state has period `1`.
+#' * `is_regular`: Logical `is_irreducible && is_aperiodic`.
+#' * `is_reversible`: `TRUE` when detailed balance holds against the stationary
+#'   distribution, or `NA` when the chain is not irreducible.
+#' * `hitting_probabilities`: Square matrix of probabilities of reaching column
+#'   state `j` from row state `i` on the thresholded support graph, so a state
+#'   in a closed class has probability `0` for every state outside it.
+#' * `absorption_probabilities`: Matrix of probabilities that transient state
+#'   `i` ends in closed class `j`, with rows summing to `1`, multi-state
+#'   classes named by their states joined with `+` (such as `B+C`), or `NULL`
+#'   when no transient states exist.
+#' * `mean_absorption_time`: Named numeric vector of expected steps from each
+#'   transient state to any closed class, or `NULL` when
+#'   `absorption_probabilities` is `NULL`.
+#' * `P`: The transition matrix analysed after any row normalisation.
+#' @references
+#' Kemeny, J. G. and Snell, J. L. (1976). _Finite Markov Chains_.
+#' Springer-Verlag.
+#'
+#' Norris, J. R. (1997). _Markov Chains_. Cambridge University Press.
+#' @seealso
+#' [passage_time()], [markov_stability()], [build_network()]
 #' @examples
 #' net <- build_network(as.data.frame(trajectories), method = "relative")
 #' cs  <- chain_structure(net)
@@ -322,14 +376,6 @@
 #' \donttest{
 #' summary(cs)
 #' }
-#'
-#' @seealso [passage_time()], [markov_stability()], [build_network()]
-#'
-#' @references
-#' Kemeny, J. G. and Snell, J. L. (1976). \emph{Finite Markov Chains}.
-#' Springer-Verlag.
-#'
-#' Norris, J. R. (1997). \emph{Markov Chains}. Cambridge University Press.
 #'
 #' @export
 chain_structure <- function(x, normalize = TRUE, tol = 1e-10) {
@@ -449,17 +495,6 @@ chain_structure <- function(x, normalize = TRUE, tol = 1e-10) {
 # ---------------------------------------------------------------------------
 
 #' @rdname chain_structure
-#' @param ... Ignored, except by the `print()` methods of a
-#'   `chain_structure_group`, which pass it to each network's `print()`, and
-#'   of a `summary_chain_structure`, which pass it to `print.data.frame()`.
-#' @param show_values For the `plot()` method: whether to print each cell's
-#'   probability inside it. Default `TRUE`. Values are never printed for more
-#'   than 20 states; set `FALSE` earlier when the labels overlap (from about
-#'   10 states).
-#' @param digits For the `plot()` method: decimal places of the cell values.
-#'   Default `2`.
-#' @param object For the `summary()` methods: a `chain_structure` or
-#'   `chain_structure_group` object.
 #' @export
 print.chain_structure <- function(x, ...) {
   rev <- x$is_reversible
@@ -480,16 +515,6 @@ print.chain_structure <- function(x, ...) {
 }
 
 #' @rdname chain_structure
-#' @section Plot colours:
-#' The `plot()` method draws the hitting-probability matrix as a heatmap,
-#' with rows and columns ordered by communicating class (closed classes
-#' first, larger classes before smaller ones) so the block structure is
-#' visible. Cell colour runs from white (0) to dark blue (1) and encodes the probability of ever reaching the column state from the row state; the diagonal holds the probability of returning to the state in one or more steps. The state labels on both axes
-#' name each state's class, as in `Active (recurrent)`, and the subtitle
-#' lists the chain-level properties. A
-#' chain that is not irreducible shows zero entries between classes that
-#' cannot reach each other; when every state ends in one absorbing state,
-#' that state's column is all 1s.
 #' @export
 plot.chain_structure <- function(x, show_values = TRUE, digits = 2L, ...) {
   if (!requireNamespace("ggplot2", quietly = TRUE)) {
@@ -584,30 +609,6 @@ plot.chain_structure <- function(x, show_values = TRUE, digits = 2L, ...) {
 }
 
 #' @rdname chain_structure
-#' @section Summary columns:
-#' `summary()` of a `chain_structure` returns one row per state, combining every per-state result:
-#' * `state`, `classification` and `period`;
-#' * `persistence`, the diagonal of the transition matrix;
-#' * `return_probability`, the diagonal of the hitting matrix;
-#' * `sojourn_steps`, `1 / (1 - persistence)` (`Inf` for an absorbing state);
-#' * `stationary_probability`, for an irreducible chain;
-#' * for a chain with transient states: `mean_absorption_time`, the steps to enter a closed class (`NA` for states that are not transient).
-#'
-#' Probabilities are rounded to 4 decimals and step counts to 2.
-#'
-#' `summary(table = "absorption")` returns one row per transient state and
-#' closed class: `state`, `class` (the class's states joined by `+`) and
-#' `probability`, the probability of ending in that class, unrounded; no
-#' rows when the chain has no transient state.
-#' Columns are ordered for readability: identifiers first, classification
-#' second, per-state results last.
-#'
-#' `summary()` of a `chain_structure_group` stacks these tables into one
-#' data frame with a `group` column first, one row per group and state (or
-#' state and class); a column that only some groups have is `NA` for the
-#' others.
-#' @param table For `summary()`: `"states"` (default), one row per state,
-#'   or `"absorption"`, one row per transient state and closed class.
 #' @export
 summary.chain_structure <- function(object,
                                     table = c("states", "absorption"), ...) {

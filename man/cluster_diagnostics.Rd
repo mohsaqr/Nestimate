@@ -16,117 +16,124 @@ cluster_diagnostics(x, ...)
 \method{summary}{net_cluster_diagnostics}(object, ...)
 }
 \arguments{
-\item{x}{The clustering: a \code{net_clustering}, a \code{net_mmm}, a
-\code{netobject_group} carrying a clustering (built by \code{\link[=cluster_network]{cluster_network()}}
-or by \code{\link[=build_network]{build_network()}} from a \code{net_clustering} or \code{net_mmm}), or a
-\code{net_mmm_clustering}. A \code{netobject_group} without a clustering, and any
-other object, raise an error. For the \code{print()} and \code{plot()}
-methods: a \code{net_cluster_diagnostics}.}
+\item{x}{The clustering object to inspect, or the diagnostics object for
+\code{print()} and \code{plot()}. For \code{cluster_diagnostics()}, supply a distance
+clustering, a mixed Markov model, a grouped network carrying one of those
+clusterings, or a clustering attribute from such a group. A grouped network
+without a clustering, or another object type, is not accepted.}
 
-\item{...}{Not used: an extra argument raises an error, here and in the
-\code{print()} and \code{summary()} methods. For \code{plot()}: further
-arguments for the clustering's own \code{plot()} method, such as \code{combined}.}
+\item{...}{Unused in \code{cluster_diagnostics()}, \code{print()}, and \code{summary()},
+where extra arguments are rejected. In \code{plot()}, extra arguments pass
+through to the clustering's own plotting method, such as \code{combined}.}
 
-\item{digits}{For \code{print()}: decimal places of the silhouette widths,
-distances, AvePP, entropy and information criteria, a non-negative
-whole number. Default \code{3}. Percentages are always shown to one
-decimal.}
+\item{digits}{Controls how many decimal places \code{print()} shows for
+silhouette widths, distances, average posterior probabilities, entropy, and
+information criteria. It takes a non-negative whole number and defaults to
+\code{3}. Percentages always appear with one decimal place.}
 
-\item{type}{For \code{plot()}: the view, passed to the clustering's own
-\code{plot()} method. Default \code{NULL}, which draws \code{"silhouette"} for a
-distance clustering and \code{"posterior"} for a mixture. A distance
-clustering also takes \code{"mds"}, \code{"heatmap"} and \code{"predictors"} (see
-\code{\link[=build_clusters]{build_clusters()}}); a mixture takes \code{"covariates"}, with
-\code{"predictors"} accepted for it when the source is a
-\code{net_mmm_clustering} (see \code{\link[=build_mmm]{build_mmm()}}).}
+\item{type}{Controls which view \code{plot()} draws by passing the choice to the
+clustering's own plotting method. The default is \code{NULL}, which draws
+\code{"silhouette"} for a distance clustering and \code{"posterior"} for a mixture.
+Distance clusterings also accept \code{"mds"}, \code{"heatmap"}, and \code{"predictors"}
+(see \code{\link[=build_clusters]{build_clusters()}}), while mixtures accept \code{"covariates"} and also
+\code{"predictors"} when sourced from a clustering attribute (see \code{\link[=build_mmm]{build_mmm()}}).}
 
-\item{object}{For the \code{summary()} method: a \code{net_cluster_diagnostics}.}
+\item{object}{The diagnostics object passed to \code{summary()}.}
 }
 \value{
-A \code{net_cluster_diagnostics} object. \code{print()} shows the numbers
-of sequences and clusters (with the method and dissimilarity of a
-distance clustering, or the number of states of a mixture), the overall
-quality measures, the information criteria of a mixture, one row per
-cluster, and the covariates of the fit, if any; \code{plot()} draws the clustering's own views. The object's
-fields:
-\describe{
-\item{family}{\code{"distance"} or \code{"mmm"}.}
-\item{k, n, sizes}{Number of clusters, number of sequences, and the
-cluster sizes.}
-\item{per_cluster}{Data frame with one row per cluster; its columns
-depend on the family. Distance: \code{cluster}, \code{size},
-\code{pct}, \code{mean_within_dist}, \code{sil_mean}. Mixture:
-\code{cluster}, \code{size}, \code{pct}, \code{mix_pct},
-\code{avepp}, \code{class_err_pct}. \code{pct} is the cluster's size
-as a percentage of all sequences; \code{mean_within_dist} the mean
-dissimilarity between pairs of its members (0 for a one-member
-cluster, which has no pairs); \code{sil_mean} the mean silhouette
-width of its members; \code{mix_pct} its mixing proportion in
-percent; \code{avepp} the mean posterior probability of the cluster
-over the sequences assigned to it; \code{class_err_pct} the mean of
-one minus the largest posterior over those sequences, in percent.}
-\item{overall}{List of the family's summary measures:
-\code{silhouette} for distance; \code{avepp_overall},
-\code{entropy} and \code{classification_error} (a proportion) for a
-mixture.}
-\item{ics}{For a mixture, a list with \code{BIC}, \code{AIC},
-\code{ICL} and \code{log_likelihood}; NULL for distance.}
-\item{metadata}{The settings of the fit. Distance: \code{method},
-\code{dissimilarity}, \code{weighted}, \code{lambda},
-\code{medoids}, \code{covariates}. Mixture: \code{states},
-\code{n_states}, \code{iterations}, \code{converged},
-\code{covariates}. In both, \code{covariates} lists the design
-columns of the covariate logit, not the covariate names: a factor
-covariate \code{grp} with levels \code{w}, \code{x}, \code{y},
-\code{z} gives \code{"grpx"}, \code{"grpy"}, \code{"grpz"}. It is
-\code{NULL} without covariates and after a chi-square analysis
-(\code{estimator = "chisq"}), which fits no logit. The covariate
-names are in the \code{variable} column of
+A diagnostics object containing the clustering summary and its source fit.
+Printing it shows sequence and cluster counts (with method and dissimilarity
+for distance fits, or state count for mixtures), overall quality measures,
+mixture information criteria, one row per cluster, and any covariates from
+the fit. Calling \code{plot()} draws the clustering's own views without
+recomputing anything.
+\itemize{
+\item \code{family}: Indicates \code{"distance"} or \code{"mmm"}.
+\item \code{k}, \code{n}, \code{sizes}: Give the number of clusters, the number of sequences,
+and the vector of cluster sizes.
+\item \code{per_cluster}: A data frame with one row per cluster whose columns depend
+on \code{family}. Distance fits include \code{cluster}, \code{size}, \code{pct} (cluster size
+as a percentage of all sequences), \code{mean_within_dist} (mean dissimilarity
+between member pairs, or \code{0} for a one-member cluster), and \code{sil_mean}
+(mean silhouette width). Mixture fits include \code{cluster}, \code{size}, \code{pct},
+\code{mix_pct} (mixing proportion in percent), \code{avepp} (mean posterior
+probability over sequences assigned to the cluster), and \code{class_err_pct}
+(mean of \code{1} minus the largest posterior probability over those sequences,
+in percent).
+\item \code{overall}: A list of overall measures, containing \code{silhouette} for
+distance fits and \code{avepp_overall}, \code{entropy}, and \code{classification_error}
+(as a proportion) for mixtures.
+\item \code{ics}: A list with \code{BIC}, \code{AIC}, \code{ICL}, and \code{log_likelihood} for mixtures,
+or \code{NULL} for distance fits.
+\item \code{metadata}: Fit settings for the clustering. Distance fits record
+\code{method}, \code{dissimilarity}, \code{weighted}, \code{lambda}, \code{medoids}, and
+\code{covariates}; mixtures record \code{states}, \code{n_states}, \code{iterations},
+\code{converged}, and \code{covariates}. In both families, \code{covariates} lists the
+design columns of the covariate logit rather than raw covariate names (for
+example, factor \code{grp} with levels \code{w}, \code{x}, \code{y}, \code{z} gives \code{"grpx"},
+\code{"grpy"}, \code{"grpz"}). It is \code{NULL} without covariates and after a
+chi-square analysis (\code{estimator = "chisq"}), which fits no logit; raw
+names appear in the \code{variable} column of
 \code{source$covariates$profiles$categorical} and
-\code{source$covariates$profiles$numeric}.}
-\item{source}{The clustering object itself, which \code{plot()} draws
-without recomputing anything.}
+\code{source$covariates$profiles$numeric}.
+\item \code{source}: The clustering object itself, used by \code{plot()} to draw views
+without recomputing.
 }
 
-For \code{print()}: the input, invisibly. For \code{plot()}: what the
-clustering's own \code{plot()} method returns, a \code{ggplot} object (invisibly)
-or, for the covariate views with \code{combined = FALSE}, a list of
-\code{ggplot} objects named by cluster (invisibly). For \code{summary()}:
-the per-cluster table described under \code{per_cluster}, a data frame with
-one row per cluster.
+The \code{print()} method returns the input invisibly. The \code{plot()} method
+returns what the clustering's plotting method returns: a \code{ggplot} object
+invisibly, or a named list of \code{ggplot} objects by cluster for covariate
+views with \code{combined = FALSE}. The \code{summary()} method returns the
+\code{per_cluster} data frame.
 }
 \description{
-\code{cluster_diagnostics()} collects the quality measures of a clustering in
-one \code{net_cluster_diagnostics} object, laid out the same way whichever
-route produced the clusters: a distance clustering from
-\code{\link[=build_clusters]{build_clusters()}}, a mixed Markov model from \code{\link[=build_mmm]{build_mmm()}} or
-\code{\link[=cluster_mmm]{cluster_mmm()}}, the \code{netobject_group} that \code{\link[=cluster_network]{cluster_network()}} or
-\code{\link[=build_network]{build_network()}} builds from one of them, or the \code{net_mmm_clustering}
-attribute of such a group. It packages what the fit already computed and
-adds only the per-cluster summaries the fit does not store (silhouette
-means and mean within-cluster distances for a distance clustering, the
-classification error within each cluster for a mixture); it does not
-refit.
+\code{cluster_diagnostics()} collects the quality measures of a clustering in one
+object, laid out the same way whichever route produced the clusters. It
+accepts a distance clustering from \code{\link[=build_clusters]{build_clusters()}}, a mixed Markov model
+from \code{\link[=build_mmm]{build_mmm()}} or \code{\link[=cluster_mmm]{cluster_mmm()}}, a grouped network object built from
+one of them by \code{\link[=cluster_network]{cluster_network()}} or \code{\link[=build_network]{build_network()}}, or the clustering
+attribute of such a group. The function packages what the fit already
+computed and adds only the per-cluster summaries the fit does not store,
+without refitting. These are the silhouette means and within-cluster
+distances for a distance clustering, and the classification error within
+each cluster for a mixture.
 
-For a distance clustering it reports the average silhouette width,
-overall and per cluster, and each cluster's mean within-cluster
-distance. For a mixture it reports each cluster's average posterior
-probability (AvePP) and mixing proportion, the overall AvePP, the
-normalised entropy of the posterior probabilities (0 when every sequence
-is assigned with certainty, 1 when all assignments are equally likely;
-the reverse of the relative entropy often reported for latent class
-models), the classification error (the expected share of sequences
-misclassified when each is assigned to its most likely cluster: one minus
-the largest posterior, averaged over all sequences and over each
-cluster's members, so it equals one minus the AvePP; Vermunt & Magidson,
-2005), and the log-likelihood with BIC, AIC and ICL.
+For a distance clustering, it reports the average silhouette width overall
+and per cluster, plus each cluster's mean within-cluster distance. For a
+mixture model, it reports each cluster's average posterior probability
+(AvePP) and mixing proportion, the overall average posterior probability,
+normalised entropy, classification error, and the log-likelihood with BIC,
+AIC, and ICL.
 
-These measures describe how cleanly one solution separates the
-sequences; none of them picks the number of clusters. Compare solutions
-with \code{\link[=cluster_choice]{cluster_choice()}} for distance clustering or \code{\link[=compare_mmm]{compare_mmm()}} for
-mixtures, and build the clusters' networks with \code{\link[=build_network]{build_network()}} on the
-clustering to see how they differ, with \code{\link[=bootstrap_network]{bootstrap_network()}} for how
-stable their edges are.
+These measures describe how cleanly one solution separates sequences, and
+none of them picks the number of clusters. Compare solutions with
+\code{\link[=cluster_choice]{cluster_choice()}} for distance clustering or \code{\link[=compare_mmm]{compare_mmm()}} for mixtures.
+Build cluster networks with \code{\link[=build_network]{build_network()}} to see how they differ, and
+use \code{\link[=bootstrap_network]{bootstrap_network()}} to check edge stability.
+}
+\details{
+\subsection{Reading the output}{
+
+Start with the printed summary to check cluster sizes and overall separation
+before inspecting individual clusters. For distance clustering, look at
+overall silhouette width and per-cluster within-cluster distances; for
+mixtures, check overall average posterior probability, normalised entropy,
+and the information criteria.
+}
+
+\subsection{Mixture quality measures}{
+
+Normalised entropy of the posterior probabilities equals \code{0} when every
+sequence is assigned with certainty and \code{1} when all assignments are equally
+likely. This ordering is the reverse of the relative entropy often reported
+for latent class models.
+
+Classification error is the expected share of sequences misclassified when
+each is assigned to its most likely cluster. It equals \code{1} minus the largest
+posterior probability, averaged over all sequences and within each cluster,
+so it matches \code{1} minus the average posterior probability (Vermunt &
+Magidson, 2005).
+}
 }
 \examples{
 seqs <- data.frame(V1 = sample(c("A","B","C"), 30, TRUE),
@@ -140,11 +147,10 @@ summary(cluster_diagnostics(fit))
 }
 }
 \references{
-Vermunt, J. K., & Magidson, J. (2005). \emph{Latent GOLD 4.0 User's
-Guide}. Statistical Innovations.
+Vermunt, J. K., & Magidson, J. (2005). \emph{Latent GOLD 4.0 User's Guide}.
+Statistical Innovations.
 }
 \seealso{
-\code{\link{build_clusters}}, \code{\link{build_mmm}},
-\code{\link{cluster_choice}},
-\code{\link{compare_mmm}} for k-sweep model selection (MMM only).
+\code{build_clusters}, \code{build_mmm}, \code{cluster_choice}, \code{compare_mmm} for k-sweep
+model selection (MMM only).
 }

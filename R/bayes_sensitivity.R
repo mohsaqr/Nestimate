@@ -4,67 +4,111 @@
 #'
 #' @description
 #' `bayes_sensitivity()` reruns a comparison from [bayes_compare()] or
-#' [bayes_cooccurrence()] with one setting changed at a time, for example the
-#' prior or the size of difference worth reporting, and shows which edges are
-#' flagged under each. Edges flagged under every setting are robust; edges
-#' that come and go depend on the choice and deserve a more careful reading.
+#' [bayes_cooccurrence()] with one setting changed at a time. You can vary
+#' choices such as the prior or the size of difference worth reporting, and see
+#' which edges are flagged under each setting. Edges flagged under every
+#' setting are robust. Edges that come and go depend on the choice and deserve
+#' a more careful reading.
 #'
 #' @details
-#' Each setting named in `...` is changed on its own, with every other
-#' setting kept as in the original comparison. The original comparison is
-#' refitted with `seed`, as is every run, so all runs share the same random
-#' draws and differ only in the setting. That refit (the `"original"` run)
-#' can differ from `x` in its Monte Carlo parts when `x` was fitted with
-#' another seed or none; the comparisons are made against the refit.
+#' Each setting named in `...` changes on its own, while every other setting
+#' stays as in the original comparison. The function refits the original
+#' comparison with `seed`, and it uses `seed` for every changed run as well.
+#' Because all runs share the same random draws, they differ only in the
+#' setting that changed.
 #'
-#' Settings that can be varied, as named in the comparison function:
-#' \describe{
-#'   \item{Both}{`prior`, `ci`, `draws`, and `actor` (give `NA` for a
-#'     comparison that treats every sequence or unit as independent).}
-#'   \item{[bayes_compare()]}{`mean_threshold`, `bound_threshold` (relative
-#'     networks); `ratio_threshold`, `ratio_bound`, `min_count`, `exposure`
-#'     (frequency networks); `min_actors`, `prior_icc`, `prior_spread` (when
-#'     the original comparison was fitted with `actor`).}
-#'   \item{[bayes_cooccurrence()]}{`ratio_threshold`, `min_pair`,
-#'     `min_size`, `min_units`, `size`.}
-#' }
-#' Any other name raises an error of class `nestimate_bad_input` that lists
-#' the settings the comparison accepts.
+#' That refit is the `"original"` run. It can differ from `x` in its Monte
+#' Carlo parts when `x` used another seed or no seed. Later comparisons in the
+#' sensitivity check are made against this refit, not against `x`.
+#'
+#' ## Settings you can vary
+#'
+#' * Shared settings: `prior`, `ci`, `draws`, and `actor` (pass `NA` for a
+#'   comparison that treats every sequence or unit as independent).
+#' * [bayes_compare()] settings: `mean_threshold` and `bound_threshold` for
+#'   relative networks; `ratio_threshold`, `ratio_bound`, `min_count`, and
+#'   `exposure` for frequency networks; `min_actors`, `prior_icc`, and
+#'   `prior_spread` when the original comparison used `actor`.
+#' * [bayes_cooccurrence()] settings: `ratio_threshold`, `min_pair`,
+#'   `min_size`, `min_units`, and `size`.
+#'
+#' No other name is accepted. The message for a wrong name lists the settings
+#' that the comparison accepts.
 #'
 #' @param x A result of [bayes_compare()] that holds one comparison (two
 #'   networks, or a grouped network with two groups) or of
-#'   [bayes_cooccurrence()].
-#' @param ... The settings to vary, each a vector of values, for example
-#'   `prior = c(0.1, 1, 2)`.
-#' @param seed An integer set before every run, the original refit
-#'   included, so all runs use the same random draws. Default `1`.
+#'   [bayes_cooccurrence()]. Edge-betweenness comparisons are not supported.
+#' @param ... The settings to vary, each a vector of values, such as
+#'   `prior = c(0.1, 1, 2)`. At least one named setting is required.
+#' @param seed An integer set before every run, including the original refit,
+#'   so all runs use the same random draws. The default is `1`.
+#' @param object A sensitivity result object returned by `bayes_sensitivity()`.
+#' @param what For `summary()`, either `"runs"` (the default) or `"edges"`.
+#' @param run For `summary()` and `plot()`, one run selected by its name in
+#'   `x$runs$run` (such as `"ci = 0.9"`) or by its number. It returns that run's
+#'   own comparison: `summary()` returns its edge or pair table with
+#'   `sig_original`, the decision under the original settings, beside `sig`, and
+#'   `plot()` draws its difference network. The default is `NULL`, which gives
+#'   the overview of all runs.
+#' @param type For `plot()`, either `"summary"` (the default) or `"edges"`. The
+#'   summary plot draws one bar per run showing how many edges are flagged under
+#'   the original settings only (on the left) and how many under the changed
+#'   setting only (on the right). The edges plot draws a grid of every edge
+#'   flagged in any run against every run.
+#' @param title For `plot()`, the plot title.
+#' @return
+#' A list containing the sensitivity results for all runs.
 #'
-#' @return A `net_bayes_sensitivity` object, a list with
-#' \describe{
-#'   \item{runs}{One row per run: `run` (its name), `setting` and `value`
-#'     (the setting changed and its value; `"original"` for the first run),
-#'     `flagged` (edges flagged in the run), `retained` (edges flagged under
-#'     the original settings and flagged again in the same direction),
-#'     `removed` (edges flagged under the original settings that are no
-#'     longer flagged, or flagged in the other direction), `added` (edges
-#'     flagged in the run but not under the original settings), `original`
-#'     (`TRUE` for the first run) and `original_value` (the value the setting
-#'     had in the original comparison).}
-#'   \item{edges}{One row per edge flagged in any run: `edge`,
-#'     `flagged_original` (flagged under the original settings),
-#'     `runs_flagged` (in how many runs it is flagged), `runs` (the number of
-#'     runs) and `robust` (flagged in every run).}
-#'   \item{decisions}{Edges x runs: `1` flagged higher in the first group,
-#'     `-1` flagged lower, `0` not flagged.}
-#'   \item{fits}{Every run's full comparison, named as in `runs$run`
-#'     (`"original"`, `"ci = 0.9"`, ...): each is the result
-#'     [bayes_compare()] or [bayes_cooccurrence()] would give with that
-#'     setting, so it prints, summarises and plots the same way.}
-#' }
-#' `print()` summarises it, `summary()` returns `runs` (or `edges` with
-#' `what = "edges"`), and `plot()` shows how many flagged edges each change
-#' removes or adds (`type = "edges"`: which edges, as a grid).
+#' ## Tables and objects
 #'
+#' * `runs`: One row per run, including the refitted original run.
+#' * `edges`: One row per edge flagged in any run, ordered by `runs_flagged`
+#'   descending and then `edge`.
+#' * `decisions`: A matrix of the edges flagged in any run by runs, with `1`
+#'   for flagged higher in the first group, `-1` for flagged lower, and `0` for
+#'   not flagged.
+#' * `fits`: A named list of every run's full comparison, matching `runs$run`
+#'   (such as `"original"` and `"ci = 0.9"`). Each entry is the object that
+#'   [bayes_compare()] or [bayes_cooccurrence()] would return for that setting,
+#'   so it prints, summarises, and plots in the same way.
+#'
+#' ## Columns of `runs`
+#'
+#' * `run`: The run label.
+#' * `setting`: The name of the setting that changed, or `"original"` for the
+#'   first run.
+#' * `value`: The value used in the run, or `"original"` for the first run.
+#' * `flagged`: The number of edges flagged in the run.
+#' * `retained`: The number of edges flagged under the original settings and
+#'   flagged again in the same direction.
+#' * `removed`: The number of edges flagged under the original settings that
+#'   are no longer flagged, or that are flagged in the other direction.
+#' * `added`: The number of edges flagged in the run that were not flagged
+#'   under the original settings.
+#' * `original`: `TRUE` for the first run and `FALSE` otherwise.
+#' * `original_value`: The value the setting had in the original comparison
+#'   (`""` for the first run).
+#'
+#' ## Columns of `edges`
+#'
+#' * `edge`: The edge or pair label.
+#' * `flagged_original`: Whether the edge was flagged under the original
+#'   settings.
+#' * `runs_flagged`: The number of runs in which the edge was flagged.
+#' * `runs`: The total number of runs.
+#' * `robust`: Whether the edge was flagged in every run.
+#'
+#' ## Methods
+#'
+#' `print()` summarises the sensitivity analysis, `summary()` returns `runs`
+#' (or `edges` when `what = "edges"`), and `plot()` shows how many flagged
+#' edges each change removes or adds (or which edges as a grid when
+#' `type = "edges"`).
+#' @references
+#' Johnston, L. & Jendoubi, T. (2026). How Delivery Mode Reshapes Resource
+#' Engagement: A Bayesian Differential Network Analysis. TNA Workshop 2026.
+#' @seealso
+#' [bayes_compare()], [bayes_cooccurrence()]
 #' @examples
 #' \donttest{
 #' nets <- build_network(group_regulation_long, method = "relative",
@@ -76,10 +120,6 @@
 #' sens
 #' plot(sens)
 #' }
-#' @references
-#' Johnston, L. & Jendoubi, T. (2026). How Delivery Mode Reshapes Resource
-#' Engagement: A Bayesian Differential Network Analysis. TNA Workshop 2026.
-#' @seealso [bayes_compare()], [bayes_cooccurrence()]
 #' @export
 bayes_sensitivity <- function(x, ..., seed = 1L) {
   vary <- list(...)
@@ -239,14 +279,6 @@ print.net_bayes_sensitivity <- function(x, ...) {
 
 
 #' @rdname bayes_sensitivity
-#' @param object A `net_bayes_sensitivity` object.
-#' @param what For `summary()`: `"runs"` (default) or `"edges"`.
-#' @param run For `summary()` and `plot()`: one run, by its name in
-#'   `x$runs$run` (for example `"ci = 0.9"`) or its number, to see that run's
-#'   own comparison: `summary()` returns its edge (or pair) table, with
-#'   `sig_original` giving the decision under the original settings beside
-#'   `sig`, and `plot()` draws its difference network. Default
-#'   `NULL`: the overview of all runs.
 #' @export
 summary.net_bayes_sensitivity <- function(object, what = c("runs", "edges"), run = NULL, ...) {
   if (!is.null(run)) {
@@ -288,11 +320,6 @@ summary.net_bayes_sensitivity <- function(object, what = c("runs", "edges"), run
 
 
 #' @rdname bayes_sensitivity
-#' @param type For `plot()`: `"summary"` (default), one bar per run showing
-#'   how many edges are flagged under the original settings only (left) and
-#'   how many under the changed setting only (right); or `"edges"`, a grid
-#'   of every edge flagged in any run against every run.
-#' @param title For `plot()`: the title.
 #' @export
 plot.net_bayes_sensitivity <- function(x, type = c("summary", "edges"), title = NULL,
                                        run = NULL, ...) {

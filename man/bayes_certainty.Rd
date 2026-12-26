@@ -37,151 +37,186 @@ certainty(
 \method{summary}{net_certainty_group}(object, table = c("edges", "states"), ...)
 }
 \arguments{
-\item{x}{The network: a \code{netobject} built with \code{\link[=build_network]{build_network()}} using
-\code{method = "relative"} (or its aliases \code{"tna"}, \code{"transition"}), without
-\code{scaling}, or a \code{netobject_group} of such networks, each handled on its
-own. A bare \code{cograph_network} is recounted from the sequences it carries,
-and used only when they reproduce its weights; otherwise, and for an
-\code{mcml}, an error of class \code{nestimate_bad_input} is raised. A \code{tna} model
-or a \code{group_tna} (package tna) is first rebuilt as a network from its own
-sequences (see \code{\link[=as_netobject]{as_netobject()}}). Another method or a scaled network
-raises an error. For the \code{print()} method: a \code{net_certainty} object.}
+\item{x}{The input network for \code{bayes_certainty()} or the result object for
+\code{print()}. For \code{bayes_certainty()}, pass a network built with
+\code{\link[=build_network]{build_network()}} using \code{method = "relative"} (or its aliases \code{"tna"} or
+\code{"transition"}) and no scaling, or a group of such networks handled one by
+one. A bare network carrying sequences is recounted from those sequences and
+used only if they reproduce its weights; otherwise, and for a multi-cluster
+multi-level model from \code{\link[=build_mcml]{build_mcml()}}, the function stops. A \code{tna} model or
+\code{group_tna} (package \code{tna}) is rebuilt as a network from its own sequences
+first; another method or a scaled network is not accepted.}
 
 \item{prior}{The Dirichlet concentration added to every cell of the count
-matrix, zero cells and self-loops included; a positive number. Default
-\code{0.5}, the Jeffreys prior.}
+matrix, including zero cells and self-loops. It must be a positive number,
+and it defaults to \code{0.5} (the Jeffreys prior). Larger values pull posterior
+probabilities more strongly toward equal shares across states.}
 
-\item{ci_level}{The tail level, in (0, 1), of the equal-tailed credible
-intervals and of the decision: an edge is certain when its posterior
-mass (the \code{p_value} column) is below it. Default \code{0.05}, a 95\%
-interval. Named to match \code{\link[=bootstrap_network]{bootstrap_network()}}.}
+\item{ci_level}{The tail level in \verb{(0, 1)} for equal-tailed credible
+intervals and for the certainty decision. The default is \code{0.05}, which gives
+a 95\% interval and marks an edge certain when its posterior mass (\code{p_value})
+is below \code{ci_level}. It uses this name to match \code{\link[=bootstrap_network]{bootstrap_network()}}.}
 
-\item{inference}{The decision rule. \code{"stability"} (default) takes the
-posterior mass outside the band \code{consistency_range} times the edge's
-weight; \code{"threshold"} takes the posterior mass below \code{edge_threshold}.}
+\item{inference}{The decision rule for edge certainty. \code{"stability"} (the
+default) uses the posterior mass outside the band \code{consistency_range} times
+the edge weight, whereas \code{"threshold"} uses the posterior mass below
+\code{edge_threshold}.}
 
-\item{consistency_range}{For \code{inference = "stability"}: the two
-multiplicative bounds of the band around each weight, positive numbers
-in either order. Default \code{c(0.75, 1.25)}. \code{"adaptive"} sets the band
-from the data, as in \code{\link[=bootstrap_network]{bootstrap_network()}}.}
+\item{consistency_range}{For \code{inference = "stability"}, the two positive
+multiplicative bounds of the band around each edge weight, in either order.
+The default is \code{c(0.75, 1.25)}, and \code{"adaptive"} sets the band from the data
+as in \code{\link[=bootstrap_network]{bootstrap_network()}}.}
 
-\item{edge_threshold}{For \code{inference = "threshold"}: the weight an edge
-must exceed. Default \code{NULL}: the 10th percentile of the non-zero
-weights. Ignored for \code{"stability"}.}
+\item{edge_threshold}{For \code{inference = "threshold"}, the weight an edge must
+exceed. The default is \code{NULL}, which uses the 10th percentile of non-zero
+weights (or \code{0} when there are none), and the argument is ignored for
+\code{"stability"}.}
 
-\item{actor}{The column identifying the actor each sequence belongs to
-(for example \code{"Actor"} or \code{"Group"}), looked up in the network's
-metadata and then in its sequence data. One column only; nested levels
-(several columns) are not accepted. Default \code{NULL}: every transition
-treated as independent. Naming the column that identifies the sequences
-nests the transitions in sequences.}
+\item{actor}{The name of one column identifying the actor each sequence
+belongs to, such as \code{"Actor"} or \code{"Group"}, looked up in metadata and then
+in sequence data. The default is \code{NULL}, which treats every transition as
+independent; naming the sequence-identifier column nests transitions within
+sequences.}
 
-\item{min_actors}{With \code{actor}: the fewest actors leaving a state for its
-design effect to be estimated; a state with fewer keeps design effect 1.
-Default \code{3}.}
+\item{min_actors}{When \code{actor} is supplied, the smallest number of actors
+leaving a state needed to estimate its design effect, at least \code{2}. States
+with fewer actors keep a design effect of \code{1}, and the default is \code{3}.}
 
-\item{...}{For the \code{print()} method: ignored.}
+\item{...}{Additional arguments for \code{print()}, which are ignored.}
 
-\item{object}{For the \code{summary()} method: a \code{net_certainty} object.}
+\item{object}{A certainty result object passed to \code{summary()}.}
 
-\item{table}{For the \code{summary()} method: \code{"edges"} (default), one row per
-non-zero edge as described under Value; \code{"states"}, with \code{actor}, one row
-per state: \code{state}, \code{transitions}, \code{units} (actors leaving the state),
-\code{icc} (the moment estimate of the intraclass correlation; 0 when the
-actors are alike, \code{NA} for a state that is not nested),
-\code{design_effect} (1 for a state that is not nested),
-\code{effective_transitions}
-(\code{transitions / design_effect}) and \code{nested} (\code{FALSE} where fewer than
-\code{min_actors} actors leave the state, which is then treated as
-independent).}
+\item{table}{Which table \code{summary()} returns: \code{"edges"} (the default) gives
+one row per non-zero edge, and \code{"states"} gives one row per state when
+\code{actor} was supplied.}
 }
 \value{
-For a \code{netobject}: a \code{net_certainty} object (class
-\code{c("net_certainty", "net_bootstrap")}), so the \code{net_bootstrap} methods
-work on it. \code{print()} lists up to five certain edges with the largest
-absolute posterior means (with their intervals), then the prior, the
-count of certain edges and the settings;
-\code{\link[=summary]{summary()}} returns one row per non-zero edge with columns \code{from},
-\code{to}, \code{weight}, \code{mean}, \code{sd}, \code{p_value}, \code{sig}, \code{ci_lower} and
-\code{ci_upper}, plus \code{cr_lower} and \code{cr_upper} (the band) for
-\code{inference = "stability"}, and with \code{actor} a column \code{nested} (\code{FALSE}
-for the edges of a state left by fewer than \code{min_actors} actors); \code{cograph::splot()} draws it. The object has
-the fields of a \code{\link[=bootstrap_network]{bootstrap_network()}} result: \code{original} (the input
-network), \code{mean}, \code{sd}, \code{p_values}, \code{significant} (the weights of the
-certain edges, zero elsewhere), \code{ci_lower}, \code{ci_upper}, \code{cr_lower},
-\code{cr_upper} (matrices), \code{summary}, \code{model} (the network of certain edges
-only), \code{method}, \code{params}, \code{ci_level}, \code{inference},
-\code{consistency_range} and \code{edge_threshold}, plus \code{prior},
-\code{ci_method = "analytic"}, \code{iter = NA} (no iterations), \code{actor},
-\code{min_actors} and \code{design_effect} (\code{NULL} without \code{actor}; read it with
+For a single network, the function returns a certainty result object that
+also supports \code{\link[=bootstrap_network]{bootstrap_network()}} methods. Plotting with
+\code{cograph::splot()} draws it, \code{print()} lists up to five certain edges with
+the largest absolute posterior means and intervals plus settings (returning
+its input invisibly), and \code{summary()} returns a data frame.
+
+For \code{table = "edges"}, \code{summary()} returns one row per non-zero edge with
+columns \code{from}, \code{to}, \code{weight}, \code{mean}, \code{sd}, \code{p_value}, \code{sig}, \code{ci_lower},
+and \code{ci_upper}, plus \code{cr_lower} and \code{cr_upper} for \code{inference = "stability"}
+and \code{nested} when \code{actor} is supplied. For \code{table = "states"}, it returns
+the state table described above.
+
+The result object contains these fields:
+\itemize{
+\item \code{original}: The input network.
+\item \code{mean}, \code{sd}, \code{p_values}, \code{ci_lower}, \code{ci_upper}, \code{cr_lower}, \code{cr_upper}:
+Matrices of posterior summaries and band bounds.
+\item \code{significant}: Matrix holding weights of certain edges and \code{0} elsewhere.
+\item \code{summary}: The edge summary data frame.
+\item \code{model}: A network containing only the certain edges.
+\item \code{method}, \code{params}, \code{ci_level}, \code{inference}, \code{consistency_range},
+\code{edge_threshold}: Method and inference settings from the call.
+\item \code{prior}: The Dirichlet concentration used.
+\item \code{ci_method}: Always \code{"analytic"}.
+\item \code{iter}: Always \code{NA} because no resampling iterations are run.
+\item \code{actor}, \code{min_actors}, \code{design_effect}: Actor nesting inputs and results
+(\code{NULL} for \code{design_effect} without \code{actor}; read with
 \code{summary(x, table = "states")}).
+}
 
-For a \code{netobject_group}: a named list of those objects, one per
-network, a \code{net_certainty_group}, printed as a \code{net_bootstrap_group};
-\code{\link[=summary]{summary()}} stacks the per-network tables, edges or (with
-\code{table = "states"}) states, with a \code{group} column first.
-
-The \code{print()} method returns its input invisibly.
-
-The \code{summary()} method returns a data frame: the edge table
-described above, or with \code{table = "states"} the state table. For a
-grouped result the per-network tables are stacked with a \code{group} column
-first.
+For a grouped network input, the result is a named list of per-network
+objects printed like a grouped bootstrap result. Its \code{summary()} stacks the
+per-network edge or state tables with a \code{group} column first.
 }
 \description{
-\code{bayes_certainty()} gives each edge of a transition-probability network a
-posterior mean, standard deviation, credible interval and a decision on
-whether the edge is certain, all in closed form, and returns them in the
-layout of \code{\link[=bootstrap_network]{bootstrap_network()}}. It models the outgoing transitions of
-each state as a Dirichlet-Multinomial process: with a Dirichlet prior of
-concentration \code{prior}, the posterior for state \eqn{i} is
-\eqn{\mathrm{Dirichlet}(c_i + \mathrm{prior})}, where \eqn{c_i} are its
-transition counts, so each edge probability is marginally Beta. It reads a
-\code{netobject} built with \code{method = "relative"}, or a \code{netobject_group} of
-them.
+\code{bayes_certainty()} estimates the Bayesian certainty of each edge in a
+transition-probability network in closed form. It returns each edge's
+posterior mean, standard deviation, credible interval, and certainty
+decision in the layout of \code{\link[=bootstrap_network]{bootstrap_network()}}. The function solves the
+problem of gauging how tightly observed transition counts pin down an edge
+without resampling sequences.
 
-With \code{inference = "stability"}, an edge is certain when the posterior
-mass outside a band around its weight (\code{consistency_range}) is below
-\code{ci_level}; with \code{"threshold"}, when the mass below \code{edge_threshold} is.
-Certainty says how precisely the observed counts pin an edge down, not
-whether the edge survives resampling the sequences (\code{\link[=bootstrap_network]{bootstrap_network()}})
-or holds across split halves (\code{\link[=network_reliability]{network_reliability()}}). Certainty and
-bootstrap stability agree on homogeneous data. Without \code{actor}, certainty
-treats every transition as independent, so it is over-confident when the
-actors differ (a mixture of latent classes), the more so the more
-transitions each contributes. With \code{actor}, each state's counts are
-divided by their design effect, estimated by moments from the Pearson
-chi-square of the actors x destinations table of departures (Brier, 1980;
-Koehler & Wilson, 1986): the intraclass correlation \eqn{\rho} solves
-\eqn{X^2 = (K - 1) \sum_u (1 - n_u / N)(1 + (n_u - 1)\rho)}, truncated
-to \eqn{[0, 1]}, and the design effect is
-\eqn{\sum_u n_u (1 + (n_u - 1)\rho) / N}, where \eqn{n_u} are the
-actors' departures from the state, \eqn{N} their sum and \eqn{K} the
-number of destinations reached from the state; actors that never leave
-the state and destinations never reached from it are left out of the
-table (\eqn{X^2} over its degrees of freedom when the actors are of
-equal size). When the
-actors are alike the estimate is 1 or close to it, and nothing changes.
-The scaled counts keep the observed proportions but carry less evidence,
-so the intervals reflect the effective number of transitions. Against the
-smaller counts the prior weighs more: with a large design effect and many
-states the posterior mean moves toward \eqn{1/k} and an interval can even
-narrow. Two approximations: \eqn{\rho} is a point estimate, so its own
-uncertainty is not carried into the intervals; and the formula takes each
-actor's number of departures as fixed, while in a Markov chain an actor's
-habits also change how often it returns to a state, which can make the
-design effect too large or too small. A state
-left by fewer than \code{min_actors} actors is not nested: its intervals treat
-every transition as independent, as without \code{actor}, and its edges are
-marked \code{nested = FALSE} in \code{\link[=summary]{summary()}}.
+The model treats the outgoing transitions from each state as a
+Dirichlet-Multinomial process. With a Dirichlet prior of concentration
+\code{prior}, the posterior for state \code{i} is \code{Dirichlet(c_i + prior)}, where
+\code{c_i} holds its transition counts, so each edge probability is marginally
+Beta. The input is a network built with \code{method = "relative"}, or a group of
+such networks.
 
-\code{certainty()} is the same function under its earlier name.
+With \code{inference = "stability"}, an edge is certain when the posterior mass
+outside a band around its weight (\code{consistency_range}) is below \code{ci_level}.
+With \code{inference = "threshold"}, an edge is certain when the posterior mass
+below \code{edge_threshold} is below \code{ci_level}. Certainty describes how
+precisely the observed counts pin down an edge, not whether the edge
+survives resampling sequences (\code{\link[=bootstrap_network]{bootstrap_network()}}) or holds across split
+halves (\code{\link[=network_reliability]{network_reliability()}}). Certainty and bootstrap stability agree on
+homogeneous data.
+
+\code{\link[=certainty]{certainty()}} is the same function under its earlier name.
 }
 \details{
-Nothing is resampled: the posterior quantities are Beta means, variances
-and quantiles (\code{stats::qbeta()}, \code{stats::pbeta()}), so a call takes
-milliseconds.
+Nothing is resampled. Posterior means, variances, and quantiles come from
+closed-form Beta formulas (\code{stats::qbeta()} and \code{stats::pbeta()}), so a call
+finishes in milliseconds.
+\subsection{Accounting for actors}{
+
+Without \code{actor}, every transition is treated as an independent observation.
+When learners or groups differ in their transition habits (a mixture of
+latent classes), pooling them overstates precision, and the over-confidence
+grows with the number of transitions each actor contributes.
+
+When \code{actor} is supplied, each state's outgoing counts are divided by a
+\strong{design effect} before adding \code{prior} (Brier, 1980; Koehler & Wilson,
+1986). For a given state, form the contingency table of actors by
+destination states, omitting actors who never leave the state and
+destinations never reached from it. Let \code{n_u} be actor \code{u}'s departures from
+the state, \code{N} be the sum of \code{n_u}, \code{K} be the number of reached
+destinations, and \code{X^2} be the Pearson chi-square statistic of the table.
+The \strong{intraclass correlation} \code{rho} (how strongly transitions cluster
+within actors) solves
+
+\code{X^2 = (K - 1) * sum_u((1 - n_u / N) * (1 + (n_u - 1) * rho))}
+
+and is truncated to \verb{[0, 1]}. The design effect is then
+
+\code{sum_u(n_u * (1 + (n_u - 1) * rho)) / N}
+
+which reduces to \code{X^2} divided by its degrees of freedom when actors have
+equal \code{n_u}. When actors behave alike, \code{rho} is \code{0} (or near it), the design
+effect is \code{1} (or near it), and the results stay unchanged.
+
+Dividing the counts by the design effect keeps the observed proportions
+intact while reducing the counts to the effective number of independent
+transitions. Because smaller counts give \code{prior} more relative pull, a large
+design effect with many states pulls the posterior mean toward \code{1 / k},
+where \code{k} is the number of states, and can even narrow an interval. States
+left by fewer than \code{min_actors} actors are not nested: their design effect
+remains \code{1} and their edges carry \code{nested = FALSE}.
+
+Two approximations apply to this adjustment. First, \code{rho} is plugged in as a
+point estimate, so uncertainty in \code{rho} itself is not propagated into the
+credible intervals. Second, the formula treats each actor's departure count
+\code{n_u} as fixed, whereas in a Markov chain an actor's transition habits also
+affect how often that actor visits the state, which can make the estimated
+design effect too large or too small.
 }
+}
+\section{State table columns}{
+
+When \code{table = "states"} is requested with \code{actor}, the returned table
+contains these columns:
+\itemize{
+\item \code{state}: The state label.
+\item \code{transitions}: The observed transition count out of the state.
+\item \code{units}: The number of actors leaving the state.
+\item \code{icc}: The moment estimate of the intraclass correlation (\code{0} when actors
+behave alike, \code{NA} when the state is not nested).
+\item \code{design_effect}: The factor that divides the state's counts (\code{1} when the
+state is not nested).
+\item \code{effective_transitions}: The adjusted count, equal to
+\code{transitions / design_effect}.
+\item \code{nested}: Whether the state was adjusted for actors (\code{FALSE} when fewer
+than \code{min_actors} actors leave the state).
+}
+}
+
 \examples{
 seqs <- data.frame(V1 = c("A","B","A","C","B"), V2 = c("B","C","B","A","C"),
                    V3 = c("C","A","C","B","A"))
@@ -199,17 +234,16 @@ summary(nested, table = "states")
 
 }
 \references{
-Brier, S. S. (1980). Analysis of contingency tables under cluster
-sampling. \emph{Biometrika}, 67(3), 591--596.
+Brier, S. S. (1980). Analysis of contingency tables under cluster sampling.
+\emph{Biometrika}, 67(3), 591-596.
 
 Koehler, K. J. & Wilson, J. R. (1986). Chi-square tests for comparing
-vectors of proportions for several cluster samples. \emph{Communications
-in Statistics - Theory and Methods}, 15(10), 2977--2990.
+vectors of proportions for several cluster samples. \emph{Communications in
+Statistics - Theory and Methods}, 15(10), 2977-2990.
 
 Johnston, L. & Jendoubi, T. (2026). How Delivery Mode Reshapes Resource
 Engagement: A Bayesian Differential Network Analysis. TNA Workshop 2026.
 }
 \seealso{
-\code{\link{bootstrap_network}}, \code{\link{bayes_compare}},
-\code{\link{network_reliability}}
+\code{bootstrap_network}, \code{bayes_compare}, \code{network_reliability}
 }

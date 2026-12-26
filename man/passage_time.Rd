@@ -41,134 +41,152 @@ passage_time(x, states = NULL, normalize = TRUE)
 )
 }
 \arguments{
-\item{x}{The chain: a \code{netobject}, bare \code{cograph_network} or \code{tna} model
-with non-negative transition weights, typically method \code{"relative"} or
-\code{"frequency"} (a co-occurrence network is read as its random walk), a
-non-negative numeric transition matrix (states are named \code{S1}, \code{S2},
-... when it has no names), or a wide sequence data frame or character
-matrix, from which a \code{"relative"} network is estimated. A data frame
-needs its position columns named as a numbered run, as in
-\code{\link[=build_network]{build_network()}}; build the network first for any other layout. A
-\code{netobject_group} gives one result per group. An association network
-(\code{cor}, \code{pcor}, \code{glasso}, \code{ising}, \code{mgm}) or negative weights raise an
-error of class \code{nestimate_not_markov}. For the \code{print()} and \code{plot()}
-methods: a \code{net_mpt} or \code{net_mpt_group}.}
+\item{x}{Supplies the Markov chain or result to display. For
+\code{passage_time()}, it accepts a network object, a bare network object, or a
+\code{tna} model with non-negative transition weights, usually from \code{"relative"}
+or \code{"frequency"} estimation (a co-occurrence network is read as its random
+walk). It also accepts a non-negative numeric transition matrix (named \code{S1},
+\code{S2}, and so on when unnamed) or a wide sequence data frame or character
+matrix, from which a \code{"relative"} network is estimated. A data frame must
+have its position columns named as a numbered run, as in \code{\link[=build_network]{build_network()}};
+build the network first for any other layout. A grouped network returns one
+result per group. Association networks (\code{cor}, \code{pcor}, \code{glasso}, \code{ising},
+\code{mgm}) or negative weights stop with an error. For \code{print()} and \code{plot()},
+\code{x} is a single-chain result or a grouped result.}
 
-\item{states}{The states to keep in the result. The times are computed
-on the whole chain and then subset, so they still count paths through
-the states left out. A name that is not a state raises an error.
-Default \code{NULL} (all states).}
+\item{states}{Selects which states to keep in the result, defaulting to
+\code{NULL} (all states). Passage times are computed on the full chain first and
+then subset, so paths through omitted states still count. Unknown state
+names stop with an error.}
 
-\item{normalize}{Whether to rescale rows that do not sum to 1 so that
-they do, with a warning, as for a \code{"frequency"} network. With \code{FALSE},
-such rows raise an error. A state with no outgoing transitions (a zero
-row) raises an error either way. Default \code{TRUE}.}
+\item{normalize}{Controls whether rows that do not sum to \code{1} are rescaled
+to sum to \code{1} with a warning, as for a \code{"frequency"} network. The default is
+\code{TRUE}. Setting \code{FALSE} stops with an error on such rows, and a state with
+no outgoing transitions (a zero row) stops with an error under either
+setting.}
 
-\item{digits}{Decimal places of the printed matrix (\code{print()}) and of
-the tile labels (\code{plot()}). The stationary distribution is always
-printed with 4. Default \code{1}.}
+\item{digits}{Sets the number of decimal places for the printed matrix in
+\code{print()} and the tile labels in \code{plot()}, defaulting to \code{1}. The stationary
+distribution is always printed with \code{4} decimal places.}
 
-\item{...}{For \code{print()} of a \code{net_mpt_group}: passed to \code{print()} of
-each group's result (for example \code{digits}). Otherwise not used.}
+\item{...}{For grouped \code{print()}, passes extra arguments such as \code{digits} to
+\code{print()} for each group's result. It is not used otherwise.}
 
-\item{object}{For the \code{summary()} method: a \code{net_mpt}.}
+\item{object}{Provides the result object to \code{summary()}, either a
+single-chain result or a grouped result.}
 
-\item{table}{For \code{summary()}: \code{"states"} (default), one row per state
-(\code{state}, \code{return_time}, \code{stationary}, \code{mean_out}, \code{mean_in}), or
-\code{"pairs"}, one row per ordered pair of states (\code{from}, \code{to},
-\code{passage_time}, the mean number of steps from \code{from} to first reach
-\code{to}; for \code{from} equal to \code{to}, the mean return time).}
+\item{table}{Chooses which table \code{summary()} returns. The default is
+\code{"states"}, giving one row per state:
+\itemize{
+\item \code{state}
+\item \code{return_time}
+\item \code{stationary}
+\item \code{mean_out}
+\item \code{mean_in} The option \code{"pairs"} gives one row per ordered pair of states:
+\item \code{from}
+\item \code{to}
+\item \code{passage_time} (the mean steps from \code{from} to first reach \code{to}, or the
+mean return time when \code{from} equals \code{to})
+}}
 
-\item{log_scale}{For the \code{plot()} methods: whether to colour the tiles by
-the logarithm of the passage time, so that short and long times can
-both be told apart; the legend and the tile labels still show steps.
-Default \code{TRUE}.}
+\item{log_scale}{Controls whether \code{plot()} colours tiles by the logarithm of
+the passage time so short and long times remain distinguishable. The default
+is \code{TRUE}, and the legend and tile labels still show steps.}
 
-\item{title}{For the \code{plot()} methods: the plot title. Default
+\item{title}{Sets the plot title in \code{plot()}, defaulting to
 \code{"Mean First Passage Times"}.}
 
-\item{low, high}{For the \code{plot()} methods: the fill colours for the
-shortest and the longest passage times. Default \code{"#004d00"} (dark
-green) and \code{"#ccffcc"} (pale green).}
+\item{low, high}{Set the fill colours for the shortest and longest passage
+times in \code{plot()}. The defaults are \code{"#004d00"} (dark green) and \code{"#ccffcc"}
+(pale green).}
 }
 \value{
-A \code{net_mpt} object; for a \code{netobject_group}, a \code{net_mpt_group},
-a named list holding one \code{net_mpt} per group. \code{print()} shows the
-passage-time matrix and the stationary distribution. \code{summary()}
-returns a data frame with one row per state: \code{state}, \code{return_time} (mean recurrence time),
-\code{stationary} (\eqn{\pi_i}), \code{mean_out} (the unweighted mean of the
-passage times from the state to the other states of the result) and
-\code{mean_in} (the unweighted mean of the passage times from the other
-states of the result to the state), rounded to 2 decimals
-(\code{stationary} to 4); with \code{states}, the means run over the kept states
-only, and a mean is \code{Inf} when any of its times is \code{Inf}. With
-\code{table = "pairs"}, one row per ordered pair of states, the diagonal
-included (\code{from}, \code{to}, \code{passage_time}), not rounded. \code{plot()} returns
-a \code{ggplot} heatmap of the matrix, rows the starting state and columns
-the target, an infinite time drawn as a grey tile labelled \code{Inf};
-for a \code{net_mpt_group}, one panel per group on a shared colour scale.
-The \code{print()} methods return their input invisibly. A \code{net_mpt} holds:
-\describe{
-\item{matrix}{The \eqn{n \times n} matrix of mean first passage times:
-row \eqn{i}, column \eqn{j} is the expected number of steps from
-state \eqn{i} to state \eqn{j}; the diagonal is the mean recurrence
-time, equal to \eqn{1/\pi_i} on an irreducible chain.}
-\item{stationary}{The stationary distribution \eqn{\pi}, a named
-numeric vector; zero outside the closed class of a chain with one
-closed class, and \code{NA} for a chain with several, whose stationary
-distribution is not unique.}
-\item{return_times}{The mean recurrence time of each state (the
-diagonal of \code{matrix}), a named numeric vector: \eqn{1/\pi_i} in an
-irreducible chain, \code{Inf} for a transient state.}
-\item{states}{The state names.}
+For a single chain, the function returns an object holding:
+\itemize{
+\item \code{matrix}: The \code{n} by \code{n} matrix of mean first passage times, with row \code{i}
+and column \code{j} giving the expected steps from \code{i} to \code{j} and the diagonal
+giving the mean recurrence time (\code{1 / pi_i} on an irreducible chain).
+\item \code{stationary}: The stationary distribution \code{pi} as a named numeric vector,
+which is \code{0} outside the closed class when there is one closed class and
+\code{NA} when there are several.
+\item \code{return_times}: The mean recurrence time of each state as a named numeric
+vector (the diagonal of \code{matrix}, equal to \code{1 / pi_i} on an irreducible
+chain and \code{Inf} for a transient state).
+\item \code{states}: The state names.
 }
 
-For \code{summary()} of a \code{net_mpt_group}: a data frame with one row
-per group and state (or pair, with \code{table = "pairs"}), the \code{group}
-column followed by the columns of the single-network table.
+For a grouped network, the function returns a named list holding one
+single-chain result per group.
+
+\code{print()} displays the passage-time matrix and the stationary distribution,
+and returns its input invisibly. \code{summary()} returns a data frame. With
+\code{table = "states"}, it has one row per state with \code{return_time}, \code{mean_out},
+and \code{mean_in} rounded to \code{2} decimals and \code{stationary} rounded to \code{4}
+decimals; \code{mean_out} is the unweighted mean of passage times from the state
+to the other kept states, and \code{mean_in} is the unweighted mean from the
+other kept states to the state, with either becoming \code{Inf} if any included
+time is \code{Inf}. With \code{table = "pairs"}, it has one row per ordered pair of
+states, including the diagonal, with unrounded \code{passage_time}. For a grouped
+result, \code{summary()} adds a leading \code{group} column. \code{plot()} returns a
+\code{ggplot} heatmap with starting states in rows, target states in columns, and
+\code{Inf} drawn as a grey tile labelled \code{Inf}; grouped results place one panel
+per group on a shared colour scale.
 }
 \description{
-\code{passage_time()} computes the mean first passage times of a Markov chain:
-the entry in row \eqn{i} and column \eqn{j} is the expected number of
-steps a chain started in state \eqn{i} takes to reach state \eqn{j} for
-the first time, and the diagonal entry is the mean recurrence time,
-the expected number of steps to return to state \eqn{i}. On an
-irreducible chain it equals \eqn{1/\pi_i}.
-The stationary distribution \eqn{\pi} is returned with them. It reads a
-transition network, a \code{tna} model, a transition matrix or wide sequences,
-and analyses a grouped network one network at a time.
+\code{passage_time()} computes the mean first passage times of a Markov chain and
+returns the stationary distribution alongside them. In the output matrix,
+the entry in row \code{i} and column \code{j} is the expected number of steps a chain
+that starts in state \code{i} takes to reach state \code{j} for the first time. A
+diagonal entry is the mean recurrence time, which is the expected number of
+steps to return to state \code{i}. On an irreducible chain, that return time
+equals \code{1 / pi_i}.
 
-The times describe the estimated chain, in which a transition never seen
-in the data counts as impossible. In an irreducible chain every state can
-be reached from every other and every time is finite; in any other chain
-a time into a state that is not reached with certainty is \code{Inf} (see
-\emph{Details}), so check the structure with \code{\link[=chain_structure]{chain_structure()}} first. \code{\link[=markov_stability]{markov_stability()}} condenses the matrix into
-per-state summaries beside each state's persistence and sojourn time.
+The function reads a transition network, a \code{tna} model, a transition matrix,
+or wide sequences. For a grouped network, it analyses one network at a time.
+The times describe the estimated chain, where any transition that never
+appeared in the data counts as impossible.
+
+In an irreducible chain, every state can reach every other state and every
+time is finite. In any other chain, a time into a state that is not reached
+with certainty is \code{Inf}, so check the structure with \code{\link[=chain_structure]{chain_structure()}}
+first. \code{\link[=markov_stability]{markov_stability()}} condenses the matrix into per-state summaries
+next to each state's persistence and sojourn time.
 }
 \details{
-The times follow the Kemeny-Snell fundamental matrix formula:
-\deqn{M_{ij} = \frac{Z_{jj} - Z_{ij}}{\pi_j}, \quad
-      Z = (I - P + \Pi)^{-1}}
-where \eqn{\Pi_{ij} = \pi_j}, and \eqn{\pi} is the left eigenvector
-of \eqn{P} for eigenvalue 1, scaled to sum to 1. The fundamental matrix
-exists for every irreducible chain (an ergodic chain in Kemeny and
-Snell's terms), periodic ones included.
+\subsection{Irreducible chains and the fundamental matrix}{
 
-For a chain that is not irreducible (for example one with an absorbing
-state, or with several closed classes), \eqn{\pi} is zero on some
-states or not unique, so the formula above does not apply. Its times are
-the expected hitting times: the time from \eqn{i} to \eqn{j} is \code{Inf}
-when the chain started in \eqn{i} may never reach \eqn{j}, and
-otherwise the minimal non-negative solution of
-\eqn{m_i = 1 + \sum_{k \ne j} P_{ik} m_k} (Norris, 1997). Times into
-the states outside a closed class are therefore \code{Inf} from inside it, and
-times into the closed class are finite from every state that cannot
-avoid it. The diagonal is the mean return time, \code{Inf} for a transient
-state. On an irreducible chain both routes give the same matrix.
-Nestimate 1.0.9 and earlier raised the zero stationary probabilities to
-machine precision instead, giving times near \eqn{10^{15}} with a
-warning, and stopped with an error for a chain with several closed
-classes.
+An \strong{irreducible} chain is one in which every state can reach every other
+state, including periodic chains. On such a chain, passage times follow the
+Kemeny-Snell fundamental matrix formula:
+
+\code{M_ij = (Z_jj - Z_ij) / pi_j}, where \code{Z} is the inverse of \code{I - P + Pi}
+
+Here \code{Pi_ij = pi_j}, and \code{pi} is the left eigenvector of \code{P} for eigenvalue
+\code{1}, scaled to sum to \code{1}. The fundamental matrix exists for every
+irreducible chain, periodic ones included.
+}
+
+\subsection{Reducible chains and hitting times}{
+
+When a chain is not irreducible, for example when it has an absorbing state
+or several closed classes, \code{pi} is zero on some states or is not unique, so
+the formula above does not apply. Instead, the times are expected hitting
+times. The time from \code{i} to \code{j} is \code{Inf} if a chain starting in \code{i} may
+never reach \code{j}, and otherwise is the minimal non-negative solution
+(Norris, 1997) of:
+
+\verb{m_i = 1 + sum of P_ik * m_k over all states k other than j}
+
+Times into states outside a closed class are therefore \code{Inf} from inside
+that class. Times into a closed class are finite from every state that
+cannot avoid it. Diagonal entries are mean return times, which are \code{Inf} for
+transient states. On an irreducible chain, both routes produce the same
+matrix.
+
+In Nestimate 1.0.9 and earlier, zero stationary probabilities were raised to
+machine precision instead, producing times near \code{10^15} with a warning, and
+chains with several closed classes stopped with an error.
+}
 }
 \examples{
 net <- build_network(as.data.frame(trajectories), method = "relative")
@@ -186,5 +204,5 @@ Springer-Verlag.
 Norris, J. R. (1997). \emph{Markov Chains}. Cambridge University Press.
 }
 \seealso{
-\code{\link{markov_stability}}, \code{\link{build_network}}
+\code{markov_stability}, \code{build_network}
 }

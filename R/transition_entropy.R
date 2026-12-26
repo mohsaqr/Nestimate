@@ -37,151 +37,159 @@
 #' Compute the transition entropy of a Markov chain
 #'
 #' @description
-#' `transition_entropy()` measures how uncertain a Markov chain's next step
-#' is, at three levels: the branching entropy of each state (how evenly its
-#' outgoing transitions spread), the entropy of the stationary distribution,
-#' and the chain's entropy rate, the average uncertainty per step. It takes a
-#' transition network, a `tna` model, a transition matrix or wide sequence
-#' data; a `netobject_group` gives one result per group. The entropy rate
-#' \deqn{h(P) = -\sum_i \pi_i \sum_j P_{ij} \log_b P_{ij},}
-#' with \eqn{\pi} the stationary distribution, is the per-step uncertainty of
-#' the chain's trajectories (Cover & Thomas, 2006, ch. 4). It was introduced
-#' to behavioural research as gaze transition entropy by Krejtz et al. (2015)
-#' and tracked in real time as mobile transition matrix entropy by Krejtz et
-#' al. (2025). The normalised values divide by \eqn{\log_b n}, the entropy of
-#' uniform branching among \eqn{n} states; they are the scale-free variants
-#' those papers report.
+#' `transition_entropy()` measures how uncertain the next step of a Markov
+#' chain is. It reports three levels: the branching entropy of each state (how
+#' evenly its outgoing transitions spread), the entropy of the stationary
+#' distribution, and the chain's entropy rate (the average uncertainty per
+#' step).
 #'
-#' An entropy rate near 0 means the current state almost fixes the next one;
-#' near the ceiling \eqn{\log_b n} (normalised 1), every next state is about
-#' equally likely. The redundancy \eqn{H(\pi) - h(P)} is the uncertainty that
-#' knowing the current state removes, zero when successive states are
-#' independent. All of these are point estimates from one transition matrix:
-#' [entropy_bayes()] gives their credible intervals, [entropy_network()]
-#' shows which transitions carry the entropy, and [entropy_trajectory()] how
-#' it changes over time. A chain with more than one closed class has more
-#' than one stationary distribution; check its classes with
-#' [chain_structure()].
+#' The function accepts a transition network, a `tna` model, a transition
+#' matrix, or wide sequence data. A grouped network returns one result per
+#' group. The entropy rate is
+#' `h(P) = -sum_i pi_i * sum_j P_{ij} * log_b(P_{ij})`, where `pi` is the
+#' stationary distribution (Cover & Thomas, 2006, ch. 4). Behavioural research
+#' introduced this measure as gaze transition entropy (Krejtz et al., 2015) and
+#' later tracked it in real time as mobile transition matrix entropy (Krejtz et
+#' al., 2025). Normalised values divide by `log_b(n)`, the entropy of uniform
+#' branching among `n` states, matching the scale-free measures in those
+#' studies.
 #'
-#' @param x The chain: a `netobject` or `cograph_network` with non-negative
-#'   transition weights, a `tna` model, a numeric transition matrix, or wide
-#'   sequence data (a data frame or a character matrix, one row per sequence)
-#'   that holds a numbered run of positions (T1, T2, ...), from which a
-#'   relative transition network is built; other columns are set aside with a
-#'   message. For a frame without such a run, build the network with
-#'   [build_network()] (`state_cols =` or `action =`) and pass that. A
-#'   `netobject_group` gives one result per group. An association network
-#'   (`cor`, `pcor`, `glasso`, `ising`, `mgm`) or a matrix with negative
-#'   entries raises an error of class `nestimate_not_markov`. A `group_tna`
-#'   (package tna) gives one result per group, as a `netobject_group` does. For
-#'   the `print()` and `plot()` methods: a `transition_entropy()` result;
-#'   `print()` also takes a group result.
-#' @param base The logarithm base, which sets the unit: `2` (default) for
-#'   bits, `exp(1)` for nats, `10` for hartleys. Any finite number greater
-#'   than 1; another value raises an error of class `nestimate_bad_input`.
-#' @param normalize Whether rows that do not sum to 1 (a frequency network, a
-#'   count matrix) are divided by their sums, with a warning. With `FALSE`,
-#'   such rows raise an error. Default `TRUE`. A state with no outgoing
-#'   transitions (a row summing to zero) is an error either way.
-#'
-#' @return A `net_transition_entropy` object, or for a `netobject_group` a
-#'   `net_transition_entropy_group`: a named list of them, one per group.
-#'   `print()` shows the entropy rate, stationary entropy and redundancy, raw
-#'   and normalised, and for a group the entropy rate of each group.
-#'   `summary()` returns a data frame. With `table = "states"` (default),
-#'   one row per state, sorted by contribution, largest first, with the
-#'   columns `state`, `stationary` (\eqn{\pi_i}), `row_entropy` and
-#'   `row_entropy_norm` (the branching entropy, raw and divided by
-#'   \eqn{\log_b n}), `contribution` (\eqn{\pi_i H(P_{i\cdot})}, the
-#'   state's additive share of the entropy rate, in `base` units) and
-#'   `contribution_pct` (`contribution` as a percentage of the entropy rate;
-#'   the column sums to 100, or is 0 throughout when the entropy rate is 0);
-#'   for a group, with a `group` column first. With `table = "chain"`, four
-#'   rows (entropy rate, stationary entropy, redundancy and the ceiling
-#'   \eqn{\log_b n}) with the columns `quantity`, `raw`, `normalised` and
-#'   `unit`; `normalised` is the value divided by the ceiling, except for
-#'   the redundancy, whose `normalised` value is the relative redundancy
-#'   (see `redundancy_norm`), and the ceiling, which is 1. For a group,
-#'   `table = "chain"` gives one row per group (`group`, `n_states`,
-#'   `entropy_rate`, `entropy_rate_norm`, `stationary_entropy`,
-#'   `stationary_entropy_norm`, `redundancy` and `unit`). For a group, `plot()`
-#'   draws the bar chart below in one panel per group.
-#'   `plot()` returns a `ggplot` bar chart of each state's branching entropy,
-#'   with bar widths proportional to the stationary probability (so a bar's
-#'   area is proportional to the state's contribution), a dashed line at the
-#'   entropy rate \eqn{h(P)} and a dotted line at the ceiling \eqn{\log_b n}
-#'   (uniform branching). The `print()` methods return their input
-#'   invisibly. The object's fields:
-#' \describe{
-#'   \item{row_entropy}{Named numeric vector, one value per state: its branching entropy \deqn{H(P_{i\cdot}) = -\sum_j P_{ij} \log_b P_{ij}.}}
-#'   \item{row_entropy_norm}{`row_entropy` divided by the ceiling
-#'     \eqn{\log_b n}, in \eqn{[0, 1]}; all zeros when \eqn{n = 1}.}
-#'   \item{stationary}{Named numeric vector: the stationary distribution
-#'     \eqn{\pi}.}
-#'   \item{stationary_entropy}{\eqn{H(\pi) = -\sum_i \pi_i \log_b \pi_i}, the
-#'     entropy of \eqn{\pi} read as an independent draw each step; an upper
-#'     bound on the entropy rate.}
-#'   \item{stationary_entropy_norm}{`stationary_entropy` divided by the
-#'     ceiling \eqn{\log_b n}.}
-#'   \item{entropy_rate}{\eqn{h(P) = \sum_i \pi_i H(P_{i\cdot})}, the
-#'     Shannon-McMillan-Breiman entropy rate.}
-#'   \item{entropy_rate_norm}{`entropy_rate` divided by the ceiling
-#'     \eqn{\log_b n}.}
-#'   \item{redundancy}{\eqn{H(\pi) - h(P)}, the entropy deficit due to serial
-#'     dependence; zero for an independent chain (every row of \eqn{P} equal
-#'     to \eqn{\pi}).}
-#'   \item{redundancy_norm}{The relative redundancy
-#'     \eqn{(H(\pi) - h(P)) / H(\pi)}, the share of the stationary entropy
-#'     that order-1 memory removes; \strong{not} `redundancy` divided by
-#'     \eqn{\log_b n}. `0` when \eqn{H(\pi) = 0}.}
-#'   \item{max_entropy}{The normalising ceiling \eqn{\log_b n}.}
-#'   \item{base}{The logarithm base used.}
-#'   \item{states}{Character vector of state names.}
-#' }
+#' An entropy rate near `0` means the current state almost fixes the next one.
+#' A value near `log_b(n)` (normalised `1`) means every next state is about
+#' equally likely. Redundancy, `H(pi) - h(P)`, measures the uncertainty that
+#' knowing the current state removes; it is `0` when successive states are
+#' independent. All outputs are point estimates from one transition matrix. For
+#' credible intervals, use [entropy_bayes()]. For edge-level decomposition, use
+#' [entropy_network()]. For changes over time, use [entropy_trajectory()]. A
+#' chain with more than one closed class has more than one stationary
+#' distribution; check classes with [chain_structure()].
 #'
 #' @details
-#' The convention \eqn{0 \log 0 = 0} applies, so an absorbing or
-#' deterministic row has zero branching entropy. The chain need not be
-#' irreducible: \eqn{\pi} is the eigenvector of \eqn{P^\top} for the
-#' eigenvalue closest to 1, as elsewhere in the package. For a chain with
-#' more than one closed class this is one stationary distribution among
-#' many; when some of
-#' its probabilities are zero, a warning says so, and they are set to machine
-#' epsilon and the distribution renormalised before the entropies are
-#' computed.
+#' ## Zero weights and stationarity
 #'
-#' \eqn{h(P) \le H(\pi)} holds, with equality if and only if successive
-#' states are independent. The deficit \eqn{H(\pi) - h(P)} is reported as
-#' `redundancy`, a measure of how much memory the chain has at order 1.
+#' The convention `0 * log(0) = 0` is used, so an absorbing or deterministic
+#' row has zero branching entropy. The chain does not need to be irreducible.
+#' The stationary distribution `pi` is computed from the eigenvector of the
+#' transposed matrix closest to eigenvalue `1`. When a chain has more than one
+#' closed class, this yields one stationary distribution among several. If any
+#' entry of `pi` is zero, a warning is issued, those entries are set to machine
+#' epsilon, and `pi` is renormalised before computing entropies.
 #'
+#' ## Memory and redundancy
+#'
+#' The inequality `h(P) <= H(pi)` always holds, with equality if and only if
+#' successive states are independent. The difference `H(pi) - h(P)` is reported
+#' as `redundancy`, which reflects first-order serial dependence.
+#'
+#' @param x Supply the chain to `transition_entropy()` as a transition network
+#'   or a cograph network with non-negative weights, a `tna` model, a numeric
+#'   transition matrix, or wide sequence data (a data frame or character matrix
+#'   with one row per sequence and numbered position columns `T1`, `T2`, ...).
+#'   For wide sequence data, a relative transition network is built and other
+#'   columns are set aside with a message; if the data have no such numbered run,
+#'   build the network first with `build_network(state_cols = )` or
+#'   `build_network(action = )`. A grouped network or a `group_tna` model returns
+#'   one result per group. Association networks (`cor`, `pcor`, `glasso`,
+#'   `ising`, `mgm`) and matrices with negative entries are rejected. For
+#'   `print()` and `plot()`, pass a `transition_entropy()` result, and for
+#'   `print()` you may also pass a grouped result.
+#' @param base Sets the logarithm base and measurement unit. The default is `2`
+#'   (bits); `exp(1)` gives nats and `10` gives hartleys. Any finite number
+#'   greater than `1` is accepted.
+#' @param normalize Controls whether rows that do not sum to `1` (such as
+#'   frequency networks or count matrices) are divided by their row sums. The
+#'   default is `TRUE`, which rescales rows with a warning; setting `FALSE`
+#'   rejects unnormalised rows. A row summing to `0` is rejected either way.
+#' @param digits Sets the number of decimal places shown by `print()` for raw
+#'   values. The default is `3`. Normalised values are always printed with three
+#'   decimal places. The print of a grouped result ignores `digits` and shows the
+#'   entropy rates with four.
+#' @param ... Additional arguments passed to `print()`, `summary()`, or
+#'   `plot()` are ignored.
+#' @param object Supply a `transition_entropy()` result to `summary()`.
+#' @param table Chooses which table `summary()` returns. The default is
+#'   `"states"` for the per-state table, or `"chain"` for chain-level quantities.
+#' @param title Sets the title of the plot drawn by `plot()`. The default is
+#'   `"Transition Entropy"`.
+#' @param fill Sets the bar fill colour in `plot()`. The default is `"#0072B2"`
+#'   (Okabe-Ito blue).
+#' @return
+#' `transition_entropy()` returns a result object for a single chain, or a
+#' named list of results for a grouped input. `print()` prints the entropy
+#' rate, stationary entropy, and redundancy (raw and normalised), or only the
+#' entropy rate of each group for a grouped input, and returns its input
+#' invisibly. `summary()` returns a data frame:
+#'
+#' * With `table = "states"` (ungrouped): one row per state, sorted by
+#'   `contribution_pct` descending, with columns `state`, `stationary`,
+#'   `row_entropy`, `row_entropy_norm`, `contribution`, and `contribution_pct`
+#'   (summing to `100`, or `0` throughout when the entropy rate is `0`). The
+#'   `contribution` is `stationary * row_entropy`, the additive share of the
+#'   state in the entropy rate, in `base` units. The `contribution_pct` is the
+#'   same share as a percentage of the entropy rate.
+#' * With `table = "states"` (grouped): the same columns with `group` first.
+#' * With `table = "chain"` (ungrouped): four rows (`entropy_rate h(P)`,
+#'   `stationary H(pi)`, `redundancy H(pi)-h(P)`, and `ceiling log_b(n)`) with
+#'   columns `quantity`, `raw`, `normalised`, and `unit`. The `normalised`
+#'   value is the raw value divided by the ceiling. For `redundancy`, it is
+#'   `redundancy_norm` instead; for the ceiling, it is `1`.
+#' * With `table = "chain"` (grouped): one row per group with columns `group`,
+#'   `n_states`, `entropy_rate`, `entropy_rate_norm`, `stationary_entropy`,
+#'   `stationary_entropy_norm`, `redundancy`, and `unit`.
+#'
+#' `plot()` returns a `ggplot` bar chart of each state's branching entropy. Bar
+#' widths are proportional to stationary probability, so the area of a bar is
+#' proportional to the contribution of the state, with a dashed line at `h(P)`
+#' and a dotted line at `log_b(n)`. Grouped inputs facet by group.
+#'
+#' Object fields:
+#'
+#' * `row_entropy`: Named numeric vector of per-state branching entropies
+#'   `H(P_{i.}) = -sum_j P_{ij} * log_b(P_{ij})`.
+#' * `row_entropy_norm`: `row_entropy` divided by `log_b(n)` in `[0, 1]`, or
+#'   `0` for all states when `n = 1`.
+#' * `stationary`: Named numeric vector giving the stationary distribution
+#'   `pi`.
+#' * `stationary_entropy`: `H(pi) = -sum_i pi_i * log_b(pi_i)`, the entropy of
+#'   `pi` read as an independent draw at each step, and an upper bound on the
+#'   entropy rate.
+#' * `stationary_entropy_norm`: `stationary_entropy` divided by `log_b(n)`.
+#' * `entropy_rate`: `h(P) = sum_i pi_i * row_entropy`, the per-step entropy
+#'   rate.
+#' * `entropy_rate_norm`: `entropy_rate` divided by `log_b(n)`.
+#' * `redundancy`: `H(pi) - h(P)`, the entropy deficit from serial dependence.
+#'   It is `0` for an independent chain, in which every row of `P` equals `pi`.
+#' * `redundancy_norm`: `(H(pi) - h(P)) / H(pi)` when `H(pi) > 0`, otherwise
+#'   `0` (not divided by `log_b(n)`). It is the share of the stationary entropy
+#'   that first-order memory removes.
+#' * `max_entropy`: The ceiling `log_b(n)`.
+#' * `base`: The logarithm base used.
+#' * `states`: Character vector of state names.
+#' @references
+#' Cover, T.M. & Thomas, J.A. (2006). _Elements of Information Theory_, 2nd
+#' ed., chapter 4. Wiley.
+#'
+#' Krejtz, K., Duchowski, A., Szmidt, T., Krejtz, I., Gonzalez Perilli, F.,
+#' Pires, A., Vilaro, A., & Villalobos, N. (2015). Gaze transition entropy.
+#' _ACM Transactions on Applied Perception_, 13(1), 4:1-4:20.
+#' \doi{10.1145/2834121}
+#'
+#' Krejtz, K., Hughes, C.J., Stasiak, I., Duchowski, A., & Krejtz, I. (2025).
+#' Real-time mobile transition matrix entropy based on eye and head movements.
+#' _Proceedings of ETRA '25_. \doi{10.1145/3715669.3723128}
+#'
+#' Shannon, C.E. (1948). A mathematical theory of communication. _Bell System
+#' Technical Journal_, 27, 379-423.
+#' @seealso
+#' `entropy_network` for the edge-level decomposition, `entropy_trajectory` for
+#' the sliding-window version, `entropy_bayes` for credible intervals;
+#' `markov_stability`, `passage_time`, `markov_order_test`, `chain_structure`
 #' @examples
 #' net <- build_network(as.data.frame(trajectories), method = "relative")
 #' te  <- transition_entropy(net)
 #' print(te)
 #' summary(te)
 #' plot(te)
-#'
-#' @seealso \code{\link{entropy_network}} for the edge-level decomposition,
-#'   \code{\link{entropy_trajectory}} for the sliding-window version,
-#'   \code{\link{entropy_bayes}} for credible intervals;
-#'   \code{\link{markov_stability}}, \code{\link{passage_time}},
-#'   \code{\link{markov_order_test}}, \code{\link{chain_structure}}
-#'
-#' @references
-#' Cover, T.M. & Thomas, J.A. (2006). \emph{Elements of Information Theory},
-#' 2nd ed., chapter 4. Wiley.
-#'
-#' Krejtz, K., Duchowski, A., Szmidt, T., Krejtz, I., Gonzalez Perilli, F.,
-#' Pires, A., Vilaro, A., & Villalobos, N. (2015). Gaze transition entropy.
-#' \emph{ACM Transactions on Applied Perception}, 13(1), 4:1-4:20.
-#' \doi{10.1145/2834121}
-#'
-#' Krejtz, K., Hughes, C.J., Stasiak, I., Duchowski, A., & Krejtz, I.
-#' (2025). Real-time mobile transition matrix entropy based on eye and head
-#' movements. \emph{Proceedings of ETRA '25}. \doi{10.1145/3715669.3723128}
-#'
-#' Shannon, C.E. (1948). A mathematical theory of communication.
-#' \emph{Bell System Technical Journal}, 27, 379-423.
 #'
 #' @export
 transition_entropy <- function(x, base = 2, normalize = TRUE) {
@@ -255,118 +263,131 @@ transition_entropy <- function(x, base = 2, normalize = TRUE) {
 #' Decompose the entropy rate into a network of transitions
 #'
 #' @description
-#' `entropy_network()` splits a chain's entropy rate into one term per
-#' transition and returns the terms as a network. The entropy rate
-#' \eqn{h(P) = -\sum_{ij} \pi_i P_{ij} \log_b P_{ij}}
-#' ([transition_entropy()]; Krejtz et al., 2015, 2025) is a sum over
-#' transitions, so every edge \eqn{i \to j} owns the exact term
-#' \eqn{\pi_i P_{ij} \log_b(1/P_{ij})} of the chain-level uncertainty. No new
-#' quantity is estimated: the network places the summands of the
-#' entropy-rate equation on the transition graph, which shows where in the
-#' process the uncertainty lies. Two other edge weights are available: each
-#' transition's surprisal, and its contribution to the entropy production
-#' rate (irreversibility). The result is a regular `netobject`, so it prints,
-#' summarises and plots (`cograph::splot()`) like any other Nestimate
-#' network.
+#' `entropy_network()` splits a Markov chain's entropy rate into one term per
+#' transition and returns those terms as a network. The entropy rate
+#' `h(P) = -sum_ij(pi_i * P_ij * log_b(P_ij))` (see [transition_entropy()];
+#' Krejtz et al., 2015, 2025) is a sum over transitions, so each directed edge
+#' from state `i` to state `j` carries the exact term
+#' `pi_i * P_ij * log_b(1 / P_ij)` of the chain-level uncertainty. The function
+#' estimates no new quantity; instead, it places the terms of the entropy-rate
+#' equation on the transition graph so you can see where uncertainty sits in
+#' the process.
 #'
-#' Under the default weight, a heavy edge is a transition that is both
-#' frequent and unpredictable; under `"surprisal"`, a heavy edge is a rare
-#' one, whatever its frequency. The weights are computed from one estimated
-#' transition matrix, so an edge that rests on a few observations can carry a
-#' large weight by chance: [entropy_bayes()] gives each contribution a
-#' credible interval and keeps only the edges that credibly hold a share of
-#' the entropy rate.
-#'
-#' @param x The chain: a `netobject` or `cograph_network` with non-negative
-#'   transition weights, a `tna` model, a numeric transition matrix, or wide
-#'   sequence data (a data frame or a character matrix, one row per sequence)
-#'   that holds a numbered run of positions (T1, T2, ...), from which a
-#'   relative transition network is built; other columns are set aside with
-#'   a message. For a frame without such a run, build the network with
-#'   [build_network()] (`state_cols =` or `action =`) and pass that. An association network (`cor`, `pcor`, `glasso`, `ising`, `mgm`)
-#'   or a matrix with negative entries raises an error of class
-#'   `nestimate_not_markov`. A `netobject_group` is not accepted; pass one
-#'   network at a time.
-#' @param base The logarithm base, which sets the unit: `2` (default) for
-#'   bits, `exp(1)` for nats, `10` for hartleys. Any finite number greater
-#'   than 1; another value raises an error of class `nestimate_bad_input`.
-#' @param weight What each edge's weight measures:
-#'   \describe{
-#'     \item{`"contribution"`}{(default) \eqn{\pi_i P_{ij} \log_b(1/P_{ij})},
-#'       the edge's additive share of the entropy rate; all edge weights sum
-#'       exactly to \eqn{h(P)}. Heavy edges are transitions that are both
-#'       frequent \emph{and} unpredictable.}
-#'     \item{`"surprisal"`}{\eqn{\log_b(1/P_{ij})}, the information content of
-#'       observing the transition, ignoring how often it occurs. Heavy edges
-#'       are rare, surprising transitions; a low surprisal marks an expected
-#'       transition, which is the edge-level reading of predictability.}
-#'     \item{`"production"`}{\eqn{F_{ij} \log_b(F_{ij}/F_{ji})} with
-#'       \eqn{F_{ij} = \pi_i P_{ij}}, the edge's contribution to the entropy
-#'       production rate (irreversibility). It is positive on the dominant
-#'       direction of a pair and negative on the reverse, and the two always
-#'       sum to \eqn{(F_{ij}-F_{ji}) \log_b(F_{ij}/F_{ji}) \ge 0}. A pair with
-#'       flow in one direction only has infinite production and is left out
-#'       (weight 0); the number of such pairs is stored with the network's
-#'       parameters. The total over the included pairs is the production rate.
-#'       It is `0` for a reversible chain (detailed balance); when one-way
-#'       pairs were left out, a total of 0 does not show reversibility, since
-#'       such pairs mean the chain is not reversible.}
-#'   }
-#' @param scaling How the weights are expressed. `"none"` (default) keeps
-#'   them in `base` units. `"share"` (contribution only) gives each edge as a
-#'   \emph{percentage} of the entropy rate: the weights sum to 100, each one
-#'   reads "this transition holds x% of the process's unpredictability", and
-#'   they compare across networks whatever the number of states or the base.
-#'   `"chance"` (surprisal only) divides by \eqn{\log_b n}, the surprisal of a
-#'   transition when all \eqn{n} next states are equally likely: `1` is chance
-#'   level, below 1 an expected transition, above 1 one rarer than chance.
-#'   `"share"` with another weight, or `"chance"` with another weight, raises
-#'   an error.
-#' @param normalize Whether rows that do not sum to 1 (a frequency network, a
-#'   count matrix) are divided by their sums, with a warning. With `FALSE`,
-#'   such rows raise an error. Default `TRUE`. A state with no outgoing
-#'   transitions (a row summing to zero) is an error either way.
-#'
-#' @return A `netobject` (class `c("netobject", "cograph_network")`, also
-#'   for a bare `cograph_network` input) with
-#'   method `"entropy"`, whose weights are the per-edge entropy quantities.
-#'   Print it for an overview; `summary()` (see [build_network()]) gives its
-#'   network metrics,
-#'   [extract_edges()] one row per edge, and `cograph::splot()` draws it.
-#'   When `x` is a network (or sequence data, from which a relative network
-#'   is built), the result is that network with the entropy weights swapped
-#'   in: its initial probabilities, metadata, node groups and node
-#'   coordinates are kept, so it plots with the same TNA styling and layout
-#'   as its source. A bare `cograph_network` is first converted to a
-#'   `netobject`, which keeps its nodes, data, metadata, node groups and
-#'   parameters but no other field (its `inits`, for one, is dropped). The
-#'   stored parameters are `base`, `weight`, `scaling`,
-#'   the entropy rate `entropy_rate` (whatever the weight) and the stationary
-#'   distribution `stationary`, plus `production_rate` and `n_oneway_pairs`
-#'   when `weight = "production"`.
-#'
-#'   The object also declares the entropy house style through its
-#'   `meta$splot` producer contract (honoured by cograph >= 2.4.4): no
-#'   minimum-weight pruning (bit values are smaller than probabilities), edge
-#'   labels with 2 digits (1 for `"share"`), vermilion edges, node rings
-#'   showing the stationary distribution, and TNA rather than psychometric
-#'   geometry. The production weights are signed, so they keep cograph's
-#'   positive and negative edge colours instead of the vermilion. With
-#'   `weight = "surprisal"` and `scaling = "chance"`, the edges are drawn and
-#'   sized by the transition probabilities, transitions likelier than chance
-#'   in blues (darker for likelier) and those at or below chance dashed grey.
-#'   Because the contract states the styling outright, cograph needs no
-#'   knowledge of the `"entropy"` method: `cograph::splot(ent)` renders it
-#'   with no arguments, and any argument given overrides the contract.
+#' Two alternative edge weights are available: each transition's surprisal and
+#' its contribution to the entropy production rate (irreversibility). Under the
+#' default weight, a heavy edge is a transition that is both frequent and
+#' unpredictable; under `"surprisal"`, a heavy edge is a rare one, a transition
+#' seldom taken from its state, however often that state is visited. Because
+#' the weights come from a single estimated transition matrix, an edge
+#' supported by few observations can appear heavy by chance. Use
+#' [entropy_bayes()] for credible intervals on each contribution and to keep
+#' only edges that credibly hold a share of the entropy rate.
 #'
 #' @details
-#' An impossible transition (\eqn{P_{ij} = 0}) gets weight `0` under every
-#' definition (the \eqn{0 \log 0 = 0} convention), so the entropy network has
-#' no edge the transition network lacks. Self-loops are kept like any other
-#' edge; their production weight is always 0. A deterministic transition
-#' (\eqn{P_{ij} = 1}) also gets contribution and surprisal `0`: observing the
-#' inevitable carries no information.
+#' An impossible transition (`P_ij = 0`) receives weight `0` under every option
+#' (using `0 * log(0) = 0`), so no new edges appear beyond the transition
+#' network. Self-loops remain in the network like other edges and always have
+#' production weight `0`. A deterministic transition (`P_ij = 1`) receives
+#' contribution and surprisal `0` because an inevitable outcome carries no
+#' information.
 #'
+#' @param x Supplies the chain to decompose. It accepts a network object with
+#'   non-negative transition weights, a `tna` model, a numeric transition matrix,
+#'   or wide sequence data (a data frame or a character or logical matrix with
+#'   one row per sequence). A data frame or matrix is converted into a relative
+#'   transition network; a data frame must hold a numbered run of positions
+#'   (`T1`, `T2`, ...), and its other columns are set aside with a message. For a
+#'   frame without such a run, build the network first with [build_network()]
+#'   (`state_cols` or `action`). Association networks (`cor`, `pcor`, `glasso`,
+#'   `ising`, `mgm`) and matrices with negative entries are rejected, and group
+#'   network objects are not accepted.
+#' @param base Sets the logarithm base and therefore the measurement unit of
+#'   the entropy quantities. The default is `2` (bits); `exp(1)` gives nats and
+#'   `10` gives hartleys. Any finite number greater than `1` is accepted.
+#' @param weight Chooses what each edge's weight measures. The default is
+#'   `"contribution"`, which computes `pi_i * P_ij * log_b(1 / P_ij)` so edge
+#'   weights sum to `h(P)` and highlight transitions that are both frequent and
+#'   unpredictable.
+#'   * `"contribution"`: Computes `pi_i * P_ij * log_b(1 / P_ij)`, the additive
+#'     share of the entropy rate.
+#'   * `"surprisal"`: Computes `log_b(1 / P_ij)`, the information content of
+#'     observing the transition without weighting by frequency; low values mark
+#'     expected transitions.
+#'   * `"production"`: Computes `F_ij * log_b(F_ij / F_ji)` with
+#'     `F_ij = pi_i * P_ij`, measuring each edge's contribution to the entropy
+#'     production rate (irreversibility). It is positive on the dominant
+#'     direction of a pair and negative on the reverse, and the two sum to
+#'     `(F_ij - F_ji) * log_b(F_ij / F_ji) >= 0`. One-way pairs have infinite
+#'     production and receive weight `0`; their count is stored in the network
+#'     parameters. The sum over included pairs gives the production rate, which
+#'     is `0` for a reversible chain (detailed balance), though a total of `0`
+#'     after omitting one-way pairs does not show reversibility, because such
+#'     pairs mean that the chain is not reversible.
+#' @param scaling Controls how edge weights are expressed. The default is
+#'   `"none"`, which leaves weights in the units set by `base`.
+#'   * `"none"`: Keeps weights in `base` units.
+#'   * `"share"`: Allowed only with `weight = "contribution"`; expresses each
+#'     edge as a percentage of the entropy rate so weights sum to `100` and
+#'     compare across networks regardless of state count or `base`.
+#'   * `"chance"`: Allowed only with `weight = "surprisal"`; divides by
+#'     `log_b(n)` for `n` states so `1` marks chance level, values below `1` mark
+#'     expected transitions, and values above `1` mark transitions rarer than
+#'     chance.
+#' @param normalize Controls whether rows that do not sum to `1` are divided by
+#'   their row sums. The default is `TRUE`, which rescales non-unit rows (such as
+#'   frequency networks or count matrices) and warns; `FALSE` rejects them. A
+#'   state with no outgoing transitions (a row summing to `0`) is rejected under
+#'   either setting.
+#' @return
+#' Returns a network object with method `"entropy"` whose edge weights hold the
+#' selected entropy quantities. Printing it gives an overview, `summary()` (see
+#' [build_network()]) reports network metrics, [extract_edges()] returns one
+#' row per edge, and `cograph::splot()` draws it. When `x` is a network or
+#' sequence data, the returned object keeps the source network's initial
+#' probabilities, metadata, node groups, and node coordinates so it plots with
+#' the same styling and layout. When `x` is a network made by the `cograph`
+#' package, conversion to a network object keeps nodes, data, metadata, node
+#' groups, and parameters, while dropping other fields such as initial
+#' probabilities.
+#'
+#' Stored parameters include:
+#'
+#' * `base`: The logarithm base used.
+#' * `weight`: The selected edge-weight definition.
+#' * `scaling`: The selected scaling rule.
+#' * `entropy_rate`: The chain's entropy rate, regardless of `weight`.
+#' * `stationary`: The stationary distribution vector.
+#' * `production_rate`: Included when `weight = "production"`, equal to the sum
+#'   of the edge weights.
+#' * `n_oneway_pairs`: Included when `weight = "production"`, counting directed
+#'   pairs with flow in only one direction.
+#'
+#' The object also declares a plotting contract in `meta$splot` (honoured by
+#' `cograph` version `2.4.4` or later). It turns off minimum-weight pruning,
+#' formats edge labels to `2` decimal places (`1` for `"share"`), uses
+#' vermilion edges for non-production weights, draws node rings from the
+#' stationary distribution, and requests `tna` styling rather than psychometric
+#' styling. Production weights keep signed positive and negative edge colours.
+#' For `weight = "surprisal"` and `scaling = "chance"`, edges are drawn and
+#' sized by transition probabilities, with transitions more likely than chance
+#' in blues (darker for higher probability) and transitions at or below chance
+#' as dashed grey. Calling `cograph::splot(ent)` without extra arguments uses
+#' this contract, and explicit arguments override it.
+#' @references
+#' Cover, T.M. & Thomas, J.A. (2006). _Elements of Information Theory_, 2nd
+#' ed., chapter 4. Wiley.
+#'
+#' Krejtz, K., Duchowski, A., Szmidt, T., Krejtz, I., Gonzalez Perilli, F.,
+#' Pires, A., Vilaro, A., & Villalobos, N. (2015). Gaze transition entropy.
+#' _ACM Transactions on Applied Perception_, 13(1), 4:1-4:20.
+#' \doi{10.1145/2834121}
+#'
+#' Krejtz, K., Hughes, C.J., Stasiak, I., Duchowski, A., & Krejtz, I. (2025).
+#' Real-time mobile transition matrix entropy based on eye and head movements.
+#' _Proceedings of ETRA '25_. \doi{10.1145/3715669.3723128}
+#' @seealso
+#' `transition_entropy` for the chain- and state-level summary, `entropy_bayes`
+#' for credible intervals on the decomposition, `build_network`.
 #' @examples
 #' net <- build_network(group_regulation_long,
 #'                      method = "relative",
@@ -378,23 +399,6 @@ transition_entropy <- function(x, base = 2, normalize = TRUE) {
 #'   cograph::splot(ent)
 #' }
 #' }
-#'
-#' @seealso \code{\link{transition_entropy}} for the chain- and state-level
-#'   summary, \code{\link{entropy_bayes}} for credible intervals on the
-#'   decomposition, \code{\link{build_network}}.
-#'
-#' @references
-#' Cover, T.M. & Thomas, J.A. (2006). \emph{Elements of Information Theory},
-#' 2nd ed., chapter 4. Wiley.
-#'
-#' Krejtz, K., Duchowski, A., Szmidt, T., Krejtz, I., Gonzalez Perilli, F.,
-#' Pires, A., Vilaro, A., & Villalobos, N. (2015). Gaze transition entropy.
-#' \emph{ACM Transactions on Applied Perception}, 13(1), 4:1-4:20.
-#' \doi{10.1145/2834121}
-#'
-#' Krejtz, K., Hughes, C.J., Stasiak, I., Duchowski, A., & Krejtz, I.
-#' (2025). Real-time mobile transition matrix entropy based on eye and head
-#' movements. \emph{Proceedings of ETRA '25}. \doi{10.1145/3715669.3723128}
 #'
 #' @export
 entropy_network <- function(x, base = 2,
@@ -568,132 +572,179 @@ entropy_network <- function(x, base = 2,
 #' Track transition entropy over time in sliding windows
 #'
 #' @description
-#' `entropy_trajectory()` tracks transition entropy over time: it forms the
-#' transitions within each actor's sequence of an event log, pools them in
-#' time order, and slides a window of a fixed number of transitions across
-#' the stream, giving one entropy estimate per window. A `group` column gives
-#' one trajectory per group. This turns transition entropy from a snapshot
-#' into a process measure, as Krejtz et al. (2025) do when they track gaze
-#' transition entropy through the phases of a task.
+#' `entropy_trajectory()` tracks transition entropy over time in sliding
+#' windows. It forms transitions within each actor's sequence in an event log,
+#' pools those transitions in time order, and slides a window of fixed
+#' transition count across the stream. Each window yields one entropy estimate,
+#' and a `group` column produces one trajectory per group. This turns
+#' transition entropy from a snapshot into a process measure, as Krejtz et al.
+#' (2025) do when tracking gaze transition entropy across task phases.
 #'
-#' A falling trajectory means the transitions become more predictable
-#' (routinisation), a rising one less predictable (exploration), and a level
-#' shift marks a change of phase. Each window's estimate rests on `window`
-#' transitions, and with the default `step` neighbouring windows share four
-#' fifths of them, so their estimates are not independent: read the smoothed trend of `plot()` rather
-#' than single windows. For the whole-process value with credible intervals,
-#' use [transition_entropy()] and [entropy_bayes()].
-#'
-#' @param data An event log (a data frame with one row per event, read with
-#'   `action`), or sequences: a network built from sequences (a `netobject`,
-#'   a grouped `netobject_group`, a `tna` model), prepared data, or a wide
-#'   table or character matrix with one row per sequence and one column per
-#'   position. Sequences are read in position order: each row is one actor,
-#'   the position is the time, and the groups of a `netobject_group` become
-#'   `group`. A network whose data are not sequences of states (an
-#'   association or one-hot network) raises an error of class
-#'   `nestimate_bad_input`.
-#' @param action The column of an event log holding each event's state.
-#'   Default `NULL`, which reads `data` as sequences.
-#' @param actor The column of an event log identifying sequences:
-#'   transitions are formed only between consecutive events of the same
-#'   actor (within the same group). Default `NULL`, which reads the log as
-#'   one sequence. Ignored for sequence input (`action = NULL`), where each
-#'   sequence is its own actor.
-#' @param time The timestamp column, which orders the events within each
-#'   actor and places the windows on a time axis. Default `NULL`, which keeps
-#'   the row order and uses the row number of the event that ends each
-#'   transition as the axis. The column must be numeric, a `Date` or a
-#'   `POSIXct`; a character timestamp fails, so parse it first. Ignored for
-#'   sequence input (`action = NULL`), where the position is the time.
-#' @param group A column splitting the data into parallel trajectories (for
-#'   example a condition or an achievement level), each with its own windows.
-#'   Default `NULL` (one trajectory, labelled `"all"`). A missing value in it
-#'   raises an error of class `nestimate_bad_input`.
-#' @param window The number of transitions per window, at least 10. Default
-#'   `500`.
-#' @param step The number of transitions between the starts of consecutive
-#'   windows. Default `NULL`, which uses `window %/% 5` (at least 1).
-#' @param base The logarithm base, which sets the unit: `2` (default) for
-#'   bits. Any finite number greater than 1; another value raises an error
-#'   of class `nestimate_bad_input`.
-#'
-#' @return A `net_entropy_trajectory` object. `print()` shows each group's
-#'   number of windows and its mean and range of entropy, and returns its
-#'   input invisibly. `summary()` returns a data frame with one row per
-#'   group: `group`, `windows`, the `mean`, `sd`, `min` and `max` of the
-#'   window entropies, the entropy of the `first` and `last` windows, and
-#'   their difference `change` (negative when the transitions became more
-#'   predictable). `plot()` returns a `ggplot` with a loess-smoothed trend
-#'   per group and its bootstrap confidence band, each group in an Okabe-Ito
-#'   colour that no state uses and named at the end of its trend; more groups
-#'   than those colours are drawn one panel each. The object's fields:
-#' \describe{
-#'   \item{trajectory}{Data frame, one row per window: `group`, `window`
-#'     (index within the group), `time` (the window's midpoint; a row number
-#'     when there is no `time` column), `time_start` and `time_end` (the
-#'     time, or row number, of the window's first and last transition),
-#'     `n_transitions`, `n_states` (distinct states in the window), `entropy`
-#'     (in `base` units per transition) and `entropy_norm` (divided by
-#'     \eqn{\log_b} of the window's number of states, floored at 2 states so
-#'     the ceiling is never zero; in \eqn{[0, 1]}).}
-#'   \item{window, step, base}{The settings used.}
-#'   \item{time_col}{The name of the time column: `time` as given for an
-#'     event log (`NULL` when the row order was used), and `"time"`, the
-#'     position, for sequence input. `plot()` labels its axis with it.}
-#'   \item{states}{The states of the whole log.}
-#'   \item{stream}{The transitions in time order within each group (state
-#'     codes, time, group and actor), from which `plot()` resamples.}
-#'   \item{state_palette}{The colours of the states (the input network's
-#'     own, or Okabe-Ito dealt over the sorted states). `plot()` draws the
-#'     groups in the Okabe-Ito colours these leave, so a group never takes a
-#'     state's colour.}
-#' }
+#' A falling trajectory means transitions become more predictable
+#' (routinisation), while a rising trajectory means they become less
+#' predictable (exploration). A level shift marks a change of phase. Because
+#' each window uses `window` transitions and consecutive windows overlap by
+#' four fifths under the default `step`, neighbouring estimates are not
+#' independent. Read the smoothed trend from `plot()` rather than single
+#' windows. For a whole-process estimate with credible intervals, use
+#' [transition_entropy()] and [entropy_bayes()].
 #'
 #' @details
-#' Each window's entropy is the empirical conditional entropy
-#' \eqn{-\sum_{ij} (n_{ij}/N) \log_b(n_{ij}/n_{i\cdot})}, which weights rows
-#' by their observed occupancy rather than by the stationary distribution
-#' from the eigenvector. Within a short window the chain is often not ergodic
-#' (absorbing fragments, unvisited states), where that eigenvector is
-#' undefined or misleading; the empirical estimator is the standard windowed
-#' choice and converges to the stationary entropy rate over long stationary
-#' stretches.
+#' ## Windowed conditional entropy
 #'
-#' The transitions of all actors are pooled in time order within each group
-#' (ties broken by actor, then by input order). A window shorter than
-#' `window` at the end of a stream is dropped; a group whose stream is
-#' shorter than `window` gets one window covering all of it, with a warning
-#' of class `nestimate_short_stream`. Fewer than two transitions in all
-#' raise an error of class `nestimate_bad_input`.
+#' To see how a window is scored, suppose a window contains `N` transitions
+#' with counts `n_ij` from state `i` to state `j` and row totals `n_i`. Its
+#' empirical conditional entropy is `-sum((n_ij / N) * log(n_ij / n_i))`, with
+#' the logarithm in `base`, which weights each row by observed occupancy rather
+#' than by the stationary distribution from the eigenvector. Short windows are
+#' often non-ergodic and may contain absorbing fragments or unvisited states
+#' where that eigenvector is undefined or misleading. This empirical estimator
+#' is the standard windowed choice and approaches the stationary entropy rate
+#' over long stationary stretches.
 #'
-#' The band of `plot()` is a bootstrap over actors (Davison & Hinkley, 1997):
-#' each resample draws a group's actors with replacement, rebuilds its
-#' windows from their transitions in time order and fits the same loess
-#' trend. The band is the basic bootstrap interval of the trend at each
-#' time: the central `ci_level` of the resampled trends, reflected about the
-#' observed trend. It takes the spread of the resampled trends around the
-#' observed one as the spread of the observed trend around the true one, so
-#' a systematic shift of the resamples is carried to the other side of the
-#' trend rather than kept. The plug-in entropy of a window is biased
-#' downward (Miller, 1955), by about \eqn{(c - r) / (2N \ln b)} for
-#' \eqn{c} observed transition types from \eqn{r} states in \eqn{N}
-#' transitions, and resampled actors (repeated transitions) shift it
-#' further down, so percentile limits tend to sit below the trend. In a
-#' simulation (40 datasets of 100 actors with 20 steps of a stationary
-#' 4-state chain, `window = 300`, `step = 100`) the 95% band covered the
-#' true entropy rate at mid-study in 38 of the 40, missing once on each
-#' side. Whole actors are resampled
-#' because the windows overlap (each transition sits in about
-#' `window / step` of them) and an actor's
-#' transitions depend on each other, so a band from the loess standard
-#' error, which treats the windows as independent, would be too narrow.
-#' A resample whose trend cannot be fitted (too few windows, or a loess
-#' warning) is left out of the band, and the plot warns how many were, with
-#' class `nestimate_dropped_resamples`; a time reached by fewer than half of
-#' the `iter` resamples has no band. A group with one actor has no band
-#' (warning class `nestimate_single_actor_band`).
+#' ## Pooling and windowing
 #'
+#' Within each group, transitions are ordered by time, with ties broken by
+#' actor and then by input order. A trailing partial window shorter than
+#' `window` is dropped. If an entire group's stream is shorter than `window`,
+#' the function keeps one window covering all transitions in that group and
+#' emits a warning. Fewer than two transitions overall cannot form a
+#' trajectory.
+#'
+#' ## Bootstrap confidence bands in `plot()`
+#'
+#' `plot()` estimates uncertainty by resampling whole actors with replacement
+#' (Davison & Hinkley, 1997). Each resample rebuilds windows from the drawn
+#' actors' transitions in time order and fits the same loess curve. The band is
+#' a basic bootstrap interval: it reflects the central `ci_level` of resampled
+#' trends around the observed trend so a systematic shift in resamples is
+#' mirrored to the opposite side.
+#'
+#' Plug-in transition entropy has a downward bias (Miller, 1955), roughly
+#' `(c - r) / (2 * N * ln(b))` for `c` observed transition types from `r`
+#' states in `N` transitions, where `b` is `base`. Resampling actors repeats
+#' transitions and pulls the resampled entropies further down, so percentile
+#' limits tend to sit below the trend. In a simulation of 40 datasets (100
+#' actors, 20 steps, stationary 4-state chain, `window = 300`, `step = 100`),
+#' the 95% band covered the true mid-study entropy rate in 38 datasets, missing
+#' once on each side.
+#'
+#' Whole actors are resampled because overlapping windows (about
+#' `window / step` windows per transition) and within-actor dependence make
+#' loess standard errors too narrow. Resamples that cannot fit a trend are
+#' excluded from the band and counted in a warning; a time reached by fewer
+#' than half of `iter` resamples receives no band. A group with one actor
+#' receives no band.
+#'
+#' @param data Supplies either an event log (one row per event, paired with
+#'   `action`) or sequence data. Sequence inputs include a network built from
+#'   sequences, a grouped network, a tna model, prepared data, or a wide table or
+#'   character matrix with one row per sequence and one column per position.
+#'   Sequence inputs are read in position order, treating each row as one actor
+#'   and each position as time, with the groups of a grouped network mapped to
+#'   `group`. Networks without state sequences, such as association or one-hot
+#'   networks, are rejected.
+#' @param action Names the event-log column that holds each event's state. The
+#'   default is `NULL`, which treats `data` as sequence input.
+#' @param actor Names the event-log column that identifies sequences so
+#'   transitions connect only consecutive events of the same actor within the
+#'   same group. The default is `NULL`, which treats the entire log as one
+#'   sequence. For sequence input (`action = NULL`), this argument is ignored and
+#'   each sequence is its own actor.
+#' @param time Names the timestamp column that orders events within each actor
+#'   and supplies the horizontal axis for windows. The default is `NULL`, which
+#'   preserves row order and uses the row index of the event ending each
+#'   transition. Values must be numeric, `Date`, or `POSIXct` without missing
+#'   entries, so parse character timestamps and handle missing times first. For
+#'   sequence input (`action = NULL`), this argument is ignored and position
+#'   serves as time.
+#' @param group Names a column that splits the data into parallel trajectories,
+#'   such as study conditions or achievement levels, each with its own windows.
+#'   The default is `NULL`, which produces one trajectory labelled `"all"`.
+#'   Missing values in this column are not allowed.
+#' @param window Sets the number of transitions in each window and must be at
+#'   least `10`. The default is `500L`.
+#' @param step Sets the number of transitions between the starts of consecutive
+#'   windows. The default is `NULL`, which uses `max(1L, window %/% 5L)`.
+#' @param base Sets the logarithm base and therefore the entropy unit; the
+#'   default is `2` for bits. Any finite number greater than `1` is accepted.
+#' @param x Supplies the `entropy_trajectory()` result to `print()` and
+#'   `plot()`.
+#' @param digits Sets how many decimal places `print()` displays for entropies.
+#'   The default is `3`.
+#' @param ... Unused extra arguments passed to `print()`, `summary()`, or
+#'   `plot()`.
+#' @param object Supplies the `entropy_trajectory()` result to `summary()`.
+#' @param normalized Controls whether `plot()` draws `entropy_norm` instead of
+#'   raw `entropy`. The default is `FALSE`.
+#' @param span Controls the loess smoothing span of the trend line in `plot()`,
+#'   with default `0.4`. A group receives a loess trend when `span * windows` is
+#'   at least `5` (`13` windows at the default); shorter groups or fits that
+#'   trigger a loess warning fall back to connecting their windows with a line,
+#'   and a warning names them.
+#' @param title Sets the plot title in `plot()`. The default is
+#'   `"Transition entropy over time"`.
+#' @param iter Sets the number of actor bootstrap resamples used for each
+#'   trend's confidence band in `plot()`. The default is `200L`, and `0` omits
+#'   the band.
+#' @param ci_level Sets the coverage level of the bootstrap confidence band in
+#'   `plot()`, strictly between `0` and `1`. The default is `0.95`.
+#' @param seed Sets a random seed for `plot()`'s bootstrap resampling without
+#'   altering the session's random state afterward. The default is `NULL`.
+#' @return
+#' Returns a trajectory result. `print()` displays each group's window count
+#' along with the mean and range of entropy, and returns `x` invisibly.
+#' `summary()` returns a data frame with one row per group containing `group`,
+#' `windows`, `mean`, `sd`, `min`, `max`, `first`, `last`, and `change`
+#' (negative when transitions become more predictable). `plot()` returns a
+#' `ggplot` object showing each group's loess trend and bootstrap band in an
+#' Okabe-Ito colour not used by any state, with end labels; if more groups
+#' exist than available colours, groups are faceted into separate panels.
+#'
+#' The object contains these fields:
+#'
+#' * `trajectory`: Data frame with one row per window.
+#'   * `group`: Group label for the window.
+#'   * `window`: Window index within the group.
+#'   * `time`: Midpoint time of the window, or row index when no `time` column
+#'     is used.
+#'   * `time_start`: Time or row index of the window's first transition.
+#'   * `time_end`: Time or row index of the window's last transition.
+#'   * `n_transitions`: Number of transitions in the window.
+#'   * `n_states`: Number of distinct states in the window.
+#'   * `entropy`: Conditional entropy in `base` units per transition.
+#'   * `entropy_norm`: `entropy` divided by the logarithm (in `base`) of the
+#'     window's state count, floored at `2` states so the ceiling is never
+#'     zero, in `[0, 1]`.
+#' * `window`: Integer window size used.
+#' * `step`: Integer step size used.
+#' * `base`: Logarithm base used.
+#' * `time_col`: Name of the `time` column for event logs (`NULL` when row
+#'   order was used), or `"time"` for sequence input. `plot()` labels its axis
+#'   with it when the times are numbers, and with "Time" or "Date" for
+#'   date-times and dates.
+#' * `states`: Sorted vector of unique states across the log.
+#' * `stream`: List of time-ordered transitions (`from`, `to`, `time`, `group`,
+#'   `actor`, `n_states`) used by `plot()` for actor resampling.
+#' * `state_palette`: Named vector of state colours from the input network or
+#'   Okabe-Ito colours over sorted states. `plot()` draws the groups in the
+#'   Okabe-Ito colours these leave.
+#' @references
+#' Krejtz, K., Hughes, C.J., Stasiak, I., Duchowski, A., & Krejtz, I. (2025).
+#' Real-Time Mobile Transition Matrix Entropy Based on Eye and Head Movements.
+#' _ETRA '25_. doi:10.1145/3715669.3723128
+#'
+#' Cover, T.M. & Thomas, J.A. (2006). _Elements of Information Theory_, 2nd ed.
+#' Wiley.
+#'
+#' Davison, A.C. & Hinkley, D.V. (1997). _Bootstrap Methods and Their
+#' Application_. Cambridge University Press.
+#'
+#' Miller, G.A. (1955). Note on the bias of information estimates. In H.
+#' Quastler (Ed.), _Information Theory in Psychology_ (pp. 95-100). Free Press.
+#' @seealso
+#' [transition_entropy()] for the whole-process snapshot, [entropy_bayes()] for
+#' credible intervals on it.
 #' @examples
 #' tr <- entropy_trajectory(group_regulation_long,
 #'                          action = "Action", actor = "Actor",
@@ -705,24 +756,6 @@ entropy_network <- function(x, base = 2,
 #' # sequences: the network of the engagement trajectories, by course
 #' net <- build_network(trajectories, method = "relative")
 #' entropy_trajectory(net, window = 300, step = 50)
-#'
-#' @seealso \code{\link{transition_entropy}} for the whole-process snapshot,
-#'   \code{\link{entropy_bayes}} for credible intervals on it.
-#'
-#' @references
-#' Krejtz, K., Hughes, C.J., Stasiak, I., Duchowski, A., & Krejtz, I.
-#' (2025). Real-Time Mobile Transition Matrix Entropy Based on Eye and Head
-#' Movements. \emph{ETRA '25}. doi:10.1145/3715669.3723128
-#'
-#' Cover, T.M. & Thomas, J.A. (2006). \emph{Elements of Information Theory},
-#' 2nd ed. Wiley.
-#'
-#' Davison, A.C. & Hinkley, D.V. (1997). \emph{Bootstrap Methods and Their
-#' Application}. Cambridge University Press.
-#'
-#' Miller, G.A. (1955). Note on the bias of information estimates. In H.
-#' Quastler (Ed.), \emph{Information Theory in Psychology} (pp. 95--100).
-#' Free Press.
 #'
 #' @export
 entropy_trajectory <- function(data, action = NULL, actor = NULL, time = NULL,
@@ -983,30 +1016,6 @@ entropy_trajectory <- function(data, action = NULL, actor = NULL, time = NULL,
 }
 
 #' @rdname entropy_trajectory
-#' @param x For the `print()` and `plot()` methods: an
-#'   `entropy_trajectory()` result.
-#' @param digits For `print()`: decimal places of the entropies. Default
-#'   `3`.
-#' @param ... For the `print()`, `summary()` and `plot()` methods: not used.
-#' @param object For `summary()`: an `entropy_trajectory()` result.
-#' @param normalized For `plot()`: whether to draw `entropy_norm` instead of
-#'   the raw entropy. Default `FALSE`.
-#' @param iter For `plot()`: the number of bootstrap resamples behind the
-#'   confidence band of each trend. Default `200`; `0` draws the trends
-#'   without a band.
-#' @param ci_level For `plot()`: the coverage of the band. Default `0.95`.
-#' @param seed For `plot()`: a seed for the resampling. It applies to this
-#'   call only: the session's random state is restored afterwards. Default
-#'   `NULL`.
-#' @param span For `plot()`: the loess span of the trend line. Default
-#'   `0.4`. A group gets a trend line when `span` times its number of
-#'   windows is at least 5 (13 windows at the default); a group with fewer
-#'   windows is drawn as its windows joined by a line, with a
-#'   `nestimate_sparse_trajectory` warning naming it. A group with enough
-#'   windows whose loess fit still warns is drawn the same way, with a
-#'   `nestimate_trend_not_fitted` warning giving loess's message.
-#' @param title For `plot()`: the plot title. Default
-#'   `"Transition entropy over time"`.
 #' @export
 print.net_entropy_trajectory <- function(x, digits = 3, ...) {
   tr <- x$trajectory
@@ -1472,133 +1481,157 @@ plot.net_entropy_trajectory <- function(x, normalized = FALSE, span = 0.4,
 #' Estimate transition entropy with Bayesian credible intervals
 #'
 #' @description
-#' `entropy_bayes()` puts credible intervals on the entropy quantities of
-#' [transition_entropy()] and on the edge-level decomposition of
-#' [entropy_network()]. Each row of the transition count matrix gets an
-#' independent Dirichlet posterior (counts + `prior`), and Monte Carlo draws
-#' from it carry the uncertainty of the counts into the entropy rate, the
-#' stationary entropy, the redundancy, each state's branching entropy and
-#' stationary probability, and every edge's entropy contribution. Each is
-#' reported as a posterior mean with an equal-tailed credible interval. The
-#' counts are recovered from a network, a `tna` model, a count matrix or
-#' sequence data (see `x`); a `netobject_group` or a `group_tna` gives one
-#' result per group.
+#' `entropy_bayes()` adds credible intervals to the entropy measures from
+#' [transition_entropy()] and the edge decomposition from [entropy_network()].
+#' Each row of the transition count matrix receives an independent Dirichlet
+#' posterior built from observed counts plus `prior`. Monte Carlo draws from
+#' these posteriors propagate count uncertainty into the entropy rate,
+#' stationary entropy, redundancy, each state's branching entropy and
+#' stationary probability, and each edge's entropy contribution. Each quantity
+#' is summarized by its posterior mean and an equal-tailed credible interval.
 #'
-#' The practical purpose is to \strong{exclude unstable estimates}: an edge
-#' whose contribution rests on a handful of observations has a wide
-#' posterior, and it is flagged as not credible unless it credibly accounts
-#' for at least `min_share` of the entropy rate. The pruned network keeps the
-#' credible edges only, the stable entropy skeleton. The posterior treats
-#' every transition as an independent draw from its row of a first-order
-#' chain; whether a first-order chain describes the sequences is a separate
-#' question, which [markov_order_test()] tests.
-#'
-#' @param x The transition counts: a frequency `netobject`; a relative, frequency or co-occurrence `netobject` that carries its data, recounted with the network's own start and end states, concatenation, windows and one-hot units; a one-hot network built with `build_network()`, with its data, recounted the same way (a [wtna()] result is not read yet); an unscaled frequency, co-occurrence or reverse
-#'   network without data, whose weights are the counts; a network without a
-#'   declared method whose weights are non-negative whole numbers, read as
-#'   counts; a `tna` model; a count matrix (non-negative whole numbers); or
-#'   wide sequence data (a data frame or a character matrix) that holds a
-#'   numbered run of positions (T1, T2, ...), from which a frequency network
-#'   is built, other columns set aside with a message. For a frame without
-#'   such a run, pass a network built with [build_network()]. When a
-#'   network declares its method, counts are read from that method, never
-#'   from the values: a scaled or relative network is recounted from its
-#'   data. An association network, or any other network
-#'   whose counts cannot be recovered, raises an error of class
-#'   `nestimate_bad_input`; a matrix of probabilities raises an error, and
-#'   so does a network of one state or with no observed transition (class
-#'   `nestimate_bad_input`). A network built with `actor_weight` raises an
-#'   error of class `nestimate_unsupported_setting`: the posterior rests on
-#'   the pooled counts, not on reweighted ones. A `netobject_group`, or a
-#'   `group_tna` (read as the networks it converts to), gives one result per
-#'   group. For the `print()` and
-#'   `plot()` methods: an `entropy_bayes()` result; `print()` also takes a
-#'   group result.
-#' @param prior The Dirichlet concentration added to every cell of the count
-#'   matrix, a positive number. Default `0.5` (Jeffreys).
-#' @param draws The number of Monte Carlo posterior draws, at least 100.
-#'   Default `4000`.
-#' @param ci The mass of the credible intervals, between 0 and 1. Default
-#'   `0.95`.
-#' @param min_share The credibility threshold, a proportion in \eqn{[0, 1)}:
-#'   an edge is credible when the lower limit of the credible interval of its
-#'   \emph{share} of the entropy rate (`share_lower`) is greater than it.
-#'   Default `0.01`: the edge credibly accounts for more than 1% of the
-#'   entropy rate.
-#' @param base The logarithm base, which sets the unit: `2` (default) for
-#'   bits. Any finite number greater than 1; another value raises an error
-#'   of class `nestimate_bad_input`.
-#' @param seed An integer that makes the draws reproducible. Default `NULL`.
-#'   The session's own random stream is left as it was; a group uses the
-#'   same seed for every
-#'   group.
-#'
-#' @return A `net_entropy_bayes` object, or for a `netobject_group` (or a
-#'   `group_tna`) a `net_entropy_bayes_group`: a named list of them, one per group.
-#'   `print()` shows the posterior mean and credible interval of the entropy
-#'   rate, stationary entropy and redundancy, and how many edges are
-#'   credible; for a group, each group's entropy rate. `summary()` returns a
-#'   data frame: with `table = "edges"` (default) one row per edge, the
-#'   `edges` field below; with `table = "chain"` one row per chain-level
-#'   quantity, the `summary` field. For a group the tables of every group
-#'   are stacked under a `group` column, and `plot()` draws the forest plot
-#'   below in one panel per group. `plot()` returns a `ggplot` forest plot of the edges
-#'   with the largest posterior mean contributions: the mean and credible
-#'   interval of each, credible edges in Okabe-Ito blue and unstable ones in
-#'   grey, with a dashed line at `min_share` times the posterior mean entropy
-#'   rate. The colour follows `credible`, which is decided on the share of
-#'   each draw; the line shows the same threshold on the contribution scale,
-#'   so it is a guide, not the rule. The `print()` methods return their input
-#'   invisibly. The object's fields:
-#' \describe{
-#'   \item{summary}{Data frame, one row per chain-level quantity
-#'     (`entropy_rate`, `stationary_entropy`, `redundancy`), with the
-#'     posterior `mean`, `sd`, `ci_lower` and `ci_upper`.}
-#'   \item{states}{Data frame, one row per state: `state`; `row_entropy`,
-#'     `row_entropy_sd`, `row_entropy_lower` and `row_entropy_upper` (the
-#'     posterior mean, sd and credible interval of its branching entropy);
-#'     and `stationary`, `stationary_lower` and `stationary_upper` (the
-#'     posterior mean and credible interval of its stationary probability).}
-#'   \item{edges}{Data frame, one row per observed transition, sorted by
-#'     `contribution`, largest first: `from`, `to`, `count` (the observed
-#'     count); `contribution`, `sd`, `ci_lower` and `ci_upper` (the posterior
-#'     mean, sd and credible interval of \eqn{\pi_i P_{ij} \log_b(1/P_{ij})},
-#'     in `base` units); `share`, `share_lower` and `share_upper` (the
-#'     posterior mean and credible interval of the contribution divided by
-#'     the entropy rate of the same draw, a proportion); and `credible`
-#'     (`share_lower > min_share`).}
-#'   \item{network}{A `netobject`: the posterior-mean entropy network, every
-#'     observed edge included, with the entropy edge style (vermilion edges,
-#'     2-digit labels, no minimum-weight pruning, node rings showing the
-#'     posterior mean stationary distribution).}
-#'   \item{model}{A `netobject`: the pruned entropy network, posterior means
-#'     where `credible` and `0` elsewhere, styled the same way.}
-#'   \item{draws_entropy_rate}{The posterior draws of the entropy rate, for
-#'     further analysis or plotting.}
-#'   \item{prior, draws, ci, min_share, base}{The settings used.}
-#'   \item{states_names}{Character vector of state names.}
-#' }
+#' The function recovers counts from a network, a `tna` model, a count matrix,
+#' or sequence data, and it returns one result per group for grouped inputs. In
+#' practice, it filters out unstable estimates whose contributions rest on
+#' sparse observations and flags an edge as credible only when its share of the
+#' entropy rate credibly exceeds `min_share`. The pruned network retains only
+#' those credible edges. The model assumes transitions are independent draws
+#' from each row of a first-order Markov chain, whereas testing whether a
+#' first-order chain fits the data is a separate task handled by
+#' [markov_order_test()].
 #'
 #' @details
-#' With `prior > 0` the posterior puts mass on every transition, so the
-#' contribution draws are strictly positive and a rule such as "the interval
-#' excludes zero" would flag every edge as credible. The share criterion is
-#' used instead: an edge is stable when it credibly carries at least
-#' `min_share` of \eqn{h(P)}. An unobserved transition (count 0) gets prior
-#' mass only; it is left out of the edge table and of both networks. Its
-#' prior mass still enters the entropy rate of each draw, which is the
-#' denominator of `share`, so the shares of the reported edges sum to less
-#' than 1, and to less still the sparser the counts. On the first 300 events
-#' of `group_regulation_long` (49 observed transitions, `prior = 0.5`) the
-#' posterior mean shares sum to about 0.90.
+#' A simple example clarifies the credibility rule before looking at the full
+#' posterior. Suppose a transition has an observed count of `0`, so it receives
+#' only prior mass. With `prior > 0`, every posterior draw has strictly
+#' positive transition probabilities, so edge contributions are strictly
+#' positive and an interval excluding zero would mark every edge as credible.
+#'
+#' Using `share_lower > min_share` avoids that artifact by testing whether an
+#' edge credibly carries more than `min_share` of the entropy rate `h(P)`.
+#' Unobserved transitions are omitted from the edge table and from both
+#' returned networks, yet their prior mass still enters each draw's entropy
+#' rate in the denominator of `share`. As a result, the posterior mean shares
+#' of reported edges sum to less than `1`, and more so when counts are sparse.
+#' For example, on the first 300 events of `group_regulation_long` (49 observed
+#' transitions, `prior = 0.5`), the posterior mean shares sum to about `0.90`.
+#'
+#' ## Comparison with plug-in estimates
 #'
 #' The posterior mean entropy rate differs from the plug-in estimate of
-#' [transition_entropy()] in two opposite ways: the prior pulls every row
-#' toward uniform, which raises the entropy, and averaging over the posterior
-#' lowers it. Which effect wins depends on the data (on the first 200 events of
-#' `group_regulation_long` the posterior mean is above the plug-in value); the
-#' difference is largest on sparse counts and vanishes as the counts grow.
+#' [transition_entropy()] for two opposing reasons. Adding `prior` pulls each
+#' row toward a uniform distribution, which raises the entropy, whereas
+#' averaging over the posterior lowers it. Which effect dominates depends on
+#' the data; on the first 200 events of `group_regulation_long`, the posterior
+#' mean exceeds the plug-in value. Differences are largest for sparse counts
+#' and vanish as counts grow.
 #'
+#' @param x Transition counts or a fitted object to supply them. Supported
+#'   inputs include a frequency network; a relative, frequency, or co-occurrence
+#'   network carrying its underlying data (recounted with the network's start and
+#'   end states, concatenation, windows, and one-hot units); a one-hot network
+#'   from [build_network()] with its data recounted the same way; an unscaled
+#'   frequency, co-occurrence, or reverse network without data whose weights are
+#'   counts; a network without a declared method whose weights are non-negative
+#'   whole numbers; a `tna` model; a count matrix of non-negative whole numbers;
+#'   or wide sequence data (data frame or character matrix) with a numbered run
+#'   of positions (`T1`, `T2`, ...), where other columns are set aside with a
+#'   message. A [wtna()] result is read in the same way, except one built with
+#'   `method = "both"`. For wide data without such a run, pass a network from
+#'   [build_network()]. When a network declares its method, the counts are read
+#'   from that method and never guessed from the values, so a scaled or relative
+#'   network is recounted from its data. Association networks, probability
+#'   matrices, single-state networks, networks with no observed transitions, and
+#'   networks whose counts cannot be recovered are rejected. Networks built with
+#'   `actor_weight` are rejected because the posterior requires pooled counts
+#'   rather than reweighted ones. A grouped network or `group_tna` object (read
+#'   as the networks it converts to) returns one result per group. For `print()`
+#'   and `plot()`, pass a result from `entropy_bayes()`, with `print()` also
+#'   accepting a grouped result.
+#' @param prior Positive Dirichlet concentration added to every cell of the
+#'   count matrix. The default is `0.5` (Jeffreys prior). It sets how strongly
+#'   sparse rows are pulled toward uniform transition probabilities.
+#' @param draws Number of Monte Carlo posterior draws, at least `100`. The
+#'   default is `4000`. Larger values reduce Monte Carlo noise in the means,
+#'   standard deviations, and quantiles at higher runtime.
+#' @param ci Credible interval mass strictly between `0` and `1`. The default
+#'   is `0.95`. Raising it widens the reported intervals; lowering it narrows
+#'   them.
+#' @param min_share Credibility threshold as a proportion in `[0, 1)`. An edge
+#'   is credible when the lower bound of its share of the entropy rate
+#'   (`share_lower`) is greater than `min_share`. The default is `0.01`,
+#'   requiring the edge to credibly account for more than 1% of the entropy rate.
+#' @param base Logarithm base that sets the measurement unit, given as any
+#'   finite number greater than `1`. The default is `2` for bits. Changing `base`
+#'   rescales entropies and edge contributions without changing credibility
+#'   decisions.
+#' @param seed Optional integer seed for reproducible draws. The default is
+#'   `NULL`. When supplied, the session's own random stream is restored to its
+#'   prior state, and each group in a grouped object uses the same seed.
+#' @param digits Decimal places used for chain-level estimates in `print()` for
+#'   an ungrouped result. The default is `3`. Grouped results always print with
+#'   three decimal places.
+#' @param ... Unused extra arguments passed to `print()`, `summary()`, or
+#'   `plot()`.
+#' @param object A result from `entropy_bayes()` passed to `summary()`.
+#' @param table Which table `summary()` returns: `"edges"` (default) for one
+#'   row per edge, or `"chain"` for one row per chain-level quantity
+#'   (`entropy_rate`, `stationary_entropy`, `redundancy`).
+#' @param top The most edges that `plot()` shows, those with the largest
+#'   posterior mean contributions. The default is `25`.
+#' @param title Plot title used by `plot()`. The default is
+#'   `"Bayesian edge entropy contributions"`.
+#' @return
+#' A result object, or a named list of such objects with one entry per group
+#' for grouped inputs. Calling `print()` displays the posterior mean and
+#' credible interval for entropy rate, stationary entropy, and redundancy,
+#' along with the count of credible edges (or each group's entropy rate for a
+#' grouped result), and returns its input invisibly. Calling `summary()`
+#' returns a data frame of edges (`table = "edges"`) or chain-level quantities
+#' (`table = "chain"`), with grouped results stacked under a `group` column.
+#' Calling `plot()` returns a `ggplot` forest plot of the top edges by
+#' posterior mean contribution (faceted by group for grouped results), coloring
+#' credible edges in Okabe-Ito blue and unstable edges in grey with a dashed
+#' reference line at `min_share` times the posterior mean entropy rate. Because
+#' `credible` is evaluated on each draw's share while the dashed line plots
+#' that threshold on the contribution scale, the line serves as a visual guide
+#' rather than the decision rule.
+#'
+#' ## Object fields
+#'
+#' * `summary`: Data frame with one row per chain-level quantity
+#'   (`entropy_rate`, `stationary_entropy`, `redundancy`) and columns `mean`,
+#'   `sd`, `ci_lower`, and `ci_upper`.
+#' * `states`: Data frame with one row per state containing `state`, branching
+#'   entropy columns for the posterior mean, standard deviation, and interval
+#'   limits (`row_entropy`, `row_entropy_sd`, `row_entropy_lower`,
+#'   `row_entropy_upper`), and stationary probability columns (`stationary`,
+#'   `stationary_lower`, `stationary_upper`).
+#' * `edges`: Data frame with one row per observed transition, ordered from
+#'   largest to smallest `contribution`, containing `from`, `to`, `count`,
+#'   contribution summary columns (`contribution`, `sd`, `ci_lower`,
+#'   `ci_upper`), share summary columns (`share`, `share_lower`,
+#'   `share_upper`), and logical `credible` (`share_lower > min_share`). The
+#'   share is the contribution divided by the entropy rate of the same draw, a
+#'   proportion. Each edge's contribution is
+#'   `pi_i * P_{ij} * log_b(1 / P_{ij})` in `base` units.
+#' * `network`: Network object containing all observed edges at their posterior
+#'   mean contributions, styled with vermilion edges, two-digit labels, no
+#'   minimum-weight pruning, and node rings showing posterior mean stationary
+#'   probabilities.
+#' * `model`: Pruned network object holding posterior mean contributions where
+#'   `credible` is `TRUE` and `0` elsewhere, using the same styling as
+#'   `network`.
+#' * `draws_entropy_rate`: Numeric vector of posterior draws of the entropy
+#'   rate for further analysis or plotting.
+#' * `prior`, `draws`, `ci`, `min_share`, `base`: Settings used to fit the
+#'   model.
+#' * `states_names`: Character vector of state names.
+#' @references
+#' Cover, T.M. & Thomas, J.A. (2006). _Elements of Information Theory_, 2nd ed.
+#' Wiley.
+#' @seealso
+#' `transition_entropy`, `entropy_network`, `bayes_compare`
 #' @examples
 #' net <- build_network(group_regulation_long, method = "relative",
 #'                      actor = "Actor", action = "Action", time = "Time")
@@ -1606,13 +1639,6 @@ plot.net_entropy_trajectory <- function(x, normalized = FALSE, span = 0.4,
 #' eb
 #' summary(eb)
 #' plot(eb)
-#'
-#' @seealso \code{\link{transition_entropy}}, \code{\link{entropy_network}},
-#'   \code{\link{bayes_compare}}
-#'
-#' @references
-#' Cover, T.M. & Thomas, J.A. (2006). \emph{Elements of Information Theory},
-#' 2nd ed. Wiley.
 #'
 #' @export
 entropy_bayes <- function(x, prior = 0.5, draws = 4000, ci = 0.95,
@@ -1773,14 +1799,6 @@ entropy_bayes <- function(x, prior = 0.5, draws = 4000, ci = 0.95,
 }
 
 #' @rdname entropy_bayes
-#' @param digits For `print()` of a result: decimal places of the
-#'   chain-level estimates. Default `3`. A group result prints with three.
-#' @param ... For the `print()`, `summary()` and `plot()` methods: not used.
-#' @param object For `summary()`: an `entropy_bayes()` result.
-#' @param top For `plot()`: the most edges to show, those with the largest
-#'   posterior mean contribution. Default `25`.
-#' @param title For `plot()`: the plot title. Default
-#'   `"Bayesian edge entropy contributions"`.
 #' @export
 print.net_entropy_bayes <- function(x, digits = 3, ...) {
   unit <- .te_unit(x$base)
@@ -1817,9 +1835,6 @@ print.net_entropy_bayes_group <- function(x, ...) {
 }
 
 #' @rdname entropy_bayes
-#' @param table For `summary()`: `"edges"` (default), one row per edge, or
-#'   `"chain"`, one row per chain-level quantity (entropy rate, stationary
-#'   entropy, redundancy).
 #' @export
 summary.net_entropy_bayes_group <- function(object, table = c("edges", "chain"), ...) {
   table <- match.arg(table)
@@ -1937,15 +1952,6 @@ plot.net_entropy_bayes <- function(x, top = 25,
 }
 
 #' @rdname transition_entropy
-#' @param digits For the `print()` methods: decimal places of the values.
-#'   Default `3`. The normalised values always print with three decimals.
-#' @param table For `summary()`: `"states"` (default), the per-state table,
-#'   or `"chain"`, the chain-level quantities.
-#' @param ... For the `print()`, `summary()` and `plot()` methods: not used.
-#' @param object For `summary()`: a `transition_entropy()` result.
-#' @param title For `plot()`: the plot title. Default `"Transition Entropy"`.
-#' @param fill For `plot()`: the bar fill colour. Default `"#0072B2"`, the
-#'   Okabe-Ito blue.
 #' @export
 print.net_transition_entropy <- function(x, digits = 3, ...) {
   unit <- .te_unit(x$base)

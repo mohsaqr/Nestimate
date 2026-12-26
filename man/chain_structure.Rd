@@ -25,174 +25,174 @@ chain_structure(x, normalize = TRUE, tol = 1e-10)
 \method{print}{summary_chain_structure}(x, ...)
 }
 \arguments{
-\item{x}{The chain: a \code{netobject}, bare \code{cograph_network} or \code{tna} model
-with transition weights, a numeric transition matrix, or a wide
+\item{x}{The chain to inspect, or a fitted result for \code{print()} and
+\code{plot()}. For \code{chain_structure()}, pass a network object, a bare network or
+\code{tna} model with transition weights, a numeric transition matrix, or a wide
 sequence data frame or character matrix (estimated with
-\code{build_network(method = "relative")}). A \code{netobject_group} is analysed
-network by network. An association network (\code{cor}, \code{pcor}, \code{glasso},
-\code{ising}, \code{mgm}) or a matrix with negative entries raises an error of
-class \code{nestimate_not_markov}. For the \code{print()} and \code{plot()} methods: a
-\code{chain_structure} object (\code{print()} also takes a
-\code{chain_structure_group} or a \code{summary_chain_structure}).}
+\code{build_network(method = "relative")}). A grouped network object is analysed
+one network at a time. An association network (\code{cor}, \code{pcor}, \code{glasso},
+\code{ising}, \code{mgm}) or a matrix with negative entries is rejected. For \code{plot()},
+pass a single-chain result. For \code{print()}, pass a single-chain result, a
+grouped result, or a summary table.}
 
-\item{normalize}{Whether to rescale rows that do not sum to 1 so that
-they do, with a warning, as \code{\link[=passage_time]{passage_time()}} does. Default \code{TRUE}. With
-\code{FALSE}, such a matrix raises an error. A state with no outgoing
-transitions (a row of zeros) raises an error either way.}
+\item{normalize}{Controls whether rows that do not sum to \code{1} are rescaled
+with a warning, matching \code{\link[=passage_time]{passage_time()}}. The default is \code{TRUE}. When set
+to \code{FALSE}, a matrix with rows not summing to \code{1} is rejected, and a row of
+zeros is always rejected.}
 
-\item{tol}{The tolerance below which a transition probability counts as
-zero when the support graph is built. Every structural result is read from that graph, and the absorption results from the chain with those transitions removed and each row rescaled to sum to 1. \code{tol} is also the tolerance of the reversibility check (detailed balance). Default
-\code{1e-10}. It does \strong{not} govern the absorbing-state test: a state is
-absorbing only when \code{P[i, i]} equals 1 to within a fixed tolerance of about 1.5e-8, so raising \code{tol} to ignore tiny transition
-probabilities never reclassifies a near-deterministic state as
-absorbing.}
+\item{tol}{Sets the probability threshold below which a transition counts as
+zero when building the support graph and checking reversibility. The default
+is \code{1e-10}. Every structural result and absorption calculation uses the
+thresholded graph with rows rescaled to sum to \code{1}. It does not control the
+absorbing-state check, which tests whether the diagonal entry equals \code{1}
+within about \code{1.5e-8}, so raising \code{tol} never turns a near-deterministic
+state into an absorbing one.}
 
-\item{...}{Ignored, except by the \code{print()} methods of a
-\code{chain_structure_group}, which pass it to each network's \code{print()}, and
-of a \code{summary_chain_structure}, which pass it to \code{print.data.frame()}.}
+\item{...}{Additional arguments are ignored, except in two print methods.
+The grouped-result print method passes them to each network's print method,
+and the summary print method passes them to data-frame printing.}
 
-\item{show_values}{For the \code{plot()} method: whether to print each cell's
-probability inside it. Default \code{TRUE}. Values are never printed for more
-than 20 states; set \code{FALSE} earlier when the labels overlap (from about
-10 states).}
+\item{show_values}{Controls whether \code{plot()} prints each cell's probability
+inside the heatmap. The default is \code{TRUE}. A probability of \code{0} is left
+blank. Values are never printed when the matrix has more than 20 states, and
+setting \code{FALSE} earlier helps avoid overlapping labels from about 10 states.}
 
-\item{digits}{For the \code{plot()} method: decimal places of the cell values.
-Default \code{2}.}
+\item{digits}{Sets how many decimal places \code{plot()} formats inside each
+heatmap cell. The default is \code{2}.}
 
-\item{object}{For the \code{summary()} methods: a \code{chain_structure} or
-\code{chain_structure_group} object.}
+\item{object}{The result object passed to \code{summary()}, either a single-chain
+structure or a grouped structure.}
 
-\item{table}{For \code{summary()}: \code{"states"} (default), one row per state,
-or \code{"absorption"}, one row per transient state and closed class.}
+\item{table}{Chooses which table \code{summary()} returns. Use \code{"states"} (the
+default) for one row per state, or \code{"absorption"} for one row per transient
+state and closed class.}
 }
 \value{
-A \code{chain_structure} object, or for a \code{netobject_group} a
-\code{chain_structure_group}, a named list holding one \code{chain_structure} per network. \code{print()} shows
-the chain-level properties (for a group, one block per network);
-\code{summary()} returns a data frame (see \emph{Summary columns}): for a
-\code{chain_structure}, a \code{summary_chain_structure} data frame with one row per state, carrying the chain-level flags as attributes that its \code{print()} method shows above the table (with \code{table = "absorption"}, a plain data frame); for a
-\code{chain_structure_group}, a plain data frame with one row per group and
-state. \code{plot()} returns a \code{ggplot} heatmap of the hitting probabilities
-(see \emph{Plot colours}). The \code{print()} methods return their input
-invisibly.
+Returns a single-chain result, or a named list of single-chain results for a
+grouped network. \code{print()} displays the chain-level properties and returns
+its input invisibly. \code{summary()} returns a data frame with identifiers
+first, classification second, and per-state results last; for a single chain
+with \code{table = "states"}, chain-level flags are attached as attributes shown
+above the table when printed. \code{plot()} returns a \code{ggplot} heatmap of hitting
+probabilities.
 
-The fields of a \code{chain_structure}:
-\describe{
-\item{\code{states}}{Character vector of state names.}
-\item{\code{classification}}{Named character vector, one of
-\code{"absorbing"}, \code{"recurrent"} or \code{"transient"} per state.}
-\item{\code{communicating_classes}}{List of state-name vectors, one per
-strongly connected component of the support graph.}
-\item{\code{recurrent_classes}}{The communicating classes that are closed
-(no transition leaves the class).}
-\item{\code{transient_classes}}{The communicating classes that are not
-closed.}
-\item{\code{absorbing_states}}{Character vector of states with
-\code{P[i, i]} equal to 1, to within about 1.5e-8; \code{tol}
-does not relax this.}
-\item{\code{period}}{Named integer vector: the period of each recurrent
-state, \code{NA} for transient states.}
-\item{\code{is_irreducible}}{\code{TRUE} when there is exactly one
-communicating class.}
-\item{\code{is_aperiodic}}{\code{TRUE} when every recurrent state has period
-1.}
-\item{\code{is_regular}}{\code{is_irreducible && is_aperiodic}.}
-\item{\code{is_reversible}}{\code{TRUE} when the chain satisfies detailed
-balance against its stationary distribution; \code{NA} for a chain that
-is not irreducible (no unique stationary distribution).}
-\item{\code{hitting_probabilities}}{\verb{n x n} matrix whose \verb{[i, j]} entry is
-the probability of ever reaching \code{j} from \code{i}, computed over the
-same \code{tol}-thresholded support graph as \code{classification}, so the
-two agree: a state in a closed class has hitting probability 0 to
-every state outside it. The absorption probabilities and times use
-the same thresholded chain.}
-\item{\code{absorption_probabilities}}{\verb{n_transient x n_closed} matrix
-whose \verb{[i, j]} entry is the probability that the chain started in
-transient state \code{i} ends in closed class \code{j}; each row sums to 1.
-An absorbing state is a column named after it; a closed class of
-several states is one column named by its states joined with \code{+}
-(for example \code{B+C}). \code{NULL} when the chain has no transient state.}
-\item{\code{mean_absorption_time}}{Named numeric vector of the expected
-number of steps each transient state takes to enter a closed class,
-whichever it is. \code{NULL} when \code{absorption_probabilities} is.}
-\item{\code{P}}{The transition matrix analysed (after any row
-normalisation).}
+A single-chain result contains these fields:
+\itemize{
+\item \code{states}: Character vector of state names.
+\item \code{classification}: Named character vector with \code{"absorbing"},
+\code{"recurrent"}, or \code{"transient"} for each state.
+\item \code{communicating_classes}: List of state-name vectors for each strongly
+connected component of the support graph.
+\item \code{recurrent_classes}: Communicating classes that are closed.
+\item \code{transient_classes}: Communicating classes that are not closed.
+\item \code{absorbing_states}: Character vector of states whose diagonal entry equals
+\code{1} within about \code{1.5e-8}.
+\item \code{period}: Named integer vector of periods for recurrent states, and \code{NA}
+for transient states.
+\item \code{is_irreducible}: \code{TRUE} when there is exactly one communicating class.
+\item \code{is_aperiodic}: \code{TRUE} when every recurrent state has period \code{1}.
+\item \code{is_regular}: Logical \code{is_irreducible && is_aperiodic}.
+\item \code{is_reversible}: \code{TRUE} when detailed balance holds against the stationary
+distribution, or \code{NA} when the chain is not irreducible.
+\item \code{hitting_probabilities}: Square matrix of probabilities of reaching column
+state \code{j} from row state \code{i} on the thresholded support graph, so a state
+in a closed class has probability \code{0} for every state outside it.
+\item \code{absorption_probabilities}: Matrix of probabilities that transient state
+\code{i} ends in closed class \code{j}, with rows summing to \code{1}, multi-state
+classes named by their states joined with \code{+} (such as \code{B+C}), or \code{NULL}
+when no transient states exist.
+\item \code{mean_absorption_time}: Named numeric vector of expected steps from each
+transient state to any closed class, or \code{NULL} when
+\code{absorption_probabilities} is \code{NULL}.
+\item \code{P}: The transition matrix analysed after any row normalisation.
 }
 }
 \description{
-\code{chain_structure()} describes the qualitative structure of a
-discrete-time Markov chain: the properties that depend only on which
-transitions are possible (the support of the transition matrix), not on
-any starting distribution. It classifies every state as absorbing,
-recurrent or transient, finds the communicating classes and the period of
-each recurrent state, says whether the chain is irreducible, aperiodic,
-regular and reversible, and computes the hitting probabilities and, when
-transient states exist, the probability that each ends in each closed
-class (an absorbing state or a closed class of several states) and the
-expected number of steps it takes to enter one. It reads a transition network, a \code{tna} model, a transition
-matrix or sequences, and analyses a grouped network one network at a
-time.
+\code{chain_structure()} describes the qualitative structure of a discrete-time
+Markov chain. These properties depend only on which transitions are
+possible, not on any starting distribution. The function classifies every
+state as absorbing, recurrent, or transient. It finds the communicating
+classes and the period of each recurrent state. It also reports whether the
+chain is irreducible, aperiodic, regular, and reversible. It computes the
+hitting probabilities and, when transient states exist, the probability that
+each ends in each closed class and the expected number of steps to enter
+one.
 
-It is a diagnostic to run before trusting \code{\link[=passage_time]{passage_time()}} or
-\code{\link[=markov_stability]{markov_stability()}}. They give finite passage times between all states
-only for an irreducible chain (\code{is_irreducible}), periodic ones included;
-in any other chain the times into states that are not reached with
-certainty are \code{Inf}. The stationary distribution is unique only when the
-chain has one closed class (\code{recurrent_classes}). The structure follows the estimated matrix: a
-transition never observed in the data counts as impossible, so a chain
-estimated from few sequences can look reducible because a rare move was
-not seen.
+Run this diagnostic before trusting \code{\link[=passage_time]{passage_time()}} or
+\code{\link[=markov_stability]{markov_stability()}}. Those functions give finite passage times between all
+states only for an irreducible chain, including periodic ones. In any other
+chain, passage times into states not reached with certainty are \code{Inf}. The
+stationary distribution is unique only when the chain has one closed class.
+Because structure follows the estimated matrix, a transition never observed
+in the data counts as impossible, so a chain from few sequences can look
+reducible.
 }
 \details{
-The fundamental-matrix absorption analysis follows Kemeny & Snell (1976),
-with every closed class lumped into one absorbing state, so each
-transient state's absorption probabilities sum to 1;
-the hitting probabilities are the minimal non-negative solution of the
-linear system in Norris (1997), solved over the states that can reach the
-target. The diagonal of the hitting matrix uses the return-time
-convention, the probability of returning to the state in one or more
-steps, as \code{markovchain::hittingProbabilities()} does.
+A \strong{communicating class} is a set of states that can all reach one another
+along allowed transitions. A class is \strong{closed} when no transition leaves
+it. A \strong{recurrent} state belongs to a closed class and returns to itself
+with probability \code{1}. An \strong{absorbing} state is a single-state closed class
+that stays in itself on every step. A \strong{transient} state can leave its
+class and has a positive chance of never returning. The \strong{period} of a
+recurrent state is the greatest common divisor of the lengths of all return
+paths back to it.
+
+The absorption analysis follows Kemeny and Snell (1976), lumping every
+closed class into one absorbing state so each transient state's absorption
+probabilities sum to \code{1}. Hitting probabilities are the minimal non-negative
+solution of the linear system in Norris (1997) over states that can reach
+the target. Diagonal entries use the return-time convention, giving the
+probability of returning in one or more steps, as
+\code{markovchain::hittingProbabilities()} does.
+\subsection{Plot colours}{
+
+The \code{plot()} method draws the hitting-probability matrix as a heatmap. Rows
+and columns are ordered by communicating class, with closed classes first
+and larger classes before smaller ones, so block structure stands out. Cell
+fill runs from white (\code{0}) to dark blue (\code{1}) for the probability of
+reaching the column state from the row state, with the diagonal showing
+return probability. Axis labels include each state's class in parentheses,
+and the subtitle lists the chain-level flags. A chain that is not
+irreducible shows zero probabilities between classes that cannot reach each
+other; when every state ends in one absorbing state, that state's column is
+all \code{1}s.
 }
-\section{Plot colours}{
 
-The \code{plot()} method draws the hitting-probability matrix as a heatmap,
-with rows and columns ordered by communicating class (closed classes
-first, larger classes before smaller ones) so the block structure is
-visible. Cell colour runs from white (0) to dark blue (1) and encodes the probability of ever reaching the column state from the row state; the diagonal holds the probability of returning to the state in one or more steps. The state labels on both axes
-name each state's class, as in \code{Active (recurrent)}, and the subtitle
-lists the chain-level properties. A
-chain that is not irreducible shows zero entries between classes that
-cannot reach each other; when every state ends in one absorbing state,
-that state's column is all 1s.
-}
-
-\section{Summary columns}{
-
-\code{summary()} of a \code{chain_structure} returns one row per state, combining every per-state result:
+\subsection{Summary columns}{
 \itemize{
-\item \code{state}, \code{classification} and \code{period};
-\item \code{persistence}, the diagonal of the transition matrix;
-\item \code{return_probability}, the diagonal of the hitting matrix;
-\item \code{sojourn_steps}, \code{1 / (1 - persistence)} (\code{Inf} for an absorbing state);
-\item \code{stationary_probability}, for an irreducible chain;
-\item for a chain with transient states: \code{mean_absorption_time}, the steps to enter a closed class (\code{NA} for states that are not transient).
+\item \code{summary()} for a single chain with \code{table = "states"} returns one row per
+state:
+\itemize{
+\item \code{state}: State name.
+\item \code{classification}: State class (\code{"absorbing"}, \code{"recurrent"}, or
+\code{"transient"}).
+\item \code{period}: Period for recurrent states, or \code{NA} for transient states.
+\item \code{persistence}: Diagonal entry of the transition matrix, rounded to 4
+decimals.
+\item \code{return_probability}: Diagonal entry of the hitting matrix, rounded to 4
+decimals.
+\item \code{sojourn_steps}: Expected steps \code{1 / (1 - persistence)} before leaving,
+or \code{Inf} for absorbing states, rounded to 2 decimals.
+\item \code{stationary_probability}: Stationary probability, present only for an
+irreducible chain, rounded to 4 decimals.
+\item \code{mean_absorption_time}: Expected steps to enter a closed class for
+transient states, or \code{NA} otherwise, rounded to 2 decimals; present only
+for a chain with transient states.
 }
-
-Probabilities are rounded to 4 decimals and step counts to 2.
-
-\code{summary(table = "absorption")} returns one row per transient state and
-closed class: \code{state}, \code{class} (the class's states joined by \code{+}) and
-\code{probability}, the probability of ending in that class, unrounded; no
-rows when the chain has no transient state.
-Columns are ordered for readability: identifiers first, classification
-second, per-state results last.
-
-\code{summary()} of a \code{chain_structure_group} stacks these tables into one
-data frame with a \code{group} column first, one row per group and state (or
-state and class); a column that only some groups have is \code{NA} for the
-others.
+\item \code{summary()} with \code{table = "absorption"} returns one row per transient
+state and closed class:
+\itemize{
+\item \code{state}: Transient state name.
+\item \code{class}: Closed-class states joined with \code{+}.
+\item \code{probability}: Unrounded probability of ending in that class; no rows
+exist when there are no transient states.
 }
-
+\item \code{summary()} for a grouped object stacks these tables with a \code{group} column
+first, one row per group and state or per group, state, and class. Columns
+present in only some groups are \code{NA} in the others.
+}
+}
+}
 \examples{
 net <- build_network(as.data.frame(trajectories), method = "relative")
 cs  <- chain_structure(net)

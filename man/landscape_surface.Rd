@@ -23,135 +23,126 @@ landscape_surface(
 \method{plot}{net_landscape_surface}(x, max_stay = 50, theta = 10, phi = 30, ncol = NULL, ...)
 }
 \arguments{
-\item{x}{The network or sequences: a transition network from
-\code{\link[=build_network]{build_network()}} with method \code{"relative"} or \code{"frequency"} (or a bare
-\code{cograph_network} of one), a grouped one (\code{netobject_group}), a \code{tna}
-model or a \code{group_tna} (one landscape per group), or a wide sequence data frame or matrix. A network must count one-step transitions (a
-window wider than one position raises an error) and carry its
-sequences; a network of another method (for example \code{"glasso"}) raises
-an error of class \code{nestimate_not_markov}. For the \code{print()} and \code{plot()}
-methods: a \code{net_landscape_surface} object.}
+\item{x}{The network or sequences to trace. For \code{landscape_surface()}, pass
+a transition network from \code{\link[=build_network]{build_network()}} with method \code{"relative"} or
+\code{"frequency"} (or a cograph network of one), a grouped network, a \code{tna}
+model, a \code{group_tna} model, or a wide sequence data frame or matrix. Grouped
+input gives one landscape per group. The network must count one-step
+transitions and carry its sequences; a window wider than one position is not
+accepted, and another method such as \code{"glasso"} is not accepted. For
+\code{print()} and \code{plot()}, pass a fitted surface object.}
 
-\item{measure}{The per-sequence measures to trace, one surface each: one
-or more numeric columns of \code{\link[=sequence_metrics]{sequence_metrics()}}. Default
-\code{"longitudinal_entropy"}. A name that is not a numeric column, or a
-measure that is the same for every sequence, raises an error of class
-\code{nestimate_bad_input}.}
+\item{measure}{The per-sequence measures to trace, one surface each. Supply
+one or more numeric column names from \code{\link[=sequence_metrics]{sequence_metrics()}}; the default is
+\code{"longitudinal_entropy"}. A non-numeric column name or a measure that is
+constant across sequences is rejected.}
 
-\item{states}{Every state, each named once, in drawing order. Default
-\code{NULL}, the alphabetical order. A vector that leaves out, adds or
-repeats a state raises an error of class \code{nestimate_bad_input}.}
+\item{states}{Every state name, each listed once, in drawing order. The
+default is \code{NULL}, which uses alphabetical order. Omitting, adding, or
+repeating a state is rejected.}
 
-\item{k}{The number of nearest sequences each slice is weighted over, at
-least 5. Default \code{30}, capped at the number of usable sequences.}
+\item{k}{The number of nearest sequences weighted in each slice, at least
+\code{5}. The default is \code{30}, capped at the number of usable sequences.}
 
-\item{n_grid}{The number of slices, at least 2, spread evenly between the
-5th and 95th percentile of the measure. If these percentiles coincide
-for a measure that is not constant, its full range is used. Default
-\code{25}.}
+\item{n_grid}{The number of slices, at least \code{2}, spaced evenly between the
+5th and 95th percentiles of \code{measure}. If those percentiles coincide for a
+non-constant measure, the function uses the full range. The default is \code{25}.}
 
-\item{cols}{For a wide data frame: the columns holding the positions.
-Needed when they are not a numbered run (\code{T1}, \code{T2}, ...) or one of them
-is called \code{action}; such a frame without \code{cols} raises an error of class
-\code{nestimate_bad_input}. Default \code{NULL}.}
+\item{cols}{For a wide data frame, the columns that hold the sequence
+positions. You need \code{cols} when the columns are not a numbered run such as
+\code{T1}, \code{T2}, or when one column is named \code{action}; omitting it then raises an
+error. The default is \code{NULL}.}
 
-\item{object}{For the \code{summary()} method: a \code{net_landscape_surface}
-object.}
+\item{object}{For \code{summary()}, the fitted surface object to summarize.}
 
-\item{ends}{For the \code{summary()} method: \code{TRUE} (default) compares the low
-and the high end of each measure; \code{FALSE} returns every slice.}
+\item{ends}{Controls what \code{summary()} returns. When \code{TRUE} (the default), it
+compares the low and high ends of each measure; when \code{FALSE}, it returns
+every slice.}
 
-\item{...}{Ignored.}
+\item{...}{Ignored arguments.}
 
-\item{digits}{For the \code{print()} method: decimal places. Default \code{2}.}
+\item{digits}{For \code{print()}, the number of decimal places to display. The
+default is \code{2}.}
 
-\item{max_stay}{For the \code{plot()} method: the longest expected stay drawn,
-in steps, a number above 1. Cups of states whose expected stay is longer
-(including states never left in a slice) are drawn at the depth
-\code{log(max_stay)}, a display floor only. Default \code{50}.}
+\item{max_stay}{For \code{plot()}, the longest expected stay drawn, in steps, as
+a number greater than \code{1}. Cups whose expected stay exceeds \code{max_stay}
+(including states never left in a slice) are drawn at \code{log(max_stay)}, which
+acts only as a display floor. The default is \code{50}.}
 
-\item{theta, phi}{For the \code{plot()} method: the viewing angles passed to
-\code{\link[graphics:persp]{graphics::persp()}}. Defaults \code{10} and \code{30}.}
+\item{theta, phi}{For \code{plot()}, the viewing angles passed to
+\code{graphics::persp()}. The defaults are \code{10} and \code{30}.}
 
-\item{ncol}{For the \code{plot()} method: panels per row. Default \code{NULL}, one
-column per measure and one row per network.}
+\item{ncol}{For \code{plot()}, the number of panels per row. The default is
+\code{NULL}, which uses one column per measure and one row per network.}
 }
 \value{
-A \code{net_landscape_surface} object. \code{print()} shows each state's
-depth at the low and the high end of each measure and the range of
-effective sequences per slice; \code{summary()} returns the tables below;
-\code{plot()} draws one \code{\link[graphics:persp]{graphics::persp()}} surface per network and measure
-on a shared depth scale, the most stable end of each measure in front
-(for a measure with no stability direction, the low end) and the
-surface shaded from green (deep) to orange (shallow). \code{print()} and
-\code{plot()} return their input invisibly.
+A surface object. \code{print()} displays each state's depth at the low and high
+ends of each measure and the range of effective sequences per slice, then
+returns the input invisibly. \code{summary()} returns a data frame: with
+\code{ends = TRUE}, one row per network, measure, and state with \code{group},
+\code{measure}, \code{state}, \code{low_value}, \code{depth_at_low}, \code{high_value}, and
+\code{depth_at_high}; with \code{ends = FALSE}, one row per network, measure, slice,
+and state with \code{group}, \code{measure}, \code{value}, \code{state}, \code{depth}, \code{dwell} (the
+expected stay in steps), and \code{effective_n}. \code{plot()} draws one perspective
+surface per network and measure on a shared depth scale, placing the most
+stable end in front (or the low end when no stability direction is defined)
+and shading from green (deep) to orange (shallow), then returns the input
+invisibly.
 
-\code{summary()} returns a data frame. With \code{ends = TRUE}: one row per
-network, measure and state, with \code{group}, \code{measure}, \code{state},
-\code{low_value}, \code{depth_at_low}, \code{high_value} and \code{depth_at_high}. With
-\code{ends = FALSE}: one row per network, measure, slice and state, with
-\code{group}, \code{measure}, \code{value}, \code{state}, \code{depth}, \code{dwell} and
-\code{effective_n}.
-
-The object's fields:
-\describe{
-\item{slices}{Every slice, as \code{summary(x, ends = FALSE)} returns it.}
-\item{states}{The states, in drawing order.}
-\item{measure, groups}{The measures traced and the network names
-(\code{"network"} for a single one).}
-\item{k}{The number of nearest sequences per slice.}
+The object contains these fields:
+\itemize{
+\item \code{slices}: Every slice, matching \code{summary(x, ends = FALSE)}.
+\item \code{states}: The states, in drawing order.
+\item \code{measure}, \code{groups}: The traced measures and the network names
+(\code{"network"} for a single network).
+\item \code{k}: The number of nearest sequences per slice.
 }
 }
 \description{
-\code{landscape_surface()} traces the cups of \code{\link[=stability_landscape]{stability_landscape()}} over a
-second axis, a per-sequence stability measure from \code{\link[=sequence_metrics]{sequence_metrics()}}
-such as self-loop tendency or longitudinal entropy, and returns the cup
-depth of every state at each point of that axis. At each of \code{n_grid}
-values of the measure, sequences are weighted by a tricube kernel on their
-distance to that value over the \code{k} nearest (Cleveland 1979), and each
-state's cup depth, \eqn{-\log(1 - P_{ii})} (the log of its expected
-stay), is computed from their weighted pooled transitions. With the
-default measure, longitudinal entropy, moving up the axis goes from the
-most stable to the most volatile sequences; for a measure where higher
-means more stable (self-loop tendency, spell durations, initial-state
-persistence, dominant-state share) it goes the other way. Several
-measures give one surface each, and a grouped network one set per group.
+\code{landscape_surface()} traces the cups of \code{\link[=stability_landscape]{stability_landscape()}} across a
+second axis. That axis is a per-sequence measure from \code{\link[=sequence_metrics]{sequence_metrics()}},
+such as \code{longitudinal_entropy}. The function returns the cup depth of every
+state at each point along that axis.
 
-The measures are computed from the same sequences as the depths, so the
-cups of the most stable sequences are deep by construction (self-loop
-tendency in particular is closely tied to the stay probabilities). What
-the surface adds is which cup deepens as stability rises. A slice's
-\code{effective_n} (\eqn{(\sum w)^2 / \sum w^2}) shows how many sequences it
-rests on, and a warning of class \code{nestimate_thin_slice} flags slices
-resting on fewer than five. For change over time rather than
-across sequences, use \code{\link[=landscape_trend]{landscape_trend()}}.
+At each of \code{n_grid} values of the measure, the function weights sequences
+with a tricube kernel. The weights depend on distance to the grid value
+among the \code{k} nearest sequences (Cleveland, 1979). From the weighted pooled
+transitions, it computes each state's cup depth as \code{-log(1 - P_ii)}, the log
+of its expected stay.
+
+With the default measure, \code{longitudinal_entropy}, moving up the axis goes
+from the most stable to the most volatile sequences. For measures where
+higher values mean greater stability (self-loop tendency, spell durations,
+initial-state persistence, dominant-state share), the direction reverses.
+Several measures produce one surface each, and a grouped network produces
+one set per group.
+
+Because the measures come from the same sequences as the depths, the most
+stable sequences have deep cups by construction. Self-loop tendency is
+especially close to the stay probabilities. The surface shows which cup
+deepens as stability rises.
+
+A slice's \code{effective_n}, equal to \verb{(sum w)^2 / sum w^2}, shows how many
+sequences support it. A warning flags slices that rest on fewer than five
+effective sequences. To track change over time rather than across sequences,
+use \code{\link[=landscape_trend]{landscape_trend()}}.
 }
 \details{
-Network input replays the network's per-sequence weighting, concatenation
-and boundary markers; concatenated sequences are weighted as one unit.
-Scaled, thresholded or otherwise modified networks whose weights do not
-match their stored sequences are refused; pass the original sequences to
+Network input replays the network's per-sequence weighting, concatenation,
+and boundary markers. Concatenated sequences are weighted as one unit.
+Scaled, thresholded, or otherwise modified networks whose weights no longer
+match their stored sequences are rejected; pass the original sequences to
 estimate a new landscape.
 
-Sequences with fewer than two observed positions, or no value of the
-measure, are left out. The kernel's half-width is the distance to the
-\code{k}-th nearest sequence, but at least 1/50 of the measure's range; when
-the \code{k} nearest all lie at that distance (many sequences share a value),
-they weigh equally. A state
-that does not occur in a slice has an \code{NA} depth and leaves a gap in the
-surface, and one that is never left in a slice has an infinite depth.
-}
-\section{Errors}{
+Sequences with fewer than two observed positions, or with a missing value on
+\code{measure}, are excluded. At least five sequences must remain. The kernel's
+half-width is the distance to the \code{k}-th nearest sequence, with a floor of
+\code{1/50} of the measure's range. When the \code{k} nearest sequences all sit at
+that distance, they receive equal weight.
 
-\code{nestimate_not_markov} for a network that is not a transition network;
-\code{nestimate_bad_input} for an unknown, non-numeric or constant \code{measure},
-bad \code{states}, input without sequences, or a network whose weights cannot
-be rebuilt from its sequences (a scaled or thresholded one included);
-\code{nestimate_landscape_unestimable} for fewer than five usable sequences.
-Warning \code{nestimate_thin_slice} when slices rest on fewer than five
-effective sequences.
+A state with no outgoing transition in a slice has an \code{NA} depth and leaves
+a gap in the surface. A state never left in a slice has an infinite depth.
 }
-
 \examples{
 net <- build_network(trajectories, method = "relative")
 surf <- landscape_surface(net, measure = "longitudinal_entropy",
@@ -165,11 +156,11 @@ plot(surf)
 \references{
 Cleveland, W. S. (1979). Robust locally weighted regression and smoothing
 scatterplots. \emph{Journal of the American Statistical Association}, 74,
-829--836.
+829-836.
 
-Kramers, H. A. (1940). Brownian motion in a field of force and the
-diffusion model of chemical reactions. \emph{Physica}, 7, 284--304.
+Kramers, H. A. (1940). Brownian motion in a field of force and the diffusion
+model of chemical reactions. \emph{Physica}, 7, 284-304.
 }
 \seealso{
-\code{\link{stability_landscape}}, \code{\link{sequence_metrics}}
+\code{\link[=stability_landscape]{stability_landscape()}}, \code{\link[=sequence_metrics]{sequence_metrics()}}.
 }

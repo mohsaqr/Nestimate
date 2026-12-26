@@ -1,122 +1,145 @@
 #' Model a binary outcome from sequential patterns
 #'
 #' @description
-#' `pattern_outcome()` selects the `n` sequential patterns most associated
-#' with a two-valued outcome and fits one logistic regression of the
-#' outcome on their presence (or their counts), returning one row per
-#' selected pattern with its log odds ratio, odds ratio and Wald interval.
-#' It reads any sequence data [extract_sequences()] reads, takes the
-#' outcome from a stored covariate, a vector or each sequence's last state,
-#' and can adjust for covariates and add a random intercept per actor.
+#' `pattern_outcome()` selects the `n` sequential patterns most associated with
+#' a two-valued outcome and fits one logistic regression of the outcome on
+#' their presence or counts. Each row of the returned table holds one selected
+#' pattern with its log odds ratio, odds ratio, and Wald interval. The function
+#' accepts any sequence data that [extract_sequences()] reads, takes the
+#' outcome from a stored column, a vector, or each sequence's last observed
+#' state, and can adjust for covariates or add a random intercept per actor.
 #'
-#' Each estimate is the association of one pattern with the outcome,
-#' adjusted for the other selected patterns and the covariates; it is not a
-#' causal effect. The patterns are chosen by their association with the
-#' outcome in the same data the model is fitted to, so the p-values do not
-#' account for that selection and overstate the evidence: treat them as a
-#' ranking, or confirm the selected patterns on new data. A pattern and a
-#' longer pattern containing it often occur together, and each coefficient
-#' is then adjusted for the other; [sequence_patterns()] shows how often
-#' each pattern occurs, overall and by group.
+#' Each estimate is the association of one pattern with the outcome, adjusted
+#' for the other selected patterns and any covariates. Because selection uses
+#' the same data as the fit, the reported p-values do not account for selection
+#' and overstate the evidence; treat them as a ranking, or confirm the patterns
+#' on new data. A pattern and a longer pattern containing it often co-occur,
+#' and each coefficient is then adjusted for the other. [sequence_patterns()]
+#' shows how often each pattern occurs overall and by group.
 #'
 #' @details
-#' `pattern_outcome()` reproduces `codyna::analyze_outcome()`: the same
-#' pattern discovery and filters, the same ranking and the same model, so
-#' the coefficients agree. The steps:
-#' \enumerate{
-#'   \item Patterns are found as in [sequence_patterns()] and filtered by
-#'     `min_freq`, `min_support`, `start`, `end` and `contain`. Patterns
-#'     absent from all sequences of one outcome value are dropped.
-#'   \item Each pattern gets the chi-square statistic of the number of
-#'     sequences containing it under each outcome value, against an equal
-#'     split across the values (codyna's statistic; it does not weight by
-#'     the size of each outcome group).
-#'   \item The top `n` patterns by `priority` enter one model,
-#'     `outcome ~ adjust + pattern_1 + ... + pattern_n`, as presence
-#'     indicators (or occurrence counts with `occurrences = TRUE`). Ties
-#'     keep codyna's order: more occurrences first, then first appearance.
-#'     With `group`, a random intercept per group is added
-#'     (`lme4::glmer()`); otherwise the model is a plain `glm()`.
-#' }
+#' `pattern_outcome()` reproduces `codyna::analyze_outcome()` using the same
+#' pattern discovery, filters, ranking, and model so the coefficients agree.
+#' Sequences with a missing value in the outcome, any `adjust` covariate, or
+#' `group` are dropped before discovery and modeling, and a warning is issued.
 #'
-#' @param x The sequence data, in any form [extract_sequences()] accepts:
-#'   prepared data, a long event log, a wide data frame, a `netobject`,
-#'   `netobject_group` or `tna` model.
-#' @param outcome The outcome, with exactly two distinct values: the name of
-#'   a column stored with the sequences (a covariate of a wide data frame or
-#'   long event log, or of a network's metadata), or a vector with one value
-#'   per sequence; use a vector for a model that stores no covariates, such
-#'   as a `tna` model. The default, `"last_obs"`, uses each sequence's last
-#'   observed state as the outcome and removes the states that end some
-#'   sequence from all sequences, as codyna does; it suits data whose final
-#'   state codes the outcome, such as an appended `"pass"` or `"fail"`. An
-#'   outcome without exactly two values, a vector of the wrong length or a
-#'   column that is not stored with the sequences raises an error of class
-#'   `nestimate_bad_input`.
-#' @param type,len,gap,min_freq,min_support,start,end,contain The pattern
-#'   definition and filters; see [sequence_patterns()]. The defaults are
-#'   codyna's: `type = "ngram"`, `len = 1:2`, `gap = 1`, `min_freq = 5` and
-#'   `min_support = 0.01`. When no pattern passes the filters under both
-#'   outcome values, an error of class `nestimate_no_patterns` is raised.
-#' @param n The number of patterns entered into the model, a positive whole
-#'   number. Default `10`.
-#' @param priority The columns ranking the patterns for selection, applied
-#'   in order: `"chisq"` (default), `"p_value"`, `"support"`,
-#'   `"n_sequences"`, `"occurrences"`, `"proportion"`, `"lift"` and
-#'   `"length"`. `"chisq"` and `"p_value"` are the selection statistic of
-#'   step 2 and its p-value (one degree of freedom); this p-value is not the
-#'   `p_value` column of the result, which is the Wald p-value of the fitted
-#'   model. The other columns are those of [sequence_patterns()].
-#' @param desc Whether each `priority` column ranks in descending order,
-#'   recycled to the length of `priority`. Default `TRUE`, so `"p_value"`
-#'   needs `desc = FALSE` to select the smallest p-values.
-#' @param occurrences Whether each pattern enters the model as its number of
-#'   occurrences in the sequence instead of its presence (0/1). Default
-#'   `FALSE`.
-#' @param adjust Covariate columns added to the model. Default `NULL`. A
-#'   name that is not a column stored with the sequences raises an error of
-#'   class `nestimate_bad_input`.
-#' @param adjust_length Whether to add the number of observed states per
-#'   sequence as a covariate. Default `FALSE`, as in codyna.
-#' @param group The column identifying the actor (or other cluster) each
-#'   sequence belongs to; it adds a random intercept per group. It needs
-#'   \pkg{lme4}, otherwise an error of class `nestimate_no_lme4` is raised.
-#'   Default `NULL`. A name that is not a column stored with the sequences
-#'   raises an error of class `nestimate_bad_input`.
-#' @param reference The reference outcome value; the odds ratios are for
-#'   the other value. Default `NULL`, the first value in sorted order; a
-#'   value that does not occur raises an error of class
-#'   `nestimate_bad_input`.
-#' @param ci_level The confidence level of the Wald intervals, a number
-#'   between 0 and 1. Default `0.95`.
-#' @param cols The state columns of a wide data frame; see
-#'   [extract_sequences()]. Default `NULL`.
-#' @param actor,action,time The actor, action and timestamp columns of a
-#'   long event log; setting `action` marks `x` as one. Default `NULL`.
-#' @param ... Further arguments passed to [prepare()] for a long event log,
-#'   such as `time_threshold` or `order`.
+#' 1. Candidate patterns are extracted as in [sequence_patterns()] and filtered
+#'    by `min_freq`, `min_support`, `start`, `end`, and `contain`. Patterns
+#'    absent from every sequence of at least one outcome value are dropped, and
+#'    at least one must remain.
+#' 2. Each remaining pattern receives a chi-square statistic comparing its
+#'    containing-sequence counts across outcome values against an equal split
+#'    across those values. This follows `codyna` and does not weight by outcome
+#'    group size; its upper-tail p-value uses one degree of freedom.
+#' 3. Candidates are first ordered by descending `occurrences` and original
+#'    appearance to preserve `codyna` tie order, then sorted by `priority` and
+#'    `desc`. The top `n` patterns are reordered by pattern name and entered
+#'    into one binomial model of the outcome on `adjust`, optional observed
+#'    sequence length, the `n` pattern terms, and, when `group` is given,
+#'    `(1 | group)`.
 #'
-#' @return A data frame with one row per selected pattern, ordered by
-#'   pattern name, with the columns `pattern`, `length`, `occurrences`,
-#'   `n_sequences`, `support` and `lift` (as in [sequence_patterns()]); the
-#'   share of the sequences of each outcome value that contain the pattern
-#'   (`support_<value>`); `chisq` (the selection statistic); `estimate` (the
-#'   log odds ratio, adjusted for the other terms), `std_error`, `ci_lower`,
-#'   `ci_upper` and `p_value` (Wald z); and `odds_ratio`, `or_lower` and
-#'   `or_upper`.
+#' Without `group`, the model is fitted with
+#' `stats::glm(..., family = stats::binomial())`. With `group`, it is fitted
+#' with `lme4::glmer(..., family = stats::binomial())`. Patterns collinear with
+#' other terms receive `NA` estimates and trigger a warning; model-fitting
+#' warnings such as separation are passed through unchanged.
 #'
-#'   Raises the warning `nestimate_missing_outcome` when it drops sequences with a missing outcome, covariate or group. A selected pattern collinear with the other terms keeps its descriptive columns but gets `NA` estimates, intervals, p-value and odds ratios, with a warning of class `nestimate_aliased_pattern`. Warnings from the model fit (such as
-#'   separation) are passed on unchanged.
+#' @param x Sequence data in any form accepted by [extract_sequences()]:
+#'   prepared data, a long event log, a wide data frame, a network or group of
+#'   networks from [build_network()], or a `tna` model.
+#' @param outcome The outcome with exactly two distinct values, given as a
+#'   column name stored with the sequences or as a vector with one value per
+#'   sequence. Use a vector when the input stores no covariates, such as a `tna`
+#'   model. The default `"last_obs"` uses each sequence's last observed state as
+#'   the outcome and removes the states that end some sequence from all
+#'   sequences, as in `codyna`; it fits data whose final state codes the outcome,
+#'   such as `"pass"` or `"fail"`.
+#' @param type The pattern family to extract, passed to [sequence_patterns()];
+#'   defaults to `"ngram"`, with `"gapped"` and `"repeated"` also supported.
+#' @param len Pattern lengths, in states, for `"ngram"` and `"repeated"`
+#'   patterns, passed to [sequence_patterns()]; defaults to `1:2`.
+#' @param gap Gap sizes, in positions, for `"gapped"` patterns, passed to
+#'   [sequence_patterns()]; defaults to `1`.
+#' @param min_freq Minimum total occurrence count across sequences, passed to
+#'   [sequence_patterns()]; defaults to `5`.
+#' @param min_support Minimum share of sequences containing a pattern, passed
+#'   to [sequence_patterns()]; defaults to `0.01`.
+#' @param start States of which a pattern must begin with one, passed to
+#'   [sequence_patterns()]; defaults to `NULL`.
+#' @param end States of which a pattern must end with one, passed to
+#'   [sequence_patterns()]; defaults to `NULL`.
+#' @param contain States of which a pattern must include at least one, passed
+#'   to [sequence_patterns()]; defaults to `NULL`.
+#' @param n Number of patterns entered into the model, as a single positive
+#'   whole number; defaults to `10`. Changing `n` changes how many pattern terms
+#'   appear in the regression.
+#' @param priority Columns used to rank candidate patterns for selection,
+#'   applied in order; defaults to `"chisq"`. Accepted values are `"chisq"`,
+#'   `"p_value"`, `"support"`, `"n_sequences"`, `"occurrences"`, `"proportion"`,
+#'   `"lift"`, and `"length"`. `"chisq"` and `"p_value"` refer to the selection
+#'   statistic of step 2 and its one-degree-of-freedom p-value, not the Wald
+#'   `p_value` column of the returned table; the other names match
+#'   [sequence_patterns()].
+#' @param desc Logical vector indicating whether each `priority` column ranks
+#'   in descending order, recycled to the length of `priority`; defaults to
+#'   `TRUE`. Set `desc = FALSE` with `priority = "p_value"` to select the
+#'   smallest p-values.
+#' @param occurrences Logical flag controlling whether each pattern enters the
+#'   model as its occurrence count instead of a `0`/`1` presence indicator;
+#'   defaults to `FALSE`.
+#' @param adjust Character vector of covariate column names, stored with the
+#'   sequences, added to the model; defaults to `NULL`. Supplying names adjusts
+#'   every selected pattern for those covariates.
+#' @param adjust_length Logical flag controlling whether the number of observed
+#'   states per sequence is added as a covariate; defaults to `FALSE`, matching
+#'   `codyna`.
+#' @param group Single column name, stored with the sequences, identifying the
+#'   actor or cluster for a random intercept in the model; defaults to `NULL`.
+#'   Supplying `group` requires the `lme4` package.
+#' @param reference Reference value of `outcome`, so odds ratios compare the
+#'   other value against it; defaults to `NULL`, which uses the first value in
+#'   sorted order.
+#' @param ci_level Confidence level for the Wald intervals, as a single number
+#'   strictly between `0` and `1`; defaults to `0.95`.
+#' @param cols State columns of a wide data frame, as in [extract_sequences()];
+#'   defaults to `NULL`.
+#' @param actor Actor column name of a long event log; defaults to `NULL`.
+#' @param action Action column name of a long event log; setting it marks `x`
+#'   as a long event log, and it defaults to `NULL`.
+#' @param time Timestamp column name of a long event log; defaults to `NULL`.
+#' @param ... Further arguments passed to [prepare()] when `x` is a long event
+#'   log, such as `time_threshold` or `order`.
+#' @return
+#' A data frame with one row per selected pattern, ordered by pattern name,
+#' containing these columns:
 #'
+#' * `pattern`: Pattern label.
+#' * `length`: Pattern length.
+#' * `occurrences`: Total occurrence count across sequences.
+#' * `n_sequences`: Number of sequences containing the pattern.
+#' * `support`: Overall share of sequences containing the pattern.
+#' * `lift`: Lift statistic from [sequence_patterns()].
+#' * `support_<value>`: Share of sequences with each outcome value that contain
+#'   the pattern.
+#' * `chisq`: Selection chi-square statistic from step 2.
+#' * `estimate`: Log odds ratio from the fitted model, adjusted for the other
+#'   terms.
+#' * `std_error`: Standard error of `estimate` from the model summary.
+#' * `ci_lower`: Lower Wald confidence bound for `estimate` at `ci_level`.
+#' * `ci_upper`: Upper Wald confidence bound for `estimate` at `ci_level`.
+#' * `p_value`: Two-sided Wald z p-value computed from `estimate / std_error`.
+#' * `odds_ratio`: Exponentiation of `estimate` (`exp(estimate)`).
+#' * `or_lower`: Exponentiation of `ci_lower` (`exp(ci_lower)`).
+#' * `or_upper`: Exponentiation of `ci_upper` (`exp(ci_upper)`).
 #' @references
-#' Saqr, M., Tikka, S., & L\enc{ó}{o}pez-Pernas, S. (2026). codyna: Complex Dynamic
-#' Systems. R package version 1.0.0.
-#'
+#' Saqr, M., Tikka, S., & L\enc{ó}{o}pez-Pernas, S. (2026). codyna: Complex
+#' Dynamic Systems. R package version 1.0.0.
+#' @seealso
+#' `sequence_patterns`
 #' @examples
 #' pattern_outcome(group_regulation_long, outcome = "Achiever",
 #'                 actor = "Actor", action = "Action", time = "Time")
 #'
-#' @seealso \code{\link{sequence_patterns}}
 #' @export
 pattern_outcome <- function(x, outcome = "last_obs",
                             type = c("ngram", "gapped", "repeated"),

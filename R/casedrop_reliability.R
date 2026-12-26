@@ -7,163 +7,166 @@
 #' Estimate the case-dropping stability of edge weights
 #'
 #' @description
-#' `casedrop_reliability()` measures how stable a network's edge weights are
-#' when cases are left out. It re-estimates the network on random subsets
-#' that drop each proportion in `drop_prop` of the cases, compares each
-#' re-estimated edge vector with the original, and reports a CS-coefficient
-#' for the edge weights: the largest proportion of cases that can be dropped
-#' while the correlation between the original and the re-estimated edge
-#' weights stays at or above `threshold` in at least `certainty` of the
-#' iterations (the case-dropping CS-coefficient of Epskamp, Borsboom & Fried,
-#' 2018, applied to the edge weights). Beside the correlation it records the
-#' mean, median and largest absolute change of the edge weights. The cases
-#' are the sequences of a transition network and the rows of the data
-#' otherwise. It takes a single network, or a `netobject_group` or an `mcml`,
-#' whose networks are assessed one by one.
+#' `casedrop_reliability()` measures how stable a network's edge weights stay
+#' when cases are dropped. It re-estimates the network on random subsets that
+#' drop each proportion in `drop_prop` of the cases. Each subset's edge vector
+#' is compared with the original edge vector.
 #'
-#' It complements [centrality_stability()]: that asks whether centrality
-#' *rankings* are stable, this asks whether the *edge-weight structure
-#' itself* is. For an `mcml` built from an edge list, where each row of the
-#' data is one transition, this is case-dropping of **edges**.
+#' The function reports a CS-coefficient for the edge weights. This is the
+#' largest proportion of cases that can be dropped while the correlation
+#' between original and re-estimated weights stays at or above `threshold` in
+#' at least `certainty` of iterations (Epskamp, Borsboom, & Fried, 2018). It
+#' also records the mean, median, and largest absolute change in edge weights.
 #'
-#' The CS-coefficient is the largest proportion in `drop_prop` that passes,
-#' so it can only be one of the values tried. A smaller proportion need not
-#' have passed as well, so look at the correlation at every proportion, not
-#' only at the CS-coefficient: [summary()] gives its mean, median and
-#' quantiles (`q025`, `q975`) per proportion, and `plot()` draws it. A correlation near 1 can hide a
-#' large change in a few edges, which the largest absolute change
-#' (`max_abs_dev`) shows. Stability under case-dropping says the estimate
-#' does not rest on a few cases; it gives no interval for a single edge,
-#' which [bootstrap_network()] does.
+#' Cases are sequences for a transition network and rows of the data for other
+#' networks. For a [build_mcml()] result built from an edge list, each row of
+#' the data is one transition, so dropping cases drops edges. The function
+#' accepts a single network, a grouped network, or a [build_mcml()] result, and
+#' evaluates each network in turn.
 #'
-#' @param x The network: a `netobject` or `cograph_network` that carries its
-#'   data, or a `netobject_group` or `mcml`, whose networks (for an `mcml`, the
-#'   macro network and each cluster's) are assessed one by one. A `tna` model
-#'   or a `group_tna` (package tna) is first rebuilt as a network from its own
-#'   sequences (see [as_netobject()]). A network without data raises an error,
-#'   and one that rests on a single sequence, or one-hot data with no actor or
-#'   session, has no cases to drop and raises an error of class
-#'   `nestimate_single_sequence`. A network built with `method = "latency"`
-#'   raises an error of class `nestimate_latency_resampling`: latency
-#'   networks are not resampled. For the `print()` and `plot()` methods: the
-#'   result of `casedrop_reliability()` (for `print()`, also the `summary()` of
-#'   a group result).
-#' @param iter The number of random subsets drawn for each drop proportion,
-#'   at least 2. Default `1000`.
-#' @param drop_prop The proportions of cases to drop, each strictly between
-#'   0 and 1, in any order. Default `seq(0.1, 0.9, by = 0.1)`.
-#'   A proportion that drops no case of a small sample (`n * p < 1`) is
-#'   not run (its metrics are `NA`) and counts as not passing, with a
-#'   warning of class `nestimate_drop_prop_skipped`. For the `summary()` method of a group result: the one
-#'   proportion to report, which must be one of those the result was built
-#'   with; a value outside them raises an error listing the available ones.
-#'   Default `NULL` there, the middle proportion of the grid (the lower of
-#'   the two middle ones for an even number).
-#' @param threshold The lowest correlation between the original and the
-#'   re-estimated edge weights for an iteration to count as stable, between
-#'   0 and 1. Default `0.7`.
-#' @param certainty The share of iterations that must reach `threshold` for
-#'   a drop proportion to pass, between 0 and 1. Default `0.95`. It is the
-#'   share of all iterations: one in which the correlation is undefined (the
-#'   edge vector is constant in that subset), or in which the network could
-#'   not be re-estimated, counts as not reaching `threshold`.
-#' @param method The correlation: `"spearman"` (default) compares ranks, so
-#'   it is not affected by the scale of the weights, which often span
-#'   several orders of magnitude; `"pearson"` compares the weight
-#'   magnitudes; `"kendall"` is Kendall's tau.
-#' @param include_diag Whether self-loops are part of the edge vector.
-#'   Default `FALSE`.
-#' @param seed A number that makes the subsets reproducible. The session's
-#'   own random stream is left as it was. For a `netobject_group` or `mcml`, each network
-#'   is assessed from the same seed. Default `NULL`.
-#' @param target The cells compared. `"existing"` compares only the cells
-#'   that are non-zero in the original network; `"all"` compares every cell,
-#'   zeros included, so edges that appear once cases are dropped count.
-#'   `"auto"` (default) uses `"existing"` for unscaled and unthresholded
-#'   transition networks, where an absent transition cannot appear in a
-#'   subset, and `"all"` otherwise. `include_diag` applies to either.
-#' @param actor The column identifying the actor each sequence belongs to
-#'   (for example `"student_id"` for sessions nested in students), looked up
-#'   in the network's metadata or its wide sequence data, as in
-#'   [bootstrap_network()]. With it, whole actors are dropped; see *Nested
-#'   data and `actor`*. Several column names, outermost first, are nested
-#'   levels, of which the outermost is dropped. Default `NULL`: sequences
-#'   are dropped one by one. Available for transition networks (relative,
-#'   frequency, co-occurrence).
-#'
-#' @return A `net_casedrop_reliability` object. `print()` shows the
-#'   CS-coefficient and the mean and standard deviation of each metric at
-#'   each drop proportion; [summary()] returns that table in full, one row
-#'   per metric and drop proportion; `plot()` draws the metrics across the
-#'   drop proportions. A `netobject_group` or `mcml` gives a
-#'   `net_casedrop_reliability_group`, a named list of one result per
-#'   network: its `print()` gives each network's number of cases, number of
-#'   edges and CS-coefficient, its `summary()` one row per network at one
-#'   drop proportion, and its `plot()` one curve per network. The fields of
-#'   a single result:
-#' \describe{
-#'   \item{`cs`}{The CS-coefficient: the largest drop proportion at which
-#'     the correlation reaches `threshold` in at least `certainty` of the
-#'     iterations. `0` when no proportion passes; `NA` when the original
-#'     edge weights do not vary (constant up to rounding error, relative to
-#'     their size), so the correlation is undefined.}
-#'   \item{`summary`}{A data frame with one row per metric and drop
-#'     proportion: `metric` (`"mean_abs_dev"`, `"median_abs_dev"`,
-#'     `"correlation"`, `"max_abs_dev"`), `drop_prop`, and the `mean`, `sd`,
-#'     `median`, `mad`, `q025` and `q975` of the metric over the
-#'     iterations.}
-#'   \item{`metrics`}{The per-iteration values: a named list of four
-#'     matrices, one per metric, with one row per iteration and one column
-#'     per drop proportion.}
-#'   \item{`correlations`}{The same matrix as the `correlation` entry of
-#'     `metrics`.}
-#'   \item{`drop_prop`, `threshold`, `certainty`, `iter`, `method`,
-#'     `include_diag`}{The settings used.}
-#'   \item{`n_cases`}{The number of cases resampled from: sequences for a
-#'     transition network (actors with `actor`), rows of the data
-#'     otherwise.}
-#'   \item{`actor`}{With `actor` only: the actor column(s).}
-#'   \item{`n_edges`}{The number of cells compared, set by `target` and
-#'     `include_diag`.}
-#' }
-#' The resolved `target` is kept as the result's `target` attribute.
-#'
-#' When the original edge weights do not vary, a warning is given and the
-#' result has `cs = NA`, a `summary` whose statistics are `NA`, and metric
-#' matrices of `NA`.
+#' This check complements [centrality_stability()]. That function tests whether
+#' centrality rankings hold up, whereas `casedrop_reliability()` tests the
+#' edge-weight structure itself. Because the CS-coefficient can only be one of
+#' the values in `drop_prop`, and smaller proportions need not pass, inspect
+#' the correlation across the full grid with `summary()` and `plot()`. A high
+#' correlation can still hide a large shift in a few edges, which `max_abs_dev`
+#' reveals. Case-dropping shows that estimates do not rest on a few cases, but
+#' it does not give an interval for a single edge; use [bootstrap_network()]
+#' for that.
 #'
 #' @details
-#' For each drop proportion \eqn{p} and each iteration, a subset of
-#' \eqn{n - \lfloor np \rfloor}{n - floor(np)} of the \eqn{n} cases is
-#' drawn **without replacement**, the network is re-estimated with the
-#' input's method, scaling and threshold, and the compared cells of the new
-#' weight matrix are set against the same cells of the original. For
-#' transition networks the per-sequence transition counts are computed once
-#' and summed over each subset; other networks are re-estimated from the
-#' subset of rows. A re-estimation that fails, or that loses a node (a
-#' variable constant in the subset), leaves the iteration without values;
-#' such iterations are counted in a warning of class
-#' `nestimate_resample_failed` and count as below `threshold`.
+#' For each proportion `p` in `drop_prop`, the function draws `iter` subsets of
+#' size `n_cases - floor(n_cases * p)` without replacement. Each subset
+#' re-estimates the network using the input's method, scaling, and threshold,
+#' then compares the selected cells against the original weight matrix.
+#'
+#' Transition networks precompute per-sequence counts once and sum them over
+#' each subset. Other networks re-estimate from the subset of rows. If
+#' re-estimation fails or drops a state label, that iteration records `NA` and
+#' counts as below `threshold`. A warning gives the number of such iterations.
 #'
 #' With `target = "auto"`, unscaled and unthresholded transition networks
-#' compare only the existing edges: an absent transition cannot appear in a
-#' subset, and the fixed zeros would inflate the correlation. Association
-#' networks and scaled or thresholded networks compare all cells, because a
-#' zero original weight can become non-zero once cases are dropped; set
-#' `target = "existing"` to compare only the original edges there.
+#' compare only non-zero original cells. Absent transitions cannot appear in a
+#' subset, so shared zeros would inflate correlations. Association networks and
+#' scaled or thresholded networks compare all non-missing cells because
+#' dropping cases can turn a zero into a non-zero weight; set
+#' `target = "existing"` to restrict them.
 #'
-#' @section Nested data and \code{actor}:
-#' Case-dropping drops cases at random, so it treats them as independent
-#' units. When the sequences are nested in actors (several sessions per
-#' person), the remaining sequences of an actor stand in for the dropped
-#' ones, and the CS-coefficient overstates the stability. With `actor`, a
-#' case is an actor: `drop_prop` is the proportion of actors dropped, and
-#' all sequences of a dropped actor leave together, as in
-#' `tna::estimate_cs(actor = )`. With one sequence per actor the result is
-#' that of `actor = NULL`. Raises `nestimate_actor_missing` when the `actor` column is absent or incomplete, and `nestimate_actor_unsupported` when the network is not a transition network.
+#' ## Nested data and actor
 #'
-#' @seealso [centrality_stability()], [bootstrap_network()].
+#' Random case-dropping treats cases as independent. When sequences are nested
+#' within actors, the remaining sequences of an actor stand in for the dropped
+#' ones, and the CS-coefficient overstates the stability. Supplying `actor`
+#' drops all sequences of a selected actor together, matching
+#' `tna::estimate_cs(actor = )`. With one sequence per actor, results match
+#' `actor = NULL`.
 #'
+#' @param x The network to assess, or a result object for `print()` and
+#'   `plot()`. For `casedrop_reliability()`, supply a network that carries its
+#'   data, a grouped network, or a [build_mcml()] result (whose macro network and
+#'   cluster networks are assessed one by one). A `tna` or `group_tna` model is
+#'   rebuilt from its sequences first; see [as_netobject()]. Networks without
+#'   data, single-sequence or one-hot inputs without an actor or session, and
+#'   latency networks are not accepted. Neither are networks built with `level`,
+#'   `actor_weight`, or `scaling_scope = "all"`, nor [build_mcml()] results that
+#'   combine transitions by anything other than their sum.
+#' @param iter The number of random subsets drawn for each drop proportion. It
+#'   must be at least `2`, and the default is `1000`. Changing it alters the
+#'   Monte Carlo precision of the summaries and CS-coefficient.
+#' @param drop_prop The proportions of cases to drop, each strictly between `0`
+#'   and `1`, in any order. The default is `seq(0.1, 0.9, by = 0.1)`. A
+#'   proportion that drops zero cases (`floor(n_cases * p) == 0`) is skipped with
+#'   a warning, leaves its metrics as `NA`, and counts as not passing. For
+#'   `summary()` on a group result, this is the single proportion to report, and
+#'   it must match one in the object's grid; the default is `NULL`, which selects
+#'   the middle proportion of the grid (the lower of the two middle ones for an
+#'   even number).
+#' @param threshold The lowest correlation between original and re-estimated
+#'   edge weights for an iteration to count as stable. It must lie between `0`
+#'   and `1`, with default `0.7`. Raising it makes the CS-coefficient stricter.
+#' @param certainty The share of all iterations at a proportion that must reach
+#'   `threshold` to pass. It must lie between `0` and `1`, with default `0.95`.
+#'   Iterations with undefined correlations or failed re-estimations count as not
+#'   reaching `threshold`.
+#' @param method The correlation used to compare edge vectors. `"spearman"`
+#'   (default) compares ranks and resists large weight-scale differences;
+#'   `"pearson"` compares magnitudes; `"kendall"` computes Kendall's tau.
+#' @param include_diag Controls whether diagonal cells (self-loops) are
+#'   included in the compared edge vector. The default is `FALSE`. Setting it to
+#'   `TRUE` adds self-loop weights to the comparison.
+#' @param seed A single numeric seed that makes subset draws reproducible
+#'   without altering the session's random stream. The default is `NULL`. For
+#'   grouped input and [build_mcml()] results, every network starts from the same
+#'   seed.
+#' @param target Controls which matrix cells are compared, alongside
+#'   `include_diag`. `"auto"` (default) uses `"existing"` for unscaled,
+#'   unthresholded transition networks and `"all"` otherwise. `"existing"` keeps
+#'   only cells that are non-zero in the original network; `"all"` keeps every
+#'   non-missing cell, including zeros so newly appearing edges count.
+#' @param actor Name of the column identifying the actor of each sequence, as
+#'   in [bootstrap_network()]. It is looked up in the metadata of the network or
+#'   in its wide sequence data, and it must be complete. Several names, outermost
+#'   first, are nested levels, of which the outermost is dropped. The argument is
+#'   available for transition networks (`relative`, `frequency`,
+#'   `co_occurrence`), and whole actors are then dropped together; see Nested
+#'   data and actor. The default is `NULL`, which drops individual sequences.
+#' @param digits Number of decimal places shown in the metric table printed for
+#'   a single result. The default is `3`.
+#' @param ... Extra arguments passed to `print()`, `summary()`, or `plot()`,
+#'   which are ignored.
+#' @param object A result returned by `casedrop_reliability()`, passed to
+#'   `summary()`.
+#' @param combined Controls layout in `plot()` for a single result. `TRUE`
+#'   (default) draws a four-panel faceted plot; `FALSE` returns a named list of
+#'   four single-panel plots invisibly.
+#' @param metric The metric drawn by `plot()` for a group result. Choose from
+#'   `"correlation"` (default), `"mean_abs_dev"`, `"median_abs_dev"`, or
+#'   `"max_abs_dev"`.
+#' @return
+#' A result object for a single network, or a named list with one result per
+#' network for a grouped network or a [build_mcml()] result. Printing a single
+#' result returns it invisibly after showing the CS-coefficient and mean plus
+#' or minus SD tables; `summary()` returns its `summary` data frame; `plot()`
+#' returns a `ggplot` (or an invisible list of four plots when
+#' `combined = FALSE`) that shows the mean across iterations as a line with a
+#' band of plus and minus one standard deviation. For a group, `print()` shows
+#' a table of `n_cases`, `n_edges`, and `CS`; `summary()` returns a data frame
+#' with one row per network, `n_edges`, and the columns `cor`, `mean_abs_dev`,
+#' `median_abs_dev`, and `max_abs_dev`, each written as `"mean +/- sd"` at the
+#' selected proportion; `plot()` draws one curve and band per network for the
+#' chosen metric.
+#'
+#' Single results contain these fields:
+#'
+#' * `cs`: Largest `drop_prop` passing `threshold` in at least `certainty` of
+#'   iterations, `0` if none pass, or `NA` when the original edge weights are
+#'   constant up to rounding error.
+#' * `summary`: Data frame with one row per metric and drop proportion,
+#'   containing `metric`, `drop_prop`, `mean`, `sd`, `median`, `mad`, `q025`,
+#'   and `q975` of the metric over the iterations.
+#' * `metrics`: Named list of four matrices (`mean_abs_dev`, `median_abs_dev`,
+#'   `correlation`, `max_abs_dev`), each with `iter` rows and
+#'   `length(drop_prop)` columns.
+#' * `correlations`: Same matrix as `metrics$correlation`.
+#' * `drop_prop`, `threshold`, `certainty`, `iter`, `method`, `include_diag`:
+#'   The settings used for the run.
+#' * `n_cases`: Number of cases resampled from: sequences for a transition
+#'   network (actors when `actor` is set), and rows of the data otherwise.
+#' * `actor`: Included only when `actor` is supplied, holding the actor column
+#'   specification.
+#' * `n_edges`: Number of cells compared under `target` and `include_diag`.
+#'
+#' The resolved `target` is stored as the `target` attribute. When original
+#' edge weights have zero variance, a warning is emitted and `cs`, summary
+#' statistics, and metric matrices are `NA`. On correlation plots, a dashed
+#' line marks `threshold`. Undefined results draw an explanatory panel for
+#' single objects and are omitted and named in the caption for groups.
+#' @references
+#' Epskamp, S., Borsboom, D., & Fried, E. I. (2018). Estimating psychological
+#' networks and their accuracy: A tutorial paper. _Behavior Research Methods_
+#' 50(1), 195-212. \doi{10.3758/s13428-017-0862-1}
+#' @seealso
+#' [centrality_stability()], [bootstrap_network()].
 #' @examples
 #' set.seed(1)
 #' seqs <- data.frame(
@@ -175,12 +178,6 @@
 #' es  <- casedrop_reliability(net, iter = 20, drop_prop = c(0.1, 0.3, 0.5),
 #'                       seed = 1)
 #' print(es)
-#'
-#' @references
-#' Epskamp, S., Borsboom, D., & Fried, E. I. (2018). Estimating
-#' psychological networks and their accuracy: A tutorial paper.
-#' \emph{Behavior Research Methods} 50(1), 195-212.
-#' \doi{10.3758/s13428-017-0862-1}
 #'
 #' @export
 casedrop_reliability <- function(x,
@@ -490,33 +487,6 @@ casedrop_reliability <- function(x,
 }
 
 #' @rdname casedrop_reliability
-#' @param digits For the `print()` method of a single result: the decimal
-#'   places of the metric table. Default `3`.
-#' @param ... For the `print()`, `summary()` and `plot()` methods: ignored.
-#' @param object For the `summary()` methods: the result of
-#'   `casedrop_reliability()`.
-#' @param combined For the `plot()` method of a single result: `TRUE`
-#'   (default) draws the four metrics as panels of one plot; `FALSE` returns
-#'   a named list of four single-panel plots, one per metric.
-#' @param metric For the `plot()` method of a group result: the metric
-#'   drawn, `"correlation"` (default), `"mean_abs_dev"`, `"median_abs_dev"`
-#'   or `"max_abs_dev"`.
-#' @return The `print()` methods return their input invisibly. The
-#'   `summary()` method of a single result returns its `summary` field,
-#'   described above. The `summary()` method of
-#'   a group result returns a `summary.net_casedrop_reliability_group` data
-#'   frame with one row per network (named in the row names): `n_edges` and
-#'   the four metrics (`cor`, `mean_abs_dev`, `median_abs_dev`,
-#'   `max_abs_dev`) at the chosen drop proportion, each written as
-#'   `"mean +/- sd"`; its `print()` names that proportion. The `plot()`
-#'   methods return a `ggplot`; with `combined = FALSE`, the named list of
-#'   plots is returned invisibly. A single result is drawn as one panel per
-#'   metric, the mean across iterations as a line with a band of plus and
-#'   minus one standard deviation; a group result draws the chosen metric
-#'   with one line and band per network. On the correlation, a dashed line
-#'   marks `threshold`. A result whose CS-coefficient is undefined is drawn as a
-#'   panel that says so, and in a group such networks are left out and
-#'   named in the caption.
 #' @export
 print.net_casedrop_reliability <- function(x, digits = 3, ...) {
   cat(sprintf("Edge-weight Case-dropping Stability\n"))

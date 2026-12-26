@@ -25,114 +25,153 @@ pathways(x, ...)
 \method{pathways}{net_mogen}(x, order = NULL, min_count = 1L, min_prob = 0, top = NULL, ...)
 }
 \arguments{
-\item{x}{The object to read:
-\itemize{
-\item a \code{\link[=build_hon]{build_hon()}}, \code{\link[=build_hypa]{build_hypa()}} or \code{\link[=build_mogen]{build_mogen()}} result;
-\item a \code{netobject} built from sequences;
-\item an \code{\link[=association_rules]{association_rules()}} or \code{\link[=predict_links]{predict_links()}} result.
-}
+\item{x}{The model or prediction object from which to extract pathways. It
+accepts output from \code{\link[=build_hon]{build_hon()}}, \code{\link[=build_hypa]{build_hypa()}}, \code{\link[=build_mogen]{build_mogen()}},
+\code{\link[=association_rules]{association_rules()}}, \code{\link[=predict_links]{predict_links()}}, or a sequence-based network
+object. A network built from an association method or one-hot encoding is
+not accepted, and a network without stored sequences cannot be processed.}
 
-A \code{netobject} of an association method, or a one-hot one, raises \code{nestimate_bad_input}; a network without its
-sequences stops \code{pathways()}.}
+\item{...}{Extra arguments forwarded by the sequence-based network method to
+the extraction from the model it builds. Use \code{min_count}, \code{min_prob}, \code{top},
+and \code{order} for a higher-order network, or \code{type} for a hypergeometric path
+analysis. Other methods ignore extra arguments.}
 
-\item{...}{For the \code{netobject} method: passed to the \code{pathways()} method of
-the HON or HYPA built from it, so \code{min_count}, \code{min_prob}, \code{top} and
-\code{order} apply to a HON and \code{type} to a HYPA. Ignored by the other
-methods.}
+\item{min_count}{Sets the minimum transition count kept for a higher-order
+network or a multi-order generative model. The default is \code{1L}, which keeps
+all counts. Raising this value removes rarer transitions.}
 
-\item{min_count}{For a HON or a MOGen: the smallest transition count
-kept, which filters out rare observations. Default \code{1} (all).}
+\item{min_prob}{Sets the minimum transition probability kept for a
+higher-order network or a multi-order generative model. The default is \code{0},
+which keeps all probabilities. Raising this value removes lower-probability
+transitions.}
 
-\item{min_prob}{For a HON or a MOGen: the smallest transition probability
-kept. Default \code{0} (all).}
+\item{top}{Sets the maximum number of pathways kept after ranking and
+filtering. The default is \code{NULL} (all remaining pathways), except for link
+predictions where the default is \code{10L}. It is not used for a hypergeometric
+path analysis.}
 
-\item{top}{How many pathways to keep after ranking: by count for a HON or
-a MOGen, by lift then confidence for association rules (after the item
-sets are de-duplicated), and by score for link predictions. Default
-\code{NULL} (all), except for link predictions, whose default is \code{10}. Not
-used for a HYPA.}
-
-\item{order}{For a HON: keep only pathways whose source has this order.
-Default \code{NULL}, every order above 1; order 1 returns nothing. For a
-MOGen: the Markov order to extract. Default \code{NULL}, the optimal order
-from model selection; an order below 1, including a selected order 0,
+\item{order}{Selects the source order to keep for a higher-order network or
+the Markov order to extract for a multi-order generative model. For a
+higher-order network, the default is \code{NULL} (all orders greater than 1), and
+order \code{1} returns no pathways. For a multi-order generative model, the
+default is \code{NULL} (the model's optimal order), and any order less than 1
 returns \code{character(0)}.}
 
-\item{type}{For a HYPA: which anomalies to include, \code{"all"} (default),
-\code{"over"} (over-represented paths) or \code{"under"} (under-represented ones).}
+\item{type}{Chooses which anomalies to return for a hypergeometric path
+analysis. The default is \code{"all"}, which combines over-represented and
+under-represented paths. \code{"over"} keeps only over-represented paths, and
+\code{"under"} keeps only under-represented paths.}
 
-\item{ho_method}{For a \code{netobject}: the higher-order model built from its
-sequences, \code{"hon"} (default, \code{\link[=build_hon]{build_hon()}}) or \code{"hypa"}
-(\code{\link[=build_hypa]{build_hypa()}}), each with its default settings. The network must carry
-the sequences it was built from.}
+\item{ho_method}{Chooses which higher-order model to build from a
+sequence-based network object's stored sequences. The default is \code{"hon"}
+(\code{\link[=build_hon]{build_hon()}}), and \code{"hypa"} (\code{\link[=build_hypa]{build_hypa()}}) is the alternative, each
+using its own defaults. The network object must contain the sequences used
+to build it.}
 
-\item{min_lift}{For association rules: the smallest lift kept, on top of
-the threshold the rules were mined with. Default \code{NULL} (no further
-filter).}
+\item{min_lift}{Sets an additional lower bound on rule lift for association
+rules, applied after mining. The default is \code{NULL}, which applies no extra
+lift filter. Raising it drops weaker-lift rules before ranking and
+deduplication.}
 
-\item{min_confidence}{For association rules: the smallest confidence
-kept, on top of the mining threshold. Default \code{NULL} (no further
-filter).}
+\item{min_confidence}{Sets an additional lower bound on rule confidence for
+association rules, applied after mining. The default is \code{NULL}, which
+applies no extra confidence filter. Raising it drops lower-confidence rules
+before ranking and deduplication.}
 
-\item{method}{For link predictions: the prediction method whose links are
-returned. Default \code{NULL}, the first method in the object. A method the
-object does not hold returns \code{character(0)}.}
+\item{method}{Selects which link-prediction method's scores are extracted.
+The default is \code{NULL}, which uses the first method stored in the object.
+Requesting a method not present in the object returns \code{character(0)}.}
 
-\item{evidence}{For link predictions: whether to extend each predicted
-link \code{A -> B} with its common neighbours, the nodes with an edge from
-\code{A} and an edge to \code{B}, giving \code{"A cn1 cn2 -> B"}. Default \code{TRUE}.
-Without a stored adjacency matrix the links are returned as \code{"A -> B"}.}
+\item{evidence}{Controls whether link predictions include common neighbours
+between the source and target nodes. The default is \code{TRUE}, producing
+strings such as \code{"A cn1 cn2 -> B"} when an adjacency matrix is stored.
+Setting it to \code{FALSE}, or lacking a stored adjacency matrix, returns
+\code{"A -> B"}.}
 
-\item{max_evidence}{For link predictions with \code{evidence = TRUE}: the most
-common neighbours added to one link; when there are more, those with
-the largest summed weight of the edges from \code{A} and to \code{B} are kept.
-Default \code{3}.}
+\item{max_evidence}{Sets the maximum number of common neighbours attached to
+each link prediction when \code{evidence = TRUE}. The default is \code{3L}. When more
+common neighbours exist, the function keeps those with the largest summed
+edge weight from source to neighbour and neighbour to target.}
 }
 \value{
-A character vector of pathway strings in arrow notation (e.g.
-\code{"A B -> C"}), one per pathway and in the ranking order described above,
-ready for \code{cograph::plot_simplicial()}. Every method returns this shape,
-and \code{character(0)} when nothing passes its filters.
+A character vector of pathway strings in arrow notation, such as
+\code{"A B -> C"}, ordered as described above for \code{cograph::plot_simplicial()}.
+Every method returns a character vector, and \code{character(0)} when no pathways
+pass the filters.
 }
 \description{
-\code{pathways()} turns a higher-order result into pathway strings in arrow
-notation, \code{"A B -> C"}: the states before the arrow lead, together, to the
-state after it. The strings are what \code{cograph::plot_simplicial()} draws,
-one simplex per pathway. Which pathways are returned depends on the input:
-\itemize{
-\item a \code{net_hon} gives the edges whose source node has order above 1,
-ranked by count: the histories kept because their next-state
-distribution differs from the shorter history's, and the shorter
-histories kept because a longer kept history begins with them (whose
-distribution can equal the first-order one);
-\item a \code{net_hypa} gives its anomalous paths, over- or under-represented
-relative to the hypergeometric null model, the over-represented ones
-first (by decreasing observed / expected ratio), then the
-under-represented ones (by increasing ratio). The under-represented
-paths include possible paths that never occur (\code{observed = 0});
-\code{\link[=build_simplicial]{build_simplicial()}} leaves these out of a pathway complex;
-\item a \code{net_mogen} gives every transition at the optimal order (or the
-order given), ranked by count; when the model selected order 0, which
-has no transitions, it returns \code{character(0)} unless \code{order} is given;
-\item a \code{netobject} built from sequences is first turned into a HON or a
-HYPA, and that result's pathways are returned;
-\item a \code{net_association_rules} gives its rules \verb{\{A, B\} => \{C\}} as
-\code{"A B -> C"}: antecedent items become the sources, consequent items the
-target. Rules whose antecedent and consequent together hold the same
-items describe the same simplex, so only the highest-lift rule per item
-set is kept; the rules are ranked by lift, then confidence;
-\item a \code{net_link_prediction} gives its predicted links, ranked by score;
-with \code{evidence = TRUE} each predicted edge \code{A -> B} is extended with the
-common neighbours that support it, \code{"A cn1 cn2 -> B"}.
+\code{pathways()} formats results from higher-order networks, association rules,
+and link predictions as pathway strings in arrow notation. A string such as
+\code{"A B -> C"} means that the states before the arrow lead together to the
+state after it. Researchers can pass these strings to
+\code{cograph::plot_simplicial()} to draw one simplex per pathway.
+
+Which pathways appear depends on the object passed in \code{x}. A higher-order
+network from \code{\link[=build_hon]{build_hon()}} returns edges whose source order is greater than
+1, ordered from largest to smallest count. A hypergeometric path analysis
+from \code{\link[=build_hypa]{build_hypa()}} returns anomalous paths, placing over-represented paths
+first and under-represented paths next. A multi-order generative model from
+\code{\link[=build_mogen]{build_mogen()}} returns every transition at the optimal order, or at the
+order you give, sorted by count.
+
+A network built from sequences is first converted to a higher-order network
+or a hypergeometric path analysis before extracting pathways. Association
+rules become \code{"A B -> C"} strings after deduplicating item sets and ranking
+by lift and confidence. Link predictions return predicted links sorted by
+score, optionally adding common neighbours as supporting evidence.
+
+State labels are joined by spaces, so labels that contain spaces make the
+output ambiguous. Rename any states with spaces before building the model.
+The returned strings keep only the pathways that pass the filters; counts,
+probabilities, scores, and tests remain in the source object.
+}
+\details{
+\subsection{Higher-order networks and generative models}{
+
+For a higher-order network, the function keeps histories whose order is
+greater than 1. A longer history stays in the model when its next-state
+distribution differs from a shorter history. Shorter histories also remain
+when a longer kept history starts with them, even if their own distribution
+matches first order.
+
+For a multi-order generative model, transitions come from
+\code{\link[=mogen_transitions]{mogen_transitions()}} at the chosen or optimal order. When the optimal order
+is \code{0}, there are no transitions and the result is \code{character(0)} unless
+\code{order} is set to at least \code{1}. Counts and probabilities for each order
+remain in \code{\link[=mogen_transitions]{mogen_transitions()}}.
 }
 
-The source states are joined by spaces, so a state label that contains a
-space makes the string ambiguous; rename such states before building the
-model.
+\subsection{Hypergeometric anomalies}{
 
-The strings keep only which pathways passed the filters, not the counts,
-probabilities, scores or tests behind them; those stay in the source
-object (for a MOGen, \code{\link[=mogen_transitions]{mogen_transitions()}} gives them per order).
+For a hypergeometric path analysis, paths are evaluated against a
+hypergeometric null model. Over-represented paths appear first, by
+decreasing ratio of observed to expected count, and under-represented paths
+follow, by increasing ratio. When the analysis covers several orders, this
+ranking holds within each order. Under-represented paths can include
+possible paths with \code{observed = 0}, which \code{\link[=build_simplicial]{build_simplicial()}} omits from a
+pathway complex.
+}
+
+\subsection{Association rules}{
+
+Association rules represent \verb{\{A, B\} => \{C\}} as \code{"A B -> C"}, placing
+antecedent items before the arrow and consequent items after it. Rules are
+first filtered by \code{min_lift} and \code{min_confidence}, then sorted by decreasing
+lift and confidence. Because antecedent and consequent items together define
+the same unordered simplex, the function keeps only the highest-lift rule
+for each unique item set before applying \code{top}.
+}
+
+\subsection{Link prediction evidence}{
+
+When \code{evidence = TRUE} and an adjacency matrix is present, a common
+neighbour is a node with an edge from the source and an edge to the target,
+excluding the source and target themselves. If more than \code{max_evidence}
+common neighbours qualify, the function ranks them by summed edge weight
+from source to neighbour and neighbour to target, breaking ties by node
+index. If no weight matrix is stored, the function falls back to the
+adjacency matrix for that ranking.
+}
 }
 \section{Methods (by class)}{
 \itemize{

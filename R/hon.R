@@ -1104,151 +1104,141 @@
 #' Build a higher-order network from sequences
 #'
 #' @description
-#' `build_hon()` builds a higher-order network from sequences with the
-#' BuildHON algorithm (Xu, Wickramarathne & Chawla, 2016) or its faster
-#' variant BuildHON+ (Saebi et al., 2020), and returns a `net_hon`. A node
-#' is a state together with as much of its preceding history as changes
-#' where the sequence goes next: `"B"` is a first-order node, and `"A -> B"`
-#' is state B reached from A, kept as a node of its own when the
-#' distribution of the next state after A then B differs enough from the one
-#' after B alone (see *Details*), or when it begins a longer history that is
-#' kept, such as `"A -> B -> C"`. It reads sequences in a wide data frame
-#' or character matrix, a list of state vectors, or a `netobject`,
-#' `cograph_network` or `tna` built from sequences.
+#' `build_hon()` builds a higher-order network from sequences using the
+#' BuildHON algorithm (Xu, Wickramarathne & Chawla, 2016) or its faster variant
+#' BuildHON+ (Saebi et al., 2020). It solves the problem that a first-order
+#' network averages away earlier history by keeping only one node per state.
 #'
-#' An edge weight is the probability of moving from the source node to the
-#' target node. A higher-order node marks a dependence on earlier states that
-#' a first-order network, with one node per state, averages away. Whether a
-#' history is extended is decided by a rule, not a test: the Kullback-Leibler
-#' divergence between the longer and the shorter history's next-state
-#' distributions must exceed a threshold that grows with the order and
-#' shrinks with how often the longer history was observed, so the same
-#' divergence passes more easily for a history observed more often, and
-#' nodes resting on a few observations are noisy (raise `min_freq` to set
-#' them aside). To test whether the sequences
-#' need memory beyond the first order, use [markov_order_test()];
-#' [build_mogen()] selects an order by likelihood, and [pathways()] lists the
-#' higher-order paths found here.
+#' In a higher-order network, a node holds a state together with as much
+#' earlier history as changes where the sequence goes next. For example, `"B"`
+#' is a first-order node, and `"A -> B"` is state B reached from A when that
+#' history shifts the next-state distribution enough or starts a longer kept
+#' history such as `"A -> B -> C"`. Edge weights give the probability of moving
+#' from a source node to a target node.
 #'
-#' @param data The sequences. A data frame or character matrix has one row
-#'   per sequence and one column per position; a data frame of several
-#'   columns must hold only position columns named as a numbered run (`T1`,
-#'   `T2`, ...), or be a sequence table returned by a Nestimate verb such
-#'   as [extract_sequences()], and any other frame raises an error of class
-#'   `nestimate_bad_input` (declare its positions with
-#'   `build_network(state_cols = )` and pass the network). A plain list
-#'   holds one vector of states per sequence. A `netobject`, a bare
-#'   `cograph_network` or a `tna` built from sequences contributes its
-#'   stored sequences, with a
-#'   `tna`'s numeric state codes converted to their labels. Values are read
-#'   as character. A missing value ends a run of observed states, so a
-#'   sequence with an internal gap becomes two sequences, and sequences with
-#'   fewer than two states are dropped; when none is left, an error is
-#'   raised. A one-hot or association network, a `netobject_group`, a
-#'   classed list, and a matrix or data frame of only 0 and 1 raise an
-#'   error of class
-#'   `nestimate_bad_input`. A state whose label contains `" -> "`, the
-#'   separator of the node names, also raises `nestimate_bad_input`: the
-#'   state `"A -> B"` and the node of B reached from A would be one node.
-#' @param max_order The highest order a node may reach, that is, how many
-#'   states of history it carries. Default `5`. Lower orders result where
-#'   the data do not support a longer history; `print()` reports the highest
-#'   order reached beside the one requested. Must be at least 1; a
-#'   fractional value is truncated to a whole number.
-#' @param min_freq The minimum count for a transition to be used.
-#'   Transitions observed fewer than `min_freq` times are treated as zero,
-#'   also in the totals that set the divergence threshold. Default `1`.
-#'   Must be at least 1; a fractional value is truncated to a whole number.
-#' @param collapse_repeats Whether to collapse each run of a repeated state
-#'   into one state before counting (after splitting at missing values).
-#'   Default `FALSE`.
-#' @param method The algorithm. `"hon+"` (default) is BuildHON+, which
-#'   counts a longer history only when it is needed and skips an extension
-#'   when even the largest divergence the history could reach would not pass
-#'   the threshold. `"hon"` is the original BuildHON, which first counts
-#'   the transitions from every history of up to `max_order` states. Both
-#'   stop at `max_order`.
+#' Whether a history extends follows a divergence rule rather than a hypothesis
+#' test. The Kullback-Leibler divergence between the longer and shorter history
+#' distributions must exceed a threshold that rises with order and falls with
+#' observation count. Raising `min_freq` sets aside noisy histories that rest
+#' on few observations.
 #'
-#' @return A `net_hon` (class `c("net_hon", "cograph_network")`). Print it
-#'   for the number of nodes, edges and sequences and the orders reached;
-#'   `summary()` prints the same with the first-order states and the number
-#'   of nodes of each order, and returns the network's edge table (integer
-#'   `from`/`to` node indices and `weight`). [extract_edges()] gives the
-#'   weight of each ordered pair of nodes by node name (pairs with zero
-#'   weight are included at its default `threshold = 0`, and self-loops only
-#'   with `include_self = TRUE`), [pathways()] the higher-order paths,
-#'   [build_honem()] an embedding of the nodes and
-#'   `build_simplicial(type = "pathway")` a simplicial complex; it draws with
-#'   `cograph::splot()`. The `print()` method returns its input invisibly.
-#'   The fields:
-#' \describe{
-#'   \item{weights, matrix}{The weighted adjacency matrix (rows are sources,
-#'     columns targets) under two names: `weights` is the
-#'     `cograph_network` field, `matrix` the higher-order name kept for
-#'     compatibility. Rows and columns carry the node names in arrow
-#'     notation (e.g. `"A -> B"`).}
-#'   \item{ho_edges}{The higher-order edge table, one row per edge:
-#'     `path` (the full state sequence, e.g. `"A -> B -> C"`), `from` (the
-#'     source node, its history), `to` (the next state), `count` (how often
-#'     the transition was observed), `probability` (the transition
-#'     probability), and `from_order` and `to_order` (the orders of the
-#'     source and target nodes).}
-#'   \item{edges}{The `cograph_network` edge table: one row per non-zero
-#'     cell of `weights`, with integer `from`/`to` indices into `nodes` and
-#'     a numeric `weight`. It is not the arrow-notation table, which is
-#'     `ho_edges`.}
-#'   \item{nodes}{A data frame with columns `id`, `label` and `name`, one
-#'     row per node; `label` and `name` hold the node names in arrow
-#'     notation.}
-#'   \item{n_nodes}{The number of nodes.}
-#'   \item{n_edges}{The number of rows of `ho_edges`.}
-#'   \item{first_order_states}{The distinct states of the sequences
-#'     analysed (after splitting at missing values, collapsing repeats and
-#'     dropping short sequences), sorted.}
-#'   \item{max_order_requested}{The `max_order` used.}
-#'   \item{max_order_observed}{The highest order reached.}
-#'   \item{min_freq}{The `min_freq` used.}
-#'   \item{n_trajectories}{The number of sequences analysed, after
-#'     splitting at missing values and dropping short ones.}
-#'   \item{directed}{Always `TRUE`.}
-#'   \item{meta}{The `cograph_network` metadata list (`source`, `layout`,
-#'     and `tna$method = "hon"`).}
-#'   \item{node_groups}{Always `NULL`.}
-#' }
+#' To test whether sequences need memory beyond first order, use
+#' [markov_order_test()]. Use [build_mogen()] to select an order by likelihood,
+#' and use [pathways()] to list the higher-order paths found here.
 #'
 #' @details
-#' \strong{Node names}: a first-order node is the state itself, `"A"`. A
-#' second-order node for "came from A, now at B" is `"A -> B"`; a
-#' third-order one is `"A -> B -> C"`, and so on.
+#' Start with a small example to see node naming. Suppose a sequence moves from
+#' `A` to `B` and then to `C`. The first-order node for the current state is
+#' `"B"`, the second-order node for arriving at `B` from `A` is `"A -> B"`, and
+#' the third-order node is `"A -> B -> C"`.
 #'
-#' \strong{Algorithm}:
-#' \enumerate{
-#'   \item Count the transitions from every history of up to `max_order`
-#'     states (subsequences of up to `max_order + 1` states); BuildHON+
-#'     counts the longer histories only when they are needed.
-#'   \item Turn the counts into next-state distributions, setting counts
-#'     below `min_freq` to zero.
-#'   \item For each first-order source, extend the history one state at a
-#'     time and keep the longer history when the Kullback-Leibler divergence
-#'     (base 2) of its distribution from the currently kept one exceeds
-#'     `order / log2(1 + n)`, where `order` is the new order and `n` the
-#'     number of transitions counted from the longer history (after setting
-#'     counts below `min_freq` to zero).
-#'   \item Build the network from the kept histories, rewiring edges so the
-#'     higher-order nodes are connected to each other.
-#' }
-#' The implementation follows the reference Python code of the two papers
+#' ## Algorithm
+#'
+#' 1. Count transitions from histories up to `max_order` states, which
+#'    correspond to subsequences up to `max_order + 1` states. BuildHON+ counts
+#'    the longer histories only when they are needed.
+#' 2. Convert counts into next-state distributions after setting counts below
+#'    `min_freq` to zero.
+#' 3. For each first-order source, extend histories one state at a time and
+#'    keep a longer history when its base-2 Kullback-Leibler divergence from
+#'    the currently kept history exceeds `order / log2(1 + n)`. Here `order` is
+#'    the new order, and `n` is the number of transitions counted from the
+#'    longer history after counts below `min_freq` are set to zero.
+#' 4. Build the network from the kept histories and rewire edges so
+#'    higher-order nodes connect to each other.
+#'
+#' This implementation follows the reference Python code of the two papers
 #' (pyHON and pyHON+).
 #'
+#' @param data The sequences to analyze, read as character values. A wide data
+#'   frame or character matrix uses one row per sequence and one column per
+#'   position, and multi-column data frames must use numbered position columns
+#'   (`T1`, `T2`, ...) or be a sequence table from a verb such as
+#'   [extract_sequences()]. For any other data frame, declare its positions with
+#'   `build_network(state_cols = )` and pass the network. A plain list supplies
+#'   one state vector per sequence, and a network or `tna` model built from
+#'   sequences contributes its stored sequences, with the numeric state codes of
+#'   a `tna` model converted to their labels. Missing values split a sequence
+#'   into separate runs, and sequences shorter than two states are dropped. At
+#'   least one sequence of two states must remain. One-hot networks, association
+#'   networks, grouped networks, and a matrix or data frame of only 0 and 1 are
+#'   not accepted. A state label must not contain `" -> "`, the separator of the
+#'   node names.
+#' @param max_order The highest history order a node may reach, that is, how
+#'   many states of history it carries, the current state included. The default
+#'   is `5`, and values must be at least `1` with fractional values truncated to
+#'   an integer. Lower orders appear when the data cannot support longer
+#'   histories, and printing shows the observed maximum beside the requested one.
+#' @param min_freq The minimum transition count kept during estimation. The
+#'   default is `1`, and values must be at least `1` with fractional values
+#'   truncated to an integer. Counts below `min_freq` are set to zero, including
+#'   inside the totals that set the divergence threshold.
+#' @param collapse_repeats Controls whether consecutive identical states are
+#'   merged into one state after splitting at missing values. The default is
+#'   `FALSE`. Leaving it `FALSE` preserves repeated-state transitions in the
+#'   counts.
+#' @param method Selects the extraction algorithm, with `"hon+"` as the
+#'   default. `"hon+"` is BuildHON+, which counts a longer history only when it
+#'   is needed. It skips an extension when even the largest divergence the
+#'   history could reach would not pass the threshold. `"hon"` is the original
+#'   BuildHON, which first counts the transitions from every history of up to
+#'   `max_order` states. Both stop at `max_order`.
+#' @param x The fitted network object passed to the print method.
+#' @param ... Additional arguments accepted for method compatibility. They are
+#'   ignored by both the print and summary methods.
+#' @param object The fitted network object passed to the summary method.
+#' @return
+#' The function returns a higher-order network object. Printing it reports node
+#' counts (including first-order states), edge counts, observed and requested
+#' maximum order, `min_freq`, and trajectory count, returning the object
+#' invisibly. Calling `summary()` prints those items plus the first-order
+#' states and node counts by order, and returns the edge table.
+#'
+#' Related functions work with the returned object: [extract_edges()] returns
+#' node-name edge weights (pairs with zero weight are left out, and self-loops
+#' are included only when `include_self = TRUE`), [pathways()] extracts
+#' higher-order paths, [build_honem()] builds a node embedding,
+#' `build_simplicial(type = "pathway")` builds a simplicial complex, and
+#' `cograph::splot()` draws it.
+#'
+#' * `weights`: Weighted adjacency matrix with rows as sources and columns as
+#'   targets in arrow notation.
+#' * `matrix`: Compatibility copy of the weighted adjacency matrix with
+#'   arrow-notation row and column names.
+#' * `ho_edges`: Higher-order edge table, one row per edge, with these columns:
+#'   * `path`: The full state sequence, such as `"A -> B -> C"`.
+#'   * `from`: The source node, that is, its history.
+#'   * `to`: The next state.
+#'   * `count`: How often the transition was observed.
+#'   * `probability`: The transition probability.
+#'   * `from_order`, `to_order`: The orders of the source and target nodes.
+#' * `edges`: Edge table with one row per non-zero cell of `weights`, using
+#'   integer `from` and `to` node indices and numeric `weight`.
+#' * `nodes`: Data frame with one row per node and columns `id`, `label`, and
+#'   `name`, where `label` and `name` hold the node names in arrow notation.
+#' * `n_nodes`: Number of nodes in the network.
+#' * `n_edges`: Number of rows in `ho_edges`.
+#' * `first_order_states`: Sorted distinct states remaining after splitting at
+#'   missing values, collapsing repeats, and dropping short sequences.
+#' * `max_order_requested`: Requested `max_order` value.
+#' * `max_order_observed`: Highest order reached in the fitted network.
+#' * `min_freq`: `min_freq` value used during estimation.
+#' * `n_trajectories`: Number of sequences analyzed after splitting and
+#'   dropping short sequences.
+#' * `directed`: Logical flag that is always `TRUE`.
+#' * `meta`: Metadata list containing `source`, `layout`, and
+#'   `tna$method = "hon"`.
+#' * `node_groups`: Always `NULL`.
 #' @references
 #' Xu, J., Wickramarathne, T. L., & Chawla, N. V. (2016). Representing
-#' higher-order dependencies in networks. \emph{Science Advances},
-#' 2(5), e1600028.
+#' higher-order dependencies in networks. _Science Advances_, 2(5), e1600028.
 #'
 #' Saebi, M., Xu, J., Kaplan, L. M., Ribeiro, B., & Chawla, N. V. (2020).
 #' Efficient modeling of higher-order dependencies in networks: from algorithm
-#' to application for anomaly detection. \emph{EPJ Data Science}, 9(1), 15.
-#'
+#' to application for anomaly detection. _EPJ Data Science_, 9(1), 15.
+#' @seealso
+#' [markov_order_test()], [build_mogen()], [pathways()], [extract_edges()],
+#' [build_honem()], [build_simplicial()].
 #' @examples
 #' seqs <- list(c("A","B","C","D"), c("A","B","C","A"), c("B","C","D","A"))
 #' hon <- build_hon(seqs, max_order = 2)
@@ -1329,9 +1319,6 @@ build_hon <- function(data, max_order = 5L, min_freq = 1L,
 # ---------------------------------------------------------------------------
 
 #' @rdname build_hon
-#' @param x For the `print()` method: a `net_hon`.
-#' @param ... Ignored by the `print()` and `summary()` methods.
-#' @param object For the `summary()` method: a `net_hon`.
 #' @export
 print.net_hon <- function(x, ...) {
   cat("Higher-Order Network (HON)\n")

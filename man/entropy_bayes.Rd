@@ -33,157 +33,167 @@ entropy_bayes(
 \method{plot}{net_entropy_bayes}(x, top = 25, title = "Bayesian edge entropy contributions", ...)
 }
 \arguments{
-\item{x}{The transition counts: a frequency \code{netobject}; a relative, frequency or co-occurrence \code{netobject} that carries its data, recounted with the network's own start and end states, concatenation, windows and one-hot units; a one-hot network built with \code{build_network()}, with its data, recounted the same way (a \code{\link[=wtna]{wtna()}} result is not read yet); an unscaled frequency, co-occurrence or reverse
-network without data, whose weights are the counts; a network without a
-declared method whose weights are non-negative whole numbers, read as
-counts; a \code{tna} model; a count matrix (non-negative whole numbers); or
-wide sequence data (a data frame or a character matrix) that holds a
-numbered run of positions (T1, T2, ...), from which a frequency network
-is built, other columns set aside with a message. For a frame without
-such a run, pass a network built with \code{\link[=build_network]{build_network()}}. When a
-network declares its method, counts are read from that method, never
-from the values: a scaled or relative network is recounted from its
-data. An association network, or any other network
-whose counts cannot be recovered, raises an error of class
-\code{nestimate_bad_input}; a matrix of probabilities raises an error, and
-so does a network of one state or with no observed transition (class
-\code{nestimate_bad_input}). A network built with \code{actor_weight} raises an
-error of class \code{nestimate_unsupported_setting}: the posterior rests on
-the pooled counts, not on reweighted ones. A \code{netobject_group}, or a
-\code{group_tna} (read as the networks it converts to), gives one result per
-group. For the \code{print()} and
-\code{plot()} methods: an \code{entropy_bayes()} result; \code{print()} also takes a
-group result.}
+\item{x}{Transition counts or a fitted object to supply them. Supported
+inputs include a frequency network; a relative, frequency, or co-occurrence
+network carrying its underlying data (recounted with the network's start and
+end states, concatenation, windows, and one-hot units); a one-hot network
+from \code{\link[=build_network]{build_network()}} with its data recounted the same way; an unscaled
+frequency, co-occurrence, or reverse network without data whose weights are
+counts; a network without a declared method whose weights are non-negative
+whole numbers; a \code{tna} model; a count matrix of non-negative whole numbers;
+or wide sequence data (data frame or character matrix) with a numbered run
+of positions (\code{T1}, \code{T2}, ...), where other columns are set aside with a
+message. A \code{\link[=wtna]{wtna()}} result is read in the same way, except one built with
+\code{method = "both"}. For wide data without such a run, pass a network from
+\code{\link[=build_network]{build_network()}}. When a network declares its method, the counts are read
+from that method and never guessed from the values, so a scaled or relative
+network is recounted from its data. Association networks, probability
+matrices, single-state networks, networks with no observed transitions, and
+networks whose counts cannot be recovered are rejected. Networks built with
+\code{actor_weight} are rejected because the posterior requires pooled counts
+rather than reweighted ones. A grouped network or \code{group_tna} object (read
+as the networks it converts to) returns one result per group. For \code{print()}
+and \code{plot()}, pass a result from \code{entropy_bayes()}, with \code{print()} also
+accepting a grouped result.}
 
-\item{prior}{The Dirichlet concentration added to every cell of the count
-matrix, a positive number. Default \code{0.5} (Jeffreys).}
+\item{prior}{Positive Dirichlet concentration added to every cell of the
+count matrix. The default is \code{0.5} (Jeffreys prior). It sets how strongly
+sparse rows are pulled toward uniform transition probabilities.}
 
-\item{draws}{The number of Monte Carlo posterior draws, at least 100.
-Default \code{4000}.}
+\item{draws}{Number of Monte Carlo posterior draws, at least \code{100}. The
+default is \code{4000}. Larger values reduce Monte Carlo noise in the means,
+standard deviations, and quantiles at higher runtime.}
 
-\item{ci}{The mass of the credible intervals, between 0 and 1. Default
-\code{0.95}.}
+\item{ci}{Credible interval mass strictly between \code{0} and \code{1}. The default
+is \code{0.95}. Raising it widens the reported intervals; lowering it narrows
+them.}
 
-\item{min_share}{The credibility threshold, a proportion in \eqn{[0, 1)}:
-an edge is credible when the lower limit of the credible interval of its
-\emph{share} of the entropy rate (\code{share_lower}) is greater than it.
-Default \code{0.01}: the edge credibly accounts for more than 1\% of the
-entropy rate.}
+\item{min_share}{Credibility threshold as a proportion in \verb{[0, 1)}. An edge
+is credible when the lower bound of its share of the entropy rate
+(\code{share_lower}) is greater than \code{min_share}. The default is \code{0.01},
+requiring the edge to credibly account for more than 1\% of the entropy rate.}
 
-\item{base}{The logarithm base, which sets the unit: \code{2} (default) for
-bits. Any finite number greater than 1; another value raises an error
-of class \code{nestimate_bad_input}.}
+\item{base}{Logarithm base that sets the measurement unit, given as any
+finite number greater than \code{1}. The default is \code{2} for bits. Changing \code{base}
+rescales entropies and edge contributions without changing credibility
+decisions.}
 
-\item{seed}{An integer that makes the draws reproducible. Default \code{NULL}.
-The session's own random stream is left as it was; a group uses the
-same seed for every
-group.}
+\item{seed}{Optional integer seed for reproducible draws. The default is
+\code{NULL}. When supplied, the session's own random stream is restored to its
+prior state, and each group in a grouped object uses the same seed.}
 
-\item{digits}{For \code{print()} of a result: decimal places of the
-chain-level estimates. Default \code{3}. A group result prints with three.}
+\item{digits}{Decimal places used for chain-level estimates in \code{print()} for
+an ungrouped result. The default is \code{3}. Grouped results always print with
+three decimal places.}
 
-\item{...}{For the \code{print()}, \code{summary()} and \code{plot()} methods: not used.}
+\item{...}{Unused extra arguments passed to \code{print()}, \code{summary()}, or
+\code{plot()}.}
 
-\item{object}{For \code{summary()}: an \code{entropy_bayes()} result.}
+\item{object}{A result from \code{entropy_bayes()} passed to \code{summary()}.}
 
-\item{table}{For \code{summary()}: \code{"edges"} (default), one row per edge, or
-\code{"chain"}, one row per chain-level quantity (entropy rate, stationary
-entropy, redundancy).}
+\item{table}{Which table \code{summary()} returns: \code{"edges"} (default) for one
+row per edge, or \code{"chain"} for one row per chain-level quantity
+(\code{entropy_rate}, \code{stationary_entropy}, \code{redundancy}).}
 
-\item{top}{For \code{plot()}: the most edges to show, those with the largest
-posterior mean contribution. Default \code{25}.}
+\item{top}{The most edges that \code{plot()} shows, those with the largest
+posterior mean contributions. The default is \code{25}.}
 
-\item{title}{For \code{plot()}: the plot title. Default
+\item{title}{Plot title used by \code{plot()}. The default is
 \code{"Bayesian edge entropy contributions"}.}
 }
 \value{
-A \code{net_entropy_bayes} object, or for a \code{netobject_group} (or a
-\code{group_tna}) a \code{net_entropy_bayes_group}: a named list of them, one per group.
-\code{print()} shows the posterior mean and credible interval of the entropy
-rate, stationary entropy and redundancy, and how many edges are
-credible; for a group, each group's entropy rate. \code{summary()} returns a
-data frame: with \code{table = "edges"} (default) one row per edge, the
-\code{edges} field below; with \code{table = "chain"} one row per chain-level
-quantity, the \code{summary} field. For a group the tables of every group
-are stacked under a \code{group} column, and \code{plot()} draws the forest plot
-below in one panel per group. \code{plot()} returns a \code{ggplot} forest plot of the edges
-with the largest posterior mean contributions: the mean and credible
-interval of each, credible edges in Okabe-Ito blue and unstable ones in
-grey, with a dashed line at \code{min_share} times the posterior mean entropy
-rate. The colour follows \code{credible}, which is decided on the share of
-each draw; the line shows the same threshold on the contribution scale,
-so it is a guide, not the rule. The \code{print()} methods return their input
-invisibly. The object's fields:
-\describe{
-\item{summary}{Data frame, one row per chain-level quantity
-(\code{entropy_rate}, \code{stationary_entropy}, \code{redundancy}), with the
-posterior \code{mean}, \code{sd}, \code{ci_lower} and \code{ci_upper}.}
-\item{states}{Data frame, one row per state: \code{state}; \code{row_entropy},
-\code{row_entropy_sd}, \code{row_entropy_lower} and \code{row_entropy_upper} (the
-posterior mean, sd and credible interval of its branching entropy);
-and \code{stationary}, \code{stationary_lower} and \code{stationary_upper} (the
-posterior mean and credible interval of its stationary probability).}
-\item{edges}{Data frame, one row per observed transition, sorted by
-\code{contribution}, largest first: \code{from}, \code{to}, \code{count} (the observed
-count); \code{contribution}, \code{sd}, \code{ci_lower} and \code{ci_upper} (the posterior
-mean, sd and credible interval of \eqn{\pi_i P_{ij} \log_b(1/P_{ij})},
-in \code{base} units); \code{share}, \code{share_lower} and \code{share_upper} (the
-posterior mean and credible interval of the contribution divided by
-the entropy rate of the same draw, a proportion); and \code{credible}
-(\code{share_lower > min_share}).}
-\item{network}{A \code{netobject}: the posterior-mean entropy network, every
-observed edge included, with the entropy edge style (vermilion edges,
-2-digit labels, no minimum-weight pruning, node rings showing the
-posterior mean stationary distribution).}
-\item{model}{A \code{netobject}: the pruned entropy network, posterior means
-where \code{credible} and \code{0} elsewhere, styled the same way.}
-\item{draws_entropy_rate}{The posterior draws of the entropy rate, for
-further analysis or plotting.}
-\item{prior, draws, ci, min_share, base}{The settings used.}
-\item{states_names}{Character vector of state names.}
+A result object, or a named list of such objects with one entry per group
+for grouped inputs. Calling \code{print()} displays the posterior mean and
+credible interval for entropy rate, stationary entropy, and redundancy,
+along with the count of credible edges (or each group's entropy rate for a
+grouped result), and returns its input invisibly. Calling \code{summary()}
+returns a data frame of edges (\code{table = "edges"}) or chain-level quantities
+(\code{table = "chain"}), with grouped results stacked under a \code{group} column.
+Calling \code{plot()} returns a \code{ggplot} forest plot of the top edges by
+posterior mean contribution (faceted by group for grouped results), coloring
+credible edges in Okabe-Ito blue and unstable edges in grey with a dashed
+reference line at \code{min_share} times the posterior mean entropy rate. Because
+\code{credible} is evaluated on each draw's share while the dashed line plots
+that threshold on the contribution scale, the line serves as a visual guide
+rather than the decision rule.
+\subsection{Object fields}{
+\itemize{
+\item \code{summary}: Data frame with one row per chain-level quantity
+(\code{entropy_rate}, \code{stationary_entropy}, \code{redundancy}) and columns \code{mean},
+\code{sd}, \code{ci_lower}, and \code{ci_upper}.
+\item \code{states}: Data frame with one row per state containing \code{state}, branching
+entropy columns for the posterior mean, standard deviation, and interval
+limits (\code{row_entropy}, \code{row_entropy_sd}, \code{row_entropy_lower},
+\code{row_entropy_upper}), and stationary probability columns (\code{stationary},
+\code{stationary_lower}, \code{stationary_upper}).
+\item \code{edges}: Data frame with one row per observed transition, ordered from
+largest to smallest \code{contribution}, containing \code{from}, \code{to}, \code{count},
+contribution summary columns (\code{contribution}, \code{sd}, \code{ci_lower},
+\code{ci_upper}), share summary columns (\code{share}, \code{share_lower},
+\code{share_upper}), and logical \code{credible} (\code{share_lower > min_share}). The
+share is the contribution divided by the entropy rate of the same draw, a
+proportion. Each edge's contribution is
+\verb{pi_i * P_\{ij\} * log_b(1 / P_\{ij\})} in \code{base} units.
+\item \code{network}: Network object containing all observed edges at their posterior
+mean contributions, styled with vermilion edges, two-digit labels, no
+minimum-weight pruning, and node rings showing posterior mean stationary
+probabilities.
+\item \code{model}: Pruned network object holding posterior mean contributions where
+\code{credible} is \code{TRUE} and \code{0} elsewhere, using the same styling as
+\code{network}.
+\item \code{draws_entropy_rate}: Numeric vector of posterior draws of the entropy
+rate for further analysis or plotting.
+\item \code{prior}, \code{draws}, \code{ci}, \code{min_share}, \code{base}: Settings used to fit the
+model.
+\item \code{states_names}: Character vector of state names.
+}
 }
 }
 \description{
-\code{entropy_bayes()} puts credible intervals on the entropy quantities of
-\code{\link[=transition_entropy]{transition_entropy()}} and on the edge-level decomposition of
-\code{\link[=entropy_network]{entropy_network()}}. Each row of the transition count matrix gets an
-independent Dirichlet posterior (counts + \code{prior}), and Monte Carlo draws
-from it carry the uncertainty of the counts into the entropy rate, the
-stationary entropy, the redundancy, each state's branching entropy and
-stationary probability, and every edge's entropy contribution. Each is
-reported as a posterior mean with an equal-tailed credible interval. The
-counts are recovered from a network, a \code{tna} model, a count matrix or
-sequence data (see \code{x}); a \code{netobject_group} or a \code{group_tna} gives one
-result per group.
+\code{entropy_bayes()} adds credible intervals to the entropy measures from
+\code{\link[=transition_entropy]{transition_entropy()}} and the edge decomposition from \code{\link[=entropy_network]{entropy_network()}}.
+Each row of the transition count matrix receives an independent Dirichlet
+posterior built from observed counts plus \code{prior}. Monte Carlo draws from
+these posteriors propagate count uncertainty into the entropy rate,
+stationary entropy, redundancy, each state's branching entropy and
+stationary probability, and each edge's entropy contribution. Each quantity
+is summarized by its posterior mean and an equal-tailed credible interval.
 
-The practical purpose is to \strong{exclude unstable estimates}: an edge
-whose contribution rests on a handful of observations has a wide
-posterior, and it is flagged as not credible unless it credibly accounts
-for at least \code{min_share} of the entropy rate. The pruned network keeps the
-credible edges only, the stable entropy skeleton. The posterior treats
-every transition as an independent draw from its row of a first-order
-chain; whether a first-order chain describes the sequences is a separate
-question, which \code{\link[=markov_order_test]{markov_order_test()}} tests.
+The function recovers counts from a network, a \code{tna} model, a count matrix,
+or sequence data, and it returns one result per group for grouped inputs. In
+practice, it filters out unstable estimates whose contributions rest on
+sparse observations and flags an edge as credible only when its share of the
+entropy rate credibly exceeds \code{min_share}. The pruned network retains only
+those credible edges. The model assumes transitions are independent draws
+from each row of a first-order Markov chain, whereas testing whether a
+first-order chain fits the data is a separate task handled by
+\code{\link[=markov_order_test]{markov_order_test()}}.
 }
 \details{
-With \code{prior > 0} the posterior puts mass on every transition, so the
-contribution draws are strictly positive and a rule such as "the interval
-excludes zero" would flag every edge as credible. The share criterion is
-used instead: an edge is stable when it credibly carries at least
-\code{min_share} of \eqn{h(P)}. An unobserved transition (count 0) gets prior
-mass only; it is left out of the edge table and of both networks. Its
-prior mass still enters the entropy rate of each draw, which is the
-denominator of \code{share}, so the shares of the reported edges sum to less
-than 1, and to less still the sparser the counts. On the first 300 events
-of \code{group_regulation_long} (49 observed transitions, \code{prior = 0.5}) the
-posterior mean shares sum to about 0.90.
+A simple example clarifies the credibility rule before looking at the full
+posterior. Suppose a transition has an observed count of \code{0}, so it receives
+only prior mass. With \code{prior > 0}, every posterior draw has strictly
+positive transition probabilities, so edge contributions are strictly
+positive and an interval excluding zero would mark every edge as credible.
+
+Using \code{share_lower > min_share} avoids that artifact by testing whether an
+edge credibly carries more than \code{min_share} of the entropy rate \code{h(P)}.
+Unobserved transitions are omitted from the edge table and from both
+returned networks, yet their prior mass still enters each draw's entropy
+rate in the denominator of \code{share}. As a result, the posterior mean shares
+of reported edges sum to less than \code{1}, and more so when counts are sparse.
+For example, on the first 300 events of \code{group_regulation_long} (49 observed
+transitions, \code{prior = 0.5}), the posterior mean shares sum to about \code{0.90}.
+\subsection{Comparison with plug-in estimates}{
 
 The posterior mean entropy rate differs from the plug-in estimate of
-\code{\link[=transition_entropy]{transition_entropy()}} in two opposite ways: the prior pulls every row
-toward uniform, which raises the entropy, and averaging over the posterior
-lowers it. Which effect wins depends on the data (on the first 200 events of
-\code{group_regulation_long} the posterior mean is above the plug-in value); the
-difference is largest on sparse counts and vanishes as the counts grow.
+\code{\link[=transition_entropy]{transition_entropy()}} for two opposing reasons. Adding \code{prior} pulls each
+row toward a uniform distribution, which raises the entropy, whereas
+averaging over the posterior lowers it. Which effect dominates depends on
+the data; on the first 200 events of \code{group_regulation_long}, the posterior
+mean exceeds the plug-in value. Differences are largest for sparse counts
+and vanish as counts grow.
+}
 }
 \examples{
 net <- build_network(group_regulation_long, method = "relative",
@@ -195,10 +205,9 @@ plot(eb)
 
 }
 \references{
-Cover, T.M. & Thomas, J.A. (2006). \emph{Elements of Information Theory},
-2nd ed. Wiley.
+Cover, T.M. & Thomas, J.A. (2006). \emph{Elements of Information Theory}, 2nd ed.
+Wiley.
 }
 \seealso{
-\code{\link{transition_entropy}}, \code{\link{entropy_network}},
-\code{\link{bayes_compare}}
+\code{transition_entropy}, \code{entropy_network}, \code{bayes_compare}
 }

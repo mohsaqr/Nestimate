@@ -384,12 +384,6 @@ utils::globalVariables(c("time", "y", "key", "prop"))
 }
 
 #' @rdname sequence_plot
-#' @section Methods:
-#' * `print.mcml_sequence_plot()` draws the figure `sequence_plot()` returns
-#'   for an `mcml` with more than one channel (the macro `Summary` and one
-#'   panel per cluster, each with its own legend) on a new page of the
-#'   current graphics device.
-#' @param ... For the `print()` method: ignored.
 #' @export
 print.mcml_sequence_plot <- function(x, ...) {
   grid::grid.newpage()

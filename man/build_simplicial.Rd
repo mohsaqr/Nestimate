@@ -22,131 +22,134 @@ build_simplicial(
 \method{plot}{simplicial_complex}(x, combined = TRUE, ...)
 }
 \arguments{
-\item{x}{The network: a square weight matrix, a \code{tna} model, a
-\code{netobject} or \code{cograph_network}, or a \code{net_hon}, \code{net_hypa} or
-\code{net_mogen}. With \code{type = "vr"}, the matrix holds non-negative
-distances. The clique and Vietoris-Rips constructions read the weight
-matrix of any of these networks; with \code{type = "pathway"}, a bare
-\code{cograph_network} or a matrix raises an error. For the \code{print()} and
-\code{plot()} methods: a \code{simplicial_complex} object.}
+\item{x}{Provides the network or the fitted complex object. For
+\code{build_simplicial()}, supply a square weight matrix, a \code{tna} model, a
+network from \code{\link[=build_network]{build_network()}} or \code{cograph}, or a higher-order model from
+\code{\link[=build_hon]{build_hon()}}, \code{\link[=build_hypa]{build_hypa()}}, or \code{\link[=build_mogen]{build_mogen()}}. The clique and
+Vietoris-Rips constructions read the weight matrix of any of these. With
+\code{type = "vr"}, the matrix holds non-negative distances, and with
+\code{type = "pathway"}, a \code{cograph} network or a matrix is rejected. For
+\code{print()} and \code{plot()}, supply a fitted complex object.}
 
-\item{type}{The construction: \code{"clique"} (default), \code{"pathway"} or
-\code{"vr"} (alias \code{"rips"}, stored as \code{"vr"}).}
+\item{type}{Selects the construction rule, defaulting to \code{"clique"}. You can
+also request \code{"pathway"} or \code{"vr"} (with \code{"rips"} accepted as an alias
+stored as \code{"vr"}). Changing \code{type} changes how nodes and groups are combined
+into simplices.}
 
-\item{threshold}{For \code{type = "clique"}: the smallest absolute edge weight
-an edge needs to enter (edges at exactly \code{threshold} are included). Zero
-weights are never edges. Default \code{0}. Ignored for \code{"vr"}, which uses
-\code{max_scale}, and for \code{"pathway"}.}
+\item{threshold}{Sets the minimum absolute edge weight required for an edge
+to enter a clique complex, defaulting to \code{0}. Edges equal to \code{threshold} are
+included, while zero weights are never treated as edges. The function
+requires a single non-negative number, and the argument is ignored for
+\code{"vr"} and \code{"pathway"}.}
 
-\item{max_dim}{The highest simplex dimension built (a k-simplex has k + 1
-nodes), a non-negative whole number. Default \code{10}. A larger clique is cut at this dimension and the complex is marked truncated; its top Betti number is then unreliable, and \code{\link[=betti_numbers]{betti_numbers()}} warns with \code{nestimate_truncated_complex}. A pathway with more than \code{max_dim + 1} distinct
-states is cut to its faces of that size, without the truncated mark.}
+\item{max_dim}{Sets the highest simplex dimension to build, where a
+k-simplex contains \code{k + 1} nodes; the default is \code{10L} and must be a single
+non-negative whole number. Larger cliques are cut at this dimension and
+marked as truncated, which makes the top Betti number unreliable. Pathways
+with more than \code{max_dim + 1} distinct states are cut to faces of that size
+without the truncated mark.}
 
-\item{max_pathways}{For \code{type = "pathway"}, how many pathways to keep:
-the most frequent higher-order paths for a \code{net_hon}, the most frequent
-transitions of \code{\link[=mogen_transitions]{mogen_transitions()}} at the optimal order for a
-\code{net_mogen} (the highest order fitted when the optimal one is 0), and
-for a \code{net_hypa} the anomalous paths ranked by their observed /
-expected ratio (see \code{anomaly}). Default \code{NULL} (all).}
+\item{max_pathways}{Limits how many pathways are kept when
+\code{type = "pathway"}, defaulting to \code{NULL} to keep all of them. For a
+\code{\link[=build_hon]{build_hon()}} model, it keeps the most frequent higher-order paths; for a
+\code{\link[=build_mogen]{build_mogen()}} model, the most frequent transitions at the optimal order
+(or highest fitted order when optimal is \code{0}); for a \code{\link[=build_hypa]{build_hypa()}} model,
+the first anomalous paths ranked by observed-to-expected ratio (see
+\code{anomaly}).}
 
-\item{anomaly}{For \code{type = "pathway"} on a \code{net_hypa}: which anomalous
-paths become simplices: \code{"all"} (default), \code{"over"} or \code{"under"}.
-Over-represented and \code{"all"} paths are ranked by the largest ratio,
-under-represented ones by the smallest. Possible paths that never occur
-are left out, since a pathway simplex is a set of states observed
-together on a path.}
+\item{anomaly}{Chooses which anomalous paths of a \code{\link[=build_hypa]{build_hypa()}} model
+become simplices when \code{type = "pathway"}, with default \code{"all"} and options
+\code{"over"} or \code{"under"}. Over-represented and \code{"all"} paths are ranked from
+largest to smallest ratio, whereas under-represented paths are ranked from
+smallest to largest. Unobserved paths are omitted because pathway simplices
+require states observed together.}
 
-\item{max_scale}{For \code{type = "vr"}: the largest distance at which an edge
-enters; longer edges are left out. Default \code{NULL}, the largest finite
-distance.}
+\item{max_scale}{Sets the largest distance at which an edge enters a
+Vietoris-Rips complex, defaulting to \code{NULL} for the largest finite distance.
+Longer distances are excluded from the complex.}
 
-\item{...}{For \code{type = "pathway"} on a \code{tna} model or \code{netobject}: \code{method}
-(\code{"hon"}, the default, \code{"hypa"} or \code{"mogen"}) chooses the higher-order
-model built from it, and the other arguments go to \code{\link[=build_hon]{build_hon()}},
-\code{\link[=build_hypa]{build_hypa()}} or \code{\link[=build_mogen]{build_mogen()}}. Other constructions ignore \code{...} with a warning. For the \code{print()} and \code{plot()} methods: ignored.}
+\item{...}{Passes extra arguments when \code{type = "pathway"} is used on a \code{tna}
+model or a network from \code{\link[=build_network]{build_network()}}. Here \code{method} defaults to \code{"hon"}
+(or \code{"hypa"} or \code{"mogen"}), and remaining arguments go to the matching
+builder; other types ignore \code{...} with a warning, and \code{print()} and \code{plot()}
+ignore it.}
 
-\item{combined}{For the \code{plot()} method: \code{TRUE} (default) draws the four
-panels (f-vector, Betti numbers, simplicial degree per node and degree
-by dimension) as one 2 x 2 figure, which needs \pkg{gridExtra};
-\code{FALSE} returns the four ggplots in a named list (\code{f_vector}, \code{betti},
-\code{degree}, \code{degree_heatmap}) to print, save or arrange separately. A
-complex without edges (dimension 0) has no simplicial degree to draw
-and raises an error of class \code{nestimate_bad_input}.}
+\item{combined}{Controls the layout of \code{plot()}, defaulting to \code{TRUE} to
+arrange four panels (\code{f_vector}, \code{betti}, \code{degree}, \code{degree_heatmap}) in a 2
+by 2 grid using \code{gridExtra}. Setting \code{combined = FALSE} returns the four
+ggplot objects in a named list so you can print, save, or arrange them
+separately. A complex with no edges (dimension \code{0}) cannot be plotted
+because no simplicial degree exists.}
 }
 \value{
-A \code{simplicial_complex} object. \code{print()} shows the counts, the
-density, the f-vector (simplices per dimension), the Euler
-characteristic and the non-zero Betti numbers; \code{plot()} draws the
-f-vector, the Betti numbers and the simplicial degree of each node;
-\code{\link[=betti_numbers]{betti_numbers()}}, \code{\link[=euler_characteristic]{euler_characteristic()}}, \code{\link[=simplicial_degree]{simplicial_degree()}},
-\code{\link[=q_analysis]{q_analysis()}} and \code{\link[=persistent_homology]{persistent_homology()}} read it. The object's
-fields:
-\describe{
-\item{simplices}{List of integer vectors, one per simplex, each holding
-the sorted indices of the nodes it spans. Every face of every simplex
-is present, as are all 0-simplices (isolated nodes included).}
-\item{nodes}{Character vector of node labels, which \code{simplices} index.}
-\item{n_nodes, n_simplices}{Counts of nodes and simplices.}
-\item{dimension}{Highest simplex dimension present.}
-\item{f_vector}{Named integer vector \code{dim_0}, \code{dim_1}, ...: the number
-of simplices of each dimension.}
-\item{density}{\code{n_simplices} divided by the number of simplices a
-complete complex on \code{n_nodes} nodes would have up to \code{dimension}.}
-\item{mean_dim}{Mean simplex dimension.}
-\item{type}{\code{"clique"}, \code{"pathway"} or \code{"vr"}.}
-\item{truncated}{For the clique and Vietoris-Rips complexes: whether
-\code{max_dim} cut a larger clique.}
-}
-A Vietoris-Rips complex also holds \code{filtration} (the scale at which each
-simplex enters, in the order of \code{simplices}) and \code{max_scale} (the cap
-used), which \code{\link[=persistent_homology]{persistent_homology()}} reads.
+Returns a fitted complex object summarizing the simplices and topology.
+\code{print()} displays counts, density, the f-vector, the Euler characteristic,
+and non-zero Betti numbers, returning its input invisibly. \code{plot()} draws
+the f-vector, Betti numbers, simplicial degree per node, and degree by
+dimension, returning the combined grob invisibly when \code{combined = TRUE} or
+the named list of four plots when \code{combined = FALSE}.
 
-The \code{print()} method returns its input invisibly. \code{plot()}
-returns the drawn grid grob invisibly with \code{combined = TRUE}, and the
-named list of four ggplots invisibly with \code{combined = FALSE}.
+The returned object contains these fields:
+\itemize{
+\item \code{simplices}: List of integer vectors holding sorted node indices for each
+simplex, including all faces and all 0-simplices.
+\item \code{nodes}: Character vector of node labels indexed by \code{simplices}.
+\item \code{n_nodes}: Number of nodes in the complex.
+\item \code{n_simplices}: Total number of simplices in the complex.
+\item \code{dimension}: Highest simplex dimension present in the complex.
+\item \code{f_vector}: Named integer vector (\code{dim_0}, \code{dim_1}, ...) giving simplex
+counts by dimension.
+\item \code{density}: Ratio of \code{n_simplices} to the simplex count of a complete
+complex on \code{n_nodes} nodes up to \code{dimension}.
+\item \code{mean_dim}: Mean dimension across simplices.
+\item \code{type}: Construction label (\code{"clique"}, \code{"pathway"}, or \code{"vr"}).
+\item \code{truncated}: For the clique and Vietoris-Rips complexes, whether \code{max_dim}
+cut a larger clique.
+\item \code{filtration}, \code{max_scale}: For a Vietoris-Rips complex, the scale at which
+each simplex enters, in the order of \code{simplices}, and the largest scale
+used. \code{\link[=persistent_homology]{persistent_homology()}} reads them.
+}
 }
 \description{
-\code{build_simplicial()} builds a simplicial complex, the higher-order
-structure of a network: besides nodes (0-simplices) and edges
-(1-simplices) it holds filled triangles (2-simplices), tetrahedra and
-larger groups of nodes. Three constructions are available through \code{type}:
+\code{build_simplicial()} builds a simplicial complex to represent the
+higher-order structure of a network. In addition to nodes (0-simplices) and
+edges (1-simplices), the object stores filled triangles (2-simplices),
+tetrahedra, and larger groups of connected nodes.
 
-\itemize{
-\item \strong{Clique complex} (\code{"clique"}): every clique of the network
-whose edges reach \code{threshold} becomes a simplex, the standard bridge
-from a graph to algebraic topology.
-\item \strong{Pathway complex} (\code{"pathway"}): each pathway of a
-\code{net_hon}, \code{net_hypa} or \code{net_mogen} (or of one built from a \code{tna}
-model or \code{netobject}) contributes the set of its distinct states as a
-simplex, so \code{A -> B -> A} gives the edge between A and B, and a pathway with
-fewer than two distinct states (\code{A -> A}) gives none. The pathways
-are the edges from higher-order nodes of a \code{net_hon}, the observed
-anomalous paths of a \code{net_hypa}, and every transition of a
-\code{net_mogen} at its selected order, which are plain transitions when
-that order is 1.
-\item \strong{Vietoris-Rips complex} (\code{"vr"}, alias \code{"rips"}): the input
-is a non-negative distance matrix, every group of nodes whose pairwise
-distances are all at most \code{max_scale} becomes a simplex, and each
-simplex records the scale at which it enters (its largest pairwise
-distance), so \code{\link[=persistent_homology]{persistent_homology()}} can read the filtration.
-}
+Researchers can choose among three constructions through \code{type}. A clique
+complex fills every complete subgraph whose absolute edge weights reach
+\code{threshold}. A pathway complex builds simplices from observed sequences of
+states, and a Vietoris-Rips complex builds simplices from pairwise distances
+up to \code{max_scale}.
 
-A clique complex is fixed by the thresholded graph, since every clique is
-filled in; its Betti numbers count the holes that remain, such as cycles
-of edges that no triangles fill. Its shape depends on \code{threshold}, so
-read \code{\link[=betti_numbers]{betti_numbers()}} at more than one threshold, or follow the features
-across all of them with \code{\link[=persistent_homology]{persistent_homology()}}. A pathway complex is
-built from paths observed in the sequences, so its simplices say which
-states occur together on a path.
-\code{\link[=simplicial_degree]{simplicial_degree()}} and \code{\link[=q_analysis]{q_analysis()}} describe how the nodes take part
-in the complex.
+A clique complex is fixed by the thresholded network, and its Betti numbers
+count the holes that remain, such as cycles of edges that no triangles fill.
+It depends on the chosen cutoff, so inspect \code{\link[=betti_numbers]{betti_numbers()}} across
+thresholds or trace features with \code{\link[=persistent_homology]{persistent_homology()}}. A pathway complex
+shows which states appear together along a path. Use \code{\link[=simplicial_degree]{simplicial_degree()}}
+and \code{\link[=q_analysis]{q_analysis()}} to examine how nodes participate in the complex.
 }
 \details{
-For the clique and Vietoris-Rips complexes the weight matrix is made
-symmetric first (the larger absolute weight of the two directions for a
-clique complex, the larger distance for a Vietoris-Rips complex) and its
-diagonal is not read. Cliques are found with \code{igraph::cliques()} when
-\pkg{igraph} is installed, and by Bron-Kerbosch otherwise.
+For both clique and Vietoris-Rips complexes, the input matrix is made
+symmetric before building simplices. The function takes the larger absolute
+weight across directions for a clique complex and the larger distance for a
+Vietoris-Rips complex, while ignoring the diagonal. Cliques are detected
+with \code{igraph::cliques()} when \code{igraph} is available, and otherwise with the
+Bron-Kerbosch algorithm.
+
+In a pathway complex, each pathway of a higher-order model (or of one built
+from a \code{tna} model or a network) contributes its set of distinct states as a
+simplex. Thus \code{A -> B -> A} yields the edge between \code{A} and \code{B}, and paths
+with fewer than two distinct states such as \code{A -> A} yield no simplex.
+Pathways come from the edges that leave higher-order nodes in a
+\code{\link[=build_hon]{build_hon()}} model, the observed anomalous paths in a \code{\link[=build_hypa]{build_hypa()}} model,
+and every transition at the selected order in a \code{\link[=build_mogen]{build_mogen()}} model (plain
+transitions at order \code{1}).
+
+In a Vietoris-Rips complex, every group of nodes whose pairwise distances
+are at most \code{max_scale} forms a simplex. Each simplex records the largest
+pairwise distance among its nodes as its entry scale so
+\code{\link[=persistent_homology]{persistent_homology()}} can read the filtration.
 }
 \examples{
 mat <- matrix(c(0,.6,.5,.6,0,.4,.5,.4,0), 3, 3)
@@ -162,6 +165,5 @@ sc_vr <- build_simplicial(d, type = "vr", max_scale = 0.6)
 
 }
 \seealso{
-\code{\link{betti_numbers}}, \code{\link{persistent_homology}},
-\code{\link{simplicial_degree}}, \code{\link{q_analysis}}
+\code{betti_numbers}, \code{persistent_homology}, \code{simplicial_degree}, \code{q_analysis}
 }

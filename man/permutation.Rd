@@ -43,403 +43,314 @@ permutation(
 \method{plot}{net_permutation_group}(x, ...)
 }
 \arguments{
-\item{x}{The first network:
-\itemize{
-\item a \code{netobject} from \code{\link[=build_network]{build_network()}}, or a bare \code{cograph_network};
-\item a \code{netobject_group}, an \code{mcml} or a \code{wtna_mixed};
-\item a \code{\link[=net_edge_betweenness]{net_edge_betweenness()}} result;
-\item a \code{tna} model or \code{group_tna}, rebuilt as a network from its own sequences (see \code{\link[=as_netobject]{as_netobject()}}). Raises \code{nestimate_actor_missing} when \code{actor} is given and the model keeps no metadata; models built with \code{tna::prepare_data()} keep it.
-}
+\item{x}{The first network for the test, or a permutation result for
+\code{print()} and \code{plot()}. It can be a network from \code{\link[=build_network]{build_network()}}, a bare
+network object, a grouped network, an \code{mcml}, a mixed \code{\link[=wtna]{wtna()}} result, an
+edge-betweenness result, or a \code{tna} model or \code{group_tna}, rebuilt from its
+own sequences with \code{\link[=as_netobject]{as_netobject()}}. When \code{actor} is supplied and the model
+keeps no metadata, the test stops; models built with \code{tna::prepare_data()}
+keep metadata.}
 
-For the \code{print()} methods: a \code{permutation()} result.}
+\item{y}{The second network, of the same kind as \code{x} and using the same
+method and nodes (node order may differ); other methods or nodes stop the
+test. The default is \code{NULL}, which tests every pair of groups when \code{x} is
+grouped or an \code{mcml}. When both \code{x} and \code{y} are grouped networks, only
+groups with matching names are tested, and having none in common stops the
+test.}
 
-\item{y}{The second network, of the same kind as \code{x}, estimated with the
-same method on the same nodes (their order may differ); other methods
-or nodes raise an error. Default \code{NULL}: when \code{x} is a
-\code{netobject_group} or an \code{mcml}, every pair of its groups is tested.
-When both are \code{netobject_group}s, the groups present in both under the
-same name are tested, and having none in common raises an error.}
+\item{iter}{The number of shuffles to run, at least \code{2}, with default
+\code{1000}. The smallest attainable p-value is \code{1 / (iter + 1)}. Increasing
+\code{iter} lowers that floor and makes the null distribution more precise.}
 
-\item{iter}{The number of shuffles, at least 2. Default \code{1000}. The
-smallest attainable p-value is \code{1 / (iter + 1)}.}
+\item{alpha}{The significance level strictly between \code{0} and \code{1}, defaulting
+to \code{0.05}. It marks significant edges and centralities and sets the
+threshold for the few-actors warning. Changing \code{alpha} does not change the
+p-values.}
 
-\item{alpha}{The significance level, strictly between 0 and 1, that marks
-an edge or centrality as significant (\code{sig}, \code{diff_sig}) and that the
-\code{nestimate_few_actors} warning is checked against. It does not change
-the p-values. Default \code{0.05}.}
+\item{paired}{Whether the two networks hold paired observations, such as the
+same people measured twice (\code{FALSE} by default). The i-th sequence or row of
+\code{x} is paired with the i-th of \code{y}; for one-hot data, the i-th actor in the
+order the actors first appear. Each shuffle swaps the two members of a pair
+at random instead of shuffling all labels, so \code{x} and \code{y} must have the same
+number of sequences (after \code{concat}) or rows. It cannot be combined with
+\code{actor}, of which pairing is the special case of one actor per pair.}
 
-\item{paired}{Whether the two networks hold paired observations (the
-i-th sequence or row of \code{x} with the i-th of \code{y}, such as the same
-people measured twice; for one-hot data, the i-th actor in the order
-the actors first appear). Each shuffle then swaps the two members of a
-pair at random instead of shuffling all labels, so \code{x} and \code{y} need the
-same number of sequences (after \code{concat}) or rows; otherwise an error is
-raised. It cannot be combined with \code{actor}, of which it is the special
-case of one actor per pair. Default \code{FALSE}.}
+\item{adjust}{The multiplicity correction applied to p-values via
+\code{stats::p.adjust()}. The default is \code{"none"}; other choices are \code{"holm"},
+\code{"hochberg"}, \code{"hommel"}, \code{"bonferroni"}, \code{"BH"}, \code{"BY"}, and \code{"fdr"}, and
+any other value stops the test before anything runs. Edge correction runs
+over edges non-zero in either network (including self-loops, counting each
+undirected pair once while keeping symmetry), and cells zero in both
+networks keep \code{1}; centrality p-values are adjusted separately across all
+states and measures. With \code{"none"} at \code{alpha = 0.05}, about 5\% of null edges
+appear significant, so use \code{"BH"} when reporting many edges, and with three
+or more groups each pair is adjusted over its own edges, not across pairs.}
 
-\item{adjust}{The multiplicity correction for the p-values, a method of
-\code{\link[stats:p.adjust]{stats::p.adjust()}}: \code{"none"} (default), \code{"holm"}, \code{"hochberg"},
-\code{"hommel"}, \code{"bonferroni"}, \code{"BH"}, \code{"BY"} or \code{"fdr"}. The correction
-runs over the tested edges: the cells non-zero in either network (a
-self-loop included), each pair counted once in an undirected network,
-whose matrix stays symmetric. Cells zero in both networks keep their
-raw p-value, 1. The centrality p-values are corrected separately, over
-all states and measures. Any other value raises an error of class
-\code{nestimate_bad_input} before anything runs. With \code{"none"}, about 5\% of
-the edges come out significant at \code{alpha = 0.05} when the groups do
-not differ, so a report on many edges should use \code{"BH"}. With 3+
-groups, each pair is corrected over its own edges, not across pairs.}
+\item{measures}{Centrality measures to test alongside the edges, with
+default \code{NULL} (edges only). Accepted names are \code{"OutStrength"},
+\code{"InStrength"}, \code{"ClosenessIn"} (or \code{"InCloseness"}), \code{"ClosenessOut"} (or
+\code{"OutCloseness"}), \code{"Closeness"}, \code{"Betweenness"}, \code{"BetweennessRSP"},
+\code{"Diffusion"}, \code{"Clustering"}, or \code{"all"}. Each state and measure receives
+an observed difference, an effect size, and a p-value from the same shuffles
+as the edges, computed with \code{\link[=net_centrality]{net_centrality()}} defaults (no self-loops,
+heavier edges as shorter steps, and \code{Diffusion} range-normalised to \code{0-1}
+per network); an unknown name stops the test, and edge-betweenness inputs do
+not accept \code{measures}.}
 
-\item{measures}{Centrality measures to test as well as the edges: any of
-\code{"OutStrength"}, \code{"InStrength"}, \code{"ClosenessIn"}, \code{"ClosenessOut"},
-\code{"Closeness"}, \code{"Betweenness"}, \code{"BetweennessRSP"}, \code{"Diffusion"} and
-\code{"Clustering"} (\code{"InCloseness"} and \code{"OutCloseness"} are accepted for
-\code{"ClosenessIn"} and \code{"ClosenessOut"}), or \code{"all"} for the nine. Default
-\code{NULL} (edges only). Every state and measure gets the observed
-difference, an effect size and a p-value from the same shuffled
-networks as the edge test. The centralities are computed as by
-\code{\link[=net_centrality]{net_centrality()}} with its defaults: self-loops left out, heavier edges
-as shorter steps, and \code{Diffusion} range-normalised to 0--1 in each
-network. An unknown name raises an error, and so does any \code{measures}
-with \code{\link[=net_edge_betweenness]{net_edge_betweenness()}} input.}
+\item{nlambda}{Ignored and kept for compatibility, with default \code{NULL}.
+Shuffled glasso networks keep the \code{nlambda} and other settings from the
+original build, and passing a non-\code{NULL} value triggers a warning.}
 
-\item{nlambda}{Ignored, kept so existing calls run. Default \code{NULL}. The
-shuffled glasso networks use the \code{nlambda} the networks were built with
-(see \emph{Details}); a value other than \code{NULL} gives a warning of class
-\code{nestimate_ignored_argument}.}
+\item{seed}{An optional integer seed that makes the shuffles reproducible
+(\code{NULL} by default). It leaves the session's random stream as it was, and
+with grouped input each pair or shared group uses the same seed.}
 
-\item{seed}{An integer that makes the shuffles reproducible. Default
-\code{NULL}. The session's own random stream is left as it was; with grouped
-input each pair,
-or each shared group, is tested from the same seed.}
+\item{actor}{Column name or names identifying the actor behind each
+sequence, such as a student or team (\code{NULL} by default). The function checks
+network metadata first and then wide sequence data, shuffling whole actors
+and reporting nesting diagnostics. Multiple names, outermost first (such as
+\code{c("Group", "Student")}), define nested levels shuffled within the units
+above them; missing, incomplete, or misaligned columns stop the test.}
 
-\item{actor}{The column identifying the actor each sequence belongs to:
-the person whose sessions they are, or the team of a student. It is
-looked up in the network's metadata (such as \code{"student_id"} when
-sessions are nested in students, or \code{"Group"} for students nested in
-teams) and then in its wide sequence data. Whole actors are then
-shuffled, and the ICC and design effect are reported; see the sections
-\emph{Nested data and actor} and \emph{ICC and design effect}. Several column
-names, outermost first, are nested levels (such as
-\code{c("Group", "Student")}): labels are shuffled at the level where they
-are assigned, within the units above it. Default \code{NULL}:
-sequences are shuffled one by one. Raises \code{nestimate_actor_missing} when the column is absent or incomplete, and \code{nestimate_actor_misaligned} when it does not give one actor per sequence.}
+\item{equal_actors}{Whether to compare groups at the same actor count,
+defaulting to \code{"none"}. \code{"mean"} and \code{"max"} draw the larger group down to
+the smaller group's actor count across \code{200} fixed priority subsets, testing
+either the mean difference or the largest-size subset difference (keeping
+its sign) against the same \code{200} subsets in every shuffle. Every subset
+draws whole actors, those of \code{actor} or of the column the network was built
+with when \code{actor} is \code{NULL}. Under \code{actor_weight} this must be the weighting
+actor, and every subset is reweighted (under \code{"icc"} with \code{rho} estimated
+again from the subset). The equal-size contrast is reported in \code{diff}
+alongside full-network weights in \code{summary()}, at \code{200} times the build
+cost, and the test stays exact. \code{"max"} answers whether some subset of equal
+size differs more than chance allows, and its difference is a bound, not an
+estimate. The design effect is not reported. The option applies only to
+sequence-counted networks with actors in one group, without \code{paired = TRUE},
+\code{measures}, or edge-betweenness input.}
 
-\item{equal_actors}{Whether the two groups are compared at the same
-number of actors. \code{"none"} (default) uses every actor. \code{"mean"} and
-\code{"max"} draw the larger group down to the smaller one's actor count:
-200 subsets are drawn once (each actor gets a fixed random priority in
-each, and a subset takes each group's highest-priority actors), the
-difference is computed in every subset, and the tested difference is
-their mean (\code{"mean"}) or the subset difference of largest size, its
-sign kept (\code{"max"}). Every shuffle is summarised over the same 200
-subsets, so the test stays exact; \code{"max"} answers whether some subset
-of equal size differs more than chance allows, and its difference is a
-bound, not an estimate. Whole actors are shuffled: \code{actor}, or the
-column the network was built with when \code{actor} is \code{NULL}; under
-\code{actor_weight} it must be the weighting actor, and every subset is
-reweighted (under \code{"icc"} with \code{rho} estimated again from the subset).
-\code{summary()} then reports the equal-size difference in \code{diff}, and the
-full networks' weights beside it. The design-effect reference is not
-drawn. Each test costs 200 times as many network builds. Only for
-networks counted from sequences, with each actor in one group (class
-\code{nestimate_bad_actor} otherwise); not with \code{paired = TRUE}, \code{measures}
-or edge-betweenness networks (class \code{nestimate_unsupported_setting}).}
+\item{...}{Unused for \code{print()} and \code{summary()}. For \code{plot()}, arguments
+pass to \code{cograph::splot()}, once per panel for grouped results.}
 
-\item{...}{For the \code{print()} and \code{summary()} methods: not used. For the
-\code{plot()} methods: passed to \code{cograph::splot()}, once per comparison for
-a \code{net_permutation_group} (one panel each, titled by the pair).}
-
-\item{object}{For the \code{summary()} methods: a \code{net_permutation},
-\code{net_permutation_group} or \code{wtna_perm_mixed}.}
+\item{object}{A permutation result passed to \code{summary()}.}
 }
 \value{
-A \code{net_permutation} object. \code{print()} shows the settings, the
-number of edges tested and significant, the global test and, with
-\code{actor}, the ICC and design effects; \code{summary()} returns the edge table,
-one row per edge present in either network; \code{cograph::splot()} draws
-the difference network. Grouped input gives a \code{net_permutation_group}, a
-named list of \code{net_permutation} results (one per group pair, named
-\code{"<group i> vs <group j>"}, when \code{y} is \code{NULL}; one per shared group
-name otherwise), whose \code{print()} prints each and whose \code{summary()}
-stacks the edge tables with a leading \code{group} column naming the pair or
-group. Two \code{wtna_mixed} inputs give a \code{wtna_perm_mixed}, the
-\code{net_permutation} results of the \code{transition} and \code{cooccurrence}
-networks, whose \code{print()} prints both and whose \code{summary()} returns a
-list of their two edge tables. The \code{print()} methods return their input
-invisibly. The \code{net_permutation}'s fields:
-\describe{
-\item{x, y}{The two networks compared.}
-\item{diff}{The observed difference matrix, \code{x - y}.}
-\item{diff_sig}{The observed difference where \code{p < alpha}, else 0.}
-\item{p_values}{The p-value matrix (adjusted when \code{adjust} is not
-\code{"none"}).}
-\item{effect_size}{The effect-size matrix: the observed difference
-divided by the SD of the shuffled differences.}
-\item{summary}{The edge table \code{summary()} returns: one row per edge
-present in either network (an undirected network has one row per
-unordered pair), with columns \code{from}, \code{to}, \code{weight_x}, \code{weight_y},
-\code{diff}, \code{effect_size}, \code{p_value} and \code{sig}.}
-\item{global}{The global test, one row per statistic: \code{statistic}
-(\code{"M"}, the sum of absolute differences, and \code{"S"}, the largest
-absolute difference), \code{observed}, and \code{p_value} from the same
-shuffles as the edge test. Absent for edge-betweenness input.}
-\item{method}{The network estimation method (\code{"edge_betweenness"} for
-edge-betweenness input).}
-\item{source_method}{For edge-betweenness input: the source networks'
-method.}
-\item{edge_betweenness}{For edge-betweenness input: the \code{invert}
-setting and the source method used.}
-\item{iter, alpha, paired, adjust}{The settings used.}
-\item{actor}{The \code{actor} column name (or names, outermost first), or
-\code{NULL}.}
-\item{n_actors}{The number of distinct actors (with several levels, at
-the innermost level), or \code{NULL}.}
-\item{actor_levels}{Only with several \code{actor} levels: one row per
-level, with \code{level} (the column), \code{n_actors} (the units at that
-level), \code{n_pure} and \code{n_crossed} (the units the shuffle met at that
-level, inside crossed units of the level above, that sit in one group
-or in both) and \code{design} (\code{"between"}, \code{"within"}, \code{"mixed"}, or
-\code{"not opened"} when no unit above was crossed).}
-\item{null_sd}{The SD of each edge's shuffled differences (the
-effect-size denominator), as a matrix.}
-\item{null_sd_m}{The SD of the global statistic M over the shuffles.
-Absent for edge-betweenness input.}
-\item{clustering}{Only with \code{actor}: a one-row data frame with
-\code{n_sequences}, \code{n_actors}, \code{design} (\code{"between"}, \code{"within"} or
-\code{"mixed"}; with several levels, one \code{"<level>: <design> (<n> actors)"}
-entry per level), \code{icc} (at the innermost level) with \code{icc_ci_lower} and \code{icc_ci_upper} (how alike
-the sequences of one actor are), \code{deff_edges} (the median design
-effect over edges), \code{deff_global} (the design effect for M) and
-\code{min_p}, the smallest p-value the exact test over the actors'
-arrangements can give: one over their number, or \code{1 / (iter + 1)}
-when larger. The reported p-values are Monte Carlo estimates, so with
-few arrangements one can fall below it by chance. Last,
-\code{effective_actors}, Kish's effective number of actors weighted by
-transitions, \eqn{(\sum_a T_a)^2 / \sum_a T_a^2} with \eqn{T_a} the
-transitions of actor \eqn{a} in both networks: the number of equally
-sized actors the sample is worth.}
-\item{clustering_edges}{Only with \code{actor}: one row per edge of the edge
-table, with \code{from}, \code{to}, \code{icc}, \code{null_sd_actor}, \code{null_sd_sequence}
-and \code{deff}.}
-\item{equal_actors}{Only with \code{equal_actors} other than \code{"none"}: a
-list of \code{contrast} (\code{"mean"} or \code{"max"}), \code{n_actors} (the actors each
-group is drawn down to) and \code{subsets} (the number of subsets, 200).}
-\item{centralities}{Only with \code{measures}: a list of \code{stats} (one row
-per state and measure, with \code{state}, \code{centrality}, \code{diff_true},
-\code{effect_size} and \code{p_value}), \code{diffs_true} (the observed differences,
-one row per state and one column per measure) and \code{diffs_sig} (the
-same where \code{p < alpha}, else 0).}
-}
+The permutation result. \code{print()} shows the settings, the number of edges
+tested and significant, the global test and, with \code{actor}, the ICC and
+design effects, and returns its input invisibly. \code{summary()} returns the
+edge table.
 
-The \code{plot()} methods draw a \code{net_permutation} or
-\code{net_permutation_group} with the cograph package and return \code{x}
-invisibly; without cograph they raise an error of class
-\code{nestimate_missing_package}.
+Grouped input gives a named list of such results, one per group pair (named
+\code{"<group i> vs <group j>"}) when \code{y} is \code{NULL} and one per shared group name
+otherwise. Its \code{summary()} stacks the edge tables with a leading \code{group}
+column. Two mixed \code{\link[=wtna]{wtna()}} inputs give the results for the \code{transition} and
+\code{cooccurrence} networks, and \code{summary()} returns a list of their two edge
+tables.
+
+\code{plot()} draws the difference network of a single or grouped result with
+\code{cograph::splot()} and returns \code{x} invisibly; it needs the cograph package.
+
+Fields of a single result:
+\itemize{
+\item \code{x}, \code{y}: The two networks compared.
+\item \code{diff}: Observed difference matrix, \code{x - y}.
+\item \code{diff_sig}: Observed difference where \code{p < alpha}, and \code{0} otherwise.
+\item \code{p_values}: P-value matrix, adjusted when \code{adjust} is not \code{"none"}.
+\item \code{effect_size}: Observed difference divided by the SD of shuffled
+differences.
+\item \code{summary}: Edge table returned by \code{summary()}, one row per edge present in
+either network (one per unordered pair when undirected), with columns
+\code{from}, \code{to}, \code{weight_x}, \code{weight_y}, \code{diff}, \code{effect_size}, \code{p_value},
+and \code{sig}.
+\item \code{global}: Data frame with \code{statistic} (\code{"M"} and \code{"S"}), \code{observed}, and
+\code{p_value} (absent for edge-betweenness input).
+\item \code{method}: Network estimation method (\code{"edge_betweenness"} for
+edge-betweenness input).
+\item \code{source_method}: Source network method for edge-betweenness input.
+\item \code{edge_betweenness}: \code{invert} setting and source method for
+edge-betweenness input.
+\item \code{iter}, \code{alpha}, \code{paired}, \code{adjust}: Settings used for the test.
+\item \code{actor}: \code{actor} column name(s), outermost first, or \code{NULL}.
+\item \code{n_actors}: Number of distinct actors at the innermost level, or \code{NULL}.
+\item \code{actor_levels}: Present only with multiple \code{actor} levels; one row per
+level with \code{level}, \code{n_actors}, \code{n_pure} and \code{n_crossed} (the units the
+shuffle met at that level, inside crossed units of the level above, that
+sit in one group or in both), and \code{design} (\code{"between"}, \code{"within"},
+\code{"mixed"}, or \code{"not opened"} when no unit above was crossed).
+\item \code{null_sd}: Matrix of shuffled-difference SDs used as effect-size
+denominators.
+\item \code{null_sd_m}: SD of \code{M} across shuffles (absent for edge-betweenness
+input).
+\item \code{clustering}: Present only with \code{actor} and \code{equal_actors = "none"};
+one-row data frame with \code{n_sequences}, \code{n_actors}, \code{design}, \code{icc},
+\code{icc_ci_lower}, \code{icc_ci_upper}, \code{deff_edges} (the median design effect
+over edges), \code{deff_global} (the design effect for \code{M}), \code{min_p}, and
+Kish's \code{effective_actors} (\verb{(sum_a T_a)^2 / sum_a T_a^2}, with \code{T_a} the
+transitions of actor \code{a} in both networks), the number of equally sized
+actors the sample is worth. \code{min_p} is the smallest p-value the exact test
+over the actors' arrangements can give: one over their number, or
+\code{1 / (iter + 1)} when larger. The reported p-values are Monte Carlo
+estimates, so with few arrangements one can fall below it by chance.
+\item \code{clustering_edges}: Present as \code{clustering}; per-edge table with \code{from},
+\code{to}, \code{icc}, \code{null_sd_actor}, \code{null_sd_sequence}, and \code{deff}.
+\item \code{equal_actors}: Present only when \code{equal_actors} is not \code{"none"},
+containing \code{contrast}, \code{n_actors} (the actors each group is drawn down
+to), and \code{subsets} (\code{200}).
+\item \code{centralities}: Present only with \code{measures}, containing \code{stats} (one row
+per state and measure, with \code{state}, \code{centrality}, \code{diff_true},
+\code{effect_size} and \code{p_value}), \code{diffs_true} (the observed differences, one
+row per state and one column per measure), and \code{diffs_sig} (the same where
+\code{p < alpha}, else \code{0}).
+}
 }
 \description{
 \code{permutation()} tests whether two networks differ more than chance would
-produce. The sequences (or, for association networks, the rows) behind
-both networks are pooled, the group labels are shuffled \code{iter} times, both
-networks are re-estimated on every shuffle, and each observed difference
-is compared with the shuffled ones. It tests every edge, the network as a
-whole and, with \code{measures}, the nodes' centralities.
+produce. The sequences (or, for association networks, the rows) behind both
+networks are pooled, and the group labels are shuffled \code{iter} times. Both
+networks are re-estimated on every shuffle, and each observed difference is
+compared with the shuffled ones. The function tests every edge, the network
+as a whole, and, with \code{measures}, the nodes' centralities.
 
-It compares two \code{netobject}s from \code{\link[=build_network]{build_network()}} estimated with the
-same method on the same nodes, for every built-in method and for
-registered estimators whose result keeps the data (\code{cleaned_data}, see
-\code{\link[=register_estimator]{register_estimator()}}). A \code{netobject_group} (or an \code{mcml}, converted with
-\code{\link[=as_tna]{as_tna()}}) is tested pair by pair: every pair of its groups when \code{y} is
-\code{NULL}, or the groups of the same name in a second \code{netobject_group}. Two
-\code{wtna_mixed} results of \code{\link[=wtna]{wtna()}} are tested on their transition and
-co-occurrence networks, and two \code{\link[=net_edge_betweenness]{net_edge_betweenness()}} results on their
-edge betweenness.
+The test compares two networks from \code{\link[=build_network]{build_network()}} estimated with the
+same method on the same nodes, for every built-in method and for registered
+estimators whose result keeps the data (\code{cleaned_data}, see
+\code{\link[=register_estimator]{register_estimator()}}). Grouped networks (or an \code{mcml}, converted with
+\code{\link[=as_tna]{as_tna()}}) are tested pair by pair: every pair of groups when \code{y} is
+\code{NULL}, or the groups of the same name in a second grouped network. Two
+mixed \code{\link[=wtna]{wtna()}} results are tested on their transition and co-occurrence
+networks, and two edge-betweenness results are tested on their edge
+betweenness.
 
-A small p-value says that the observed difference is larger than the
-shuffles produce; it does not say how large or how probable the
-difference is, which \code{\link[=bayes_compare]{bayes_compare()}} estimates. With many edges, some
-fall below \code{alpha} by chance: set \code{adjust} to correct for that. The
-shuffle treats every sequence as exchangeable; when sequences are nested
-in persons or teams, set \code{actor}, and see what the nesting changes with
+A small p-value shows that the observed difference is larger than the
+shuffles produce. It does not show how large or how probable the difference
+is; \code{\link[=bayes_compare]{bayes_compare()}} estimates that. With many edges, some fall below
+\code{alpha} by chance, so set \code{adjust} to correct for multiplicity. The shuffle
+treats every sequence as exchangeable; when sequences are nested in persons
+or teams, set \code{actor} and inspect what nesting changes with
 \code{\link[=permutation_diagnostics]{permutation_diagnostics()}}.
 }
 \details{
+\subsection{What is tested}{
+
+Two questions are answered from the same shuffles. Edge tests ask whether
+each edge's weight difference (\code{x - y}) is larger in absolute value than the
+shuffles produce, reporting an effect size (observed difference divided by
+the SD of shuffled differences, or \code{0} when that SD is \code{0}) and a p-value
+\verb{(number of shuffles at least as extreme + 1) / (iter + 1)}. Global tests
+ask whether the two networks differ overall using \code{M} (sum of absolute
+differences across all matrix cells; undirected edges count twice) and \code{S}
+(largest absolute difference), needing no multiplicity correction.
+
+These letters follow this function's convention rather than \code{\link[=nct]{nct()}}, where
+\code{M} is the largest edge difference and \code{S} is global strength difference.
+With \code{iter = 1000}, the smallest p-value is \code{1 / (iter + 1) = 0.000999},
+meaning no shuffle matched or exceeded the observed difference.
+}
+
+\subsection{Estimation and speed}{
+
 For transition methods, per-sequence count matrices are computed once and
-each shuffle only re-sums them, which keeps a large \code{iter} fast; the
-networks' \code{scaling} and \code{threshold} are applied to every shuffled network
-as to the observed one. For the other methods the estimator is re-run on
-every shuffle (\code{cor} and \code{pcor} through a lighter direct path).
-A network built with \code{method = "latency"} (alone or in a group) raises an
-error of class \code{nestimate_latency_resampling}; \code{\link[=bootstrap_network]{bootstrap_network()}} is the
-verb that resamples latency networks.
-For \code{glasso}, every shuffled network is estimated as \code{\link[=build_network]{build_network()}}
-estimated the observed ones, with \code{x}'s \code{params} (each sample's own
-lambda path, \code{nlambda}, \code{lambda.min.ratio}, \code{gamma},
-\code{penalize.diagonal}, \code{refit}), so the observed difference and its null
-come from one estimator (van Borkulo et al. 2022). Two glasso networks
-built with different settings raise an error of class
-\code{nestimate_bad_input}.
-A network that rests on one sequence, or one-hot data with no actor or
-session, has nothing to shuffle and raises an error of class
-\code{nestimate_single_sequence}. A sequence network with no observed
-transition raises an error of class \code{nestimate_no_transition}.
+each shuffle re-sums them, applying the networks' \code{scaling} and \code{threshold}
+to every shuffled network. This keeps a large \code{iter} fast. Other methods
+re-run the estimator on every shuffle (\code{cor} and \code{pcor} use a lighter direct
+path). Latency networks, alone or in a group, cannot be permuted; use
+\code{\link[=bootstrap_network]{bootstrap_network()}} instead. A network that rests on one sequence, one-hot
+data with no actor or session, and a sequence network with no observed
+transition also stop the test.
 
-Wide rows combined with \code{params = list(concat = k)} are shuffled as the
-merged sequences the estimator used, keeping their internal joins. A
-merged sequence must lie within one actor when \code{actor} is set (class
-\code{nestimate_actor_misaligned} otherwise), and paired tests need the same
-number of merged sequences. Both networks must use the same \code{weighted}
-setting (class \code{nestimate_bad_input} otherwise).
-
-A refit that fails or produces non-finite weights makes the permutation
-statistic undefined for that shuffle. The test then raises an error of
-class \code{nestimate_permutation_failed} that reports the number of failed
-shuffles, and returns no p-values: failed shuffles are neither counted as
-non-exceedances nor dropped from the null.
-
-For \code{\link[=net_edge_betweenness]{net_edge_betweenness()}} input, the source networks are shuffled and
-edge betweenness is recomputed on each shuffle. Both objects must come
-from the same source method and use the same \code{invert} setting.
-
-The centrality block follows the layout of
-\code{tna::permutation_test(measures = )}: a centrality whose shuffled
-differences do not vary gets an effect size of \code{NaN} or \code{Inf}, as there,
-rather than the 0 the edge table uses.
-}
-\section{What is tested}{
-
-Two kinds of question are answered from the same shuffles.
-\describe{
-\item{Edge tests}{One test per edge: is the difference in this edge's
-weight, \code{x - y}, larger in absolute value than the shuffles produce?
-\code{summary()} reports each with an effect size (the observed difference
-divided by the SD of the shuffled differences, 0 when that SD is 0)
-and a p-value, \verb{(number of shuffles at least as extreme + 1) / (iter + 1)}.}
-\item{Global test}{One test for the whole network: do the two networks
-differ at all? Two statistics: \strong{M}, the sum of the absolute
-differences over all cells of the weight matrix (the total amount of
-difference; an undirected edge counts twice), and \strong{S}, the largest
-absolute difference. Being a single test, it needs no multiplicity
-correction. \code{print()} shows it.}
-}
-The letters follow this function's historical convention. In \code{\link[=nct]{nct()}}, M
-is instead the largest absolute edge difference and S the difference in
-global strength; the sum of absolute edge differences here measures total
-edge difference, not a difference in global strength. The smallest
-attainable p-value is \code{1 / (iter + 1)}; with the default \code{iter = 1000} it
-is 0.000999, meaning that no shuffle came close.
+For \code{glasso}, every shuffled network uses its own lambda path and \code{x}'s
+\code{params} (\code{nlambda}, \code{lambda.min.ratio}, \code{gamma}, \code{penalize.diagonal},
+\code{refit}) so the observed difference and null come from one estimator (van
+Borkulo et al. 2023). Two association networks built with different settings
+stop the test. Wide rows merged with \code{concat} are shuffled as merged
+sequences. With \code{actor}, each merged sequence must lie within one actor, and
+paired tests need the same number of merged sequences. Both networks must
+share the same \code{weighted} setting. A refit that fails or returns non-finite
+weights stops the test without p-values and reports the number of failed
+shuffles. For edge-betweenness input, source networks are shuffled and edge
+betweenness is recomputed on each shuffle using the same source method and
+\code{invert} setting. The centrality block matches \code{tna::permutation_test()}, so
+zero-variance shuffled differences can yield \code{NaN} or \code{Inf} effect sizes.
 }
 
-\section{Nested data and \code{actor}}{
+\subsection{Nested data and actor}{
 
-Shuffling treats every sequence as an exchangeable unit. When several
-sequences come from the same actor (sessions of one person, students of
-one team), \code{actor} names the column identifying that actor, and the
-shuffle respects it (Good, 2005; Anderson & ter Braak, 2003): an actor
-whose sequences are all in one group moves to the other group as a whole,
-and an actor with sequences in both groups has their labels shuffled
-among their own sequences only. Mixed designs combine the two. The
-observed differences do not change; only the p-values and effect sizes
-do. With few actors there are few distinct ways to shuffle them, and a
-warning of class \code{nestimate_few_actors} is raised when no p-value could
-fall below \code{alpha}.
+Shuffling normally treats every sequence as exchangeable. When multiple
+sequences belong to one actor, \code{actor} keeps whole actors together if all
+their sequences sit in one group, or shuffles labels within the actor if
+their sequences span both groups; mixed designs combine both (Good, 2005;
+Anderson & ter Braak, 2003). This changes p-values and effect sizes without
+changing observed differences. When the groups are made of different actors,
+set \code{actor}: shuffling single sequences then treats the sequences of one
+actor as independent, and the test is too liberal. Too few actors can leave
+no p-value below \code{alpha} and trigger a warning.
 
-Several columns, outermost first (\code{actor = c("Group", "Student")}, students
-within teams), name nested levels; the unit at each level is the
-combination of its column with the ones before it. A level that adds no
-units below the one before it (the levels given innermost first) raises
-an error of class \code{nestimate_bad_actor}. A column whose ids repeat across
-the units of the next column (a class code reused in every team) cannot
-be told apart from a correctly nested one, so the order of the columns is
-the caller's statement of the design. The labels are then
-shuffled at the level where they are assigned, within the units above it
-(Anderson & ter Braak, 2003; Good, 2005): teams whose sequences are all in
-one group move as wholes among such teams, exactly as with one column; a
-team with sequences in both groups is opened, and inside it the students
-all in one group exchange labels with each other (never with students of
-another team), while a student in both groups is opened in turn, down to
-the last column, inside which single sequences exchange labels. Set the
-levels whenever the groups are assigned below the top level (students of
-one team in different conditions): \code{actor = "Group"} alone would then
-shuffle single sequences within each team and treat the sessions of one
-student as independent. The number of distinct arrangements, the
-\code{nestimate_few_actors} check and \code{min_p} follow the whole scheme. One
-column, or \code{NULL}, runs exactly the scheme described above.
+With multiple columns ordered outermost first (such as
+\code{c("Group", "Student")}), units combine with their ancestors and labels
+shuffle within the enclosing units. A team in both groups opens to shuffle
+students within it, never with students of another team, and a student in
+both groups opens down to sequences; specify nested levels whenever groups
+are assigned below the top level. A level that adds no units below the one
+before it stops the test. A column whose ids repeat across the units of the
+next column cannot be told apart from a correctly nested one, so the order
+of the columns is your statement of the design. \code{actor} works for
+\code{"relative"}, \code{"frequency"}, and \code{"co_occurrence"} networks built from
+sequences, not for methods without row identifiers. For a one-hot network it
+must be constant within each of the network's own actors.
 
-When to set \code{actor}: when the groups are made of different actors (high-
-versus low-achieving students, each student in one group), set it.
-Shuffling single sequences then treats the sequences of one actor as
-independent, and the test is too liberal. In one data set of sessions
-nested in students, two groups of different students with no true
-difference had 11.7\% of edges significant at \code{alpha = 0.05} when
-sessions were shuffled (23\% of replicates had at least one significant
-edge after Benjamini-Hochberg correction), against 4.6\% (0.5\%) when
-whole students were shuffled. When the groups vary within the same
-actors (pre- and post-test sessions of the same students), \code{actor}
-shuffles the labels within each actor; the plain test gave similar size
-in that simulation (5.1\% against 5.0\%). This does not establish validity
-for other within-actor designs: the permitted shuffles must respect the
-assignment mechanism or exchangeability under the null. Whether nesting
-matters is decided by the design effect, not by the ICC alone: in that
-data set the transitions of one student correlated at about 0.01, yet
-with about 59 transitions per student (size-weighted mean) the Rao-Scott
-design effect of the transition table was about 1.5 (\code{\link[=mosaic_test]{mosaic_test()}}).
-The printed ICC is a different quantity, the correlation between the
-sequences of one actor (0.05 in that data set, with a printed design
-effect of 1.24 for the bootstrap), so Kish's approximation with it
-counts sequences per actor, not transitions.
-
-\code{actor} works for the transition networks built from sequences: \code{"relative"}, \code{"frequency"} and \code{"co_occurrence"}. The other methods keep no row identifiers after estimation, and with them \code{actor} raises \code{nestimate_actor_unsupported}; one-hot data, which hold the actor per row, raise \code{nestimate_actor_misaligned}.
+In one data set of sessions nested in students, with two groups of different
+students and no true difference, shuffling single sequences gave \verb{11.7\%}
+significant edges at \code{alpha = 0.05} (\verb{23\%} of replicates with at least one
+edge after Benjamini-Hochberg adjustment), versus \verb{4.6\%} (\verb{0.5\%}) when
+shuffling whole students. For within-actor pre/post designs, plain and actor
+shuffles were similar (\verb{5.1\%} vs \verb{5.0\%}), but this does not establish
+validity for other within-actor designs, where the shuffles must respect the
+assignment mechanism or exchangeability under the null. Nesting impact
+depends on the design effect rather than ICC alone: in that data,
+transitions correlated at about \code{0.01}, yet with a size-weighted mean of
+about \code{59} transitions per student the Rao-Scott design effect of the
+transition table was about \code{1.5} (\code{\link[=mosaic_test]{mosaic_test()}}), while the printed ICC
+(\code{0.05}) reflects sequence-level correlation (\code{1.24} design effect for the
+bootstrap). Kish's approximation with the printed ICC therefore counts
+sequences per actor, not transitions.
 }
 
-\section{ICC and design effect}{
+\subsection{ICC and design effect}{
 
-With \code{actor}, \code{print()} also reports:
-\describe{
-\item{ICC}{The intraclass correlation, the proportion of the total
-variance that lies between actors (Shrout & Fleiss, 1979). An ICC
-close to 0 indicates little evidence of a nesting effect. It is the
-one-way ANOVA ICC of each sequence's transition shares within each
-group, averaged over edges weighted by edge frequency and jackknife
-bias-corrected, with a 95\% interval from the leave-one-actor-out
-jackknife (Efron & Tibshirani, 1993). With several \code{actor} levels it
-is computed at the innermost level (the finest actor, such as the
-student within a team), and \code{print()} says so.}
-\item{Design effect}{The ratio of the variance of an estimate under the
-clustered design to its variance had the units been sampled
-independently (Kish, 1965). Here it is the variance of the shuffled
-differences when whole actors are moved, divided by the variance when
-single sequences are moved (with several levels: under the whole
-nested scheme), both drawn in the same run, reported as
-the median over edges and for the global statistic M. For equal
-numbers of sequences per actor m, Kish gives the approximation
-\code{1 + (m - 1) * ICC}.}
-}
+With \code{actor}, \code{print()} also reports the intraclass correlation (ICC), the
+share of variance between actors (Shrout & Fleiss, 1979), where a value
+close to 0 indicates little evidence of a nesting effect. It is computed as
+a jackknife bias-corrected, edge-frequency-weighted mean of one-way ANOVA
+ICCs on transition shares within each group, with a 95\% leave-one-actor-out
+interval (Efron & Tibshirani, 1993). With multiple \code{actor} levels, ICC is
+computed at the innermost level.
+
+The design effect (Kish, 1965) is the ratio of clustered-shuffle variance
+(the full nested scheme with multiple levels) to single-sequence-shuffle
+variance from the same run, reported as the median over edges and for \code{M}.
+For equal cluster size \code{m}, Kish's approximation is \code{1 + (m - 1) * ICC}.
 }
 
-\section{Reading the printed output}{
+\subsection{Reading the printed output}{
 
-\preformatted{
-Permutation Test: Transition Network (relative probabilities) [directed]
+\if{html}{\out{<div class="sourceCode">}}\preformatted{Permutation Test: Transition Network (relative probabilities) [directed]
   Iterations: 1000  |  Alpha: 0.05  |  Actor: Group (200 actors)
   Nodes: 9  |  Edges tested: 78  |  Significant: 42
   Global test (networks differ overall?): M = 2.612 (p = 0.000999)  |  ...
   Nesting in Group: ICC = -0.002 [95\% CI -0.006, 0.002]  |  between design
   Design effect (1 = nesting does not matter): edges 1.03  |  global 1.20
-}
-Line 2: the settings, and the actor column with its number of actors.
-Line 3: the edges present in either network and how many differ at
-\code{alpha}. Line 4: the global test. Lines 5 and 6, only with \code{actor}: the
-ICC with its interval, whether actors sit in one group (\code{between}), in
-both (\code{within}) or either (\code{mixed}), and the design effects. With \code{actor},
-when \code{min_p} is above \code{alpha} (too few actors for the exact test, or too
-small an \code{iter}), a last line says so. With several \code{actor} levels, line 2
-names the levels (\code{Actor: Group > Student (nested)}), and line 5 is
-replaced by two: the design at every level, with its number of actors
-(\verb{Design: Group: mixed (200 actors), Student: between (2000 actors)}), and
-the ICC at the innermost level.
-}
+  Effective actors (equal-sized actors the transitions are worth): 193.0 of 200
+}\if{html}{\out{</div>}}
 
+The second line shows settings and the \code{actor} column with its count (or
+\code{Actor: Group > Student (nested)} for multiple levels). The third line
+reports tested and significant edges, and the fourth line reports the global
+test. With \code{actor}, later lines report ICC, its interval, the design
+(\code{between}, \code{within}, or \code{mixed}), design effects and the effective number
+of actors; multiple levels print one line with the design and number of
+actors at every level before the innermost ICC, and a final note appears
+when \code{min_p} exceeds \code{alpha}.
+}
+}
 \examples{
 s1 <- data.frame(V1 = c("A","B","C"), V2 = c("B","C","A"))
 s2 <- data.frame(V1 = c("A","C","B"), V2 = c("C","B","A"))
@@ -471,11 +382,11 @@ permutation(net, iter = 20, actor = "Group", seed = 1)
 }
 \references{
 Anderson, M. J., & ter Braak, C. J. F. (2003). Permutation tests for
-multi-factorial analysis of variance. \emph{Journal of Statistical
-Computation and Simulation}, 73(2), 85-113.
+multi-factorial analysis of variance. \emph{Journal of Statistical Computation
+and Simulation}, 73(2), 85-113.
 
-Efron, B., & Tibshirani, R. J. (1993). \emph{An Introduction to the
-Bootstrap}. Chapman & Hall.
+Efron, B., & Tibshirani, R. J. (1993). \emph{An Introduction to the Bootstrap}.
+Chapman & Hall.
 
 Good, P. (2005). \emph{Permutation, Parametric, and Bootstrap Tests of
 Hypotheses} (3rd ed.). Springer.
@@ -483,18 +394,16 @@ Hypotheses} (3rd ed.). Springer.
 Kish, L. (1965). \emph{Survey Sampling}. Wiley.
 
 Shrout, P. E., & Fleiss, J. L. (1979). Intraclass correlations: Uses in
-assessing rater reliability. \emph{Psychological Bulletin}, 86(2),
-420-428.
+assessing rater reliability. \emph{Psychological Bulletin}, 86(2), 420-428.
 
-van Borkulo, C. D., van Bork, R., Boschloo, L., Kossakowski, J. J.,
-Tio, P., Schoevers, R. A., Borsboom, D., & Waldorp, L. J. (2023).
-Comparing network structures on three aspects: A permutation test.
-\emph{Psychological Methods}, 28(6), 1273-1285.
+van Borkulo, C. D., van Bork, R., Boschloo, L., Kossakowski, J. J., Tio, P.,
+Schoevers, R. A., Borsboom, D., & Waldorp, L. J. (2023). Comparing network
+structures on three aspects: A permutation test. \emph{Psychological Methods},
+28(6), 1273-1285.
 }
 \seealso{
-\code{\link[=permutation_diagnostics]{permutation_diagnostics()}} to compare the actor-level and
-ordinary tests side by side; \code{\link[=bayes_compare]{bayes_compare()}} for the Bayesian
-complement, which instead of "is this difference more extreme than
-chance?" answers "how probable is a difference, and how large?";
-\code{\link[=build_network]{build_network()}}, \code{\link[=bootstrap_network]{bootstrap_network()}}
+\code{\link[=permutation_diagnostics]{permutation_diagnostics()}} to compare actor-level and ordinary tests side
+by side; \code{\link[=bayes_compare]{bayes_compare()}} for the Bayesian complement, which answers how
+probable a difference is and how large; \code{\link[=build_network]{build_network()}},
+\code{\link[=bootstrap_network]{bootstrap_network()}}.
 }

@@ -5,7 +5,7 @@
 \alias{print.net_metric_comparison}
 \alias{summary.net_metric_comparison}
 \alias{plot.net_metric_comparison}
-\title{Compare sequence metrics between groups, across periods, or both}
+\title{Compare sequence metrics across groups or periods}
 \usage{
 compare_metrics(
   x,
@@ -32,159 +32,166 @@ compare_metrics(
 \method{plot}{net_metric_comparison}(x, type = c("anova", "box", "bar"), ncol = 3L, ...)
 }
 \arguments{
-\item{x}{The sequences: a network or a group of networks, an event log
-(with \code{actor}, \code{action} and usually \code{time}) or a wide table.}
+\item{x}{The sequences to compare. It can be a network, a group of networks,
+an event log with actor, action, and usually time columns, or a wide table.}
 
-\item{group}{The column holding each person's group (a condition, an
-achievement level). It must be the same in all sequences of a person.
-Default \code{NULL}.}
+\item{group}{The column holding each person's group, such as a condition or
+achievement level. The value must be the same in all sequences of a person,
+and the default is \code{NULL}.}
 
 \item{period}{The column holding the period of each sequence, such as
-\code{"phase"} from \code{\link[=mark_phases]{mark_phases()}}. An event log is split by it. Default
-\code{NULL}. With neither \code{group} nor \code{period}, a grouped network (or a
-\code{group_tna}) is compared by its own groups: as periods when the same
-people are in several of them, as groups otherwise. One grouped by two
-columns, a group and a period, is compared by both.}
+\code{"phase"} from \code{\link[=mark_phases]{mark_phases()}}. An event log is split by this column, and
+the default is \code{NULL}. When both \code{group} and \code{period} are \code{NULL}, a grouped
+network, also one from the tna package, is compared by its own groups: as
+periods when the same people appear in several of them, and as groups
+otherwise. A network grouped by two columns, one for group and one for
+period, is compared by both.}
 
-\item{indices}{The numeric metrics to compare, by name, or \code{"all"}. Default
-\code{NULL}, which takes \code{dominant_proportion}, \code{transition_rate},
-\code{mean_spell_duration}, \code{longitudinal_entropy} and \code{complexity_index}, and
-without \code{period} also \code{valid_n}, the number of observed positions.}
+\item{indices}{Names of the numeric metrics to compare, or \code{"all"}. The
+default is \code{NULL}, which selects \code{dominant_proportion}, \code{transition_rate},
+\code{mean_spell_duration}, \code{longitudinal_entropy}, and \code{complexity_index}, plus
+\code{valid_n} when \code{period} is \code{NULL}.}
 
-\item{actor}{The column identifying the person. Default \code{NULL}: the actor
-the network was built with, or every sequence its own person when there
-is none. \code{period} needs one. Name a team here to count each team once:
-the sequences of its members are averaged. An event log is cut into
-sequences by \code{actor}, so there the member goes in \code{session}, otherwise
-the events of a team are read as one sequence.}
+\item{actor}{The column identifying the person. The default is \code{NULL}, which
+uses the actor from the network or treats each sequence as its own person
+when there is none. Comparing periods requires an actor column. Naming a
+team here counts each team once by averaging its members' sequences. An
+event log is cut into sequences by \code{actor}, so team members should go in
+\code{session}; otherwise the team's events are read as one sequence.}
 
-\item{action, time}{The action and timestamp columns of an event log.
-Default \code{NULL}.}
+\item{action}{The action column of an event log. The default is \code{NULL}.}
 
-\item{cols}{The state columns of a wide table. Default \code{NULL}.}
+\item{time}{The timestamp column of an event log. The default is \code{NULL}.}
 
-\item{adjust}{The method of \code{\link[stats:p.adjust]{stats::p.adjust()}} for \code{p_adj}. Default
-\code{"BH"}.}
+\item{cols}{The state columns of a wide table. The default is \code{NULL}.}
 
-\item{...}{For \code{compare_metrics()}: further arguments of
-\code{\link[=sequence_metrics]{sequence_metrics()}}, such as \code{burn_in} or \code{favorable}. Ignored by the
-methods.}
+\item{adjust}{The method passed to \code{stats::p.adjust()} for \code{p_adj}. The
+default is \code{"BH"}.}
 
-\item{digits}{For \code{print()} and the \code{"report"} table: the decimals of means
-and F values. Default \code{2}.}
+\item{...}{For \code{compare_metrics()}, extra arguments passed to
+\code{\link[=sequence_metrics]{sequence_metrics()}}, such as \code{burn_in} or \code{favorable}. The methods ignore
+these arguments.}
 
-\item{object}{For \code{summary()}: the result of \code{compare_metrics()}.}
+\item{digits}{For \code{print()} and the \code{"report"} table, the number of decimal
+places for means and \code{F} statistics. The default is \code{2}.}
 
-\item{table}{For \code{summary()}: \code{"tests"} (default), \code{"means"}, \code{"pairs"},
-\code{"report"}, \code{"data"}, \code{"raw"} or \code{"meta"}; see \emph{Value}.}
+\item{object}{For \code{summary()}, the result returned by \code{compare_metrics()}.}
 
-\item{type}{For \code{plot()}. \code{"anova"} (default) draws, for groups or
-periods, the distribution with the mean written beside it, the F test
-above it and a bracket over each pair that differs (Holm-adjusted p below
-0.05, at most six); with both factors it is the interaction plot, the
-means of each group connected over the periods. \code{"box"} draws the
-distribution over people as boxplots, with the mean as a white point.
-\code{"bar"} draws the means as bars. Intervals are 95\%.}
+\item{table}{For \code{summary()}, which table to return: \code{"tests"} (default),
+\code{"means"}, \code{"pairs"}, \code{"report"}, \code{"data"}, \code{"raw"}, or \code{"meta"}. See Value
+for details.}
 
-\item{ncol}{For \code{plot()}: the number of columns of panels. Default \code{3}.}
+\item{type}{For \code{plot()}, the chart style. \code{"anova"} (default) plots
+distributions with the mean beside them, the \code{F} test above, and brackets
+over differing pairs (Holm-adjusted \code{p} below \code{0.05}, up to six per metric);
+with both factors it draws an interaction plot connecting group means across
+periods. \code{"box"} draws boxplots across people with the mean as a white
+point. \code{"bar"} draws bars for the means. Intervals are 95\%.}
+
+\item{ncol}{For \code{plot()}, the number of panel columns. The default is \code{3}.}
 }
 \value{
-An object of class \code{net_metric_comparison}. It holds the tables
-below, as \code{x$tests}, \code{x$means} and so on; \code{summary(x, table = )} returns
-one as a plain data frame. Beside them it keeps the settings \code{metrics}
-(the metrics compared), \code{group}, \code{period}, \code{actor} and \code{adjust}, and
-\code{steps}, the mean number of observed positions per sequence in each
-period (\code{NULL} without \code{period}). The tables:
-\describe{
-\item{\code{"tests"}}{One row per metric and effect: \code{metric}, \code{effect}
-(\code{"group"}, \code{"period"} or \code{"group:period"}), \code{statistic} (F), \code{df1},
-\code{df2}, \code{epsilon}, \code{p_value}, \code{p_adj} and \code{eta_squared}. A metric that
-does not vary has \code{NA}.}
-\item{\code{"means"}}{One row per metric and cell: \code{group} and \code{period} (those
-compared), \code{n} (people), \code{mean}, \code{sd}, \code{median}, and the 95\% interval
-\code{ci_lower}, \code{ci_upper}. With \code{period} the interval is the within-person
-one (Morey 2008), which suits comparisons between periods; its width
-comes from the people present in every period.}
-\item{\code{"pairs"}}{One row per metric and pair. With both factors
-\code{comparison} says whether groups or periods are compared and \code{within}
-the period or group they are compared in. Then \code{a}, \code{b}, \code{difference}
-(\code{b - a}), \code{ci_lower}, \code{ci_upper}, \code{statistic} (t), \code{df}, \code{p_value},
-\code{p_adj} and \code{hedges_g}.}
-\item{\code{"report"}}{The printed table of tests, formatted as text, ready
-for \code{knitr::kable()}. With one factor it includes the mean (SD) of
-every level; with both the means are in \code{"means"}.}
-\item{\code{"data"}}{The values tested: one row per person, and per period
-with \code{period}, with \code{id}, the \code{group} and \code{period} compared and a
-column per metric.}
-\item{\code{"raw"}}{One row per sequence, before any averaging: its
-covariates and then every metric of \code{\link[=sequence_metrics]{sequence_metrics()}}, also those
-not compared.}
-\item{\code{"meta"}}{The covariates of the sequences alone (actor, session,
-group, metadata), in the rows of \code{"raw"}.}
+An object holding the tables below as \code{x$tests}, \code{x$means}, and so on.
+\code{summary(x, table = )} returns one table as a data frame. The object also
+stores \code{metrics}, \code{group}, \code{period}, \code{actor}, \code{adjust}, and \code{steps} (the
+mean observed positions per sequence in each period, or \code{NULL} without
+\code{period}).
+\itemize{
+\item \code{"tests"}: One row per metric and effect, with columns \code{metric}, \code{effect}
+(\code{"group"}, \code{"period"}, or \code{"group:period"}), \code{statistic} (\code{F}), \code{df1},
+\code{df2}, \code{epsilon}, \code{p_value}, \code{p_adj}, and \code{eta_squared}. A metric with no
+variation has \code{NA}.
+\item \code{"means"}: One row per metric and cell, with \code{group}, \code{period}, \code{n}
+(people), \code{mean}, \code{sd}, \code{median}, and 95\% bounds \code{ci_lower} and
+\code{ci_upper}. With \code{period}, the interval is the within-person interval
+(Morey, 2008), which suits comparisons between periods and whose width
+uses people present in every period.
+\item \code{"pairs"}: One row per metric and pair. With both factors, \code{comparison}
+names whether groups or periods are compared, and \code{within} names the
+period or group held fixed. Also includes \code{a}, \code{b}, \code{difference}
+(\code{b - a}), \code{ci_lower}, \code{ci_upper}, \code{statistic} (\code{t}), \code{df}, \code{p_value},
+\code{p_adj}, and \code{hedges_g}.
+\item \code{"report"}: The printed test table as text, ready for \code{knitr::kable()}.
+With one factor it includes each level's mean (SD); with both factors the
+means are in \code{"means"}.
+\item \code{"data"}: The tested values, one row per person (and per period with
+\code{period}), with \code{id}, \code{group}, \code{period}, and one column per metric.
+\item \code{"raw"}: One row per sequence before averaging, containing covariates and
+every metric from \code{\link[=sequence_metrics]{sequence_metrics()}}, including metrics not compared.
+\item \code{"meta"}: Sequence covariates alone (\code{actor}, \code{session}, \code{group},
+metadata) aligned to the rows of \code{"raw"}.
 }
-\code{plot()} returns a ggplot.
+
+\code{plot()} returns a ggplot object.
 }
 \description{
-\code{compare_metrics()} computes the \code{\link[=sequence_metrics]{sequence_metrics()}} of every sequence and
-tests whether they differ between groups of people (\code{group}), between
-periods of the same people (\code{period}), or both, with the interaction of the
-two. \code{print()} shows a table of means and tests, \code{plot()} draws them over
-the distributions, and \code{summary()} returns the tables.
+\code{compare_metrics()} computes the sequence metrics from \code{\link[=sequence_metrics]{sequence_metrics()}}
+for each sequence and tests whether those metrics differ between groups of
+people, across periods of the same people, or both with their interaction.
+The \code{print()} method shows a table of means and test results, \code{plot()} draws
+those results over the distributions, and \code{summary()} returns the underlying
+tables.
 
-The unit of analysis is the actor. An actor with several sequences in one
-period (several sessions in a week) enters with their mean, so a person
-with many sequences does not count many times.
+The unit of analysis is the actor. When an actor has several sequences in
+one period, such as several sessions in a week, that actor enters with their
+mean so one person with many sequences does not count multiple times.
 }
-\section{Tests}{
-
-\describe{
-\item{Groups}{Welch's analysis of variance, which does not assume equal
-variances; with two groups it is Welch's t test squared.}
-\item{Periods}{Repeated-measures analysis of variance: each person is
-compared with themselves. With three or more periods the degrees of
-freedom carry the Greenhouse-Geisser correction (column \code{epsilon}).
-People missing from some periods contribute the periods they have;
-\code{epsilon} is estimated from those present in all, and is its lower
-bound, \code{1 / (periods - 1)}, when there are none to estimate it from.}
-\item{Both}{A mixed design. The group effect is tested between people, on
-the mean over the periods of each person present in all of them: a mean
-over some periods would mix the group with the periods it covers. The
-period effect, tested before the interaction enters, and the
-interaction are tested within people. The interaction asks whether the
-groups change differently.}
-}
-\code{eta_squared} is the share of variance an effect accounts for: between
-people for the group effect, and partial (of the effect and its error) for
-the period effect and the interaction. \code{p_adj} corrects each effect for the
-number of metrics tested. The pairwise table compares two groups with
-Welch's t test and two periods with the paired t test, with Holm's
-correction within each metric; with both factors the groups are compared
-within each period and the periods within each group. \code{hedges_g} is
-\code{(mean_b - mean_a) / s_pooled} times the small-sample correction
-\code{1 - 3 / (4 * (n_a + n_b) - 9)}, with the same sign as \code{difference};
-\code{s_pooled} is the pooled standard deviation of the two sets of values,
-for periods too (the pairing is ignored), so that it is comparable between
-the two designs.
-
-Clusters found from the sequences themselves differ by construction, so
-their F and p describe the clusters and are not evidence that they exist.
-
-The period and interaction tests pool the variation of all groups, as every
-mixed analysis of variance does, and so assume that the groups vary to a
-similar degree. Where they do not, the interaction is affected most: it is
-found too often when a smaller group varies more, too rarely when a larger
-one does, and somewhat too often when one of several groups of equal size
-varies far more than the others.
-
-The tests compare means. A metric of very short sequences takes few
-distinct values; look at its boxplot before reading its F. Most metrics also
-depend on the length of the sequence (a longer one has room for more
-states), so periods or groups with sequences of different length can differ
-for that reason alone;
-\code{print()} shows the mean steps per period, and \code{valid_n} can be compared
-as a metric.
+\details{
+\subsection{Statistical tests}{
+\itemize{
+\item Groups: Welch's analysis of variance tests between-group differences
+without assuming equal variances. With two groups, it equals the squared
+Welch's \code{t} test.
+\item Periods: Repeated-measures analysis of variance compares each person
+against themselves. With three or more periods, degrees of freedom receive
+the Greenhouse-Geisser correction (\code{epsilon}). People missing from some
+periods contribute the periods they have; \code{epsilon} is estimated from
+those present in all periods, or set to the lower bound
+\code{1 / (periods - 1)} when there are too few of them to estimate it.
+\item Both: A mixed design tests the group effect between people using the mean
+across periods for people present in all periods. Averaging over only some
+periods would mix the group with the periods covered. The period effect,
+tested before the interaction enters, and the interaction are tested
+within people. The interaction asks whether groups change differently
+across periods.
 }
 
+\code{eta_squared} gives the share of variance explained by an effect. For the
+group effect, it is a share of the between-person variance; for the period
+effect and interaction, it is partial, a share of the variance of the effect
+and its error. \code{p_adj} adjusts each effect across the metrics tested.
+Pairwise comparisons use Welch's \code{t} test for two groups and the paired \code{t}
+test for two periods, with Holm's correction within each metric. With both
+factors, groups are compared within each period and periods within each
+group.
+
+\code{hedges_g} equals \code{(mean_b - mean_a) / s_pooled} times the small-sample
+correction \code{1 - 3 / (4 * (n_a + n_b) - 9)}, keeping the sign of
+\code{difference}. Here \code{s_pooled} is the pooled standard deviation of both sets
+of values, ignoring pairing for periods so values remain comparable across
+designs.
+}
+
+\subsection{Interpretation notes}{
+
+Clusters formed from the sequences themselves differ by construction. Their
+\code{F} and \code{p} values describe those clusters and are not evidence that they
+exist.
+
+Period and interaction tests pool variation across all groups, assuming
+similar variance across groups. Unequal variances affect the interaction
+most: it appears too often when a smaller group varies more, too rarely when
+a larger group varies more, and somewhat too often when one of several
+equal-sized groups varies far more than the others.
+
+The tests compare means. Very short sequences produce few distinct values on
+a metric, so inspect the boxplot before reading \code{F}. Most metrics also
+depend on sequence length because longer sequences allow more states. Groups
+or periods with different lengths can differ for that reason alone.
+\code{print()} shows mean steps per period, and \code{valid_n} can be compared as a
+metric.
+}
+}
 \examples{
 # groups of people
 groups <- compare_metrics(group_regulation_long, group = "Achiever",
@@ -216,11 +223,11 @@ alternative approach. \emph{Biometrika}, 38(3/4), 330-336.
 Greenhouse, S. W., & Geisser, S. (1959). On methods in the analysis of
 profile data. \emph{Psychometrika}, 24(2), 95-112.
 
-Morey, R. D. (2008). Confidence intervals from normalized data: A
-correction to Cousineau (2005). \emph{Tutorials in Quantitative Methods for
-Psychology}, 4(2), 61-64.
+Morey, R. D. (2008). Confidence intervals from normalized data: A correction
+to Cousineau (2005). \emph{Tutorials in Quantitative Methods for Psychology},
+4(2), 61-64.
 }
 \seealso{
-\code{\link[=sequence_metrics]{sequence_metrics()}} for the metrics and their permutation
-comparison, \code{\link[=mark_phases]{mark_phases()}} for periods.
+\code{\link[=sequence_metrics]{sequence_metrics()}} for the metrics and their permutation comparison,
+\code{\link[=mark_phases]{mark_phases()}} for periods.
 }

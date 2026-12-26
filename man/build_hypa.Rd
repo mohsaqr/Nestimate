@@ -26,188 +26,176 @@ build_hypa(
 )
 }
 \arguments{
-\item{data}{The sequences: a wide data frame (one row per trajectory,
-position columns only, named as a numbered run), a character matrix
-with the same layout, a list of character vectors, a \code{tna} model, or a
-\code{netobject} built from sequences. For a
-\code{tna} model or a \code{netobject}, numeric state codes are converted to
-their labels. A frame with other columns beside the positions, a frame
-or matrix of only 0 and 1, a \code{netobject_group}, and a one-hot or
-association network raise an error of class \code{nestimate_bad_input}.}
+\item{data}{Sequence input to test. It accepts a wide data frame with
+numbered position columns only, a character matrix in that layout, a list of
+character vectors, a \code{tna} model, or a network from \code{\link[=build_network]{build_network()}} built
+from sequences. Numeric state codes in a \code{tna} model are converted to
+labels. Frames with other columns beside the positions, binary \code{0}/\code{1}
+tables, grouped networks, and one-hot or association networks are rejected.}
 
-\item{order}{The order or orders of the De Bruijn graph, whole numbers of
-at least 1 without duplicates. Default \code{2}. Order \code{k} tests paths of
-\code{k + 1} states (\code{k} transitions), each conditioned on the \code{k}-state
-context before its last state. With several orders, one layer is built
-per order, in ascending order whatever the order given; an order with
-no paths (longer than the sequences allow) is dropped with a warning
-of class \code{nestimate_ignored_argument}, and an error is raised when none
-is left. The network fields
-(\code{weights}, \code{edges}, \code{adjacency}, \code{xi}, \code{nodes}, \code{meta}) describe the
-lowest order built, while \code{scores} holds every order.}
+\item{order}{Order or orders of the De Bruijn graph, supplied as whole
+numbers of at least \code{1} with no duplicates. The default is \code{2}. Order \code{k}
+tests paths of \code{k + 1} states (\code{k} transitions), conditioning on the \code{k}
+states before the final state. When multiple orders are given, layers are
+built in ascending order. Any order with no paths is dropped with a warning,
+and an error is raised if no order remains. Top-level network fields
+describe the lowest order built, while \code{scores} contains all built orders.}
 
-\item{alpha}{The significance threshold for the labels, a number in
-(0, 0.5). Default \code{0.05}. A path is under-represented when its adjusted
-lower-tail p-value (\code{p_adjusted_under}) is below \code{alpha}, otherwise
-over-represented when its adjusted upper-tail p-value
-(\code{p_adjusted_over}) is at most \code{alpha}, and normal otherwise.}
+\item{alpha}{Significance cutoff for anomaly labels, as a number strictly
+between \code{0} and \code{0.5}. The default is \code{0.05}. A path is under-represented
+when \code{p_adjusted_under} is below \code{alpha}, over-represented when
+\code{p_adjusted_over} is at most \code{alpha} otherwise, and normal otherwise.}
 
-\item{min_count}{The smallest count a path needs to be labelled, a whole
-number of at least 1. Default \code{5}. An over-represented path must be
-observed at least \code{min_count} times, an under-represented path expected
-at least \code{min_count} times under the null model, so a path that never
-occurs can still be under-represented. Paths below it are normal.}
+\item{min_count}{Minimum count required for a path to receive an anomaly
+label, as a whole number of at least \code{1}. The default is \code{5}.
+Over-represented paths must have \code{observed >= min_count}, and
+under-represented paths must have \code{expected >= min_count}. Paths below this
+threshold stay normal.}
 
-\item{p_adjust}{The correction of the p-values for multiple testing: any
-of \link[stats:p.adjust.methods]{stats::p.adjust.methods}, such as \code{"BH"} for Benjamini-Hochberg
-false discovery rate control. Default \code{"none"}, which compares the raw
-p-values with \code{alpha}, as LaRock et al. (2020) do. Under- and
-over-representation p-values are adjusted separately, within each
-order, over every possible path. With small counts the paper's
-upper-tail score \code{P(X > f)} rejects more often than \code{alpha} under the
-null, so neither the raw nor the corrected labels carry an exact type-I
-error or false discovery rate guarantee; \code{min_count} limits the
-problem.}
+\item{p_adjust}{Multiple-testing adjustment method from
+\code{stats::p.adjust.methods}, such as \code{"BH"} for Benjamini-Hochberg false
+discovery rate control. The default is \code{"none"}, which compares raw p-values
+with \code{alpha} as in LaRock et al. (2020). Lower- and upper-tail p-values are
+adjusted separately within each order across all possible paths. With small
+counts, the paper's upper-tail score \code{P(X > f)} rejects more often than
+\code{alpha} under the null, so neither raw nor adjusted labels guarantee exact
+type-I error or false discovery control; \code{min_count} limits the problem.}
 
-\item{k}{The former name of \code{order}, deprecated: when given, it replaces
-\code{order}, with a warning of class \code{deprecatedWarning}. Default \code{NULL}.}
+\item{k}{Deprecated alias for \code{order}. When supplied, it replaces \code{order}
+with a deprecation warning. The default is \code{NULL}.}
 
-\item{x}{For the \code{print()} method: a \code{net_hypa}.}
+\item{x}{Model object passed to \code{print()}.}
 
-\item{...}{For the \code{print()} and \code{summary()} methods: ignored.}
+\item{...}{Unused extra arguments for \code{print()} and \code{summary()}.}
 
-\item{object}{For the \code{summary()} method: a \code{net_hypa}.}
+\item{object}{Model object passed to \code{summary()}.}
 
-\item{n}{For the \code{summary()} method: the most paths to show and return
-per direction. Default \code{10}.}
+\item{n}{Maximum number of paths shown and returned per direction by
+\code{summary()}. The default is \code{10}.}
 
-\item{type}{For the \code{summary()} method: which anomalies to show, \code{"all"}
-(default), \code{"over"} or \code{"under"}.}
+\item{type}{Anomaly directions included by \code{summary()}, chosen from \code{"all"}
+(default), \code{"over"}, or \code{"under"}.}
 
-\item{order_by}{For the \code{summary()} method: how the paths are ranked
-within each direction before the top \code{n} are kept. \code{"sig"} (default)
-ranks by the tail probability of that direction, \code{"freq"} (or
-\code{"frequency"}) by observed count, \code{"ratio"} by observed / expected
-(highest first for over-represented paths, lowest first for
-under-represented ones), and \code{"path"} alphabetically. With \code{type = "all"} the returned rows of both directions are ranked together the
-same way, by how far the ratio is from 1 on the log scale
-(\code{abs(log(ratio))}) for \code{"ratio"}.}
+\item{order_by}{Ranking rule used by \code{summary()} within each direction
+before taking the top \code{n} rows. Options are \code{"sig"} (default, tail
+probability for that direction), \code{"freq"} or \code{"frequency"} (descending
+\code{observed}), \code{"ratio"} (descending \code{ratio} for over-represented paths,
+ascending for under-represented paths), and \code{"path"} (alphabetical). When
+\code{type = "all"}, the combined returned rows are ranked together by the same
+rule, using \code{abs(log(ratio))} for \code{"ratio"}.}
 }
 \value{
-A \code{net_hypa} object (class \code{c("net_hypa", "cograph_network")}).
-\code{print()} reports the orders, the number of paths tested and how many
-are over- and under-represented (per order when there are several);
-\code{\link[=summary]{summary()}} prints and returns the strongest anomalies; \code{\link[=pathways]{pathways()}}
-gives the anomalous paths as pathway strings for
-\code{cograph::plot_simplicial()}. The object's fields:
-\describe{
-\item{scores}{A data frame with one row per possible path of each
-order: every observed path and every unobserved one the observed
-transitions permit (\code{observed = 0}). Within each order the
-over-represented paths come first (by decreasing ratio), then the
-under-represented (by increasing ratio), then the rest. Columns:
-\code{path}, the full state sequence (\code{"A -> B -> C"}); \code{from}, the
-context (the conditioning states); \code{to}, the next state;
-\code{observed}; \code{expected}, the count under the null model, whose
-propensity matrix keeps the observed in- and out-strength of every
-De Bruijn node (at order 2 this equals the first-order Markov
-expectation \eqn{n(a b \cdot) n(\cdot b c) /
-      n(\cdot b \cdot)}{n(a,b,.) n(.,b,c) / n(.,b,.)}), from the
-continuous fit;
-\code{ratio}, observed / expected; \code{p_under}, the hypergeometric
-lower-tail probability \code{P(X <= observed)}, whose pool sizes are the
-propensities rounded to whole numbers, as the hypergeometric
-distribution requires, so its mean can differ from \code{expected} by up
-to about \code{0.5 / m} for \code{m} observed paths of that order; and
-\code{p_value}, the same
-value under its older name; \code{p_over}, the strict upper tail
-\code{P(X > observed) = 1 - p_under}, so that \code{p_over <= alpha} is the
-paper's HYPA score of at least \code{1 - alpha}; \code{p_adjusted_under} and
-\code{p_adjusted_over}, the same after \code{p_adjust}; \code{anomaly} (\code{"over"},
-\code{"under"} or \code{"normal"}); and \code{order}.}
-\item{ho_edges}{The same table as \code{scores}, under the name the other
-higher-order builders use.}
-\item{over, under}{The rows of \code{scores} labelled over- or
-under-represented.}
-\item{adjacency}{The weighted adjacency matrix (path counts) of the
-lowest-order De Bruijn graph.}
-\item{weights}{The same matrix as \code{adjacency} (the observed path
-counts of the lowest-order graph), under the \code{cograph_network}
-field name.}
-\item{xi}{The fitted propensity matrix of the lowest-order graph.}
-\item{edges}{The cograph edge data frame of the lowest-order graph.}
-\item{by_order}{A list with the results of each order built, named
-by order.}
-\item{order}{The orders built, ascending.}
-\item{k}{The same as \code{order}, kept for backward compatibility.}
-\item{alpha}{The significance threshold used.}
-\item{p_adjust}{The correction used.}
-\item{n_anomalous, n_over, n_under}{The number of anomalous, over- and
-under-represented paths, over all orders.}
-\item{n_edges}{The number of possible paths tested, over all orders.}
-\item{nodes}{A data frame (\code{id}, \code{label}, \code{name}) of the nodes of the
-lowest-order De Bruijn graph; \code{label} and \code{name} are the node's \code{k}
-states joined by the internal separator \code{"\\x01"}, as are the
-dimnames of \code{adjacency}, \code{weights} and \code{xi}.}
-\item{directed}{Always \code{TRUE}.}
-\item{meta}{The cograph meta list of the lowest-order graph.}
-\item{node_groups}{Always \code{NULL}.}
+An object with the tested paths and the De Bruijn graph. \code{print()} reports
+the built orders, total tested paths, and anomaly counts (per order when
+multiple orders are built), returning its input invisibly. \code{summary()}
+prints the settings, anomaly counts, and top \code{n} paths per direction, and
+invisibly returns a data frame with one row per path and columns \code{order}
+(the order the path was tested at), \code{path}, \code{observed}, \code{expected}, \code{ratio},
+\code{p_tail} (\code{p_over} for over-represented paths, \code{p_under} for
+under-represented paths), and \code{direction} (\code{"over"} or \code{"under"}). When no
+path of the requested \code{type} is anomalous, \code{summary()} returns a zero-row
+data frame with the same columns except \code{order}. \code{\link[=pathways]{pathways()}} extracts
+anomalous paths as pathway strings for \code{cograph::plot_simplicial()}.
+\subsection{Test tables and summaries}{
+\itemize{
+\item \code{scores}: Data frame with one row per possible path in each order,
+including unobserved paths allowed by the observed transitions
+(\code{observed = 0}). Within each order, over-represented rows appear first
+(decreasing \code{ratio}), then under-represented rows (increasing \code{ratio}),
+then normal rows. Columns are \code{path} (\code{"A -> B -> C"}), \code{from}
+(conditioning context), \code{to} (next state), \code{observed}, \code{expected}
+(null-model count from the continuous propensity fit, matching
+\code{n(a,b,.) * n(.,b,c) / n(.,b,.)} at order \code{2}), \code{ratio}
+(\code{observed / expected}), \code{p_under} (lower-tail hypergeometric probability
+\code{P(X <= observed)} using rounded propensities, so its mean can differ from
+\code{expected} by up to about \code{0.5 / m}, where \code{m} is the number of observed
+paths of that order), \code{p_value} (alias for \code{p_under}), \code{p_over}
+(\code{P(X > observed) = 1 - p_under}, so \code{p_over <= alpha} matches a HYPA
+score of at least \code{1 - alpha}), \code{p_adjusted_under}, \code{p_adjusted_over},
+\code{anomaly} (\code{"over"}, \code{"under"}, or \code{"normal"}), and \code{order}.
+\item \code{ho_edges}: Same table as \code{scores}, matching the naming convention of
+other higher-order builders.
+\item \code{over}: Rows of \code{scores} labelled over-represented.
+\item \code{under}: Rows of \code{scores} labelled under-represented.
+}
 }
 
-\code{print()} returns its input invisibly. \code{summary()} prints the
-settings, the anomaly counts and the top \code{n} paths of each direction,
-and returns invisibly a data frame of those paths, one row per path:
-\code{order} (the De Bruijn order the path was tested at), \code{path},
-\code{observed}, \code{expected}, \code{ratio}, \code{p_tail} (the raw tail probability of
-its direction, \code{p_over} for over-represented paths and \code{p_under} for
-under-represented ones) and \code{direction} (\code{"over"} or \code{"under"}). When
-nothing is anomalous it is a zero-row data frame with the same columns
-except \code{order}.
+\subsection{Graph slots and metadata}{
+\itemize{
+\item \code{adjacency}: Weighted adjacency matrix of observed path counts for the
+lowest built order.
+\item \code{weights}: Same matrix as \code{adjacency}, stored under the network field
+name.
+\item \code{xi}: Fitted propensity matrix for the lowest built order.
+\item \code{edges}: Edge data frame for the lowest built order.
+\item \code{by_order}: Named list of per-order result objects for each built order.
+\item \code{order}: Integer vector of built orders in ascending order.
+\item \code{k}: Backward-compatible alias for \code{order}.
+\item \code{alpha}: Significance threshold used.
+\item \code{p_adjust}: Adjustment method used.
+\item \code{n_anomalous}: Total number of over- and under-represented paths across
+all orders.
+\item \code{n_over}: Total number of over-represented paths across all orders.
+\item \code{n_under}: Total number of under-represented paths across all orders.
+\item \code{n_edges}: Total number of possible paths tested across all orders.
+\item \code{nodes}: Node data frame (\code{id}, \code{label}, \code{name}) for the lowest built
+order, with \code{label}, \code{name}, and dimnames of \code{adjacency}, \code{weights}, and
+\code{xi} joined by \code{"\\x01"}.
+\item \code{directed}: Always \code{TRUE}.
+\item \code{meta}: Metadata list for the lowest built order.
+\item \code{node_groups}: Always \code{NULL}.
+}
+}
 }
 \description{
 \code{build_hypa()} tests which paths in a set of sequences occur more or less
-often than expected, with HYPA (LaRock et al., 2020). For an order \code{k} it
-builds the order-\code{k} De Bruijn graph, whose nodes are runs of \code{k} states
-and whose edges are paths of \code{k + 1} states, and compares each path's
-count with a hypergeometric null model that keeps every node's observed
-in- and out-strength. Paths that are rarer than the null model allows are
-labelled under-represented, paths that are more common over-represented,
-and the rest normal. Unobserved paths that the observed transitions make
-possible are tested too, so a path that never occurs can be
-under-represented. Several orders can be tested in one call.
+often than expected under the HYPA method (LaRock et al., 2020). For a given
+order \code{k}, the function builds the order-\code{k} De Bruijn graph. Its nodes are
+runs of \code{k} states, and its edges are paths of \code{k + 1} states. Each path
+count is compared against a hypergeometric null model that keeps every
+node's observed in-strength and out-strength. Paths rarer than the null
+model allows are labelled under-represented, paths more common than it
+allows are labelled over-represented, and the rest are normal. Unobserved
+paths that the observed transitions allow are tested too, so a path that
+never occurs can be under-represented. One call can test several orders at
+once.
 
-A path is over-represented when its last state follows its \code{k}-state
-context more often than the null model predicts from the strengths of the
-De Bruijn nodes alone (at order 2, from the first-order transitions).
-Each path is tested on its own at \code{alpha}, so with many possible paths
-some are flagged by chance: \code{p_adjust} corrects for that, and with small
-counts the upper-tail test rejects more often than \code{alpha} (see
-\code{p_adjust}). Whether the sequences need a higher order overall is a
-separate question, tested by \code{\link[=markov_order_test]{markov_order_test()}}; \code{\link[=build_mogen]{build_mogen()}}
-selects an order and \code{\link[=build_hon]{build_hon()}} builds a network of variable order.
+A path is over-represented when its last state follows its \code{k}-state context
+more often than the De Bruijn node strengths predict on their own. At order
+\code{2}, that baseline comes from the first-order transitions. Each path is
+tested separately at \code{alpha}, so testing many paths flags some by chance.
+\code{p_adjust} corrects for multiple testing. With small counts, the upper-tail
+test rejects more often than \code{alpha}, as explained under \code{p_adjust}. Testing
+whether sequences need a higher order overall is a separate question, tested
+by \code{\link[=markov_order_test]{markov_order_test()}}; \code{\link[=build_mogen]{build_mogen()}} selects an order, and
+\code{\link[=build_hon]{build_hon()}} builds a network of variable order.
 }
 \details{
-Internal missing states split a trajectory, so no path spans a gap, and
-pieces shorter than two states are dropped. State labels must not
-contain the control characters \code{"\\x01"} or \code{"\\x02"}, which are used
-internally as separators; such labels raise an error of class
-\code{nestimate_hypa_bad_label}.
+Internal missing states split a trajectory into separate pieces, so no path
+crosses a gap. Pieces shorter than two states are dropped. State labels must
+not contain the control characters \code{"\\x01"} or \code{"\\x02"}, which serve as
+internal separators; such labels raise an error.
 
-The possible paths of order \code{k} link each node with an observed outgoing
-path to every node with an observed incoming path that continues it (its
-last \code{k - 1} states are the other's first) through an observed
-first-order transition; at order 1 they are the observed transitions.
-The propensity matrix of the null model is fitted
-on them by continuous iterative proportional fitting; when the fit does
-not reach its tolerance, a warning of class \code{nestimate_hypa_no_converge}
-is raised. The original Python implementation rounds the propensities
-inside every sweep, so its expected counts can differ from these by a
-few thousandths.
+Possible paths of order \code{k} connect each node with an observed outgoing path
+to every node with an observed incoming path that continues it. A
+continuation matches the last \code{k - 1} states of the first node to the first
+\code{k - 1} states of the second through an observed first-order transition. At
+order \code{1}, the possible paths are the observed transitions.
+\subsection{Estimation and convergence}{
 
-As in the original implementation, when an order has only one possible
-path, that path's upper-tail p-value is 0, so it is labelled
-over-represented once it is observed \code{min_count} times, even when its
-count equals the expected one.
+The null model's propensity matrix is fitted on the possible paths by
+continuous iterative proportional fitting. If the fit does not reach its
+tolerance, a warning is issued. The original Python implementation rounds
+propensities inside every sweep, so its expected counts can differ from
+these values by a few thousandths.
+}
+
+\subsection{Edge cases}{
+
+When an order has only one possible path, its upper-tail p-value is \code{0}.
+That path is therefore labelled over-represented once
+\code{observed >= min_count}, even if its count equals \code{expected}.
+}
 }
 \examples{
 seqs <- list(c("A","B","C"), c("B","C","A"), c("A","C","B"), c("A","B","C"))
@@ -222,7 +210,10 @@ print(h)
 
 }
 \references{
-LaRock, T., Nanumyan, V., Scholtes, I., Casiraghi, G., Eliassi-Rad, T.,
-& Schweitzer, F. (2020). HYPA: Efficient Detection of Path Anomalies in
-Time Series Data on Networks. \emph{SDM 2020}, 460-468.
+LaRock, T., Nanumyan, V., Scholtes, I., Casiraghi, G., Eliassi-Rad, T., &
+Schweitzer, F. (2020). HYPA: Efficient Detection of Path Anomalies in Time
+Series Data on Networks. \emph{SDM 2020}, 460-468.
+}
+\seealso{
+\code{\link[=markov_order_test]{markov_order_test()}}, \code{\link[=build_mogen]{build_mogen()}}, \code{\link[=build_hon]{build_hon()}}, \code{\link[=pathways]{pathways()}}
 }

@@ -614,186 +614,204 @@
 #'
 #' @description
 #' `build_clusters()` splits a set of sequences into `k` groups of similar
-#' sequences. It computes the dissimilarity between every pair of sequences
-#' (the Hamming distance, an edit distance, a q-gram distance or the
-#' Jaro-Winkler distance) and partitions that matrix with PAM (partitioning
-#' around medoids) or a hierarchical method. It takes wide sequence data, a
-#' `netobject` or bare `cograph_network` built from sequences, or a `tna`
-#' model. A one-hot network built with `"relative"`, `"frequency"` or
-#' `"co_occurrence"` is clustered by unit, each actor's or session's windows
-#' forming one sequence; a `wtna` network is refused (see `data`).
-#' Covariates can be related to the clusters after the fit (see
-#' `covariates`); they never change the assignments.
+#' sequences. The function computes the dissimilarity between every pair of
+#' sequences and partitions that matrix with PAM (partitioning around medoids)
+#' or a hierarchical method.
+#'
+#' You can pass wide sequence data, a network object built from sequences, or a
+#' model from the tna package. A one-hot network built with `"relative"`,
+#' `"frequency"`, or `"co_occurrence"` is clustered by unit, with each actor's
+#' or session's windows forming one sequence. Covariates can be related to the
+#' clusters after the fit, and they never change the assignments.
 #'
 #' Every dissimilarity and method returns `k` groups, whether or not the
-#' sequences fall into groups. The average silhouette width (Rousseeuw,
-#' 1987), which `print()` reports, compares each sequence's mean
-#' dissimilarity to its own cluster with that to the nearest other cluster:
-#' it runs from -1 to 1, values near 1 meaning well-separated clusters and
-#' values near 0 overlapping ones. It describes one solution and is not a
-#' test. Compare values of `k`, dissimilarities and methods with
-#' [cluster_choice()], check the classification with [cluster_diagnostics()],
-#' and build one network per cluster with [build_network()] (or
-#' [cluster_network()] in one call) to see how the groups differ.
+#' sequences fall into groups. The average silhouette width (Rousseeuw, 1987),
+#' which `print()` reports, compares each sequence's mean dissimilarity to its
+#' own cluster with that to the nearest other cluster. It runs from -1 to 1,
+#' with values near 1 meaning well-separated clusters and values near 0 meaning
+#' overlapping ones. It describes one solution and is not a test.
+#'
+#' To choose among settings, compare values of `k`, dissimilarities, and
+#' methods with [cluster_choice()]. Check the classification with
+#' [cluster_diagnostics()], and build one network per cluster with
+#' [build_network()] or [cluster_network()] in one call to see how the groups
+#' differ.
 #'
 #' @details
-#' With the \pkg{stringdist} package installed, the distances are computed
-#' by `stringdist::stringdistmatrix()` in C, many times faster than the base
-#' R implementation for the edit distances. The base R implementation is
-#' used when \pkg{stringdist} is absent, for weighted Hamming, and when the
-#' data hold 62 or more states.
+#' ## Fast distance calculation
 #'
-#' @param data The sequences: a data frame or matrix with one row per
-#'   sequence and one column per position, holding state names; a
-#'   `netobject` or bare `cograph_network` built from sequences with method
-#'   `"relative"`, `"frequency"`, `"co_occurrence"` or `"attention"`, whose
-#'   stored sequences are used; or a `tna` model, whose integer-coded
-#'   sequences are decoded to their labels. Columns of a data frame take the
-#'   same roles as in [build_network()]: an id or a covariate is not a
-#'   position, and the columns set aside are named in a message and kept as
-#'   metadata. A one-hot network needs an `actor` or `session` to define its
-#'   units. A one-hot network without one, and a network of any other
-#'   method, raise an error of class `nestimate_bad_input`.
-#' @param k The number of clusters, a whole number from 2 to one less than
-#'   the number of sequences. Required.
-#' @param dissimilarity How two sequences are compared. `"hamming"`
-#'   (default) counts the positions where they differ. `"lv"` (Levenshtein)
-#'   counts the insertions, deletions and substitutions that turn one into
-#'   the other; `"osa"` (optimal string alignment) and `"dl"`
-#'   (Damerau-Levenshtein) also count a swap of two adjacent states as one
-#'   edit; `"lcs"` counts the states left unpaired by their longest common
-#'   subsequence. `"qgram"`, `"cosine"` and `"jaccard"` compare the runs of
-#'   `q` consecutive states (q-grams) the sequences contain: the summed
-#'   absolute difference of their counts, one minus the cosine similarity of
-#'   the counts, and one minus the share of distinct q-grams they have in
-#'   common. `"jw"` is the Jaro-Winkler distance, which weighs agreement in
-#'   the first states more (see `p`).
-#' @param method The clustering algorithm. `"pam"` (default) partitions
-#'   around medoids: it chooses `k` sequences as centres and assigns every
+#' With the `stringdist` package installed, distances are computed in C, which
+#' is much faster than the base R implementation for edit distances. The base R
+#' implementation is used when `stringdist` is absent, for weighted Hamming,
+#' and when the data hold 62 or more states.
+#'
+#' @param data The sequences to cluster. Supply a data frame or matrix with one
+#'   row per sequence and one column per position holding state names, a network
+#'   object built from sequences with method `"relative"`, `"frequency"`,
+#'   `"co_occurrence"`, `"attention"`, `"ngram"`, `"gap"`, `"reverse"`, or
+#'   `"latency"`, or a tna model whose integer-coded sequences are decoded to
+#'   their labels. Columns of a data frame take the same roles as in
+#'   [build_network()]: an id or a covariate is not a position, and the set-aside
+#'   columns are named in a message and kept as metadata. A one-hot network needs
+#'   an `actor` or `session` to define its units, and a `"wtna"` network is not
+#'   accepted.
+#' @param k The number of clusters, a whole number from 2 to one less than the
+#'   number of sequences. Required.
+#' @param dissimilarity How two sequences are compared. `"hamming"` (the
+#'   default) counts the positions where they differ. Edit-based options are
+#'   `"lv"` (Levenshtein insertions, deletions, and substitutions), `"osa"` and
+#'   `"dl"` (which also count a swap of two adjacent states as one edit), and
+#'   `"lcs"` (states left unpaired by the longest common subsequence). Gram-based
+#'   options compare runs of `q` consecutive states: `"qgram"` (summed absolute
+#'   count difference), `"cosine"` (one minus cosine similarity), and `"jaccard"`
+#'   (one minus the share of distinct q-grams in common). `"jw"` is the
+#'   Jaro-Winkler distance, which weighs agreement in the first states more (see
+#'   `p`).
+#' @param method The clustering algorithm. `"pam"` (the default) partitions
+#'   around medoids by choosing `k` sequences as centres and assigning each
 #'   sequence to the nearest one (Kaufman & Rousseeuw, 1990). `"ward.D2"`,
-#'   `"ward.D"`, `"complete"`, `"average"`, `"single"`, `"mcquitty"`,
-#'   `"median"` and `"centroid"` build a tree with [stats::hclust()] using
-#'   that linkage and cut it into `k` groups.
-#' @param na_syms The symbols read as missing values, besides `NA`. Default
-#'   `c("*", "%")`. A missing cell is not dropped from a comparison: it is
-#'   treated as one more state, so two missing cells at the same position
-#'   match and a missing cell against an observed state is a mismatch (a
-#'   distance of 1 for Hamming). This is the usual rule for aligned
-#'   sequences, because dropping missing cells pair by pair would change
-#'   each pair's effective length and break the metric. For every
-#'   dissimilarity except Hamming, a sequence ends at its last observed
-#'   state, so trailing missing cells are not compared. To treat missing
-#'   cells differently, drop or recode them before the call.
-#' @param weighted Whether to weight the Hamming distance by position, so
-#'   that a difference early in the sequences counts more than a late one
-#'   (see `lambda`). Default `FALSE`. With any dissimilarity other than
-#'   `"hamming"`, `TRUE` raises an error.
-#' @param lambda The decay rate of the position weights when
-#'   `weighted = TRUE`: position \eqn{t} gets weight
-#'   \eqn{e^{-\lambda (t - 1)}}{exp(-lambda * (t - 1))}, so a larger value
-#'   puts more of the distance on the earlier positions. A finite
-#'   non-negative number; default `1`. Ignored, and stored as `0`, when
-#'   `weighted = FALSE`.
-#' @param seed An integer used as the random seed for clustering; the
-#'   session's own random stream is left as it was. Default `NULL`. PAM and the
-#'   hierarchical methods are deterministic, so it does not change the
-#'   clusters; it is stored with the result.
-#' @param q The length of the q-grams compared by `"qgram"`, `"cosine"` and
-#'   `"jaccard"`, a positive whole number. Default `2`. Ignored by the other
-#'   dissimilarities.
-#' @param p The Winkler prefix weight of `"jw"`: how much agreement in the
-#'   first states (up to four) lowers the Jaro distance, from 0 (the plain
-#'   Jaro distance) to 0.25. Default `0.1`. Ignored by the other
-#'   dissimilarities.
-#' @param covariates Variables describing each sequence (such as an
-#'   achievement level or a course), related to the clusters after they are
-#'   found; they never change the assignments. Give a column name, a
-#'   character vector of names, a one-sided formula such as
-#'   `~ Age + Gender` (or the string `"Age + Gender"`), or a data frame with
-#'   one row per sequence, all of whose columns are used. For a `netobject`
-#'   or `cograph_network`, names are looked up in its metadata first and
-#'   then among the columns of its data, so a typical call is
-#'   `build_clusters(net, k = 3, covariates = "Achiever")`; for a data frame
-#'   or matrix, among its columns. A `tna` model takes only the data-frame
-#'   form. Named covariate columns are taken out of the sequence data before
-#'   the distances are computed, and so are the columns of a supplied data
-#'   frame that match a sequence column in name and values; a sequence
-#'   column that shares only a name is kept. For a network, a name found in
-#'   its metadata leaves a same-named data column in place as a sequence
-#'   position. Rows with a missing covariate
-#'   are left out of the analysis with a warning, and a constant covariate
-#'   raises an error. How the analysis is run is set by `estimator`.
-#'   Default `NULL` (none).
-#' @param estimator How the relation between the covariates and the
-#'   clusters is estimated; it never affects the clustering. `"auto"`
-#'   (default) fits a multinomial logit of cluster membership on the
-#'   covariates. When a cell of the cluster-by-covariate table of a categorical covariate holds fewer than 5 sequences, it uses Firth's bias-reduced penalised likelihood (package brglm2), which stays finite under quasi-complete separation; otherwise it uses maximum likelihood (package nnet).
-#'   `"firth"` forces the Firth fit, which is about 200 times slower on
-#'   well-conditioned data. `"multinom"` forces classical maximum likelihood
-#'   and warns that rare cells can give extreme odds ratios with degenerate
-#'   confidence intervals. `"chisq"` runs descriptive tests instead of a
-#'   logit, as WeightedCluster does: for each categorical covariate a
-#'   chi-square test with Cramer's V and standardised adjusted residuals,
-#'   for each numeric one a Kruskal-Wallis test with eta-squared. Ignored
-#'   without `covariates`.
-#' @param ... Not used: an extra argument raises an error, here and in the
-#'   `print()`, `summary()` and `plot()` methods for a `net_clustering`.
-#'   `print()` of a `tidy_covariates` table ignores it.
-#' @return A `net_clustering` object. `print()` shows the method,
-#'   dissimilarity and average silhouette width, then one row per cluster
-#'   with its size (count and percentage), mean within-cluster distance (the
-#'   mean dissimilarity between pairs of its members, in the units of
-#'   `dissimilarity`; 0 for a one-member cluster, which has no pairs, so a 0
-#'   does not mean a tight cluster) and, for PAM, its medoid (the row number
-#'   of its central sequence); after a covariate analysis it adds a line
-#'   naming the covariates. [summary()] prints the method, dissimilarity and
-#'   average silhouette width and a per-cluster table of sizes and mean
-#'   within-cluster distances, followed by the covariate analysis when there
-#'   is one, and returns a per-cluster table, or the covariate table after a
-#'   covariate analysis (see the methods' return value below). `plot()` draws
-#'   the silhouette widths, a map of the distances, the distance matrix or
-#'   the covariate effects. [build_network()] turns the clustering into one
-#'   network per cluster (a `netobject_group`), and
-#'   [cluster_diagnostics()] and [session_ids()] give the classification
-#'   quality and each sequence's cluster. The object's fields:
-#' \describe{
-#'   \item{data}{The sequence positions that were clustered, one row per
-#'     sequence: covariates and set-aside columns are removed, and a
-#'     one-hot network gives one row per unit.}
-#'   \item{k}{Number of clusters.}
-#'   \item{assignments}{Integer vector of cluster memberships (1 to
-#'     \code{k}), one per sequence in row order.}
-#'   \item{silhouette}{Average silhouette width over all sequences.}
-#'   \item{sizes}{Named integer vector of cluster sizes.}
-#'   \item{method}{Clustering method used.}
-#'   \item{dissimilarity}{Dissimilarity used.}
-#'   \item{distance}{The pairwise dissimilarities, a \code{dist} object.}
-#'   \item{medoids}{For PAM, the row numbers of the \code{k} medoid
-#'     sequences; NULL for the hierarchical methods.}
-#'   \item{seed}{Seed given (or NULL).}
-#'   \item{weighted}{Whether weighted Hamming was used.}
-#'   \item{lambda}{Decay rate used (0 when not weighted).}
-#'   \item{covariates}{The covariate analysis (a list; see
-#'     \code{estimator}), or NULL when \code{covariates = NULL}.}
-#'   \item{network_method, build_args}{For \code{netobject} input, the
-#'     source network's method and the arguments that read its data, so
-#'     per-cluster networks are of the same type. NULL otherwise. For a
-#'     one-hot network, \code{build_args} holds only the settings that make
-#'     its type in \code{params} (such as a co-occurrence network's
-#'     \code{type}), or is NULL when it has none.}
-#'   \item{network_settings}{For \code{netobject} input, the source
-#'     network's \code{threshold} and \code{scaling} when they are not the
-#'     defaults and its estimator settings in \code{params}, which
-#'     \code{build_network(x, inherit = TRUE)} uses; NULL when there are
-#'     none.}
-#'   \item{metadata}{For \code{netobject} input, its per-sequence metadata,
-#'     one row per clustered sequence, so \code{\link{session_ids}} can name
-#'     each sequence. For a data frame, the columns set aside as covariates
-#'     (see \code{data}). NULL otherwise, and for a one-hot network.}
-#'   \item{htna_partition}{For HTNA input, the preserved node-to-actor
-#'     partition used to restore HTNA children when networks are built.}
-#' }
+#'   `"ward.D"`, `"complete"`, `"average"`, `"single"`, `"mcquitty"`, `"median"`,
+#'   and `"centroid"` build a tree with that linkage and cut it into `k` groups.
+#' @param na_syms Symbols read as missing values besides `NA`, defaulting to
+#'   `c("*", "%")`. A missing cell is treated as one more state, so two missing
+#'   cells at the same position match and a missing cell against an observed
+#'   state is a mismatch (a distance of 1 for Hamming). This is the usual rule
+#'   for aligned sequences, because dropping missing cells pair by pair would
+#'   change each pair's effective length and break the metric. For every
+#'   dissimilarity except Hamming, a sequence ends at its last observed state, so
+#'   trailing missing cells are not compared. Drop or recode missing cells before
+#'   the call to handle them differently.
+#' @param weighted Whether to weight the Hamming distance by position so early
+#'   differences count more than late ones (see `lambda`). The default is
+#'   `FALSE`, and setting `TRUE` with any dissimilarity other than `"hamming"` is
+#'   not allowed.
+#' @param lambda The decay rate of the position weights when `weighted = TRUE`,
+#'   where position `t` receives weight `exp(-lambda * (t - 1))`. A larger value
+#'   puts more of the distance on the earlier positions. It must be a finite
+#'   non-negative number, defaulting to `1`. When `weighted = FALSE`, it is
+#'   ignored and stored as `0`.
+#' @param seed An integer used as the random seed for clustering while leaving
+#'   the session's random stream as it was, defaulting to `NULL`. PAM and the
+#'   hierarchical methods are deterministic, so the seed does not change the
+#'   clusters, and it is stored with the result.
+#' @param q The length of the q-grams compared by `"qgram"`, `"cosine"`, and
+#'   `"jaccard"`, as a positive whole number. The default is `2`, and it is
+#'   ignored by other dissimilarities.
+#' @param p The Winkler prefix weight for `"jw"`, controlling how much
+#'   agreement in the first states (up to four) lowers the Jaro distance. Valid
+#'   values run from `0` (plain Jaro distance) to `0.25`, with default `0.1`, and
+#'   other dissimilarities ignore it.
+#' @param covariates Variables describing each sequence that are related to the
+#'   clusters after they are found without changing assignments. Supply a column
+#'   name, a character vector of names, a one-sided formula such as
+#'   `~ Age + Gender` (or `"Age + Gender"`), or a data frame with one row per
+#'   sequence, all of whose columns are used. For a network object, names are
+#'   checked in metadata first and then in data columns; for a data frame or
+#'   matrix, in its columns; a tna model accepts only a data frame. Named
+#'   covariate columns are removed from the sequence data before distances are
+#'   computed, and so are the sequence columns that match a column of a covariate
+#'   data frame in both name and values. For a network, a name found in its
+#'   metadata leaves a same-named data column in place as a position. Rows with a
+#'   missing covariate are excluded with a warning, and a constant covariate is
+#'   not allowed. The default is `NULL`.
+#' @param estimator How the relation between covariates and clusters is
+#'   estimated after clustering, without affecting assignments. `"auto"` (the
+#'   default) fits a multinomial logit of cluster membership on the covariates.
+#'   It uses Firth's bias-reduced penalised likelihood (package brglm2), which
+#'   stays finite under quasi-complete separation, when any cell of a categorical
+#'   covariate's cluster table has fewer than 5 sequences, and maximum likelihood
+#'   (package nnet) otherwise. `"firth"` forces Firth's estimator, which is about
+#'   200 times slower on well-conditioned data; `"multinom"` forces maximum
+#'   likelihood and warns that rare cells can yield extreme odds ratios with
+#'   degenerate confidence intervals; `"chisq"` runs descriptive tests instead of
+#'   a logit, as WeightedCluster does (chi-square with Cramer's V and
+#'   standardised adjusted residuals for categorical covariates; Kruskal-Wallis
+#'   with eta-squared for numeric ones). Ignored when `covariates` is `NULL`.
+#' @param ... Not used. Extra arguments are not accepted, except by `print()`
+#'   of a covariate table, which ignores them.
+#' @param x For `print()` and `plot()`, a clustering result; for `print()`,
+#'   also the covariate table returned by `summary()`.
+#' @param digits Decimal places for silhouette width and within-cluster
+#'   distances in `print()`, as a non-negative whole number. The default is `3`.
+#' @param object A clustering result for `summary()`.
+#' @param type The `plot()` view: `"silhouette"` (default) draws bars per
+#'   sequence grouped by cluster with a dashed average line; `"mds"` plots
+#'   sequences on the first two classical multidimensional scaling dimensions
+#'   coloured and shaped by cluster; `"heatmap"` draws the distance matrix
+#'   ordered by cluster; `"predictors"` draws a forest plot of the covariates'
+#'   odds ratios, on a log scale, for each cluster against the reference cluster.
+#'   It needs covariates fitted with a logit estimator; for `"chisq"`,
+#'   `summary()` shows the tests.
+#' @param combined For `plot()` with `type = "predictors"`, `TRUE` (default)
+#'   draws one plot with a panel per non-reference cluster, while `FALSE` returns
+#'   a list of plots, one per non-reference cluster. Other views ignore it.
+#' @return
+#' A clustering result object. `print()` shows the method, dissimilarity,
+#' average silhouette width, and one row per cluster with size (count and
+#' percentage), mean within-cluster distance (the mean dissimilarity between
+#' pairs of its members, in the units of `dissimilarity`; a one-member cluster
+#' has `0` because it has no pairs, not because it is tight), and for PAM its
+#' medoid row number; after a covariate analysis it also names the covariates.
+#' `summary()` prints the method, dissimilarity, silhouette width, per-cluster
+#' table, and any covariate profiles and tables, and `plot()` draws the
+#' requested view.
 #'
+#' The object contains these fields:
+#'
+#' * `data`: Sequence positions that were clustered, with one row per sequence
+#'   and covariates or set-aside columns removed (one row per unit for a
+#'   one-hot network).
+#' * `k`: Number of clusters.
+#' * `assignments`: Integer vector of cluster memberships from `1` to `k` in
+#'   row order.
+#' * `silhouette`: Average silhouette width over all sequences.
+#' * `sizes`: Named integer vector of cluster sizes.
+#' * `method`: Clustering method used.
+#' * `dissimilarity`: Dissimilarity used.
+#' * `distance`: Pairwise dissimilarities as a distance object.
+#' * `medoids`: For PAM, row numbers of the `k` medoid sequences; `NULL` for
+#'   hierarchical methods.
+#' * `seed`: Seed given, or `NULL`.
+#' * `weighted`: Whether weighted Hamming was used.
+#' * `lambda`: Decay rate used (`0` when not weighted).
+#' * `covariates`: Covariate analysis result, or `NULL` when `covariates` is
+#'   `NULL`.
+#' * `network_method`, `build_args`: For a network object, the source network's
+#'   method and data-reading arguments used to rebuild per-cluster networks of
+#'   the same type; for a one-hot network, `build_args` holds only the settings
+#'   that define its type (or `NULL`); `NULL` otherwise.
+#' * `network_settings`: For a network object, non-default threshold and
+#'   scaling plus estimator settings used when rebuilding with
+#'   `inherit = TRUE`; `NULL` when none apply.
+#' * `metadata`: For a network object, per-sequence metadata with one row per
+#'   clustered sequence; for a data frame, columns set aside as covariates.
+#'   [session_ids()] uses it to name each sequence. It is `NULL` otherwise and
+#'   for a one-hot network.
+#' * `htna_partition`: Preserved node-to-actor partition for restoring children
+#'   when building networks from hierarchical transition inputs.
+#'
+#' For return values of the methods: `print()` returns its input invisibly, and
+#' printing a covariate table prints a header naming the estimator before the
+#' table. `summary()` returns a data frame with `cluster`, `size`, and
+#' `mean_within_dist` visibly when there are no covariates, or invisibly
+#' returns a covariate table when covariates are present, with the per-cluster
+#' table, fit statistics and profiles attached as attributes. That table has
+#' one row per cluster and predictor for a logit and one row per covariate for
+#' `"chisq"` (columns `cluster`, `predictor`, `OR`, `CI_low`, `CI_high`, `p`,
+#' `sig` for a logit, or `variable`, `type`, `statistic`, `df`, `p`, `effect`,
+#' `effect_kind`, `sig` for `"chisq"`). `plot()` draws and invisibly returns a
+#' plot object, or with `type = "predictors"` and `combined = FALSE` invisibly
+#' returns a named list of plots without drawing.
+#' @references
+#' Kaufman, L., & Rousseeuw, P. J. (1990). _Finding Groups in Data: An
+#' Introduction to Cluster Analysis_. Wiley.
+#'
+#' Rousseeuw, P. J. (1987). Silhouettes: A graphical aid to the interpretation
+#' and validation of cluster analysis. _Journal of Computational and Applied
+#' Mathematics_, 20, 53-65. \doi{10.1016/0377-0427(87)90125-7}
+#' @seealso
+#' [cluster_choice()], [cluster_diagnostics()], [build_network()],
+#' [cluster_network()], [session_ids()]
 #' @examples
 #' seqs <- data.frame(V1 = c("A","B","C","A","B"), V2 = c("B","C","A","B","A"),
 #'                    V3 = c("C","A","B","C","B"))
@@ -808,15 +826,6 @@
 #' print(cl)
 #' summary(cl)
 #' }
-#'
-#' @references
-#' Kaufman, L., & Rousseeuw, P. J. (1990). \emph{Finding Groups in Data: An
-#' Introduction to Cluster Analysis}. Wiley.
-#'
-#' Rousseeuw, P. J. (1987). Silhouettes: A graphical aid to the
-#' interpretation and validation of cluster analysis. \emph{Journal of
-#' Computational and Applied Mathematics}, 20, 53--65.
-#' \doi{10.1016/0377-0427(87)90125-7}
 #'
 #' @importFrom utils combn
 #' @export
@@ -1130,42 +1139,6 @@ cluster_data <- function(...) {
 }
 
 #' @rdname build_clusters
-#' @param x For the `print()` and `plot()` methods: a `net_clustering`; for
-#'   `print()`, also the `tidy_covariates` table that `summary()` returns.
-#' @param digits For `print()` of a `net_clustering`: decimal places of the
-#'   silhouette width and the within-cluster distances, a non-negative whole
-#'   number. Default `3`.
-#' @param object For `summary()`: a `net_clustering`.
-#' @param type For `plot()`: the view. `"silhouette"` (default) draws each
-#'   sequence's silhouette width as a bar, grouped by cluster, with the
-#'   average as a dashed line; `"mds"` places the sequences on the first two
-#'   dimensions of a classical multidimensional scaling of the distances,
-#'   coloured by cluster; `"heatmap"` draws the distance matrix with the
-#'   sequences ordered by cluster; `"predictors"` draws a forest plot of the
-#'   covariates' odds ratios (log scale) for each cluster against the
-#'   reference cluster. `"predictors"` needs a fit with `covariates` and a
-#'   logit estimator; with `estimator = "chisq"`, which has no odds ratios,
-#'   it raises an error that points to [summary()] for the tests.
-#' @param combined For `plot()` with `type = "predictors"`: `TRUE` (default)
-#'   draws one plot with a panel per non-reference cluster; `FALSE` returns
-#'   a list of plots, one per non-reference cluster. Ignored by the other
-#'   views.
-#' @return For the `print()` methods: the input, invisibly. `print()` of a
-#'   `tidy_covariates` table prints a header naming the estimator, then the
-#'   table. For `summary()`: a data frame with one row per cluster and
-#'   columns `cluster`, `size` and `mean_within_dist`, returned visibly
-#'   after the printed summary. For a clustering fitted with `covariates`,
-#'   the printed summary adds the covariate profiles and the logit or test
-#'   tables, and a `tidy_covariates` data frame is returned invisibly
-#'   instead: one row per cluster and predictor (`cluster`, `predictor`,
-#'   `OR`, `CI_low`, `CI_high`, `p`, `sig`) for a logit, or one row per
-#'   covariate (`variable`, `type`, `statistic`, `df`, `p`, `effect`,
-#'   `effect_kind`, `sig`) for `estimator = "chisq"`, with the per-cluster
-#'   table, fit statistics and profiles attached as attributes. For
-#'   `plot()`: a `ggplot` object, drawn and returned invisibly; with
-#'   `type = "predictors"` and `combined = FALSE`, a list of `ggplot`
-#'   objects, one per non-reference cluster and named by it, returned
-#'   invisibly without drawing.
 #' @export
 print.net_clustering <- function(x, digits = 3L, ...) {
   .net_clustering_check_unused_dots("print.net_clustering", ...)

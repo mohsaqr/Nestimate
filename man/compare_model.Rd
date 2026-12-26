@@ -62,170 +62,312 @@ compare_model(x, ...)
 )
 }
 \arguments{
-\item{x}{The first network: a \code{netobject}, a \code{cograph_network} or a numeric
-square matrix, or a \code{netobject_group} whose members \code{i} and \code{j} are
-compared. A \code{tna} model or a \code{group_tna} (package tna) is first rebuilt as
-a network from its own sequences (see \code{\link[=as_netobject]{as_netobject()}}). For the \code{print()}
-and \code{plot()} methods: a \code{net_comparison} object.}
+\item{x}{The first network to compare, or a group of networks whose members
+\code{i} and \code{j} are compared. A model from the \code{tna} package is rebuilt as a
+network from its own sequences before comparison; see \code{\link[=as_netobject]{as_netobject()}}. For
+\code{print()} and \code{plot()}, supply the comparison result returned by
+\code{compare_model()}.}
 
-\item{...}{Not used.}
+\item{...}{Extra arguments are not used.}
 
-\item{y}{The second network, in the same forms (not used for a
-\code{netobject_group}). The two must hold the same nodes and have no missing
-weights. Named inputs are aligned by node name, so the node order may
-differ; different node sets, or missing, empty or duplicated names,
-raise an error. A matrix without names is matched to the other input by
-position and takes its node names; when neither input has names the
-nodes are labelled \code{V1}, \code{V2}, ....}
+\item{y}{The second network, in any form accepted for a single network; not
+used for a group input. Both inputs must share the same nodes and have no
+missing weights. Named inputs align by node name, so node order may differ,
+whereas mismatched, missing, empty, or duplicate names stop execution. An
+unnamed matrix matches the other input by position and adopts its node
+names; if neither input has names, nodes are labeled \code{V1}, \code{V2}, and so on.}
 
-\item{scaling}{The scaling applied to each weight matrix before
-comparison. Default \code{"none"}. One of:
-\describe{
-\item{\code{"none"}}{The weights as they are.}
-\item{\code{"minmax"}}{\eqn{(w - \min) / (\max - \min)}{(w - min) / (max - min)},
-which maps them to \eqn{[0, 1]}{[0, 1]}; a constant matrix is left as it is.}
-\item{\code{"max"}}{\eqn{w / \max|w|}{w / max(|w|)}, dividing by the
-largest absolute weight, so signs are kept; a matrix of zeros is
-left as it is.}
-\item{\code{"rank"}}{Average ranks, mapped to \eqn{[0, 1]}{[0, 1]} by min-max; an
-ordinal scaling. A constant matrix keeps its (equal) ranks.}
-\item{\code{"zscore"}}{\eqn{(w - \bar w) / s_w}{(w - mean(w)) / sd(w)}, the
-standard score; a
-constant matrix is only centred.}
-\item{\code{"robust"}}{\eqn{(w - \mathrm{med}(w)) / \mathrm{mad}(w)}{(w - median(w)) / mad(w)},
-a standard score from the median and the median absolute deviation,
-less affected by outliers; with a MAD of 0 the weights are only
-centred.}
-\item{\code{"log"}}{\eqn{\log(w)}{log(w)}; needs \eqn{w > 0}{w > 0}: a
-weight at or below 0 raises an error of class
-\code{nestimate_bad_input} (use \code{"log1p"} for networks with zeros).}
-\item{\code{"log1p"}}{\eqn{\log(1 + w)}{log(1 + w)}; defined for
-\eqn{w > -1}{w > -1}: a weight of -1 or below raises an error of
-class \code{nestimate_bad_input}.}
-\item{\code{"softmax"}}{A numerically stable softmax over all the cells.}
-\item{\code{"quantile"}}{The empirical cumulative distribution of the
-cells.}
-\item{\code{"frobenius"}}{The matrix divided by its Frobenius norm
-\eqn{\|W\|_F = \sqrt{\sum w_{ij}^2}}{||W||_F = sqrt(sum w_ij^2)}, a
-matrix-level
-normalisation.}
-\item{\code{"row"}}{Each row divided by the sum of its absolute values, so
-the rows sum to 1 for non-negative weights; rows summing to zero
-are left unchanged.}
-}
-Scalings that produce negative weights (\code{"zscore"}, \code{"robust"}) work
-with \code{network = TRUE}: the side-by-side distances are computed on the
-absolute weights.}
+\item{scaling}{The rescaling applied to each weight matrix before
+comparison, defaulting to \code{"none"}. Scalings that produce negative weights,
+such as \code{"zscore"} and \code{"robust"}, work with \code{network = TRUE}, and their
+side-by-side distances use absolute weights.
+\itemize{
+\item \code{"none"}: Leaves weights unchanged.
+\item \code{"minmax"}: Applies \code{(w - min) / (max - min)} to map weights to \verb{[0, 1]},
+leaving a constant matrix unchanged.
+\item \code{"max"}: Divides by \verb{max(|w|)} to keep signs, leaving an all-zero matrix
+unchanged.
+\item \code{"rank"}: Converts values to average ranks and maps them to \verb{[0, 1]} by
+min-max scaling; a constant matrix keeps equal ranks.
+\item \code{"zscore"}: Computes \code{(w - mean(w)) / sd(w)}, only centering a constant
+matrix.
+\item \code{"robust"}: Computes \code{(w - median(w)) / mad(w)} for lower outlier
+sensitivity, only centering when the median absolute deviation is zero.
+\item \code{"log"}: Computes \code{log(w)} and requires weights strictly above \code{0}; values
+at or below \code{0} stop execution, so use \code{"log1p"} when zeros are present.
+\item \code{"log1p"}: Computes \code{log(1 + w)} for values greater than \code{-1}; values at
+or below \code{-1} stop execution.
+\item \code{"softmax"}: Applies a numerically stable softmax across all cells.
+\item \code{"quantile"}: Replaces cell values with their empirical cumulative
+distribution.
+\item \code{"frobenius"}: Divides the matrix by its Frobenius norm
+\code{sqrt(sum(w_ij^2))}.
+\item \code{"row"}: Divides each row by the sum of its absolute values so
+non-negative rows sum to \code{1}, leaving zero-sum rows unchanged.
+}}
 
-\item{measures}{Centrality measures to compare. Default \code{character(0)}
-(none). Any built-in measure of \code{\link[=net_centrality]{net_centrality()}} can be named:
-\code{"OutStrength"}, \code{"InStrength"}, \code{"ClosenessIn"}, \code{"ClosenessOut"},
-\code{"Closeness"}, \code{"Betweenness"}, \code{"BetweennessRSP"}, \code{"Diffusion"} and
-\code{"Clustering"} (\code{"InCloseness"} and \code{"OutCloseness"} are accepted for
-\code{"ClosenessIn"} and \code{"ClosenessOut"}). Unknown names are
-dropped with a warning. The centralities are computed on the scaled
-matrices as directed networks, without self-loops.}
+\item{measures}{Centrality measures to compare, defaulting to \code{character(0)}
+(none). Supply names accepted by \code{\link[=net_centrality]{net_centrality()}}: \code{"OutStrength"},
+\code{"InStrength"}, \code{"ClosenessIn"}, \code{"ClosenessOut"}, \code{"Closeness"},
+\code{"Betweenness"}, \code{"BetweennessRSP"}, \code{"Diffusion"}, and \code{"Clustering"}
+(\code{"InCloseness"} and \code{"OutCloseness"} map to \code{"ClosenessIn"} and
+\code{"ClosenessOut"}). Unrecognized names are dropped with a warning, and
+centralities run on the scaled matrices as directed networks without
+self-loops.}
 
-\item{network}{Whether to add the two networks' metrics side by side (the
-metrics \code{\link[=summary]{summary()}} reports for a \code{netobject}). Default \code{TRUE}.}
+\item{network}{Controls whether side-by-side network metrics are added to
+the output, defaulting to \code{TRUE}.}
 
-\item{i, j}{For a \code{netobject_group}: the two members to compare, by index
-or name. Defaults \code{1} and \code{2}; the two must differ, and a member that
-does not exist raises an error.}
+\item{i, j}{Indices or names of the two group members to compare when \code{x} is
+a group object, defaulting to \code{1} and \code{2}. The two must refer to different
+existing members.}
 
-\item{type}{For \code{plot()}: the view. \code{"scatter"} (default) plots each
-cell's weight in \code{y} against its weight in \code{x}, with the line of
-perfect agreement (dashed), an OLS fit with its 95\% band and the
-Pearson, Spearman and Kendall correlations. \code{"heatmap"} draws the
-difference matrix \code{x - y} on the diverging palette: blue where \code{x} is
-larger, red where \code{y} is larger, white where they agree. \code{"diff_hist"}
-is a histogram of the absolute differences \verb{|x - y|}, with a density
-curve, a rug of the cells and lines at the mean and median.
-\code{"weight_dist"} overlays the distributions of \verb{|x|} and \verb{|y|}. \code{"all"}
-draws these four views in a 2 x 2 grid.}
+\item{type}{The plot view drawn by \code{plot()}.
+\itemize{
+\item \code{"scatter"} (default): Plots \code{y} weights against \code{x} weights with a dashed
+identity line, an OLS fit with a 95\% band, and Pearson, Spearman, and
+Kendall correlations.
+\item \code{"heatmap"}: Draws \code{x - y} on a diverging scale with blue where \code{x} is
+larger, red where \code{y} is larger, and white where they agree.
+\item \code{"diff_hist"}: Shows a histogram of \verb{|x - y|} with a density curve, a cell
+rug, and lines at the mean and median.
+\item \code{"weight_dist"}: Overlays the distributions of \verb{|x|} and \verb{|y|}.
+\item \code{"all"}: Arranges all four views in a 2 by 2 grid.
+}}
 
-\item{combined}{For \code{plot()} with \code{type = "all"}: \code{TRUE} (default)
-arranges the four views into one 2 x 2 gtable, which needs the
-gridExtra package; \code{FALSE} returns them as a named list of ggplots, to
-print, save or lay out separately. Ignored for the other views.}
+\item{combined}{Controls whether \code{type = "all"} returns one 2 by 2 layout
+(default \code{TRUE}, which needs \code{gridExtra}) or a named list of separate plots
+(\code{FALSE}). Ignored for other \code{type} values.}
 }
 \value{
-A \code{net_comparison} object. Print it for the agreement measures,
-the side-by-side network metrics and the centrality correlations;
-\code{plot()} draws the edge-weight scatter or another view (see \code{type}).
-The object is a list with:
-\describe{
-\item{matrices}{The two scaled weight matrices, \code{x} and \code{y}, aligned
-by node.}
-\item{difference_matrix}{The scaled \code{x} minus the scaled \code{y}.}
-\item{edge_metrics}{A data frame with one row per cell (\code{source},
-\code{target}, self-loops included). With \code{x} and \code{y} the two scaled
-weights of the cell: \code{weight_x}, \code{weight_y}; \code{raw_difference}
-(\code{x - y}); \code{absolute_difference} (\verb{|x - y|}); \code{squared_difference};
-\code{relative_difference} (\verb{|x - y| / (x + y)}); \code{similarity_strength_index}
-(\code{x / y}); \code{difference_index} (\code{(x - y) / y}); \code{rank_difference}
-(\verb{|rank(x) - rank(y)|}, each cell ranked among all cells of its own
-matrix, ties averaged); \code{percentile_difference} (the absolute
-difference of the cell's empirical percentiles in the two matrices);
-\code{logarithmic_ratio} (\code{log(1 + x) - log(1 + y)}, \code{NA} where a weight
-is -1 or below); \code{standardized_weight_x}, \code{standardized_weight_y}
-(each weight minus its matrix's mean, divided by its standard
-deviation); and \code{standardized_score_inflation} (their ratio). The
-rank and percentile differences are absolute, unlike \code{rank_diff}
-and \code{percentile_diff} of \code{\link[=compare_networks]{compare_networks()}}, which are signed. A
-ratio is \code{NA} where its denominator is zero, and the standardised
-weights are \code{NA} when a matrix is constant.}
-\item{summary_metrics}{A data frame of the 22 agreement measures, with
-columns \code{category}, \code{metric} and \code{value}.}
-\item{network_metrics}{When \code{network = TRUE}: a data frame with
-columns \code{metric}, \code{x} and \code{y}, one row per network metric.}
-\item{centrality_differences, centrality_correlations}{When
-\code{measures} is not empty (empty data frames when none of its names
-is valid): one row per node and measure
-(\code{state}, \code{centrality}, \code{x}, \code{y}, \code{difference}), and one row per
-measure with the correlation of the two networks' values.}
+A comparison object containing descriptive summaries and aligned matrices.
+Printing it displays summary metrics, side-by-side network metrics when
+present, and non-empty centrality correlations, returning the object
+invisibly. Plotting returns a plot object, or for \code{type = "all"} draws the 2
+by 2 grid and returns it invisibly (or returns the four plots invisibly as a
+named list when \code{combined = FALSE}).
+\itemize{
+\item \code{matrices}: Aligned, scaled weight matrices for \code{x} and \code{y}.
+\item \code{difference_matrix}: Scaled \code{x} minus scaled \code{y}.
+\item \code{edge_metrics}: Data frame with one row per cell (\code{source}, \code{target},
+including self-loops) and columns \code{weight_x}, \code{weight_y}, \code{raw_difference}
+(\code{x - y}), \code{absolute_difference} (\verb{|x - y|}), \code{squared_difference},
+\code{relative_difference} (\verb{|x - y| / (x + y)}), \code{similarity_strength_index}
+(\code{x / y}), \code{difference_index} (\code{(x - y) / y}), \code{rank_difference}
+(\verb{|rank(x) - rank(y)|} with averaged ties within each matrix),
+\code{percentile_difference} (absolute difference in empirical percentiles),
+\code{logarithmic_ratio} (\code{log(1 + x) - log(1 + y)}, \code{NA} for weights at or
+below \code{-1}), \code{standardized_weight_x}, \code{standardized_weight_y} (centered
+and scaled by each matrix's standard deviation, \code{NA} for constant
+matrices), and \code{standardized_score_inflation} (their ratio). Unlike
+\code{rank_diff} and \code{percentile_diff} in \code{\link[=compare_networks]{compare_networks()}}, rank and
+percentile differences here are absolute; ratios with a zero denominator
+are \code{NA}.
+\item \code{summary_metrics}: Data frame of 22 agreement measures with columns
+\code{category}, \code{metric}, and \code{value}.
+\item \code{network_metrics}: When \code{network = TRUE}, a data frame with columns
+\code{metric}, \code{x}, and \code{y} holding one row per network metric.
+\item \code{centrality_differences}, \code{centrality_correlations}: When \code{measures} is
+non-empty (empty data frames if no names are valid), tables of node-level
+values (\code{state}, \code{centrality}, \code{x}, \code{y}, \code{difference}) and per-measure
+correlations.
 }
-\code{print()} returns its input invisibly.
-\code{plot()} returns a ggplot; with \code{type = "all"}, it draws the 2 x 2
-grid and returns it invisibly as a gtable, or with \code{combined = FALSE}
-returns the four ggplots invisibly as a named list.
 }
 \description{
-\code{compare_model()} compares two networks, or two weight matrices, edge by
-edge and returns a battery of descriptive agreement measures: weight
-deviations (mean, median, root-mean-square and maximum absolute
-difference, relative mean absolute difference, coefficient-of-variation
-ratio), four correlations (Pearson, Spearman, Kendall, distance
-correlation), five dissimilarities (Euclidean, Manhattan, Canberra,
-Bray-Curtis, Frobenius), five similarities (cosine, Jaccard, Dice,
-overlap, RV coefficient) and two pattern agreements (rank and sign
-agreement), with the two networks' metrics side by side and, on request,
-their centrality differences. It takes two \code{netobject}s,
-\code{cograph_network}s or square numeric matrices, or two members of a
-\code{netobject_group}. Both weight matrices are scaled with the same
-\code{scaling} before comparison, which decides how weights from different
-estimators are put on a common footing.
+\code{compare_model()} compares two networks or two weight matrices edge by edge.
+It returns a battery of descriptive agreement measures across five families:
+weight deviations, correlations, dissimilarities, similarities, and pattern
+agreements, as defined in the Measures section. It also places both
+networks' metrics side by side and, when requested, compares their
+centralities.
 
-The measures describe how alike the two estimated networks are; they say
-nothing about whether a difference is larger than sampling variation
-would produce. For that, test the difference with \code{\link[=permutation]{permutation()}} (two
-transition networks) or with \code{\link[=nct]{nct()}} on the two groups' observations
-(psychological networks).
-\code{\link[=compare_networks]{compare_networks()}} compares any number of networks with tidy tables
-and a \code{plot()} that draws one view per call.
+These measures describe how alike two estimated networks are, not whether
+their difference exceeds sampling variation. For formal testing, use
+\code{\link[=permutation]{permutation()}} on two transition networks or \code{\link[=nct]{nct()}} on the observations of
+two groups. To compare several networks at once with tidy tables and
+single-view plots, use \code{\link[=compare_networks]{compare_networks()}}.
 }
 \details{
-The measures, scalings and edge metrics mirror \code{tna::compare()} (tna
-1.5.4 and later) numerically. The distance correlation is that of
+Agreement measures, scalings, and edge metrics match \code{tna::compare()}
+(version 1.5.4 and later) numerically. The distance correlation is that of
 Szekely, Rizzo and Bakirov (2007), \code{NA} when one network is constant, and
-the RV coefficient that of Robert and Escoufier (1976). A network's own
-\code{directed} flag decides how its network metrics are computed; a plain
-matrix has none, nor has a \code{cograph_network} without a \code{directed} field,
-so an asymmetric one is read as directed and a
-symmetric one as undirected, after its rows and columns are matched to
-the other network's nodes by name. A tna model is read by the \code{directed}
-flag of the network it is rebuilt into.
+the RV coefficient that of Robert and Escoufier (1976).
+
+Directionality comes from each network's own directed setting. A rebuilt
+\code{tna} model uses the directed setting of its resulting network. Matrices,
+and \code{cograph} networks without a directed setting, are treated as directed
+if asymmetric and as undirected if symmetric, after their rows and columns
+are matched by node name.
 }
+\section{Measures}{
+
+The names below are those in the \code{metric} column of \code{summary_metrics}. Every
+measure uses all cells of the two weight matrices after \code{scaling}, including
+self-loops and edges with weight \code{0}. An undirected edge between two nodes
+fills two cells and counts twice.
+
+When both inputs list the nodes in the same order, exchanging \code{x} and \code{y}
+changes only \verb{Rel. Mean Abs. Diff.} and \verb{CV Ratio}. The four correlations
+are \code{NA} when all weights of one network are equal.
+
+\strong{Weight deviations} summarize the typical and extreme sizes of
+edge-by-edge differences between the two inputs, except for \verb{CV Ratio},
+which compares their spread. The first four keep the scale of the weights,
+so large values can reflect either large discrepancies or generally large
+weights. The last two are ratios without a unit.
+\itemize{
+\item \verb{Mean Abs. Diff.}: The arithmetic average of the absolute edge
+differences, in the units of the weights, starting at \code{0} for identical
+weights. Larger values indicate greater average discrepancy, and it can be
+pulled upward by a few large edge differences.
+\item \verb{Median Abs. Diff.}: The middle value of the absolute edge differences, in
+the units of the weights, starting at \code{0} for identical weights. It
+reflects the typical edge difference without being heavily shifted by a
+few extreme edges, so a small value does not rule out large differences.
+It is also \code{0} for different networks when more than half of the cells are
+equal, which is common when most edges are absent from both.
+\item \verb{RMS Diff.}: The square root of the mean squared edge difference, in the
+units of the weights, starting at \code{0} for identical weights. Because
+squaring magnifies large gaps, it penalizes isolated large discrepancies
+more than \verb{Mean Abs. Diff.} does.
+\item \verb{Max Abs. Diff.}: The largest absolute difference among all compared
+edges, in the units of the weights, starting at \code{0} for identical weights.
+It marks the worst-case gap, so it should not be read as how far most
+edges are apart.
+\item \verb{Rel. Mean Abs. Diff.}: The mean absolute edge difference divided by the
+mean absolute weight of \code{y}, starting at \code{0} for identical weights (\code{NA}
+when all weights of \code{y} are zero). A value of \code{0.2} means that the edges
+differ on average by 20\% of the average weight in \code{y}. It can exceed \code{1},
+and it changes when \code{x} and \code{y} are exchanged because \code{y} anchors the
+denominator.
+\item \verb{CV Ratio}: The coefficient of variation of the weights in \code{x} divided by
+that of the weights in \code{y}, where the coefficient of variation is the
+standard deviation divided by the mean. Values above \code{1} mean that the
+weights of \code{x} vary more relative to their mean, and exchanging \code{x} and
+\code{y} gives the reciprocal. It compares relative spread rather than
+edge-by-edge agreement, so a ratio near \code{1} does not mean the two networks
+have the same edges. With negative weights a mean can be close to zero or
+negative, and the ratio is then hard to interpret. It is \code{NA} when the
+mean of \code{x} is zero or all weights of \code{y} are equal.
+}
+
+\strong{Correlations} measure whether the edges that are strong in one network
+are also strong in the other. They do not depend on the size of the weights:
+two networks can correlate at 1 while every edge is twice as strong in one
+of them.
+
+\strong{Pearson.} The linear correlation between the edge weights of the two
+networks, from -1 to 1. A few very strong edges can largely determine it.
+
+\strong{Spearman.} The correlation between the ranks of the edge weights, from -1
+to 1. It is high when the edges have a similar order of strength in both
+networks, and it is less affected by a few very strong edges than Pearson.
+
+\strong{Kendall.} The share of pairs of edges that have the same order in both
+networks minus the share that have the opposite order, with a correction for
+ties, from -1 to 1. It is usually smaller than Spearman for the same
+networks, so the two should not be compared with each other.
+
+\strong{Distance.} The distance correlation (Sz\enc{é}{e}kely et al., 2007), from
+0 to 1. It also detects relations that are not linear. It has no sign, so a
+high value does not show whether strong edges in one network are strong or
+weak in the other.
+
+\strong{Dissimilarities} express how far apart the two networks are, so higher
+numbers mean less alike and \code{0} means identical weights. \code{Bray-Curtis} is a
+proportion. The other four depend on the size of the network, which makes
+them hard to compare across networks with different numbers of nodes.
+\itemize{
+\item \code{Euclidean}: The straight-line distance between the two sets of edge
+weights, which is the square root of the sum of the squared edge
+differences, in the units of the weights. Larger values indicate greater
+separation, and it grows with the number of nodes even when the average
+difference per edge stays constant.
+\item \code{Manhattan}: The sum of the absolute differences across all edges, in the
+units of the weights. It adds the differences without squaring them, and
+it cannot be compared directly across networks with different numbers of
+nodes.
+\item \code{Canberra}: The sum of the relative differences of the edges, where each
+absolute difference is divided by the sum of the two absolute weights.
+Each edge contributes between \code{0} and \code{1}, and an edge that is present in
+only one network contributes \code{1} whatever its weight. Edges absent from
+both networks contribute nothing, so the largest possible value is the
+number of edges present in at least one network. It weights small edges as
+strongly as large ones, so tiny differences on near-zero edges can inflate
+it even when major edges agree.
+\item \code{Bray-Curtis}: The sum of the absolute edge differences divided by the sum
+of all absolute weights in both networks, from \code{0} to \code{1} (\code{NA} when all
+weights in both networks are zero). Values near \code{0} indicate close
+agreement, and \code{1} means that no edge has weights of the same sign in both
+networks. It is not a true metric distance because it can violate the
+triangle inequality.
+\item \code{Frobenius}: The \code{Euclidean} value divided by the square root of half the
+number of nodes, \code{sqrt(n / 2)}, in the units of the weights. Lower values
+indicate closer agreement. Because of this division, it should not be read
+as an unscaled Frobenius distance, and it still grows with the number of
+nodes when the average difference per edge stays constant.
+}
+
+\strong{Similarities} measure how much weight or structure the two networks
+share, where higher values indicate closer alignment and \code{1} is the maximum.
+Zero or missing values can arise whenever one or both networks have no
+non-zero weight. \code{Jaccard}, \code{Dice} and \code{Overlap} use absolute weights, so
+they do not distinguish positive from negative edges.
+\itemize{
+\item \code{Cosine}: The cosine of the angle between the two sets of edge weights,
+from \code{-1} to \code{1} (\code{NA} when all weights of either network are zero). It is
+\code{1} when the weights of one network are a positive multiple of those of
+the other, so it ignores overall differences in magnitude. Negative values
+indicate opposite signs and can occur only with negative weights. Without
+negative weights it runs from \code{0} to \code{1}, and \code{0} means that the networks
+have no edge in common.
+\item \code{Jaccard}: The weight that the two networks share divided by the weight
+that they cover together, from \code{0} to \code{1} (\code{NA} when all weights in both
+networks are zero). The shared weight of an edge is the smaller of its two
+absolute weights, and the covered weight is the larger. It falls below \code{1}
+when the same edges are present with different weights, so it is not the
+proportion of edges in common.
+\item \code{Dice}: Twice the weight that the two networks share divided by the sum of
+all absolute weights in both networks, from \code{0} to \code{1} (\code{NA} when all
+weights in both networks are zero). It behaves like \code{Jaccard} but gives
+more weight to the shared part, so it is never lower than \code{Jaccard} on the
+same pair, and the two should not be compared with each other.
+\item \code{Overlap}: The weight that the two networks share divided by the total
+absolute weight of the network with the smaller total, from \code{0} to \code{1}
+(\code{NA} when all weights of either network are zero). A value of \code{1} means
+that no edge of the network with the smaller total is stronger than the
+same edge in the other network. A high score can therefore occur even when
+the other network has many extra edges.
+\item \code{RV}: The RV coefficient of Robert and Escoufier (1976), from \code{0} to \code{1},
+which compares the two networks by how similar their nodes are to one
+another in their outgoing weights. Values closer to \code{1} indicate that the
+same nodes resemble each other in both networks. It does not show that the
+edges are the same, because it is also \code{1} when all weights of one network
+are shifted by a constant, multiplied or reversed in sign. It is \code{NA} when
+all nodes of a network have the same outgoing weights.
+}
+
+\strong{Pattern agreements} check whether the weights have the same local order
+or the same sign in the two networks. They summarize qualitative consistency
+rather than how large the weights are. Their category in \code{summary_metrics}
+is \verb{Pattern Similarities}.
+\itemize{
+\item \verb{Rank Agreement}: The proportion of comparisons between neighboring rows
+of the weight matrix that have the same result in both networks, from \code{0}
+to \code{1} (\code{NA} when there is only one node). For each target node, the
+weight from one source node is compared with the weight from the next
+source node. The two networks agree when both weights rise, both fall or
+both stay equal. It does not compare the ranks of all edges, and its value
+depends on the order of the nodes in \code{x}.
+\item \verb{Sign Agreement}: The proportion of edges whose weights are both positive,
+both negative or both zero in the two networks, from \code{0} to \code{1}. Values
+near \code{1} indicate consistent signs across edges. Edges absent from both
+networks count as agreement, so networks with few edges can score high
+without sharing any edge. Without negative weights it only shows whether
+the same edges are present.
+}
+}
+
 \examples{
 nets <- build_network(group_regulation_long, method = "relative",
                       actor = "Actor", action = "Action", time = "Time",
@@ -233,12 +375,12 @@ nets <- build_network(group_regulation_long, method = "relative",
 compare_model(nets)
 }
 \references{
-Szekely, G. J., Rizzo, M. L., & Bakirov, N. K. (2007). Measuring and
-testing dependence by correlation of distances. \emph{The Annals of
-Statistics}, 35(6), 2769--2794. \doi{10.1214/009053607000000505}
+Szekely, G. J., Rizzo, M. L., & Bakirov, N. K. (2007). Measuring and testing
+dependence by correlation of distances. \emph{The Annals of Statistics}, 35(6),
+2769-2794. \doi{10.1214/009053607000000505}
 
-Robert, P., & Escoufier, Y. (1976). A unifying tool for linear
-multivariate statistical methods: The RV-coefficient. \emph{Journal of
-the Royal Statistical Society, Series C (Applied Statistics)}, 25(3),
-257--265. \doi{10.2307/2347233}
+Robert, P., & Escoufier, Y. (1976). A unifying tool for linear multivariate
+statistical methods: The RV-coefficient. \emph{Journal of the Royal Statistical
+Society, Series C (Applied Statistics)}, 25(3), 257-265.
+\doi{10.2307/2347233}
 }

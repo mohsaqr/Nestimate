@@ -13,124 +13,119 @@ cluster_summary(
 )
 }
 \arguments{
-\item{x}{The node-level network: a numeric square matrix whose row and
-column names (identical, in the same order) label the nodes, with
-finite weights such as transition counts, co-occurrence frequencies or
-probabilities; a \code{netobject} from \code{\link[=build_network]{build_network()}} or a bare
-\code{cograph_network}, whose weight matrix is used; or a \code{tna} model, whose
-weights are used. An \code{mcml} object is returned unchanged. A matrix
-without names labels its nodes \code{"1"}, \code{"2"}, ....}
+\item{x}{The node-level network. It can be a numeric square matrix with
+finite weights (such as transition counts, co-occurrence frequencies, or
+probabilities) whose identical row and column names label the nodes in the
+same order. It can also be a network object from \code{\link[=build_network]{build_network()}}, a bare
+network object, or a \code{tna} model, in which case its weight matrix is used. A
+matrix without names labels its nodes \code{"1"}, \code{"2"}, and so on, and an
+existing result of \code{cluster_summary()} or \code{\link[=build_mcml]{build_mcml()}} is returned
+unchanged.}
 
-\item{clusters}{The cluster of each node, required (\code{NULL}, the default,
-raises an error; \code{\link[=build_mcml]{build_mcml()}} is the verb that reads clusters from a
-\code{netobject}'s node table). Accepted forms:
-\describe{
-\item{membership vector}{One value per node, in the order of the
-matrix rows, such as \code{c(1, 1, 2, 2, 3, 3)} or \code{c("A", "A", "B")}. A
-named vector is matched to the nodes by name instead. Numeric values
-give clusters in sorted order, character values in order of first
-appearance.}
-\item{data frame}{Node names in the first column, cluster names in the
-second, such as
-\code{data.frame(node = c("A", "B", "C"), group = c("G1", "G1", "G2"))};
-the clusters come in alphabetical order.}
-\item{named list}{Cluster names mapped to their nodes, such as
-\code{list(Alpha = c("A", "B"), Beta = c("C", "D"))}; the clusters keep
-the list's order.}
-}
-Every node must belong to exactly one cluster: an unknown node, a node
-listed twice, a node left out or an empty cluster raises an error.}
-
-\item{method}{How the edges between (or within) two clusters are combined
-into one weight, with \code{\link[=net_aggregate_weights]{net_aggregate_weights()}}; zero edges are left out
-first.
-\describe{
-\item{\code{"sum"}}{(default) The total weight, which keeps the total flow.
-Suits counts such as transition frequencies.}
-\item{\code{"mean"}}{The mean weight, so a cluster of 5 nodes does not get
-5 times the weight of a cluster of 1. Suits a matrix of
-probabilities (rows summing to 1), where a sum would grow with
-cluster size.}
-\item{\code{"median"}}{The median weight, less affected by a few extreme
-weights.}
-\item{\code{"max"}}{The strongest connection.}
-\item{\code{"min"}}{The weakest connection.}
-\item{\code{"density"}}{The total weight divided by the number of possible
-edges between the two clusters (\code{n_i * n_j}). It equals \code{"mean"}
-when the block has no zero edges and is smaller than it when it has
-some.}
-\item{\code{"geomean"}}{The geometric mean of the positive weights, for
-multiplicative processes.}
+\item{clusters}{The cluster assignment for each node, which is required: the
+default \code{NULL} raises an error (\code{\link[=build_mcml]{build_mcml()}} reads clusters from a
+network's node table instead). Every node must belong to exactly one
+cluster, and an unknown node, a duplicate, an omission, or an empty cluster
+raises an error. Accepted forms are:
+\itemize{
+\item Membership vector: One value per node in matrix-row order, or a named
+vector matched by name; numeric values sort clusters, while character
+values follow first appearance.
+\item Data frame: Node names in the first column and cluster names in the
+second, producing clusters in alphabetical order.
+\item Named list: Cluster names mapped to their node vectors, keeping the list's
+order.
 }}
 
-\item{directed}{Whether the network is directed, so that A->B and B->A are
-separate edges. Default \code{TRUE}. \code{FALSE} replaces the matrix by the mean
-of it and its transpose before aggregating, which makes every layer
-symmetric; each undirected edge then counts once, so a cluster's macro
-self-loop aggregates the upper triangle of its block with the diagonal
-(and \code{"density"} divides by its \code{n_i (n_i + 1) / 2} possible edges).}
+\item{method}{Controls how edges between or within two clusters are combined
+into one weight, after leaving out zero edges. The default is \code{"sum"}.
+\itemize{
+\item \code{"sum"}: Keeps the total weight and total flow, which fits counts such as
+transition frequencies.
+\item \code{"mean"}: Computes the mean weight so a five-node cluster does not get
+five times the weight of a one-node cluster, which fits probability
+matrices.
+\item \code{"median"}: Computes the median weight to reduce the effect of extreme
+weights.
+\item \code{"max"}: Takes the strongest connection.
+\item \code{"min"}: Takes the weakest connection.
+\item \code{"density"}: Divides the total weight by \code{n_i * n_j} possible edges,
+matching \code{"mean"} with no zero edges and falling below it otherwise.
+\item \code{"geomean"}: Computes the geometric mean of positive weights for
+multiplicative processes.
+}}
 
-\item{compute_within}{Whether to build the within-cluster networks, one
-n_i x n_i matrix per cluster. Default \code{TRUE}; \code{FALSE} skips them when
-only the macro network is needed, and \code{\link[=summary]{summary()}} then reports their
-totals as \code{NA}.}
+\item{directed}{Controls whether \code{A -> B} and \code{B -> A} are treated as
+separate edges. The default is \code{TRUE}. Setting \code{FALSE} replaces the matrix
+by the mean of itself and its transpose before aggregating, making each
+layer symmetric so each undirected edge counts once: a cluster's macro
+self-loop aggregates the upper triangle of its block with the diagonal, and
+\code{"density"} divides it by \code{n_i * (n_i + 1) / 2}.}
+
+\item{compute_within}{Controls whether to build the \verb{n_i x n_i}
+within-cluster networks. The default is \code{TRUE}. Setting \code{FALSE} skips those
+matrices when only the macro network is needed, and summary tables then
+report their totals as \code{NA}.}
 }
 \value{
-An \code{mcml} object. Print it for the aggregation method, the node
-and cluster counts, the clusters and the macro weights; \code{\link[=summary]{summary()}}
-returns a data frame with one row per cluster with its size, total absolute
-within-cluster weight and between-cluster weight sent and received
-(described under \code{\link[=build_mcml]{build_mcml()}});
-\code{\link[=as_tna]{as_tna()}} turns the layers into a \code{netobject_group};
-\code{\link[=simplicial_features]{simplicial_features()}} summarises the topology of each within-cluster
-network. \code{\link[=macro_network]{macro_network()}}, which opens chosen clusters into their
-states, needs an \code{mcml} built from sequences by \code{\link[=build_mcml]{build_mcml()}}; on this
-result it raises an error of class \code{nestimate_no_expand_source}. The
-object's fields:
-\describe{
-\item{macro}{The cluster-level layer (class \code{mcml_layer}): \code{weights},
-the k x k matrix of aggregated weights, diagonal included and rows
-not normalised; \code{inits}, the column sums of that matrix normalised
-to sum to 1 (equal shares when every weight is zero); \code{labels}, the
-cluster names; and \code{data}, \code{NULL} on this route.}
-\item{clusters}{A named list of one \code{mcml_layer} per cluster: the
-n_i x n_i submatrix of its nodes, self-loops included, and its
-normalised column sums as \code{inits} (1 for a single-node cluster).
-\code{NULL} when \code{compute_within = FALSE}.}
-\item{cluster_members}{A named list of each cluster's node labels,
-such as \code{list(A = c("n1", "n2"), B = c("n3", "n4", "n5"))}.}
-\item{edges}{\code{NULL}: a matrix carries no node-level transitions. The
-sequence and edge-list routes of \code{\link[=build_mcml]{build_mcml()}} fill it.}
-\item{meta}{A list with \code{type} (always \code{"aggregate"} here), \code{method},
-\code{directed}, \code{n_nodes}, \code{n_clusters}, \code{cluster_sizes} (a named
-integer vector) and \code{source} (\code{"matrix"}).}
+The function returns an object with the macro network and the within-cluster
+networks. Printing it shows the aggregation method, node and cluster counts,
+the clusters with their nodes, and the macro weights. Calling \code{summary()}
+returns a data frame with one row per cluster containing its size, total
+absolute within-cluster weight, and between-cluster weight sent and received
+(with \code{directed = FALSE}, the received weight is \code{NA}; described under
+\code{\link[=build_mcml]{build_mcml()}}). \code{\link[=as_tna]{as_tna()}} converts the layers into a network group, and
+\code{\link[=simplicial_features]{simplicial_features()}} summarises each within-cluster network's topology.
+Expanding a chosen cluster back into its states with \code{\link[=macro_network]{macro_network()}}
+requires an object built from sequences by \code{\link[=build_mcml]{build_mcml()}}; on this result it
+raises an error.
+
+The object contains these fields:
+\itemize{
+\item \code{macro}: The cluster-level layer containing \code{weights} (the \verb{k x k}
+unnormalised matrix including the diagonal), \code{inits} (column sums
+normalised to sum to \code{1}, or equal shares when their total is not
+positive), \code{labels} (cluster names), and \code{data} (\code{NULL} on this route).
+\item \code{clusters}: A named list with one layer per cluster, holding its
+\verb{n_i x n_i} submatrix including self-loops and its normalised column sums
+as \code{inits} (\code{1} for a single-node cluster), or \code{NULL} when
+\code{compute_within = FALSE}.
+\item \code{cluster_members}: A named list mapping each cluster name to its node
+labels.
+\item \code{edges}: \code{NULL}, because a matrix carries no node-level transitions;
+sequence and edge-list routes in \code{\link[=build_mcml]{build_mcml()}} populate it.
+\item \code{meta}: A list containing \code{type} (always \code{"aggregate"} here), \code{method},
+\code{directed}, \code{n_nodes}, \code{n_clusters}, \code{cluster_sizes} (a named integer
+vector), and \code{source} (\code{"matrix"}).
 }
 }
 \description{
 \code{cluster_summary()} aggregates a node-level weight matrix to clusters of
-nodes and returns an \code{mcml} object with two levels: a macro network whose
-entry (i, j) combines every edge from a node of cluster i to a node of
-cluster j (the diagonal combines the edges inside a cluster), and one
-within-cluster network per cluster, the submatrix of its nodes. It takes a
-weight matrix, a \code{netobject}, a bare \code{cograph_network} or a \code{tna} model,
-and the clusters as a membership vector, a node-to-cluster data frame or a
-named list. This is the matrix route of Multi-Cluster Multi-Level (MCML)
-analysis; \code{\link[=build_mcml]{build_mcml()}} calls it for matrix input.
+nodes. It returns an object with two levels: a macro network and one
+within-cluster network per cluster. Entry \verb{(i, j)} of the macro network
+combines every edge from a node of cluster \code{i} to a node of cluster \code{j}, and
+the diagonal combines the edges inside a cluster. Each within-cluster
+network is the submatrix of its cluster's nodes.
 
-The macro weights are arithmetic aggregates (see \code{method}) of weights that
-already exist. They are not row-normalised and are not the transition
-probabilities of a process over clusters: the transitions between
-clusters can be counted only from the sequences, which \code{\link[=build_mcml]{build_mcml()}}
-does (its default \code{type = "tna"} gives transition probabilities between
-clusters). \code{\link[=as_tna]{as_tna()}} keeps the macro weights as
-they are and does not normalise them.
+Use \code{cluster_summary()} when you start from a weight matrix, a network
+object from \code{\link[=build_network]{build_network()}} or a bare network object, or a \code{tna} model. It
+also accepts an existing result of \code{cluster_summary()} or \code{\link[=build_mcml]{build_mcml()}} and
+returns it unchanged. This is the matrix route of Multi-Cluster Multi-Level
+analysis, and \code{\link[=build_mcml]{build_mcml()}} calls it for matrix input.
+
+The macro weights are arithmetic aggregates of existing weights, controlled
+by \code{method}. They are not row-normalised and are not transition
+probabilities over clusters. Transitions between clusters can be counted
+only from sequences, which \code{\link[=build_mcml]{build_mcml()}} does (its default \code{type = "tna"}
+gives transition probabilities between clusters). \code{\link[=as_tna]{as_tna()}} keeps the macro
+weights as they are and does not normalise them.
 }
 \details{
 \subsection{Workflow}{
 
-A typical MCML analysis:
-\preformatted{
-# 1. Create the node-level network
+A typical Multi-Cluster Multi-Level analysis follows four steps:
+
+\if{html}{\out{<div class="sourceCode">}}\preformatted{# 1. Create the node-level network
 net <- build_network(data, method = "relative")
 
 # 2. Aggregate its edges to cluster level (arithmetic aggregation)
@@ -142,32 +137,29 @@ summary(cs)    # one row per cluster
 
 # 4. Promote the layers to netobjects for downstream verbs
 nets <- as_tna(cs)
-}
+}\if{html}{\out{</div>}}
 }
 
 \subsection{The macro matrix}{
 
-The macro matrix has clusters as both rows and columns. An off-diagonal
-entry (i, j) is the aggregated weight from cluster i to cluster j; a
-diagonal entry (i, i) aggregates the edges inside cluster i.
+The macro matrix places clusters on both rows and columns. An off-diagonal
+entry \verb{(i, j)} aggregates weights from cluster \code{i} to cluster \code{j}, and a
+diagonal entry \verb{(i, i)} aggregates weights inside cluster \code{i}.
 
-Rows are not normalised: each entry is the aggregate \code{method} produces.
-Row-normalising an arithmetic aggregate here (the old \code{type = "tna"}
-combined with \code{method = "min"}, \code{"mean"} and so on) gave rows that sum to
-1 but are not a probability distribution over any process, which is why
-\code{type} was removed from the matrix route. The sequence and edge-list
-routes of \code{\link[=build_mcml]{build_mcml()}} keep \code{type}: there the aggregate is always a
-count, and \code{type} chooses between well-defined network constructions.
+Rows are not normalised, so each entry is the aggregate \code{method} produces.
+Row-normalising an arithmetic aggregate (the old \code{type = "tna"}) previously
+produced rows summing to \code{1} that did not form a probability distribution,
+so \code{type} was removed from the matrix route. Sequence and edge-list routes
+in \code{\link[=build_mcml]{build_mcml()}} keep \code{type} because their aggregates are counts.
 }
 
 \subsection{Choosing method}{
-
-\tabular{lll}{
-\strong{Input data} \tab \strong{Suggested method} \tab \strong{Reason} \cr
-Edge counts \tab \code{"sum"} \tab Keeps the total flow between clusters \cr
-Transition matrix \tab \code{"mean"} \tab Avoids cluster-size bias \cr
-Correlation matrix \tab \code{"mean"} \tab Average correlations \cr
-Dense weighted \tab \code{"max"} / \code{"median"} \tab Less sensitive to single weights \cr
+\itemize{
+\item Edge counts: \code{"sum"} keeps the total flow between clusters.
+\item Transition matrix: \code{"mean"} avoids cluster-size bias.
+\item Correlation matrix: \code{"mean"} averages correlations.
+\item Dense weighted: \code{"median"} reduces sensitivity to single weights, and
+\code{"max"} keeps the strongest connection.
 }
 }
 }
@@ -222,9 +214,8 @@ cluster_summary(mat, clusters, compute_within = FALSE)
 as_tna(cluster_summary(mat, clusters, method = "sum"))
 }
 \seealso{
-\code{\link{build_mcml}} to build an mcml from raw transitions instead
-of a weight matrix,
-\code{\link{as_tna}} to promote the layers to netobjects,
-\code{\link{macro_network}} for the cluster-level network with one
-cluster expanded back into its member states
+\code{build_mcml} to build the same kind of model from raw transitions instead of
+a weight matrix, \code{as_tna} to promote the layers to networks, \code{macro_network}
+for the cluster-level network with one cluster expanded back into its member
+states
 }

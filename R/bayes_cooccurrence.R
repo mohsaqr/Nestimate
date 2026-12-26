@@ -26,142 +26,189 @@
 #' Bayesian comparison of two co-occurrence networks
 #'
 #' @description
-#' `bayes_cooccurrence()` compares how often pairs of states appear together
-#' in the same unit (a message, a day, a session) between two groups, beyond
-#' what chance predicts from how common each state is. For each pair it
-#' returns the lift in each group (1 = the two appear together as often as
-#' chance predicts), the ratio of the two lifts with a credible interval, and
-#' whether the pair is flagged. How common each state is, the
-#' node-level difference, is reported separately.
+#' `bayes_cooccurrence()` compares how often pairs of states appear together in
+#' the same unit between two groups, beyond what chance predicts from how
+#' common each state is. A unit can be a message, a day, or a session. For each
+#' pair, the function returns the lift in each group, the ratio of the two
+#' lifts with a credible interval, and whether the pair is flagged. A lift of
+#' `1` means the two states appear together as often as chance predicts.
+#' Node-level prevalence differences are reported separately.
 #'
-#' The comparison adjusts for unit size: a unit with more events contains
-#' more states, so any two states are more likely to appear in it together by
-#' chance. Chance is therefore judged among units of the same size, and the
-#' sizes are combined with the same weights in both groups. Sizes too rare to
-#' judge on their own (fewer than `min_units` units in a group) are combined
-#' with neighbouring sizes, so units can be messages of 2 codes or sequences
-#' of 100 events. Units with fewer
-#' than `min_size` events (with the default 2, units holding a single state)
-#' cannot contain a pair and are left out.
+#' The comparison adjusts for unit size because a unit with more events holds
+#' more states, which raises the chance that two states appear together. Chance
+#' is therefore judged among units of the same size, and the sizes are combined
+#' with the same weights in both groups. Sizes with fewer than `min_units`
+#' units in a group are combined with neighbouring sizes, so units can be
+#' messages of two codes or sequences of 100 events. Units smaller than
+#' `min_size` are left out. With the default `2`, these units hold at most one
+#' state and cannot contain a pair.
 #'
 #' @details
-#' For a pair \eqn{a, b}, group \eqn{g} and unit size \eqn{s}, the counts of
-#' units with both, \eqn{a} only, \eqn{b} only and neither are multinomial
-#' with probabilities \eqn{\theta_{gs}}{theta_gs}, with prior
-#' \eqn{\mathrm{Dirichlet}(c\,m)}{Dirichlet(c m)}, where \eqn{m} is the table
-#' expected if \eqn{a} and \eqn{b} were unrelated (from their shares in that
-#' size) and \eqn{c} is set so the "both" cell receives `prior` units. The
-#' lift is standardised over sizes with \eqn{w_s} the pooled share of units of
-#' size \eqn{s}:
-#' \deqn{L_g = \frac{\sum_s w_s \theta_{gs,11}}{\sum_s w_s \pi_{gs,a}\pi_{gs,b}}.}{L_g = sum_s w_s theta_gs11 / sum_s w_s pi_gsa pi_gsb.}
-#' A pair is flagged when the interval of \eqn{L_x / L_y} excludes 1, the
-#' ratio is beyond `ratio_threshold` (or below its inverse), and both groups
-#' have at least `min_pair` units containing the pair.
+#' ## Model and flagging
 #'
-#' Without `actor`, the interval comes from the Dirichlet posteriors, which
-#' treat units as independent. With `actor`, it comes from a Bayesian
-#' bootstrap over actors: whole actors are reweighted on each draw, so the
-#' interval reflects how much actors differ. The interval that treats units
-#' as independent is kept in the result for comparison (`pooled_lower`,
-#' `pooled_upper`, and `width_ratio`, the nested interval's width over the
-#' independent one's).
+#' For a pair of states `a` and `b`, a group `g`, and a unit size `s`, the
+#' counts of units with both states, `a` only, `b` only, and neither follow a
+#' multinomial distribution with probabilities `theta_gs`. The prior is
+#' Dirichlet(`c * m`), where `m` is the expected table if `a` and `b` were
+#' unrelated (computed from their shares at size `s`), and `c` is chosen so the
+#' "both" cell receives `prior` units. The lift is standardised across sizes
+#' using `w_s`, the pooled share of units of size `s`:
 #'
-#' @param data The units, either a long data frame with one row per event
-#'   (`field` the state column, `by` the unit column), or a 0/1 data frame
-#'   with one row per unit (`field` the state columns, `by = NULL`).
-#' @param field The column holding the states (long data), or the state
-#'   columns (0/1 data).
-#' @param by Long data: the column identifying the unit (for example
-#'   `"message_id"`). `NULL` for 0/1 data.
-#' @param group The column giving each unit's group (two values, constant
-#'   within a unit), or for 0/1 data a vector with one value per row. The
-#'   first group (`x`) is the first factor level, or the first value in
-#'   sorted order.
-#' @param actor Optional: the column giving the actor each unit belongs to
-#'   (constant within a unit), for example a student or session, when units
-#'   are nested in actors. Default `NULL`: every unit treated as independent.
-#' @param size The size of each unit: `"events"` (default for long data, the
-#'   number of rows of the unit), `"states"` (the number of distinct states;
-#'   the default for 0/1 data), or the name of a numeric column.
-#' @param prior The prior's weight, in expected co-occurrences added to the
-#'   "both" cell of every size. Default `0.5`.
-#' @param min_size Units smaller than this are left out. Default `2`.
-#' @param min_units Units are compared with units of the same size. Sizes
-#'   with fewer than this many units, in either group, are combined with
-#'   neighbouring sizes until they reach it. Default `30`.
-#' @param ratio_threshold The lift ratio a pair must be beyond to be flagged.
-#'   Default `1.1`.
-#' @param min_pair The fewest units containing the pair, in each group, for
-#'   it to be flagged (rarer pairs are reported with `rare = TRUE`).
-#'   Default `20`.
-#' @param draws Posterior (or, with `actor`, bootstrap) draws, at least
-#'   100. Default `4000`.
-#' @param ci The mass of the credible interval. Default `0.95`.
-#' @param seed An integer that makes the draws reproducible. Default `NULL`.
+#' ```
+#' L_g = sum_s(w_s * theta_gs11) / sum_s(w_s * pi_gsa * pi_gsb)
+#' ```
 #'
-#' @return A `net_bayes_cooc` object, a list with
-#' \describe{
-#'   \item{results}{One row per pair of states `a`, `b`: `both_x` and
-#'     `both_y` (units with both), `share_x` and `share_y` (the share of units
-#'     with both), `lift_x` and `lift_y` (the size-adjusted lifts, posterior
-#'     medians; with `actor`, medians over the bootstrap draws), `ratio`,
-#'     `ratio_lower` and `ratio_upper` (the median lift ratio `x / y` and its
-#'     interval), `p_difference` (the probability of direction: the share of
-#'     draws on the more probable side of a ratio of 1), `n_sizes` (the size
-#'     groups with enough data, below), `consistent`, `rare` (fewer than
-#'     `min_pair` units with both in either group) and `sig`. A size group
-#'     has enough data when each group holds at least 2 units of that size
-#'     and at least 5 of them contain the pair; `consistent` is `TRUE` when
-#'     at least 2 size groups have enough data and the crude lift ratio of
-#'     every one of them lies on the same side of 1 as `ratio`, and `FALSE`
-#'     otherwise. With `actor`, also `pooled_lower`, `pooled_upper` and
-#'     `width_ratio` (see *Details*).}
-#'   \item{prevalence}{One row per state: `share_x` and `share_y` (its
-#'     observed share of units in each group), `ratio`, `ratio_lower` and
-#'     `ratio_upper` (the posterior median share ratio `x / y` and its
-#'     interval; with `actor`, over the bootstrap draws) and `sig` (the
-#'     interval excludes 1 and the ratio is beyond `ratio_threshold`).}
-#'   \item{ratio, ratio_lower, ratio_upper, sig, diff, p_values}{Symmetric
-#'     state x state matrices of the same, with `diff` the log lift ratio and
-#'     `p_values` the two-sided p-equivalent `2 * (1 - p_difference)`, which
-#'     is not a p-value.}
-#'   \item{groups, n_units, n_dropped, sizes, size_range, settings}{The two
-#'     group labels, units per group, units left out for being too small, the
-#'     labels of the size groups used (`"3"` or `"13-20"`), the smallest and
-#'     largest unit size kept, and the settings.}
-#'   \item{actor, n_actors}{The `actor` column and the actors per group
-#'     (`NULL` without `actor`).}
-#'   \item{units, args}{The parsed units (a units x states presence matrix
-#'     `P`, the group indicator `g`, the size group `size` and the actor
-#'     `cluster`) and the call's arguments, which [bayes_sensitivity()]
-#'     reruns.}
-#' }
-#' `print()` summarises it, `summary()` returns `results`, `plot()` draws the
-#' difference network, and
+#' Here `theta_gs11` is the probability of both states, and `pi_gsa` and
+#' `pi_gsb` are the probabilities of `a` and of `b`.
+#'
+#' A pair is flagged when the credible interval for `L_x / L_y` excludes `1`,
+#' the ratio is above `ratio_threshold` or below `1 / ratio_threshold`, and
+#' both groups have at least `min_pair` units containing both states.
+#'
+#' ## Accounting for actors
+#'
+#' Without `actor`, the credible interval comes from the Dirichlet posteriors,
+#' which treat units as independent. With `actor`, the interval comes from a
+#' Bayesian bootstrap over actors that reweights whole actors on each draw, so
+#' the interval reflects between-actor variation. The independent-unit interval
+#' is still stored for comparison as `pooled_lower` and `pooled_upper`,
+#' together with `width_ratio` (the nested interval's width divided by the
+#' independent interval's width).
+#'
+#' @param data The input units, provided either as a long data frame with one
+#'   row per event or as a 0/1 data frame with one row per unit. In long data,
+#'   `field` names the state column and `by` names the unit column. In 0/1 data,
+#'   `field` names the state columns and `by` is `NULL`.
+#' @param field The name of the column holding states in long data, or the
+#'   names of the state columns in 0/1 data.
+#' @param by For long data, the column that identifies each unit, such as
+#'   `"message_id"`. Set this argument to `NULL` for 0/1 data.
+#' @param group The column giving each unit's group in long data, or a vector
+#'   with one value per row for 0/1 data. There must be exactly two groups, and
+#'   the value must be constant within each unit. The first group (`x`) is the
+#'   first factor level, or the first value in sorted order.
+#' @param actor An optional column giving the actor that each unit belongs to,
+#'   such as a student or session, which must be constant within a unit. The
+#'   default is `NULL`, which treats every unit as independent.
+#' @param size How unit size is measured. Use `"events"` for the number of rows
+#'   in a unit (the default for long data), `"states"` for the number of distinct
+#'   states (the default for 0/1 data), or the name of a numeric column.
+#' @param prior The prior weight, measured in expected co-occurrences added to
+#'   the "both" cell of every unit size. The default is `0.5`.
+#' @param min_size The smallest unit size kept in the comparison; smaller units
+#'   are left out. The default is `2`.
+#' @param min_units The minimum number of units required for a size to be
+#'   judged on its own. Sizes with fewer units in either group are combined with
+#'   neighbouring sizes until they reach this count. The default is `30`.
+#' @param ratio_threshold The lift ratio cutoff a pair must pass to be flagged.
+#'   The default is `1.1`.
+#' @param min_pair The fewest units containing the pair in each group needed
+#'   for the pair to be flagged. Rarer pairs are kept in the output with
+#'   `rare = TRUE`. The default is `20`.
+#' @param draws The number of posterior draws, or bootstrap draws when `actor`
+#'   is supplied, which must be at least `100`. The default is `4000`.
+#' @param ci The probability mass contained in the credible interval. The
+#'   default is `0.95`.
+#' @param seed An optional integer that makes the draws reproducible. The
+#'   default is `NULL`.
+#' @param x A result of `bayes_cooccurrence()` passed to `print()` or `plot()`.
+#' @param ... Extra arguments that are ignored, or passed to `cograph::splot()`
+#'   when `plot()` draws a network.
+#' @param object A result of `bayes_cooccurrence()` passed to `summary()`.
+#' @param what The table returned by `summary()`, either `"pairs"` (the
+#'   default) or `"prevalence"`.
+#' @param significant_only Controls whether `plot()` draws only the flagged
+#'   pairs. The default is `TRUE`.
+#' @param title An optional plot title for `plot()`.
+#' @param state_colors Optional colours for the states in `plot()`, given as a
+#'   named vector like [set_state_colors()]. The default is `NULL`, which uses
+#'   the package's Okabe-Ito palette in alphabetical order of states, matching a
+#'   network built from the same data. Nodes are filled with these colours, and a
+#'   state with a flagged prevalence ratio shows its ratio (`x / y`) under its
+#'   name.
+#' @return
+#' The function returns a list with these elements:
+#'
+#' * `results`: A data frame with one row per state pair (`a` and `b`).
+#'   * `both_x`, `both_y`: Counts of units in each group that contain both
+#'     states.
+#'   * `share_x`, `share_y`: Shares of units in each group that contain both
+#'     states.
+#'   * `lift_x`, `lift_y`: Size-adjusted lifts, given as posterior medians (or
+#'     medians over bootstrap draws when `actor` is used).
+#'   * `ratio`, `ratio_lower`, `ratio_upper`: The median lift ratio `x / y` and
+#'     its credible interval.
+#'   * `p_difference`: The probability of direction, defined as the share of
+#'     draws on the more probable side of a ratio of `1`.
+#'   * `n_sizes`: The number of size groups with enough data for the
+#'     consistency check.
+#'   * `consistent`: Logical flag that is `TRUE` when at least `2` size groups
+#'     have enough data and every one of their crude lift ratios lies on the
+#'     same side of `1` as `ratio`, and `FALSE` otherwise. A size group has
+#'     enough data when each group holds at least `2` units of that size and at
+#'     least `5` of them contain both states.
+#'   * `rare`: Logical flag indicating fewer than `min_pair` units with both
+#'     states in either group.
+#'   * `sig`: Logical flag indicating whether the pair is flagged.
+#'   * `pooled_lower`, `pooled_upper`, `width_ratio`: Included when `actor` is
+#'     supplied, giving the independent-unit interval bounds and the
+#'     nested-to-pooled width ratio.
+#' * `prevalence`: A data frame with one row per state.
+#'   * `state`: The state label.
+#'   * `share_x`, `share_y`: Observed share of units in each group containing
+#'     the state.
+#'   * `ratio`, `ratio_lower`, `ratio_upper`: Posterior median share ratio
+#'     `x / y` and its credible interval (from bootstrap draws when `actor` is
+#'     used).
+#'   * `sig`: Logical flag that is `TRUE` when the interval excludes `1` and
+#'     `abs(log(ratio)) > log(ratio_threshold)`.
+#' * `ratio`, `ratio_lower`, `ratio_upper`, `sig`, `diff`, `p_values`:
+#'   Symmetric state-by-state matrices matching the pair results. `diff` holds
+#'   `log(ratio)`, and `p_values` holds `2 * (1 - p_difference)`, which is not
+#'   a p-value.
+#' * `groups`: The two group labels.
+#' * `n_units`: Counts of units kept per group.
+#' * `n_dropped`: Counts of units excluded for being smaller than `min_size`
+#'   per group.
+#' * `sizes`: Labels of the size groups used, such as `"3"` or `"13-20"`.
+#' * `size_range`: The smallest and largest unit sizes kept.
+#' * `settings`: A list of the settings used in the fit (`prior`, `min_size`,
+#'   `min_units`, `ratio_threshold`, `min_pair`, `draws`, `ci`, and `size`).
+#' * `actor`: The `actor` column name, or `NULL` when omitted.
+#' * `n_actors`: Counts of actors per group, or `NULL` when `actor` is omitted.
+#' * `units`: A list with the parsed units (`P`, the units-by-states presence
+#'   matrix; `g`, the group indicator; `size`, the size group; and `cluster`,
+#'   the actor IDs).
+#' * `args`: A list of the call's arguments, which [bayes_sensitivity()]
+#'   reruns.
+#'
+#' `print()` summarises the object, `summary()` returns `results` or
+#' `prevalence`, `plot()` draws the difference network, and
 #' [cooccurrence_pair()] breaks one pair down into its parts.
-#'
 #' @references
 #' Johnston, L. & Jendoubi, T. (2026). How Delivery Mode Reshapes Resource
 #' Engagement: A Bayesian Differential Network Analysis. TNA Workshop 2026.
 #'
 #' DuMouchel, W. (1999). Bayesian data mining in large frequency tables, with
-#' an application to the FDA spontaneous reporting system. \emph{The American
-#' Statistician}, 53(3), 177-190.
+#' an application to the FDA spontaneous reporting system. _The American
+#' Statistician_, 53(3), 177-190.
 #'
 #' Fienberg, S. E., & Holland, P. W. (1973). Simultaneous estimation of
-#' multinomial cell probabilities. \emph{Journal of the American Statistical
-#' Association}, 68(343), 683-691.
+#' multinomial cell probabilities. _Journal of the American Statistical
+#' Association_, 68(343), 683-691.
 #'
 #' Gotelli, N. J. (2000). Null model analysis of species co-occurrence
-#' patterns. \emph{Ecology}, 81(9), 2606-2621.
+#' patterns. _Ecology_, 81(9), 2606-2621.
 #'
 #' Noren, G. N., Hopstadius, J., & Bate, A. (2013). Shrinkage
 #' observed-to-expected ratios for robust and transparent large-scale pattern
-#' discovery. \emph{Statistical Methods in Medical Research}, 22(1), 57-69.
+#' discovery. _Statistical Methods in Medical Research_, 22(1), 57-69.
 #'
-#' Rubin, D. B. (1981). The Bayesian bootstrap. \emph{The Annals of
-#' Statistics}, 9(1), 130-134.
-#'
+#' Rubin, D. B. (1981). The Bayesian bootstrap. _The Annals of Statistics_,
+#' 9(1), 130-134.
+#' @seealso
+#' [cooccurrence()] to build a co-occurrence network; [bayes_compare()] for
+#' transition networks.
 #' @examples
 #' \donttest{
 #' # High vs low achievers: states co-occur when they appear in the same
@@ -175,8 +222,6 @@
 #'                                 actor = "Group", seed = 1)
 #' cooccurrence_pair(co_nested, "adapt", "synthesis")
 #' }
-#' @seealso [cooccurrence()] to build a co-occurrence network;
-#'   [bayes_compare()] for transition networks.
 #' @export
 bayes_cooccurrence <- function(data, field, by = NULL, group, actor = NULL,
                                size = NULL, prior = 0.5, min_size = 2L,
@@ -477,9 +522,6 @@ bayes_cooccurrence <- function(data, field, by = NULL, group, actor = NULL,
 
 
 #' @rdname bayes_cooccurrence
-#' @param x A `net_bayes_cooc` object.
-#' @param ... Ignored, or for `plot(type = "network")` passed to
-#'   `cograph::splot()`.
 #' @export
 print.net_bayes_cooc <- function(x, ...) {
   r <- x$results; s <- x$settings
@@ -513,8 +555,6 @@ print.net_bayes_cooc <- function(x, ...) {
 
 
 #' @rdname bayes_cooccurrence
-#' @param object A `net_bayes_cooc` object.
-#' @param what For `summary()`: `"pairs"` (default) or `"prevalence"`.
 #' @export
 summary.net_bayes_cooc <- function(object, what = c("pairs", "prevalence"), ...) {
   what <- match.arg(what)
@@ -523,14 +563,6 @@ summary.net_bayes_cooc <- function(object, what = c("pairs", "prevalence"), ...)
 
 
 #' @rdname bayes_cooccurrence
-#' @param significant_only For `plot()`: only the flagged pairs. Default `TRUE`.
-#' @param title For `plot()`: the title.
-#' @param state_colors For `plot()`: colours for the states, a named vector
-#'   as in [set_state_colors()]. Default `NULL`: the package's default state
-#'   colours (Okabe-Ito, dealt in alphabetical order of the states), the
-#'   colours the same states have in a network built from the same data.
-#'   Nodes are filled with them; a state whose prevalence ratio is flagged
-#'   shows its prevalence ratio (first group / second) under its name.
 #' @export
 plot.net_bayes_cooc <- function(x, significant_only = TRUE, title = NULL,
                                 state_colors = NULL, ...) {
@@ -574,21 +606,48 @@ plot.net_bayes_cooc <- function(x, significant_only = TRUE, title = NULL,
 #' Break one pair of a co-occurrence comparison into its parts
 #'
 #' @description
-#' Why does a pair differ (or not)? The share of units containing both states
-#' is the product of how common each state is and how much they go together
-#' (the lift), and the lift itself depends on unit size. `cooccurrence_pair()`
-#' shows each part for both groups, and the 2 x 2 table of every unit size.
+#' `cooccurrence_pair()` decomposes a single state pair from a co-occurrence
+#' comparison so researchers can see why two groups differ or agree. The share
+#' of units containing both states equals the product of the prevalence of the
+#' two states and their unadjusted lift, and lift itself depends on unit size.
+#' The function reports each component for both groups alongside 2 x 2 tables
+#' for each unit size.
 #'
-#' @param x A `net_bayes_cooc` object from [bayes_cooccurrence()].
-#' @param a,b The two states.
-#' @return A `net_bayes_cooc_pair` object: `parts`, a data frame of the parts
-#'   (share with both, share with each state, crude lift, size-adjusted lift)
-#'   for each group and their ratio; and `tables`, one 2 x 2 table (with
-#'   totals) per unit size and group, each with the count expected by chance
-#'   and the lift. `print()` shows both.
+#' @details
+#' ## Components and tables
+#'
+#' For each group, `cooccurrence_pair()` computes the share of units with both
+#' states, the share with `a`, the share with `b`, and the unadjusted lift
+#' (`share_both / (share_a * share_b)`). It pairs those values with the
+#' size-adjusted lift from `x` and their ratios between the two groups. For
+#' every non-empty combination of unit size and group, it also builds a 2 x 2
+#' table with totals, expected count under independence, and
+#' observed-to-expected lift.
+#'
+#' @param x A co-occurrence comparison object returned by
+#'   [bayes_cooccurrence()]. It supplies the unit-level indicators, group labels,
+#'   unit sizes, and pairwise results.
+#' @param a The name of the first state in the pair to inspect. It must be one
+#'   of the states in `x` and differ from `b`.
+#' @param b The name of the second state in the pair to inspect. It must be one
+#'   of the states in `x` and differ from `a`.
+#' @param ... Ignored.
+#' @return
+#' A list containing:
+#'
+#' * `parts`: A data frame with the share of units with both states, the share
+#'   with each state, the unadjusted lift, and the size-adjusted lift for each
+#'   group, and the ratio between groups.
+#' * `tables`: Named entries, one per non-empty unit size and group, each
+#'   holding a 2 x 2 table with totals, expected count under independence, and
+#'   lift.
+#'
+#' Calling `print()` displays both summaries.
 #' @references
 #' Johnston, L. & Jendoubi, T. (2026). How Delivery Mode Reshapes Resource
 #' Engagement: A Bayesian Differential Network Analysis. TNA Workshop 2026.
+#' @seealso
+#' [bayes_cooccurrence()]
 #' @examples
 #' \donttest{
 #' co <- bayes_cooccurrence(group_regulation_long, field = "Action", by = "Actor",
@@ -643,7 +702,6 @@ cooccurrence_pair <- function(x, a, b) {
 
 
 #' @rdname cooccurrence_pair
-#' @param ... Ignored.
 #' @export
 print.net_bayes_cooc_pair <- function(x, ...) {
   cat(sprintf("Co-occurrence of %s and %s: %s vs %s (units of size %d or more)\n\n", x$a, x$b,

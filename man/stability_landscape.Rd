@@ -23,151 +23,159 @@ stability_landscape(
 \method{plot}{net_landscape}(x, state_colors = NULL, ...)
 }
 \arguments{
-\item{x}{The network or sequences: a transition network from
-\code{\link[=build_network]{build_network()}} with method \code{"relative"} or \code{"frequency"} (or a bare
-\code{cograph_network} of one), a grouped one (\code{netobject_group}, for example
-\code{\link[=build_network]{build_network()}} of a \code{\link[=build_clusters]{build_clusters()}} result), a \code{tna} model or a \code{group_tna} (one landscape
-per group), or a
-wide sequence data frame or matrix. A network must count one-step transitions (a
-window wider than one position raises an error) and carry its sequences;
-a network of another method (for example \code{"glasso"}) raises an error of
-class \code{nestimate_not_markov}. For the \code{print()} and \code{plot()} methods: a
-\code{net_landscape} object.}
+\item{x}{For \code{stability_landscape()}, the transition network or sequences to
+analyze. It accepts a network from \code{\link[=build_network]{build_network()}} with method
+\code{"relative"} or \code{"frequency"} (or a bare network of one), a grouped network
+(such as \code{\link[=build_network]{build_network()}} of a \code{\link[=build_clusters]{build_clusters()}} result), a \code{tna} model, a
+\code{group_tna} model with one landscape per group, or a wide sequence data
+frame or matrix. The network must count one-step transitions (a window wider
+than one position raises an error) and carry its sequences. A network of
+another method, such as \code{"glasso"}, raises an error. For \code{print()} and
+\code{plot()}, a result of \code{stability_landscape()}.}
 
-\item{states}{Every state, each named once, in the order to draw them (for
-example from least to most engaged). Default \code{NULL}, the alphabetical
-order. A vector that leaves out, adds or repeats a state raises an error
-of class \code{nestimate_bad_input}.}
+\item{states}{Every state, each named once, in the order used to draw the
+landscape, such as from least to most engaged. The default is \code{NULL}, which
+uses alphabetical order. A vector that leaves out, adds, or repeats a state
+raises an error. Changing this vector changes the left-to-right order of
+cups in the plot and tables.}
 
-\item{iter}{The number of bootstrap resamples of sequences behind the
-intervals, a non-negative whole number. Default \code{1000}; \code{0} skips the
-resampling and leaves the intervals \code{NA}.}
+\item{iter}{The number of bootstrap resamples of sequences used to build the
+intervals, given as a non-negative whole number. The default is \code{1000}.
+Setting \code{0} skips resampling and leaves the intervals as \code{NA}.}
 
-\item{ci_level}{The interval level, a number between 0 and 1. Default
-\code{0.95}.}
+\item{ci_level}{The confidence level for the intervals, given as a number
+between \code{0} and \code{1}. The default is \code{0.95}. Changing it widens or narrows
+the intervals.}
 
-\item{seed}{A seed for the resampling. It applies to this call only: the
-session's random state is restored afterwards. Default \code{NULL}.}
+\item{seed}{A random seed used only for this call's resampling. The default
+is \code{NULL}. The session's random state is restored after the call finishes.}
 
-\item{cols}{For a wide data frame: the columns holding the positions.
-Needed when they are not a numbered run (\code{T1}, \code{T2}, ...) or one of them
-is called \code{action}; such a frame without \code{cols} raises an error of class
-\code{nestimate_bad_input}. Default \code{NULL}.}
+\item{cols}{For a wide data frame, the columns that hold the sequence
+positions. The default is \code{NULL}. Supply \code{cols} when the position columns
+are not a numbered run such as \code{T1}, \code{T2}, or when one of them is named
+\code{action}.}
 
-\item{object}{For the \code{summary()} method: a \code{net_landscape} object.}
+\item{object}{For \code{summary()}, a result of \code{stability_landscape()}.}
 
-\item{table}{For the \code{summary()} method: which table to return, \code{"cups"}
-(default), \code{"exits"} or \code{"circulation"}. The circulation exists for
-three states only; asking for it otherwise raises an error of class
-\code{nestimate_bad_input}.}
+\item{table}{For \code{summary()}, which table to return. Accepted values are
+\code{"cups"} (the default), \code{"exits"}, and \code{"circulation"}. Net circulation is
+defined only for three states, and asking for it otherwise raises an error.}
 
-\item{...}{Ignored.}
+\item{...}{Ignored extra arguments.}
 
-\item{digits}{For the \code{print()} method: decimal places (the circulation
-gets two more). Default \code{2}.}
+\item{digits}{For \code{print()}, the number of decimal places to display. The
+default is \code{2}, and net circulation prints with two extra decimal places.}
 
-\item{state_colors}{For the \code{plot()} method: colours for the states, for
-this figure only. Named, \code{c(state = "#0072B2")}, it overrides the states
-it names; unnamed, it gives one colour per state in \code{states} order.
-Default \code{NULL}: the colours of the network the result came from (set
-with \code{\link[=set_state_colors]{set_state_colors()}}), Okabe-Ito for the rest, as every figure of
-that network draws them.}
+\item{state_colors}{For \code{plot()}, colours for the states in this figure
+only. The default is \code{NULL}, which uses the network's colours (set with
+\code{\link[=set_state_colors]{set_state_colors()}}) and Okabe-Ito for any remaining states. A named vector
+such as \code{c(state = "#0072B2")} overrides the named states; an unnamed vector
+assigns one colour per state in \code{states} order.}
 }
 \value{
-A \code{net_landscape} object. \code{print()} shows each state's depth with
-its interval, expected stay, stay probability and share, and the net
-circulation for three states; \code{summary()} returns the tables below;
-\code{plot()} returns the landscape as a \code{ggplot}, one panel per network, with
-the intervals as bars and the expected stay and share written under
-each cup (with two or three states also the exit probabilities), and with three states the net
-circulation and its interval at the top of the panel. \code{print()} returns its input
-invisibly.
+An object with one landscape per network. \code{print()} shows each state's depth
+with its interval, expected stay, stay probability, and share, and the net
+circulation for three states, and returns its input invisibly. \code{plot()}
+returns a \code{ggplot} with one panel per network, the intervals as bars, the
+expected stay and share written under each cup, and, with three states, the
+net circulation and its interval at the top of the panel.
 
-\code{summary()} returns a data frame. With \code{table = "cups"}: one row per
-network and state, with \code{group}, \code{state}, \code{depth}, \code{ci_lower},
-\code{ci_upper}, \code{dwell} (expected consecutive steps in the state), \code{stay}
-(\eqn{P_{ii}}), \code{share} (share of observed time steps in the state),
-\code{n_from} (transitions out of the state, self-transitions included) and
-\code{resamples}. With \code{table = "exits"}: one row per network and pair of
-distinct states, with \code{group}, \code{from}, \code{to}, \code{probability} (the one-step transition
-probability \eqn{P_{ij}}, stays included in the denominator) and \code{count}.
-With \code{table = "circulation"}: one row per network, with \code{group},
+\code{summary()} returns a data frame whose rows depend on \code{table}:
+\itemize{
+\item \code{table = "cups"}: One row per network and state, with columns \code{group},
+\code{state}, \code{depth}, \code{ci_lower}, \code{ci_upper}, \code{dwell} (expected consecutive
+steps in the state), \code{stay} (\code{P_ii}), \code{share} (share of observed time
+steps in the state), \code{n_from} (transitions out of the state,
+self-transitions included), and \code{resamples}.
+\item \code{table = "exits"}: One row per network and pair of distinct states, with
+columns \code{group}, \code{from}, \code{to}, \code{probability} (\code{P_ij}, stays included in
+the denominator), and \code{count}.
+\item \code{table = "circulation"}: One row per network, with columns \code{group},
 \code{cycle} (the direction of the net flow), \code{current}, \code{ci_lower},
-\code{ci_upper} and \code{resamples} (resamples with a unique stationary
+\code{ci_upper}, and \code{resamples} (resamples with a unique stationary
 distribution).
+}
 
-The object's fields:
-\describe{
-\item{fits}{One fit per network, named \code{"network"} for a single one
-and by group for a grouped one; each holds the cups, exits and
-circulation tables and the numbers of sequences and transitions.}
-\item{states}{The states, in drawing order.}
-\item{iter, ci_level}{The resampling settings.}
+The object contains these fields:
+\itemize{
+\item \code{fits}: One fit per network, named \code{"network"} for a single network and by
+group for a grouped one, holding the cups, exits, and circulation tables
+plus sequence and transition counts.
+\item \code{states}: The states in drawing order.
+\item \code{iter}: The number of bootstrap resamples used.
+\item \code{ci_level}: The interval level used.
 }
 }
 \description{
 \code{stability_landscape()} estimates the ball-in-cup landscape (Scheffer et
-al. 2009) of a transition network, which \code{plot()} draws: one cup per
-state, whose depth is the stability of that state, how long the process
-stays once it is there. A
-state with stay probability \eqn{P_{ii}} is left after
-\eqn{1 / (1 - P_{ii})} steps on average (its expected stay, or dwell
-time), and its cup depth is the log of that time, \eqn{-\log(1 - P_{ii})},
-so that dwell time = \eqn{e^{depth}}: the escape-time law of a particle in
-a potential well (Kramers 1940). A state that is left at once has depth 0,
-no cup at all. It takes a \code{"relative"} or \code{"frequency"} network, a grouped
-network (one landscape per group, on one state order) or the wide
-sequences themselves, and gives every depth a percentile interval from
-resampling whole sequences.
+al. 2009) of a transition network, which \code{plot()} draws as one cup per
+state. Each cup's depth measures the stability of that state, that is, how
+long the process stays once it enters. A state with stay probability \code{P_ii}
+is left after \code{1 / (1 - P_ii)} steps on average, which is its expected stay
+or dwell time. Its cup depth is the logarithm of that time,
+\code{-log(1 - P_ii)}, so that dwell time equals \code{exp(depth)}. This follows the
+escape-time law of a particle in a potential well (Kramers 1940). A state
+that is left at once has depth \code{0} and no cup.
 
-Depth is a property of the state alone. How often the process enters the
-state is its \code{share} of the observed time steps, reported beside the
-depth, and where it goes next is in the exit probabilities
-(\code{summary(x, table = "exits")}), the one-step transition probabilities
-\eqn{P_{ij}}: their denominator includes the stays, so a state's exits
-sum to \eqn{1 - P_{ii}}. The plot writes them under each cup. With three
-states the result also reports the net circulation,
-the net probability flux \eqn{\pi_i P_{ij} - \pi_j P_{ji}} around the
-cycle, which stationarity makes equal on all three edges (Schnakenberg
-1976): zero for a chain whose every transition is as common as its
-reverse. The depths pool every sequence and every time step; whether they
-change over time or along a covariate is what \code{\link[=landscape_trend]{landscape_trend()}}
-shows, and how long the process takes to get from one state to another is
-given by \code{\link[=passage_time]{passage_time()}}.
+The function accepts a \code{"relative"} or \code{"frequency"} transition network, a
+grouped network with one landscape per group on a shared state order, or
+wide sequences themselves. It computes a percentile confidence interval for
+every depth by resampling whole sequences.
+
+Depth is a property of the state alone. How much time the process spends in
+a state is its \code{share} of the observed time steps, reported beside the
+depth. Where the process goes next appears in the exit probabilities,
+returned by \code{summary(x, table = "exits")}. Those one-step transition
+probabilities \code{P_ij} include stays in the denominator, so a state's exits
+sum to \code{1 - P_ii}. The plot writes them under each cup when there are two or
+three states.
+
+With three states, the result also reports the net circulation. Net
+circulation is the net probability flux \code{pi_i * P_ij - pi_j * P_ji} around
+the cycle, where \code{pi} is the stationary distribution. Stationarity makes
+this flux equal on all three edges (Schnakenberg 1976), and it is zero for a
+chain whose every transition is as common as its reverse. The depths pool
+every sequence and every time step. To see whether depths change over time
+or along a covariate, use \code{\link[=landscape_trend]{landscape_trend()}}. To see how long the process
+takes to move from one state to another, use \code{\link[=passage_time]{passage_time()}}.
 }
 \details{
-Network input replays the network's per-sequence weighting, concatenation
-and boundary markers (a \code{start} or \code{end} state is a state of the
-landscape), and the concatenated sequences are the resampling units. An
-end state, or any state seen only at the last position of a sequence, has
-no outgoing transitions, so its depth, stay and dwell are \code{NA}, and the
-plot draws it flat at depth 0, without a cup.
-Scaled, thresholded or otherwise modified networks whose weights do not
-match their stored sequences are refused; pass the original sequences to
-estimate a new landscape. The \code{share} column counts prepared positions
-without sequence weighting.
+\subsection{Sequence preparation and resampling}{
 
-In a resample where a state is never left, its depth is infinite, so an
-upper interval limit can be \code{Inf}; a resample in which a state never
-occurs is left out of that state's interval (\code{resamples} counts the
-rest). Only the cup floors carry data in the plot; the curve between them
-is a smooth join, and every rim is drawn at 0.
-}
-\section{Errors}{
+When you pass a network, \code{stability_landscape()} replays its per-sequence
+weighting, concatenation, and boundary markers. A \code{start} or \code{end} boundary
+marker counts as a state of the landscape. The concatenated sequences serve
+as the resampling units.
 
-\code{nestimate_latency_resampling} for a latency network (or a group holding
-one);
-\code{nestimate_single_sequence} for a network or data resting on one sequence
-when \code{iter > 0}, whose intervals would have zero width;
-\code{nestimate_not_markov} for a network that is not a transition network;
-\code{nestimate_bad_input} for \code{states} that do not name every state once,
-fewer than two states, input without sequences (a network built from an
-edge list included), an mcml layer combined by other than a sum, or a
-network whose weights cannot be rebuilt from its sequences;
-\code{nestimate_landscape_unestimable} for a state that is never left or input
-with no observed transition.
+An end state, or any state seen only at the last position of a sequence, has
+no outgoing transitions. Its depth, stay, and dwell are \code{NA}, and the plot
+draws it flat at depth \code{0} without a cup. The \code{share} column counts prepared
+positions without sequence weighting.
 }
 
+\subsection{Intervals and plot layout}{
+
+In a bootstrap resample where a state is never left, its depth is infinite,
+so an upper interval limit can be \code{Inf}. A resample in which a state never
+occurs is omitted from that state's interval, and \code{resamples} records how
+many resamples remain.
+
+In \code{plot()}, only the cup floors carry data. The curve between them is a
+smooth join, and every rim sits at \code{0}. Exit probabilities are printed under
+each cup only when the landscape has two or three states.
+}
+
+\subsection{Estimation requirements}{
+
+The input must contain at least two states and one observed transition, and
+a state that is never left raises an error. Scaled or thresholded networks,
+and networks whose weights do not match their stored sequences, are
+rejected; pass the original sequences to estimate a new landscape. Latency
+networks, networks built from an edge list, and layers of a \code{\link[=build_mcml]{build_mcml()}}
+model combined by other than a sum are rejected as well. A single sequence
+cannot be resampled when \code{iter > 0}.
+}
+}
 \examples{
 net <- build_network(trajectories, method = "relative")
 land <- stability_landscape(net,
@@ -180,17 +188,16 @@ plot(land)
 
 }
 \references{
-Kramers, H. A. (1940). Brownian motion in a field of force and the
-diffusion model of chemical reactions. \emph{Physica}, 7, 284--304.
+Kramers, H. A. (1940). Brownian motion in a field of force and the diffusion
+model of chemical reactions. \emph{Physica}, 7, 284-304.
 
 Scheffer, M., Bascompte, J., Brock, W. A., et al. (2009). Early-warning
-signals for critical transitions. \emph{Nature}, 461, 53--59.
+signals for critical transitions. \emph{Nature}, 461, 53-59.
 
 Schnakenberg, J. (1976). Network theory of microscopic and macroscopic
-behavior of master equation systems. \emph{Reviews of Modern Physics},
-48, 571--585.
+behavior of master equation systems. \emph{Reviews of Modern Physics}, 48,
+571-585.
 }
 \seealso{
-\code{\link{landscape_surface}}, \code{\link{passage_time}},
-\code{\link{markov_stability}}
+\code{landscape_surface}, \code{passage_time}, \code{markov_stability}
 }

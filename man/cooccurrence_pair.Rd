@@ -10,24 +10,50 @@ cooccurrence_pair(x, a, b)
 \method{print}{net_bayes_cooc_pair}(x, ...)
 }
 \arguments{
-\item{x}{A \code{net_bayes_cooc} object from \code{\link[=bayes_cooccurrence]{bayes_cooccurrence()}}.}
+\item{x}{A co-occurrence comparison object returned by
+\code{\link[=bayes_cooccurrence]{bayes_cooccurrence()}}. It supplies the unit-level indicators, group labels,
+unit sizes, and pairwise results.}
 
-\item{a, b}{The two states.}
+\item{a}{The name of the first state in the pair to inspect. It must be one
+of the states in \code{x} and differ from \code{b}.}
+
+\item{b}{The name of the second state in the pair to inspect. It must be one
+of the states in \code{x} and differ from \code{a}.}
 
 \item{...}{Ignored.}
 }
 \value{
-A \code{net_bayes_cooc_pair} object: \code{parts}, a data frame of the parts
-(share with both, share with each state, crude lift, size-adjusted lift)
-for each group and their ratio; and \code{tables}, one 2 x 2 table (with
-totals) per unit size and group, each with the count expected by chance
-and the lift. \code{print()} shows both.
+A list containing:
+\itemize{
+\item \code{parts}: A data frame with the share of units with both states, the share
+with each state, the unadjusted lift, and the size-adjusted lift for each
+group, and the ratio between groups.
+\item \code{tables}: Named entries, one per non-empty unit size and group, each
+holding a 2 x 2 table with totals, expected count under independence, and
+lift.
+}
+
+Calling \code{print()} displays both summaries.
 }
 \description{
-Why does a pair differ (or not)? The share of units containing both states
-is the product of how common each state is and how much they go together
-(the lift), and the lift itself depends on unit size. \code{cooccurrence_pair()}
-shows each part for both groups, and the 2 x 2 table of every unit size.
+\code{cooccurrence_pair()} decomposes a single state pair from a co-occurrence
+comparison so researchers can see why two groups differ or agree. The share
+of units containing both states equals the product of the prevalence of the
+two states and their unadjusted lift, and lift itself depends on unit size.
+The function reports each component for both groups alongside 2 x 2 tables
+for each unit size.
+}
+\details{
+\subsection{Components and tables}{
+
+For each group, \code{cooccurrence_pair()} computes the share of units with both
+states, the share with \code{a}, the share with \code{b}, and the unadjusted lift
+(\code{share_both / (share_a * share_b)}). It pairs those values with the
+size-adjusted lift from \code{x} and their ratios between the two groups. For
+every non-empty combination of unit size and group, it also builds a 2 x 2
+table with totals, expected count under independence, and
+observed-to-expected lift.
+}
 }
 \examples{
 \donttest{
@@ -39,4 +65,7 @@ cooccurrence_pair(co, "adapt", "synthesis")
 \references{
 Johnston, L. & Jendoubi, T. (2026). How Delivery Mode Reshapes Resource
 Engagement: A Bayesian Differential Network Analysis. TNA Workshop 2026.
+}
+\seealso{
+\code{\link[=bayes_cooccurrence]{bayes_cooccurrence()}}
 }
