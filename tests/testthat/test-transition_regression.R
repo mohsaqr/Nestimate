@@ -1385,3 +1385,58 @@ test_that("the networks of a model fitted on an htna network are htna networks",
   expect_identical(one$weights, predicted_network(plain)$weights)
   expect_s3_class(predicted_network(plain), c("netobject", "cograph_network"), exact = TRUE)
 })
+
+test_that("the counted patterns are those of the data, first column fastest", {
+  cols <- list(to = factor(c("b", "a", "b", "a", "b", "a")), x = c(2, 1, 2, 1, 1, NA))
+  # by hand: x = 1 holds (a: rows 2 and 4) then (b: row 5); x = 2 holds (b: rows 1 and 3); row 6 is incomplete
+  expect_identical(.tr_pattern_counts(cols), list(rows = c(2L, 5L, 1L), n = c(2L, 1L, 2L)))
+  # two numbers written alike are one value, as as.factor() reads them
+  expect_identical(.tr_pattern_counts(list(x = c(0.1 + 0.2, 0.3, 0.5)))$n, c(2L, 1L))
+  expect_identical(.tr_pattern_counts(list(x = NA_real_)), list(rows = integer(0), n = integer(0)))
+  # the order of the rows does not change the counts
+  set.seed(4)
+  big <- list(to = factor(sample(letters[1:3], 200, TRUE)), g = sample(c("p", "q"), 200, TRUE), x = sample(5, 200, TRUE))
+  shuffled <- sample(200)
+  expect_identical(.tr_pattern_counts(lapply(big, function(v) v[shuffled]))$n, .tr_pattern_counts(big)$n)
+  expect_identical(sum(.tr_pattern_counts(big)$n), 200L)
+})
+
+test_that("distinct rows are compared exactly and every row is assigned to one", {
+  cols <- list(g = factor(c("p", "q", "p", "q")), x = c(0.3, 0.3, 0.1 + 0.2, 0.3))
+  expect_identical(.tr_distinct_rows(cols, 4L), list(rows = c(1L, 2L, 3L), id = c(1L, 2L, 3L, 2L)))
+  expect_identical(.tr_distinct_rows(list(), 3L), list(rows = 1L, id = c(1L, 1L, 1L)))
+})
+
+test_that("a draw resamples whole units and keeps their rows within each origin state", {
+  trans <- data.frame(sequence = rep(1:4, each = 3), from = factor(rep(c("A", "B", "A"), 4)),
+                      to = factor(rep(c("B", "A", "A"), 4)))
+  units <- .tr_unit_rows(trans, "sequence")
+  expect_identical(units$A[[2]], c(4L, 6L))
+  expect_identical(units$B[[4]], 11L)
+  set.seed(3)
+  rows <- .tr_resample_rows(units)
+  # two departures from A and one from B for each unit drawn, and the same units in both states
+  expect_identical(lengths(rows), c(A = 8L, B = 4L))
+  expect_identical(trans$sequence[rows$A][c(TRUE, FALSE)], trans$sequence[rows$B])
+  expect_true(all(trans$from[rows$A] == "A") && all(trans$from[rows$B] == "B"))
+})
+
+test_that("repeating every sequence leaves the predicted transitions unchanged", {
+  d <- .tr_toy()
+  fit <- transition_regression(.tr_net(d), covariates = c("grp", "x"))
+  twice <- transition_regression(.tr_net(rbind(d, transform(d, id = id + 100))), covariates = c("grp", "x"))
+  expect_equal(predicted_network(twice, term = "grp", value = "b")$weights,
+               predicted_network(fit, term = "grp", value = "b")$weights, tolerance = 1e-6)
+  expect_equal(rowSums(predicted_network(fit, term = "x", value = 0.3)$weights), c(A = 1, B = 1, C = 1), tolerance = 1e-10)
+})
+
+test_that("a Firth fit reports minus twice its log-likelihood and does not depend on the row order", {
+  d <- .tr_toy()
+  fit <- transition_regression(.tr_net(d), covariates = c("grp", "x"), estimator = "firth")
+  expect_warning(loglik <- as.numeric(logLik(fit)), class = "nestimate_penalized_df")
+  expect_equal(sum(summary(fit)$deviance), -2 * loglik, tolerance = 1e-8)
+  # sequences entered in another order give the same coefficients
+  renumbered <- transform(d, id = 41 - id)
+  expect_equal(coef(transition_regression(.tr_net(renumbered), covariates = c("grp", "x"), estimator = "firth")),
+               coef(fit), tolerance = 1e-6)
+})
