@@ -1,28 +1,24 @@
 # Fit a multi-order generative model to sequences
 
-`build_mogen()` fits Markov chains of every order from 0 to `max_order`
-to a set of sequences and selects the order that best balances fit
-against the number of parameters, by AIC, BIC or likelihood-ratio tests.
-At order k the chain is a De Bruijn graph: its nodes are the k-tuples of
-consecutive states seen in the data, and an edge joins two tuples that
-overlap in k - 1 states, so each edge is an observed path of k + 1
-states. Order 0 is the marginal distribution of the states. It is the
-multi-order model of Scholtes (2017), and takes wide sequence data, a
-list of state vectors, a `tna` model or a network built from sequences.
+`build_mogen()` fits Markov chains of every order from `0` to
+`max_order` to a set of sequences and selects the order that best
+balances fit against parameter count, by AIC, BIC, or likelihood-ratio
+tests. It is the multi-order model of Scholtes (2017). Order `0` is the
+marginal distribution of the states. At order `k`, the chain is a De
+Bruijn graph: each node is a `k`-tuple of consecutive observed states,
+and each edge joins two tuples that overlap in `k - 1` states to form an
+observed path of `k + 1` states.
 
-The selected order is the number of earlier states the next state
-depends on, as far as the sample can show. The number of parameters
-grows quickly with the order
-([`summary()`](https://rdrr.io/r/base/summary.html) lists them per
-order), so few or short sequences favour low orders, and AIC and BIC can
-disagree: [`print()`](https://rdrr.io/r/base/print.html) shows both.
-Before reading a higher-order transition, check how often its context
-was observed with
-[`mogen_transitions()`](https://pak.dynasite.org/Nestimate/reference/mogen_transitions.md);
-[`markov_order_test()`](https://pak.dynasite.org/Nestimate/reference/markov_order_test.md)
-tests the order against a permutation null, and
-[`path_dependence()`](https://pak.dynasite.org/Nestimate/reference/path_dependence.md)
-shows which contexts carry the extra information.
+The selected order tells you how many earlier states the next state
+depends on, as far as the sample supports. Because parameter counts grow
+quickly with order, short or small samples favour low orders, and AIC
+and BIC can disagree. Before interpreting a higher-order transition,
+inspect context counts with
+[`mogen_transitions()`](https://pak.dynasite.org/Nestimate/reference/mogen_transitions.md),
+test the order against a permutation null with
+[`markov_order_test()`](https://pak.dynasite.org/Nestimate/reference/markov_order_test.md),
+and check which contexts carry extra information with
+[`path_dependence()`](https://pak.dynasite.org/Nestimate/reference/path_dependence.md).
 
 ## Usage
 
@@ -49,225 +45,179 @@ plot(x, type = c("ic", "likelihood"), ...)
 
 - data:
 
-  The sequences: a data frame with one row per trajectory and one column
-  per time point, a character matrix laid out the same way, a list of
-  state vectors (one per trajectory), a `tna` model (its integer states
-  are decoded to their labels) or a `netobject` built from sequences
-  (its states are read as stored). A data frame needs position columns
-  named as a numbered run (`T1`, `T2`, ...); any other frame raises an
-  error of class `nestimate_bad_input` that says to declare the roles in
-  [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
-  and pass the network. A missing value ends a run of observed states,
-  so each run is its own trajectory, and trajectories with fewer than
-  two states are dropped; with none left, `build_mogen()` stops. A
-  one-hot network, an association network (`cor`, `pcor`, `glasso`,
-  `ising`, `mgm`), a `netobject_group` and a 0/1 matrix raise an error
-  of class `nestimate_bad_input`. An empty string is not read as
-  missing: data holding one raise an error of class
-  `nestimate_bad_input`, so convert empty strings to `NA` first.
+  Sequence input for the model. It accepts a data frame with one row per
+  trajectory and one column per time point, a character matrix with the
+  same layout, a list of state vectors, a `tna` model (its integer
+  states are decoded to their labels), or a network built from sequences
+  (its states are read as stored). Data frames must use numbered
+  position columns (`T1`, `T2`, ...), and one-hot, association, group,
+  or binary 0/1 inputs are rejected. A missing value ends a run of
+  observed states and starts a new trajectory, trajectories shorter than
+  two states are dropped (with none left, the function stops), and empty
+  strings are rejected rather than treated as missing.
 
 - max_order:
 
-  The highest order fitted, a whole number of at least 1; a value such
-  as `2.7` is an error, not truncated. Default `5`. A value at or above
-  the length of the longest trajectory is lowered to that length minus
-  1, with a message.
+  Highest Markov order to fit, passed as a whole number of at least `1`;
+  a value such as `2.7` is an error. The default is `5`. Values at or
+  above the longest trajectory length are lowered to that length minus
+  `1` with a message.
 
 - criterion:
 
-  How the order is selected: `"aic"` (default) or `"bic"` takes the
-  order with the smallest criterion, and `"lrt"` uses the sequential
-  likelihood-ratio tests described in *Details*, which select an order
-  of at least 1.
+  Rule for picking the optimal order. The default `"aic"` and `"bic"`
+  choose the lowest score, while `"lrt"` uses sequential
+  likelihood-ratio tests and always selects an order of at least `1`.
 
 - lrt_alpha:
 
-  The significance level of the likelihood-ratio tests, strictly between
-  0 and 1. Default `0.01`. It only affects the selection with
-  `criterion = "lrt"`; the p-values are computed under every criterion.
+  Significance threshold for sequential likelihood-ratio tests, strictly
+  between `0` and `1`. The default is `0.01`. It affects selection only
+  when `criterion = "lrt"`, although p-values are computed under every
+  criterion.
 
 - dof:
 
-  How the parameters of each layer are counted. A layer's degrees of
-  freedom are its free transition probabilities: for each context, the
-  number of next states it may move to minus one, since a context's
-  probabilities sum to 1. `"paths"` (default) takes the next states the
-  observed first-order transitions allow after every context of k states
-  those transitions allow, as Scholtes (2017, Eq. 7) and pathpy do.
-  `"observed"` takes only the next states seen in the data after each
-  observed context (the rule before Nestimate 0.9.28); that count can
-  fall as the order rises, and it under-penalises high orders on sparse
-  data. Order 0 has one fewer degree of freedom than there are states
-  under both rules. With three states that all follow one another, order
-  1 has 3 x (3 - 1) = 6.
+  Rule for counting free transition probabilities in each layer: for
+  each context, the number of possible next states minus one. The
+  default `"paths"` counts next states allowed by the observed
+  first-order transitions after every `k`-state context those
+  transitions allow, as Scholtes (2017, Eq. 7) and pathpy do, whereas
+  `"observed"` counts only next states seen after each observed context
+  (the rule before Nestimate 0.9.28). The observed count can fall as the
+  order rises, and it under-penalises high orders on sparse data. Order
+  `0` always has `states - 1` degrees of freedom, and three states that
+  can each be followed by all three, itself included, have
+  `3 * (3 - 1) = 6` at order `1`.
 
 - x:
 
-  For the [`print()`](https://rdrr.io/r/base/print.html) and
-  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods: a
-  `net_mogen` object.
+  Fitted model object passed to
+  [`print()`](https://rdrr.io/r/base/print.html) or
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html).
 
 - ...:
 
-  For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
-  method: further arguments passed to
-  [`graphics::plot()`](https://rdrr.io/r/graphics/plot.default.html).
-  For the [`print()`](https://rdrr.io/r/base/print.html) and
-  [`summary()`](https://rdrr.io/r/base/summary.html) methods: ignored.
+  Extra arguments passed to
+  [`graphics::plot()`](https://rdrr.io/r/graphics/plot.default.html) in
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html); ignored by
+  [`print()`](https://rdrr.io/r/base/print.html) and
+  [`summary()`](https://rdrr.io/r/base/summary.html).
 
 - object:
 
-  For the [`summary()`](https://rdrr.io/r/base/summary.html) method: a
-  `net_mogen` object.
+  Fitted model object passed to
+  [`summary()`](https://rdrr.io/r/base/summary.html).
 
 - type:
 
-  For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
-  method: `"ic"` (default) draws AIC and BIC against the order;
-  `"likelihood"` draws the log-likelihood against the order. Both mark
-  the selected order with a dashed line.
+  Plot mode for
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html). `"ic"`
+  (default) plots AIC and BIC across orders, and `"likelihood"` plots
+  log-likelihood across orders, with a dashed line at the selected
+  order.
 
 ## Value
 
-A `net_mogen` object (class `c("net_mogen", "cograph_network")`).
-[`print()`](https://rdrr.io/r/base/print.html) shows the selected order
-and the AIC and BIC of every order, with each minimum starred.
-[`summary()`](https://rdrr.io/r/base/summary.html) prints the states and
-the selection, then returns, visibly, one row per order as a data frame
-(`order`, `layer_dof`, `cum_dof`, `loglik`, `aic`, `bic`, `best`
-(`"AIC"`, `"BIC"` or `"AIC+BIC"` on the order each criterion picks,
-empty elsewhere) and `selected` (`"<--"` on the chosen order)).
-[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the
-criteria or the log-likelihood against the order and returns its input
-invisibly; [`print()`](https://rdrr.io/r/base/print.html) also returns
-its input invisibly.
+A fitted model object whose
+[`print()`](https://rdrr.io/r/base/print.html) output shows the selected
+order and the AIC and BIC of every order, with each minimum starred.
+[`summary()`](https://rdrr.io/r/base/summary.html) prints states and
+selection details and visibly returns a data frame with one row per
+order and columns `order`, `layer_dof`, `cum_dof`, `loglik`, `aic`,
+`bic`, `best` (`"AIC"`, `"BIC"`, or `"AIC+BIC"` on the order each
+criterion picks), and `selected` (`"<--"` on the chosen order).
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) and
+[`print()`](https://rdrr.io/r/base/print.html) return their input
+invisibly, while
 [`mogen_transitions()`](https://pak.dynasite.org/Nestimate/reference/mogen_transitions.md)
-gives the transitions of one order, one row per path, and
+and
 [`pathways()`](https://pak.dynasite.org/Nestimate/reference/pathways.md)
-the same as character strings. The object's fields:
+extract per-path transitions and string paths.
 
-- optimal_order:
+- `optimal_order`: Selected Markov order.
 
-  The selected order.
+- `criterion`: Selection criterion used.
 
-- criterion:
+- `orders`: Fitted orders from `0` to `max_order` after any capping.
 
-  The criterion used for the selection.
+- `aic`: Named numeric vector of AIC values by order.
 
-- orders:
+- `bic`: Named numeric vector of BIC values by order.
 
-  The orders fitted, 0 to `max_order` after any capping.
+- `log_likelihood`: Named numeric vector of log-likelihoods by order.
 
-- aic, bic, log_likelihood:
+- `dof`: Named numeric vector of cumulative degrees of freedom by order.
 
-  Named numeric vectors, one value per order.
+- `layer_dof`: Named numeric vector of per-layer degrees of freedom.
 
-- dof:
+- `dof_method`: Degrees-of-freedom rule used (`"paths"` or
+  `"observed"`).
 
-  Named numeric vector of the cumulative degrees of freedom of each
-  model.
+- `lrt_p`: Named numeric vector of likelihood-ratio p-values (`NA` for
+  orders `0` and `1`).
 
-- layer_dof:
+- `transition_matrices`: List of row-stochastic transition matrices (a
+  context never followed by another state keeps a zero row), with the
+  order-`0` marginal vector first.
 
-  Named numeric vector of the degrees of freedom of each layer.
+- `count_matrices`: List of count matrices matching
+  `transition_matrices`, with order-`0` state counts first.
 
-- dof_method:
+- `states`: Distinct first-order state labels.
 
-  `"paths"` or `"observed"`.
+- `n_paths`: Number of trajectories fitted.
 
-- lrt_p:
+- `n_observations`: Total number of state observations across
+  trajectories.
 
-  Named numeric vector: the likelihood-ratio p-value of order k against
-  order k - 1 (`NA` for orders 0 and 1).
+- `weights`: Transition matrix of the selected order as a weight matrix
+  (zeros for order `0`), using internal tuple keys rather than arrows.
 
-- transition_matrices:
+- `nodes`: Node data frame (`id`, `label`, `name`) for the selected
+  order, with tuple labels joined by `"\x01"` at order `1` and above.
 
-  List of row-stochastic transition matrices (a context never followed
-  by another state keeps a zero row), the first (order 0) held as the
-  named vector of marginal probabilities.
+- `edges`: Edge data frame with integer `from` and `to` indices and
+  numeric `weight`.
 
-- count_matrices:
+- `directed`: Logical flag that is always `TRUE`.
 
-  List of the matching counts, in the same order, the first (order 0) as
-  a named vector of state counts;
-  [`mogen_transitions()`](https://pak.dynasite.org/Nestimate/reference/mogen_transitions.md)
-  reads them.
+- `n_nodes`: Number of nodes in the selected-order graph.
 
-- states:
+- `n_edges`: Number of edges in the selected-order graph.
 
-  The distinct first-order states.
+- `meta`: Metadata list for the graph object.
 
-- n_paths:
-
-  Number of trajectories fitted.
-
-- n_observations:
-
-  Total number of state observations.
-
-- weights:
-
-  The transition matrix of the selected order, as the `cograph_network`
-  weight matrix (when the selected order is 0, a states x states matrix
-  of zeros, since an order-0 model has no transitions; its marginal is
-  the first element of `transition_matrices`). Its dimnames are internal
-  k-tuple keys (states joined by a non-printing separator), not arrow
-  notation.
-
-- nodes:
-
-  Data frame (`id`, `label`, `name`) of the nodes of the selected order
-  (the states at order 0). At order 1 and above, `label` and `name` are
-  the k states joined by the internal separator `"\x01"`, as in the
-  dimnames of `weights`;
-  [`mogen_transitions()`](https://pak.dynasite.org/Nestimate/reference/mogen_transitions.md)
-  gives the paths in arrow notation.
-
-- edges:
-
-  The `cograph_network` edge data frame, with integer `from` and `to`
-  node indices and a numeric `weight`;
-  [`mogen_transitions()`](https://pak.dynasite.org/Nestimate/reference/mogen_transitions.md)
-  gives the readable table.
-
-- directed:
-
-  Always `TRUE`.
-
-- n_nodes, n_edges:
-
-  Counts for the graph of the selected order.
-
-- meta:
-
-  The `cograph_network` metadata list.
-
-- node_groups:
-
-  Always `NULL`.
+- `node_groups`: Always `NULL`.
 
 ## Details
 
-The log-likelihood of the order-k model scores the first state of each
-trajectory by the marginal distribution, the j-th state by the order j -
-1 transitions while j \<= k, and every later state by the order-k
-transitions. The likelihood-ratio test of order k against order k - 1
-refers twice the gain in log-likelihood to a chi-square distribution
-with the order-k layer's degrees of freedom. The tests start from the
-first-order model as the null (Scholtes 2017; pathpy 2
-`MultiOrderModel.estimate_order`): order 1 is not tested against order
-0, because a first-order model restricted to the observed transitions
-does not nest the order-0 model, so the p-value is `NA` for orders 0 and
-1, and also where the statistic or the degrees of freedom are not
-positive. With `criterion = "lrt"` the selected order is the largest k
-of at least 2 whose test rejects at `lrt_alpha`, or 1 when none does;
-only AIC and BIC can select order 0. Every p-value is kept in the
-result, so a non-monotone run of tests is visible.
+### Likelihood and order selection
 
-The model is the one pathpy 2 calls `MultiOrderModel`. It is not the
-multi-order generative model of Gote et al. (2023), which adds start and
-end states and selects by AIC only; the function name is kept for
-compatibility.
+For an order-`k` model, the log-likelihood scores each trajectory's
+first state from the marginal distribution. State `j` is scored from
+order `j - 1` while `j <= k`, and later states are scored from order
+`k`.
+
+The likelihood-ratio test compares order `k` against order `k - 1` by
+referring twice the gain in log-likelihood to a chi-square distribution
+with the degrees of freedom of the order-`k` layer. Testing starts from
+order `1` as the null because a first-order model restricted to observed
+transitions does not nest order `0` (Scholtes 2017; pathpy 2). P-values
+are therefore `NA` for orders `0` and `1`, and also when the statistic
+or degrees of freedom are not positive.
+
+Under `criterion = "lrt"`, the selected order is the largest `k >= 2`
+that rejects at `lrt_alpha`, or `1` if none does; only AIC and BIC can
+pick order `0`. All p-values are retained so non-monotone test runs
+remain visible.
+
+### Model scope
+
+This implementation follows the `MultiOrderModel` formulation in pathpy
+2 rather than the multi-order model of Gote et al. (2023), which adds
+start and end states and selects only by AIC. The function name is
+retained for compatibility.
 
 ## References
 
@@ -277,6 +227,13 @@ Model Selection in Pathways and Temporal Networks. *KDD 2017*.
 Gote, C., Casiraghi, G., Schweitzer, F., & Scholtes, I. (2023).
 Predicting variable-length paths in networked systems using multi-order
 generative models. *Applied Network Science*, 8, 68.
+
+## See also
+
+[`mogen_transitions()`](https://pak.dynasite.org/Nestimate/reference/mogen_transitions.md),
+[`pathways()`](https://pak.dynasite.org/Nestimate/reference/pathways.md),
+[`markov_order_test()`](https://pak.dynasite.org/Nestimate/reference/markov_order_test.md),
+[`path_dependence()`](https://pak.dynasite.org/Nestimate/reference/path_dependence.md)
 
 ## Examples
 

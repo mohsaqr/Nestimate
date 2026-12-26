@@ -1,27 +1,20 @@
 # Test the Markov order of a sequential process
 
 `markov_order_test()` tests how many previous states are needed to
-predict the next one in a set of categorical sequences: the order of the
-Markov chain that describes them. At each order \\k = 1, \ldots,\\
-`max_order` it tests the null hypothesis that order \\k - 1\\ is enough,
-with the likelihood-ratio statistic \\G^2\\ for the conditional
-independence \\s \perp x \mid w\\, where \\w\\ is the \\(k-1)\\-gram
-context, \\x\\ the extra state \\k\\ steps back and \\s\\ the next
-state. The p-value comes from a permutation null, with the asymptotic
-\\\chi^2\\ p-value beside it for reference, and the order is chosen
-sequentially. It reads wide sequence tables, lists of sequences,
-sequence networks (single or grouped) and
-[`prepare()`](https://pak.dynasite.org/Nestimate/reference/prepare.md)
-results.
+predict the next one in a set of categorical sequences. Each test
+compares order k - 1 against order k up to `max_order` using the
+likelihood-ratio statistic G^2 for conditional independence of the next
+state s and the extra lag x given the context w (the k - 1 states
+between them). The function computes a permutation p-value and reports
+the asymptotic chi-square p-value beside it.
 
-The order is raised while the test rejects and stops at the first
-non-rejection, so the selected order is the highest \\k\\ whose test,
-and every test below it, rejected at `alpha`: `0` when order 1 is
-already not rejected, and `max_order` when every test rejects. AIC and
-BIC of the fitted chains are reported beside it and can select a
-different order. With many observations even small departures from the
-lower order are rejected, so compare the log-likelihoods of neighbouring
-orders as well. A first-order network from
+Sequential testing raises the order while each test rejects at `alpha`
+and stops at the first non-rejection. It selects `0` if order 1 is not
+rejected, and `max_order` if every test rejects. Information criteria
+(AIC and BIC) and log-likelihoods are reported alongside the test and
+can favor a different order. In large samples even small departures are
+rejected, so compare the log-likelihoods of neighbouring orders as well.
+A first-order network from
 [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
 assumes order 1; when a higher order is selected,
 [`build_hon()`](https://pak.dynasite.org/Nestimate/reference/build_hon.md)
@@ -60,236 +53,239 @@ plot(x, panel = c("both", "ic", "permutation"), combined = TRUE, ...)
 
 - data:
 
-  The sequences: a data frame with one row per sequence and one column
-  per position, a list of character vectors (one per sequence), a
-  sequence `netobject` or `netobject_group` built with its data, or a
-  [`prepare()`](https://pak.dynasite.org/Nestimate/reference/prepare.md)
-  result (its sequence data is used). A data frame is read whole, so it
-  must hold only positions: one column, or columns named as a numbered
-  run (`T1`, `T2`, ...); anything else, such as an id column beside the
-  positions, a column named `action`, or columns holding only 0 and 1,
-  raises an error of class `nestimate_bad_input`, and the positions are
-  then declared with
-  [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
-  (`state_cols`, or `action` for an event log) and the network passed
-  instead. A one-hot or association network, a network built from an
-  edge list (such as a layer of an edge-list
-  [`build_mcml()`](https://pak.dynasite.org/Nestimate/reference/build_mcml.md)),
-  an `mcml` object, and any list other than a plain list of state
-  vectors raise the same error. Sequences are split at missing values:
-  no window spans an `NA`, and pieces with fewer than two states are
-  dropped. A `tna` model (package tna) or a bare `cograph_network` gives
-  the sequences it carries, and a `group_tna` one result per group.
+  Sequence input for the test. Accepted forms are:
+
+  - A data frame containing only sequence positions, one row per
+    sequence, with columns named as a numbered run (`T1`, `T2`, ...).
+
+  - A plain list of character vectors, one vector per sequence.
+
+  - A sequence network object or grouped network object that carries
+    sequence data.
+
+  - A
+    [`prepare()`](https://pak.dynasite.org/Nestimate/reference/prepare.md)
+    result, whose sequence data is extracted.
+
+  - A `tna` model or bare network object (giving its sequences), or a
+    grouped `tna` object (giving one result per group).
 
 - max_order:
 
-  The highest order to test, at least 1. Default `3`. It is lowered,
-  with a message, to one less than the length of the longest sequence.
+  Highest Markov order to test, as an integer of at least `1`. The
+  default is `3L`. If `max_order` is at least the length of the longest
+  sequence after splitting on missing values, the function lowers it
+  with a message to one less than that length.
 
 - n_perm:
 
-  The number of within-context permutations per order, at least 1.
-  Default `500`. The smallest attainable p-value is `1 / (n_perm + 1)`,
-  and a test rejects only when its p-value is below `alpha`, so with
-  `1 / alpha - 1` permutations or fewer (19 for the default `alpha`) no
-  order above 0 can be selected.
+  Number of within-context permutations at each tested order, at least
+  `1`; the default is `500L`. The smallest possible p-value is
+  `1 / (n_perm + 1)`, so `n_perm` at or below `1 / alpha - 1` (19 at
+  `alpha = 0.05`) cannot select an order above `0`.
 
 - alpha:
 
-  The significance level for the sequential selection, strictly between
-  0 and 1. Default `0.05`.
+  Significance level for sequential selection, strictly between `0` and
+  `1`; the default is `0.05`.
 
 - parallel:
 
-  Whether to run the permutations with
+  Controls whether permutations run with
   [`parallel::mclapply()`](https://rdrr.io/r/parallel/mclapply.html).
-  Default `FALSE`. Ignored on Windows, where they run serially. With
-  `TRUE` the permutations are reproducible from `seed` only under
-  `RNGkind("L'Ecuyer-CMRG")`; under the default generator they differ
-  from run to run.
+  The default is `FALSE`. On Windows, permutations always run serially
+  and `parallel` has no effect.
 
 - n_cores:
 
-  The number of cores for `parallel = TRUE`, a single number of at
-  least 1. Default `2`.
+  Number of cores used when `parallel = TRUE` on non-Windows systems, as
+  a single number of at least `1`; the default is `2L`.
 
 - seed:
 
-  An integer that makes the permutations reproducible (with
-  `parallel = TRUE`, only under the L'Ecuyer-CMRG generator). Default
-  `NULL`. The session's own random stream is left as it was; a group's
-  networks are each started from the same seed.
+  Integer seed for reproducible permutations, defaulting to `NULL`. When
+  `seed` is supplied, the function sets a local seed so the session
+  random stream is not altered, and grouped networks each start from
+  that seed; with `parallel = TRUE`, reproducibility requires
+  `RNGkind("L'Ecuyer-CMRG")`.
 
 - dof:
 
-  How the AIC and BIC columns count each layer's parameters: `"paths"`
-  (default) counts every transition the observed first-order topology
-  allows, as in Scholtes (2017) and pathpy; `"observed"` counts the
-  transitions seen in the data, the rule before Nestimate 0.9.28. The
-  permutation test does not use it.
+  Rule for counting parameters added at each layer in AIC and BIC.
+  `"paths"` (the default) counts transitions allowed by the observed
+  first-order topology, as in Scholtes (2017) and pathpy; `"observed"`
+  counts transitions seen in the data, matching Nestimate before 0.9.28.
+  The permutation test does not use `dof`.
 
 - x:
 
-  For the [`print()`](https://rdrr.io/r/base/print.html) methods: a
-  `net_markov_order` or `net_markov_order_group`; for the
-  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) method: a
-  `net_markov_order`.
+  Object to print or plot: a result of `markov_order_test()`, single or
+  grouped for [`print()`](https://rdrr.io/r/base/print.html), single for
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html).
 
 - ...:
 
-  For the [`print()`](https://rdrr.io/r/base/print.html) method of a
-  `net_markov_order_group`: passed on to the
-  [`print()`](https://rdrr.io/r/base/print.html) of each group. For the
-  other methods: not used.
+  Extra arguments forwarded by
+  [`print()`](https://rdrr.io/r/base/print.html) of a grouped result to
+  each group's [`print()`](https://rdrr.io/r/base/print.html) call, and
+  unused by the other methods.
 
 - object:
 
-  For the [`summary()`](https://rdrr.io/r/base/summary.html) method: a
-  `net_markov_order`.
+  A result of `markov_order_test()` for one network or set of sequences,
+  passed to [`summary()`](https://rdrr.io/r/base/summary.html).
 
 - panel:
 
-  For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
-  method: which panels to draw. `"both"` (default), `"ic"` (the fit
-  across orders) or `"permutation"` (the permutation nulls); a single
-  panel is returned as a ggplot. When no tested order has a permutation
-  null (every test has 0 degrees of freedom, as for constant sequences),
-  only `"ic"` can be drawn and the other two raise an error of class
-  `nestimate_bad_input`.
+  Which plot panels
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws:
+  `"both"` (the default), `"ic"` for fit across orders, or
+  `"permutation"` for permutation nulls. A single panel returns a
+  ggplot. When no order has a permutation null (all tests have `0`
+  degrees of freedom), only `"ic"` can be drawn.
 
 - combined:
 
-  For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
-  method with `panel = "both"`: `TRUE` (default) draws the two panels
-  side by side and returns them as one gtable when gridExtra is
-  installed, or, without it, draws them with grid viewports and returns
-  the two ggplots (`ic`, `permutation`) invisibly as a named list.
-  `FALSE` returns that list invisibly without drawing. Ignored for a
-  single panel.
+  Controls layout when `panel = "both"`. `TRUE` (the default) places the
+  panels side by side and returns a gtable when `gridExtra` is
+  installed, or draws with `grid` viewports and returns the two ggplots
+  invisibly as a named list (`ic`, `permutation`) otherwise; `FALSE`
+  returns that list invisibly without drawing. Ignored for single
+  panels.
 
 ## Value
 
-A `net_markov_order` object.
-[`print()`](https://rdrr.io/r/base/print.html) shows the data size, the
-order each criterion selects and the test table;
-[`summary()`](https://rdrr.io/r/base/summary.html) returns the test
-table with the selected orders, `alpha` and `n_perm` as attributes;
-[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the fit
-across orders and the permutation null of each test, and returns a
-ggplot, a gtable or a list of the two ggplots (see `panel` and
-`combined`). For a `netobject_group`, the result is a
-`net_markov_order_group`, a named list of `net_markov_order` objects,
-one per group, whose [`print()`](https://rdrr.io/r/base/print.html)
-prints each. The [`print()`](https://rdrr.io/r/base/print.html) methods
-return their input invisibly. The `net_markov_order`'s fields:
+Returns an object with the test table and the selected orders, or for a
+grouped network object a named list of such objects, one per group,
+whose [`print()`](https://rdrr.io/r/base/print.html) prints each group.
+For a single result, [`print()`](https://rdrr.io/r/base/print.html)
+shows the data size, the order each criterion selects, and the test
+table. Both [`print()`](https://rdrr.io/r/base/print.html) methods
+return their input invisibly.
+[`summary()`](https://rdrr.io/r/base/summary.html) returns `test_table`
+with `optimal_order`, `bic_order`, `aic_order`, `alpha`, and `n_perm`
+attached as attributes.
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) returns a
+ggplot, a gtable, or an invisible named list of two ggplots according to
+`panel` and `combined`.
 
-- optimal_order:
+Fields of a single result:
 
-  The order selected by the sequential permutation test.
+- `optimal_order`: Order chosen by the sequential permutation test.
 
-- bic_order, aic_order:
-
-  The orders with the lowest BIC and AIC, shown by
+- `bic_order`: Order with the lowest `BIC`, shown in
   [`print()`](https://rdrr.io/r/base/print.html) and
   [`plot()`](https://rdrr.io/r/graphics/plot.default.html) and not used
-  in the selection.
+  in selection.
 
-- test_table:
+- `aic_order`: Order with the lowest `AIC`, shown in
+  [`print()`](https://rdrr.io/r/base/print.html) and
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) and not used
+  in selection.
 
-  The test table, one row per order from 0 to `max_order`, with columns
-  `order`, `loglik`, `AIC`, `BIC`, `df`, `g2`, `p_permutation`,
-  `p_asymptotic` and `significant`. The order-0 row has `NA` in the test
-  columns (`df` to `significant`).
+- `test_table`: Data frame with one row per order from `0` to
+  `max_order` and columns `order`, `loglik`, `AIC`, `BIC`, `df`, `g2`,
+  `p_permutation`, `p_asymptotic`, and `significant`; row `0` has `NA`
+  from `df` to `significant`.
 
-- permutation_null:
+- `permutation_null`: List of numeric vectors of permuted G^2 values,
+  named `order_1`, `order_2`, and so on.
 
-  The permutation null of \\G^2\\ at each order, a list of numeric
-  vectors named `order_1`, `order_2`, ...
+- `logliks`: Named numeric vector of log-likelihoods for `AIC` and `BIC`
+  only, not used in the test.
 
-- logliks:
+- `layer_dofs`: Named numeric vector of parameters added at each order
+  under `dof`.
 
-  The log-likelihood of each order, as a named numeric vector (for the
-  AIC and BIC columns only; not used in the test).
+- `dof_method`: `"paths"` or `"observed"`.
 
-- layer_dofs:
+- `transition_matrices`: Fitted transition matrices, starting with the
+  order-0 state distribution.
 
-  The parameters added at each order, as a named numeric vector, counted
-  as set by `dof`.
+- `states`: Observed state names.
 
-- dof_method:
+- `n_sequences`: Number of sequences kept after splitting on missing
+  values and dropping pieces shorter than two states.
 
-  `"paths"` or `"observed"`.
+- `n_observations`: Total states in kept pieces, used as the BIC sample
+  size.
 
-- transition_matrices:
+- `n_perm`: Number of permutations run.
 
-  The fitted transition matrices, the order-0 state distribution first.
+- `alpha`: Significance threshold used.
 
-- states:
-
-  The observed states.
-
-- n_sequences, n_observations:
-
-  The number of sequences after splitting at missing values (pieces with
-  fewer than two states dropped), and the number of states in those
-  pieces, which is the sample size of BIC.
-
-- n_perm, alpha, max_order:
-
-  The settings used; `max_order` is the highest order actually tested.
+- `max_order`: Highest order actually tested after any capping.
 
 ## Details
 
-Under the null hypothesis the successors are exchangeable within each
-context \\w\\, so shuffling \\s\\ within each \\w\\-group keeps every
-count the null hypothesis conditions on, with no plug-in estimate and no
-refit per permutation. The windows of a sequence overlap, so this
-approximates the reference distribution of \\G^2\\ rather than giving it
-exactly (an exact test would sample whole sequences with the same
-counts; Besag & Mondal, 2013). The permutation p-value is \$\$p =
-\frac{1 + B}{1 + n\_{\mathrm{perm}}}\$\$ where \\B\\ is the number of
-permutations whose \\G^2\\ is at least the observed one. An order at
-which no context holds both two different extra states and two different
-successors has no degrees of freedom; it gets no p-value and counts as
-not rejected.
+A **Markov order** is the number of earlier states needed to predict the
+next state. In a sequence `A -> B -> C`, predicting `C` from `B` alone
+uses a 1-state context `w = B` (order 1), whereas adding `A` tests
+whether the extra lag `x = A` still helps predict `C` given `w = B`
+(order 2).
 
-The AIC and BIC columns come from the log-likelihood of each order's
-fitted chain and its cumulative number of parameters (see `dof`); BIC
-takes the number of observations as the sample size: the observed states
-of the pieces kept after splitting at missing values (`n_observations`),
-so a state that stands alone between missing values is not counted. The
-deterministic columns agree with
+Input sequences are split at missing values (`NA`), and any piece
+shorter than two states is dropped. A data frame is read as a whole
+table rather than by selected roles, so extra columns such as an ID, a
+column named `action`, or binary `0/1` columns are rejected; declare
+roles with
+[`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
+instead. One-hot networks, association networks, edge-list networks, and
+non-sequence classed lists are also rejected.
+
+### Permutation test
+
+Under the null hypothesis, next states s are exchangeable within each
+context w. Shuffling s within each w-group preserves the conditioning
+counts without refitting per permutation. Because sequence windows
+overlap, this approximates the G^2 null rather than sampling whole
+sequences with matching counts (Besag & Mondal, 2013).
+
+The permutation p-value is `p = (1 + B) / (1 + n_perm)`, where `B` is
+the count of permutations with G^2 at least the observed statistic. If
+no context has both two distinct extra states and two distinct
+successors, degrees of freedom are `0`, no p-value is computed, and the
+test counts as not rejected.
+
+### Information criteria and plotting
+
+AIC is `2 * cum_dof - 2 * loglik` and BIC is
+`log(n_observations) * cum_dof - 2 * loglik`, using cumulative degrees
+of freedom from `dof` and `n_observations` (states in kept pieces after
+splitting on `NA`, so isolated states between missing values are
+excluded). The deterministic columns agree with
 [`tna::markov_order()`](https://sonsoles.me/tna/reference/markov_order.html)
-(tna 1.4.1 or later).
+in `tna` 1.4.1 or later.
 
-## Plot panels
+- Fit across orders (`"ic"`): Plots `loglik`, `AIC`, and `BIC` in
+  separate facets, with a dashed line at `optimal_order` and a dotted
+  line at `bic_order`.
 
-- Fit across orders (`"ic"`):
+- Permutation nulls (`"permutation"`): Plots the density of each order's
+  G^2 null in separate facets, with a vertical line for observed G^2
+  colored by rejection at `alpha` and labeled with `p`.
 
-  The log-likelihood, AIC and BIC of each order, one facet each, with a
-  dashed line at the order the permutation test selects and a dotted
-  line at the order with the lowest BIC.
-
-- Permutation nulls (`"permutation"`):
-
-  The density of the permutation null of \\G^2\\ for each order, one
-  facet each, with the observed \\G^2\\ as a vertical line labelled with
-  its p-value and coloured by whether the test rejects at `alpha`.
-
-The lines and labels use the Okabe-Ito palette; the null densities are
-grey.
+- Palette: Lines and labels use the Okabe-Ito palette, and null
+  densities are shaded grey.
 
 ## References
 
 Besag, J., & Mondal, D. (2013). Exact goodness-of-fit tests for Markov
-chains. *Biometrics*, 69(2), 488–496.
+chains. *Biometrics*, 69(2), 488-496.
 [doi:10.1111/biom.12009](https://doi.org/10.1111/biom.12009)
 
 Scholtes, I. (2017). When is a network a network? Multi-order graphical
 model selection in pathways and temporal networks. In *Proceedings of
 the 23rd ACM SIGKDD International Conference on Knowledge Discovery and
-Data Mining* (pp. 1037–1046).
+Data Mining* (pp. 1037-1046).
 [doi:10.1145/3097983.3098145](https://doi.org/10.1145/3097983.3098145)
+
+## See also
+
+[`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md),
+[`build_hon()`](https://pak.dynasite.org/Nestimate/reference/build_hon.md),
+[`build_mogen()`](https://pak.dynasite.org/Nestimate/reference/build_mogen.md),
+[`prepare()`](https://pak.dynasite.org/Nestimate/reference/prepare.md)
 
 ## Examples
 

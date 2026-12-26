@@ -1,30 +1,30 @@
 # Bootstrap a graphical lasso network
 
 `boot_glasso()` assesses how accurately an EBIC graphical lasso network
-is estimated and how stable its centralities are, by resampling the
-observations (Epskamp, Borsboom & Fried, 2018). One call runs a
-nonparametric bootstrap, which gives percentile intervals and inclusion
-probabilities for every edge, intervals for each node's centralities and
-predictability, and bootstrap tests of the difference between every pair
-of edges and every pair of nodes; and a case-dropping bootstrap, which
-gives each centrality measure's correlation-stability (CS) coefficient.
-It takes the raw data or a network built with `method = "glasso"`.
+is estimated and how stable its centralities are by resampling
+observations (Epskamp, Borsboom, & Fried, 2018). A single call runs two
+procedures. The nonparametric bootstrap gives percentile intervals and
+inclusion probabilities for every edge, intervals for each node's
+centralities and predictability, and bootstrap difference tests for
+every pair of edges and nodes. The case-dropping bootstrap gives the
+correlation-stability (CS) coefficient for each centrality measure. The
+function accepts raw data or a network built with `method = "glasso"`.
 
-An interval shows how precisely an edge weight is estimated: a wide one
-means the weight changes a good deal between samples. Epskamp et al.
-(2018) caution that, because the lasso shrinks estimates towards zero,
-these intervals are not tests of whether an edge differs from zero; the
-thresholded network (edges whose interval excludes zero) and the
-"significant" count in [`print()`](https://rdrr.io/r/base/print.html)
-read them that way, and the inclusion probability (how often an edge is
-non-zero across resamples) is a separate summary. The CS-coefficient is
-the largest proportion of cases that can be dropped while more than 95%
-of the subsamples keep a correlation above 0.7 with the original
-centralities; Epskamp et al. (2018) suggest it should not be below 0.25
-and preferably above 0.5 before the centrality order is interpreted, and
+An edge interval shows how precisely an edge weight is estimated across
+resamples. A wide interval means the weight changes substantially
+between samples. Because the lasso shrinks estimates toward zero,
+Epskamp et al. (2018) caution that these intervals do not test whether
+an edge differs from zero. The thresholded network and the significant
+count in [`print()`](https://rdrr.io/r/base/print.html) still read them
+that way, while inclusion probability summarizes how often an edge is
+non-zero in a separate calculation. The CS-coefficient is the largest
+proportion of cases that can be dropped while more than 95% of
+subsamples keep a correlation above 0.7 with the original centralities.
+Epskamp et al. (2018) recommend values not below 0.25 and preferably
+above 0.5 before interpreting centrality order, and
 [`print()`](https://rdrr.io/r/base/print.html) labels the values
-accordingly. The difference tests are not corrected for the number of
-pairs compared.
+accordingly. Pairwise difference tests are not adjusted for multiple
+comparisons.
 
 ## Usage
 
@@ -58,333 +58,286 @@ plot(x, type = "edges", measure = NULL, ...)
 
 - x:
 
-  The data: a data frame or numeric matrix with one row per observation
-  and one column per variable, cleaned as in
-  [`build_glasso()`](https://pak.dynasite.org/Nestimate/reference/build_glasso.md):
-  non-numeric columns and a column named `rid` are set aside; columns
-  with non-syntactic names, all-missing and constant columns, and rows
-  with a missing value are dropped, each with a message; fewer than 2
-  variables or 3 complete rows, or no more rows than variables, raise an
-  error. A square symmetric matrix with matching row and column names is
-  read as a correlation or covariance matrix and refused (class
-  `nestimate_bad_input`): it has no observations to resample. Or a
-  `netobject` (or `cograph_network`) built with `method = "glasso"`,
-  whose data are resampled; any `gamma`, `nlambda` or `cor_method` set
-  in its `params` replaces the arguments of the same name, and its
-  `lambda.min.ratio`, `penalize.diagonal`, `refit` and `threshold` are
-  used too, as is the network's own `threshold` when it has no
-  `scaling`, so `original_pcor` is the network's weights (for a scaled
-  network, its partial correlations before the scaling) and every
-  resample is thresholded alike. Any other network raises an error. A
-  correlation or covariance matrix is not accepted: a matrix is always
-  read as data, its rows as observations. For the
+  Input for `boot_glasso()`,
+  [`print()`](https://rdrr.io/r/base/print.html), or
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html). For
+  `boot_glasso()`, supply a data frame or numeric matrix with one row
+  per observation and one column per variable, cleaned as in
+  [`build_glasso()`](https://pak.dynasite.org/Nestimate/reference/build_glasso.md).
+  Non-numeric columns and a column named `rid` are set aside; columns
+  with non-syntactic names, all-missing columns, constant columns, and
+  rows with missing values are dropped with a message. The data must
+  have at least 2 variables, at least 3 complete rows, and more rows
+  than variables. A square symmetric matrix with matching row and column
+  names is treated as a correlation or covariance matrix and rejected
+  because it has no observations to resample. Alternatively, supply a
+  network object built with `method = "glasso"`, whose stored data are
+  resampled. Any `gamma`, `nlambda`, or `cor_method` stored in the
+  network's parameters replaces the matching argument, and its
+  `lambda.min.ratio`, `penalize.diagonal`, `refit`, and `threshold`
+  settings are also used. For an unscaled network, the network's own
+  threshold is applied too, so `original_pcor` matches its weights and
+  every resample is thresholded alike. For a scaled network,
+  `original_pcor` holds the partial correlations before scaling. Other
+  network types are rejected. For
   [`print()`](https://rdrr.io/r/base/print.html) and
-  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods: a
-  `boot_glasso`.
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html), supply a
+  result of `boot_glasso()`.
 
 - iter:
 
-  The number of nonparametric bootstrap resamples, at least 2. Default
-  `1000`.
+  Number of nonparametric bootstrap resamples, at least `2`. The default
+  is `1000L`.
 
 - cs_iter:
 
-  The total number of case-dropping iterations, at least 1. Default
-  `500`. As in bootnet, each iteration draws one proportion from
-  `cs_drop` at random, so the iterations are spread across the
-  proportions (about `cs_iter / length(cs_drop)` each) rather than
-  repeated `cs_iter` times at each one.
+  Total number of case-dropping iterations, at least `1`. The default is
+  `500L`. Following `bootnet`, each iteration draws one proportion from
+  `cs_drop` at random, so iterations spread across `cs_drop` (about
+  `cs_iter / length(cs_drop)` each) rather than repeating `cs_iter`
+  times at each proportion.
 
 - cs_drop:
 
-  The proportions of cases to drop, each in (0, 1). Default
+  Proportions of cases to drop in the case-dropping bootstrap, each
+  strictly between `0` and `1`. The default is
   `seq(0.1, 0.9, by = 0.1)`.
 
 - alpha:
 
-  The significance level: the intervals run from the `alpha / 2` to the
-  `1 - alpha / 2` quantile, and
-  [`print()`](https://rdrr.io/r/base/print.html) and the `"edge_diff"` /
-  `"centrality_diff"` plots mark the difference tests' p-values below it
-  as differing. Default `0.05`.
+  Significance level used for percentile intervals and difference tests,
+  defaulting to `0.05`. Intervals run from the `alpha / 2` to the
+  `1 - alpha / 2` quantile.
+  [`print()`](https://rdrr.io/r/base/print.html) and the `"edge_diff"`
+  and `"centrality_diff"` plots mark difference-test p-values below
+  `alpha` as differing.
 
 - gamma:
 
-  The EBIC hyperparameter; larger values give sparser networks. Default
-  `0.5`. For a `netobject`, the network's own value is used (the
-  estimator's default when none is stored) and a different one is
-  ignored with a warning of class `nestimate_ignored_argument`.
+  EBIC hyperparameter controlling sparsity, defaulting to `0.5`. Larger
+  values produce sparser networks. For a network object, the network's
+  own value is used (or the estimator's default if none is stored), and
+  a different argument is ignored with a warning.
 
 - nlambda:
 
-  The number of lambda values in the regularisation path, at least 2.
-  Default `100`. For a `netobject`, the network's own value, as for
-  `gamma`.
+  Number of lambda values in the regularisation path, at least `2`. The
+  default is `100L`. For a network object, the network's own value is
+  used as described for `gamma`.
 
 - centrality:
 
-  The centrality measures to compute. Default all four built-in ones:
-  `"strength"` (sum of absolute edge weights), `"expected_influence"`
-  (sum of signed edge weights), `"betweenness"` and `"closeness"` (on
-  shortest paths with distance 1 / \|weight\|). Without `centrality_fn`,
-  names may be abbreviated. Any other name needs `centrality_fn`, which
-  then computes it; the built-in measures are always computed
-  internally.
+  Centrality measures to compute, defaulting to
+  `c("strength", "expected_influence", "betweenness", "closeness")`.
+  Strength sums absolute edge weights; expected influence sums signed
+  edge weights; betweenness and closeness use shortest paths with
+  distance `1 / |weight|`. Without `centrality_fn`, names may be
+  abbreviated. Any other name requires `centrality_fn` to compute it,
+  while built-in measures are still computed internally.
 
 - centrality_fn:
 
-  A function for measures beyond the four built-in ones: it takes the
-  partial correlation matrix and returns a named list of centrality
-  vectors, such as `list(my_metric = ...)`. Default `NULL`; a measure in
-  `centrality` that is neither built in nor returned by it raises an
-  error.
+  Function for custom centrality measures beyond the four built-in ones,
+  defaulting to `NULL`. It receives the partial correlation matrix and
+  returns a named list of centrality vectors, such as
+  `list(my_metric = ...)`. Any measure in `centrality` that is neither
+  built in nor returned by `centrality_fn` is rejected.
 
 - cor_method:
 
-  The correlation method: `"pearson"` (default), `"spearman"` or
-  `"kendall"`. For a `netobject`, the network's own value, as for
-  `gamma`.
+  Correlation method, one of `"pearson"` (default), `"spearman"`, or
+  `"kendall"`. For a network object, the network's own value is used as
+  described for `gamma`.
 
 - ncores:
 
-  The number of cores for the resampling, used through
+  Number of cores for resampling through
   [`parallel::mclapply()`](https://rdrr.io/r/parallel/mclapply.html),
-  which forks the R process; on Windows it accepts only 1, and any
-  larger value raises an error. Default `1` (sequential).
+  which forks the R process, defaulting to `1L` (sequential). On
+  Windows, only `1` is supported; larger values are rejected.
 
 - seed:
 
-  A seed for reproducible resampling; the session's random state is
-  restored when the call returns. Default `NULL` uses the current random
-  stream. With `ncores > 1` the resamples are reproducible only under
-  `RNGkind("L'Ecuyer-CMRG")`.
+  Optional numeric seed for reproducible resampling, defaulting to
+  `NULL` (current random stream). The session's random state is restored
+  before returning. With `ncores > 1`, resamples are reproducible only
+  under `RNGkind("L'Ecuyer-CMRG")`.
 
 - ...:
 
-  For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
-  method with `type = "edge_diff"` or `"centrality_diff"`: `order`,
-  `"sample"` (default) to sort the edges by their absolute weight or the
-  nodes by their centrality, or `"id"` to sort them alphabetically; with
-  `type = "edge_diff"` also `pos_color` and `neg_color`, the fills for a
-  cell where the edge on the x-axis has a larger or a smaller mean
-  bootstrap weight than the edge on the y-axis (defaults `"#C0392B"` and
-  `"#2C6E8A"`). Ignored otherwise, and by the
-  [`print()`](https://rdrr.io/r/base/print.html) and
-  [`summary()`](https://rdrr.io/r/base/summary.html) methods.
+  Additional arguments for
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html), ignored by
+  the other views and by [`print()`](https://rdrr.io/r/base/print.html)
+  and [`summary()`](https://rdrr.io/r/base/summary.html). For
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) with
+  `type = "edge_diff"` or `"centrality_diff"`, `order` may be `"sample"`
+  (default, sorting edges by absolute weight or nodes by centrality) or
+  `"id"` (alphabetical). For `type = "edge_diff"`, `pos_color` (default
+  `"#C0392B"`) and `neg_color` (default `"#2C6E8A"`) set fills where the
+  x-axis edge has a larger or smaller mean bootstrap weight than the
+  y-axis edge.
 
 - object:
 
-  For the [`summary()`](https://rdrr.io/r/base/summary.html) method: a
-  `boot_glasso`.
+  A result of `boot_glasso()` passed to
+  [`summary()`](https://rdrr.io/r/base/summary.html).
 
 - type:
 
-  What to return or draw. For the
-  [`summary()`](https://rdrr.io/r/base/summary.html) method: `"edges"`
-  (default), the edge intervals sorted by decreasing absolute weight;
-  `"centrality"`, the centrality intervals; `"cs"`, the case-dropping
-  table; `"predictability"`, the predictability intervals; or `"all"`,
-  the four together. For the
-  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) method:
-  `"edges"` (default), each edge's weight and interval; `"stability"`,
-  the mean correlation with the original centralities against the
-  proportion dropped, with a dashed line at 0.7; `"edge_diff"`, a
-  heatmap of the mean bootstrap difference between every pair of edges,
-  faint where the pair does not differ at `alpha` and starred where it
-  does, with the edge weights on the diagonal; `"centrality_diff"`, a
-  heatmap of which node pairs differ on `measure`, with the node values
-  on the diagonal; or `"inclusion"`, each edge's inclusion probability,
-  with a dashed line at 0.5.
+  Output or plot type. For
+  [`summary()`](https://rdrr.io/r/base/summary.html), choose `"edges"`
+  (default, edge intervals sorted by decreasing absolute weight),
+  `"centrality"` (centrality intervals), `"cs"` (case-dropping table),
+  `"predictability"` (predictability intervals), or `"all"` (all four
+  together). For
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html), choose
+  `"edges"` (default, weights and intervals), `"stability"` (mean
+  correlation against drop proportion with a dashed line at `0.7`),
+  `"edge_diff"` (heatmap of mean bootstrap edge differences, faint when
+  non-significant at `alpha` and starred when significant, with weights
+  on the diagonal), `"centrality_diff"` (heatmap of node differences on
+  `measure`, with values on the diagonal), or `"inclusion"` (edge
+  inclusion probabilities with a dashed line at `0.5`).
 
 - measure:
 
-  For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
-  method with `type = "centrality_diff"`: the centrality measure to
-  compare, one of those computed (names may be abbreviated). Default
-  `NULL`, the first measure computed.
+  Centrality measure compared in `plot(..., type = "centrality_diff")`,
+  defaulting to `NULL` (the first computed measure). Names may be
+  abbreviated.
 
 ## Value
 
-A `boot_glasso` object. [`print()`](https://rdrr.io/r/base/print.html)
-reports the data size, `alpha` and `gamma`, the number of edges whose
-interval excludes zero, the mean inclusion probability, the failed
-resamples when there are any, each measure's CS-coefficient with its
-label, the number of edge pairs that differ, and the timing;
-[`summary()`](https://rdrr.io/r/base/summary.html) returns the table
-chosen by `type` (edges, centralities, case-dropping results or
-predictability; described at the end of this section);
-[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws one
-figure chosen by `type`. The object's fields:
-
-- original_pcor:
-
-  The partial correlation matrix of the original data.
-
-- original_precision:
-
-  The precision matrix of the original data.
-
-- original_centrality:
-
-  A named list with one vector of node values per centrality measure.
-
-- original_predictability:
-
-  A named vector of each node's R-squared.
-
-- edge_ci:
-
-  A data frame with one row per edge: `edge`, `weight`, `ci_lower`,
-  `ci_upper` and `inclusion`.
-
-- edge_inclusion:
-
-  A named vector of edge inclusion probabilities.
-
-- thresholded_pcor:
-
-  The partial correlation matrix with every edge whose interval includes
-  zero set to zero.
-
-- centrality_ci:
-
-  A named list with one data frame per centrality measure: `node`,
-  `value`, `ci_lower`, `ci_upper`.
-
-- cs_coefficient:
-
-  A named vector with the CS-coefficient of each centrality measure.
-
-- cs_data:
-
-  A data frame of the case-dropping results, one row per drop proportion
-  and measure: `drop_prop`, `measure`, `mean_cor`, `prop_above` (the
-  share of that proportion's iterations correlating above 0.7) and
-  `n_samples` (the iterations that drew that proportion).
-
-- edge_diff_p:
-
-  A symmetric matrix of the edge-difference p-values; `NULL` when the
-  network has more than 500 edges.
-
-- centrality_diff_p:
-
-  A named list with one symmetric matrix of node-difference p-values per
-  centrality measure.
-
-- predictability_ci:
-
-  A data frame with one row per node: `node`, `r2`, `ci_lower`,
-  `ci_upper`.
-
-- boot_edges:
-
-  An `iter` x edges matrix of the bootstrap edge weights.
-
-- boot_centrality:
-
-  A named list with one `iter` x nodes matrix of bootstrap values per
-  centrality measure.
-
-- boot_predictability:
-
-  An `iter` x nodes matrix of bootstrap R-squared values.
-
-- nodes:
-
-  The node names.
-
-- n:
-
-  The sample size.
-
-- p:
-
-  The number of variables.
-
-- iter, cs_iter, cs_drop, alpha, gamma, nlambda:
-
-  The settings used.
-
-- centrality_measures:
-
-  The centrality measures computed.
-
-- cor_method:
-
-  The correlation method used.
-
-- lambda_path:
-
-  The lambda path used for every fit.
-
-- lambda_selected:
-
-  The lambda selected on the original data.
-
-- n_failed, cs_n_failed:
-
-  The numbers of bootstrap and case-dropping resamples whose estimation
-  failed and that were left out.
-
-- timing:
-
-  A named vector of elapsed seconds: `total`, `phase1` (the original
-  fit), `bootstrap`, `case_drop` and `statistics`.
-
-[`print()`](https://rdrr.io/r/base/print.html) returns its input
-invisibly. [`summary()`](https://rdrr.io/r/base/summary.html) returns a
-data frame: for `type = "edges"` the `edge_ci` table (`edge`, `weight`,
-`ci_lower`, `ci_upper`, `inclusion`) sorted by decreasing absolute
-weight, for `"cs"` the `cs_data` table and for `"predictability"` the
-`predictability_ci` table; `"centrality"` returns a named list with one
-data frame per measure (`node`, `value`, `ci_lower`, `ci_upper`), and
-`"all"` a named list of the four (`edges`, `centrality`, `cs`,
-`predictability`).
+A bootstrap result. [`print()`](https://rdrr.io/r/base/print.html)
+reports data dimensions, `alpha`, `gamma`, edges whose interval excludes
+zero, mean inclusion probability, failed resamples when any occur, each
+measure's CS-coefficient and label, differing edge pairs, and timing; it
+returns `x` invisibly.
+[`summary()`](https://rdrr.io/r/base/summary.html) returns a data frame
+for `type = "edges"` (`edge_ci` sorted by decreasing absolute weight),
+`"cs"` (`cs_data`), or `"predictability"` (`predictability_ci`), a named
+list of data frames for `"centrality"` (`centrality_ci`), or a named
+list of all four for `"all"`.
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) returns a
-`ggplot` object, which is drawn when the call is made at the top level.
-The edge-difference plot raises an error when the test was skipped (more
-than 500 edges).
+`ggplot` object, drawn when the call is made at the top level;
+`"edge_diff"` is not available when the test was skipped for more than
+`500` edges.
+
+The object contains these fields:
+
+- `original_pcor`: Partial correlation matrix of the original data.
+
+- `original_precision`: Precision matrix of the original data.
+
+- `original_centrality`: Named list of centrality vectors for the
+  original data.
+
+- `original_predictability`: Named vector of each node's R-squared in
+  the original data.
+
+- `edge_ci`: Data frame with columns `edge`, `weight`, `ci_lower`,
+  `ci_upper`, and `inclusion`.
+
+- `edge_inclusion`: Named vector of edge inclusion probabilities.
+
+- `thresholded_pcor`: Partial correlation matrix with edges whose
+  interval includes zero set to `0`.
+
+- `centrality_ci`: Named list of data frames with columns `node`,
+  `value`, `ci_lower`, and `ci_upper`.
+
+- `cs_coefficient`: Named vector of CS-coefficients by centrality
+  measure.
+
+- `cs_data`: Data frame with columns `drop_prop`, `measure`, `mean_cor`,
+  `prop_above` (share of iterations at that proportion correlating above
+  `0.7`), and `n_samples` (the iterations that drew that proportion),
+  one row per proportion and measure.
+
+- `edge_diff_p`: Symmetric matrix of edge-difference p-values, or `NULL`
+  when the network has more than `500` edges.
+
+- `centrality_diff_p`: Named list of symmetric matrices of
+  node-difference p-values.
+
+- `predictability_ci`: Data frame with columns `node`, `r2`, `ci_lower`,
+  and `ci_upper`.
+
+- `boot_edges`: Matrix of bootstrap edge weights with `iter` rows and
+  one column per edge.
+
+- `boot_centrality`: Named list of matrices of bootstrap centralities,
+  each `iter` by `p`.
+
+- `boot_predictability`: Matrix of bootstrap R-squared values, `iter` by
+  `p`.
+
+- `nodes`: Node names.
+
+- `n`: Sample size.
+
+- `p`: Number of variables.
+
+- `iter`, `cs_iter`, `cs_drop`, `alpha`, `gamma`, `nlambda`: Settings
+  used.
+
+- `centrality_measures`: Centrality measures computed.
+
+- `cor_method`: Correlation method used.
+
+- `lambda_path`: Lambda path used for every fit.
+
+- `lambda_selected`: Lambda selected on the original data.
+
+- `n_failed`, `cs_n_failed`: Counts of failed bootstrap and
+  case-dropping resamples excluded from summaries.
+
+- `timing`: Named vector of elapsed seconds (`total`, `phase1`,
+  `bootstrap`, `case_drop`, `statistics`).
 
 ## Details
 
-The network is estimated as
+### Workflow and estimation
+
+The function was written as a faster, single-call alternative to running
+`bootnet` several times. A network object is estimated with its stored
+`params` (`lambda.min.ratio`, `penalize.diagonal`, `refit`), while raw
+data use
 [`build_glasso()`](https://pak.dynasite.org/Nestimate/reference/build_glasso.md)
-estimates it: with a `netobject`, with its own `params`
-(`lambda.min.ratio`, `penalize.diagonal`, `refit`); with data, with that
-function's defaults (smallest lambda 0.01 times the largest, no penalty
-on the diagonal, the selected penalty re-solved exactly, no
-unregularised refit). The lambda path is set once from the original data
-and reused for every resample, which is fitted with the same settings;
-the penalty is chosen on it by EBIC with `gamma`. Strength is the sum of
-a node's absolute edge weights and expected influence the sum of its
-signed weights; betweenness and closeness use shortest paths with
-distance 1 / \|weight\|, computed without igraph. Predictability is
-\\1 - 1 / \Theta\_{ii}\\, from the diagonal of the precision matrix,
-bounded to 0–1.
+defaults (smallest lambda `0.01` times the largest, no diagonal penalty,
+the selected penalty re-solved exactly, no unregularised refit). The
+lambda path is computed once from the original correlation matrix and
+reused across every resample under the same settings. Penalties are
+chosen on that path by EBIC with `gamma`.
 
-The case-dropping bootstrap follows bootnet: each of the `cs_iter`
-iterations draws one proportion from `cs_drop` at random, drops that
-share of the rows and keeps the other `floor(n * (1 - proportion))` (at
-least `p + 1`), drawn without replacement, and correlates (Pearson) the
-subsample's centralities with the original ones; a centrality that is
-constant across nodes, or not finite, counts as a correlation of 0. The
-difference tests give, for each pair, the two-sided bootstrap p-value
-`2 * min(P(d >= 0), P(d <= 0))` of the difference `d` between the two
-edges or nodes, capped at 1, with ties counted in both tails. The
-edge-difference test is skipped for networks with more than 500 edges. A
-resample whose estimation fails (for example, a variable constant in the
-resample) is kept as missing and left out of the intervals and the
-case-dropping results; the failures are counted in `n_failed` and
-`cs_n_failed`, shown by [`print()`](https://rdrr.io/r/base/print.html),
-and reported in a warning of class `nestimate_resample_failed`. The
-function was written as a faster, single-call alternative to running
-bootnet several times.
+Strength sums a node's absolute edge weights, and expected influence
+sums its signed weights. Betweenness and closeness use shortest paths
+with distance `1 / |weight|`, computed without `igraph`. Node
+predictability is `1 - 1 / Theta[i, i]`, where `Theta` is the precision
+matrix, bounded between `0` and `1`.
 
-## Methods
+### Case-dropping and difference tests
 
-- [`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws one
-  figure of the bootstrap results per call, chosen with `type`.
+In the case-dropping bootstrap, each of the `cs_iter` iterations draws
+one proportion from `cs_drop` at random, drops that share of rows, and
+keeps `floor(n * (1 - proportion))` rows (at least `p + 1`) without
+replacement. It correlates the subsample centralities with the original
+ones using Pearson correlation; constant or non-finite centralities
+score `0`.
+
+Pairwise difference tests return the two-sided bootstrap p-value
+`2 * min(P(d >= 0), P(d <= 0))` for the difference `d` between two edges
+or nodes, capped at `1`, with ties counted in both tails. The
+edge-difference test is skipped when a network has more than `500`
+edges.
+
+### Failed resamples
+
+If a resample fails to estimate (for example, because a variable is
+constant in that resample), it is kept as missing and excluded from
+intervals and case-dropping results. Failures are counted in `n_failed`
+and `cs_n_failed`, shown by
+[`print()`](https://rdrr.io/r/base/print.html), and reported in a
+warning.
 
 ## References
 
@@ -397,8 +350,7 @@ and centrality-difference procedures reproduced here.)
 
 ## See also
 
-[`build_network`](https://pak.dynasite.org/Nestimate/reference/build_network.md),
-[`bootstrap_network`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
+`build_network`, `bootstrap_network`
 
 ## Examples
 
@@ -426,7 +378,7 @@ print(boot)
 #>     expected_influence:    0.00 [Unstable]
 #> 
 #>   Edge differences: 0/15 pairs significantly different
-#>   Timing: 3.0s (bootstrap: 1.8s, case-drop: 1.2s)
+#>   Timing: 2.1s (bootstrap: 1.2s, case-drop: 0.8s)
 summary(boot, type = "edges")
 #>     edge weight    ci_lower  ci_upper inclusion
 #> 1 A -- B      0 -0.11158199 0.2237159      0.35

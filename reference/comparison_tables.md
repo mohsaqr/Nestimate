@@ -1,24 +1,13 @@
-# Tabulate the results of a network comparison
+# Tabulate network comparison results
 
-`edge_differences()` and its sibling verbs return the tables of a
-[`compare_networks()`](https://pak.dynasite.org/Nestimate/reference/compare_networks.md)
-result:
-
-- [`summary()`](https://rdrr.io/r/base/summary.html): one row per pair;
-
-- `edge_differences()`: one row per pair and cell;
-
-- `node_differences()`: one row per pair, node and measure;
-
-- `global_differences()`: one row per pair and metric;
-
-- `network_metrics()`: one row per network and structural metric.
-
-Each is a data frame with no row names, numeric columns rounded to
-`digits` decimals and p-value and probability-of-direction columns left
-unrounded. All but `network_metrics()` select pairs with the same `pair`
-argument as the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
-method.
+`edge_differences()` and its sibling functions extract tables from a
+network comparison object created by
+[`compare_networks()`](https://pak.dynasite.org/Nestimate/reference/compare_networks.md).
+Each function returns a data frame for a different unit of analysis,
+such as the pair, the cell, or the node. Numeric columns are rounded to
+`digits` decimals, while p-values and probabilities of direction are
+left unrounded. All functions except `network_metrics()` filter pairs
+using the same `pair` rule as the plotting method.
 
 ## Usage
 
@@ -45,82 +34,84 @@ x[...]
 
 - pair:
 
-  The comparisons to keep. Default `NULL`, all of them. Give the pair
-  names as printed (`"A vs B"`), the two network names in either order
-  (`c("A", "B")`), one network name (`"A"`, every pair it takes part
-  in), or indices into the pair table (`1`, `c(1, 3)`). A selection that
-  matches no comparison raises an error of class
-  `nestimate_compare_unknown_pair`.
+  Selects which network comparisons to keep. The default is `NULL`,
+  which keeps all pairs. You can supply printed pair labels such as
+  `"A vs B"`, two network names in either order such as `c("A", "B")`,
+  one network name such as `"A"` to keep every pair involving that
+  network, or indices into the pair table such as `1` or `c(1, 3)`. The
+  selection must match at least one comparison.
 
 - digits:
 
-  The decimals kept in the numeric columns. Default `2`. For the
-  [`print()`](https://rdrr.io/r/base/print.html) method: the decimals
-  shown, by default those the table was made with.
+  Sets how many decimal places numeric columns keep during table
+  creation. The default is `2`. When passed to the print method, it sets
+  how many decimals are displayed, defaulting to the value stored on the
+  table.
 
 - ...:
 
-  Ignored. For `[`: the row and column indices.
+  Ignored by the extraction and print methods. For subsetting with `[`,
+  supplies row and column indices.
 
 - x, object:
 
-  A `net_network_comparison` object from
-  [`compare_networks()`](https://pak.dynasite.org/Nestimate/reference/compare_networks.md).
-  For the [`print()`](https://rdrr.io/r/base/print.html) method and for
-  subsetting with `[` (as
-  [`subset()`](https://rdrr.io/r/base/subset.html) does): a table
-  returned by one of these verbs, whose rows and columns keep its
-  `digits`.
+  A network comparison object from
+  [`compare_networks()`](https://pak.dynasite.org/Nestimate/reference/compare_networks.md)
+  when extracting tables. For printing and subsetting with `[`, a table
+  returned by one of these functions; subsetting preserves the table's
+  decimal setting.
 
 - measure:
 
-  The centrality measures to keep in `node_differences()`. Default
-  `NULL`, all measures of the comparison; a measure the object does not
-  carry raises an error of class `nestimate_compare_unknown_measure`.
+  Selects which centrality measures to keep in `node_differences()`. The
+  default is `NULL`, which keeps all measures present in the comparison.
+  A measure that the comparison does not hold is refused.
 
 ## Value
 
-Each verb returns a data frame of class `net_table`. Its
-[`print()`](https://rdrr.io/r/base/print.html) shows whole numbers
-without decimals, exact zeros as `0`, other values with `digits`
-decimals and p-values and probabilities of direction with three
-decimals, and returns the table invisibly. The tables:
+Each function returns a data frame table. Printing a table displays
+whole numbers without decimals, values that round to zero as `0`, other
+numeric values with `digits` decimals, and p-values or
+probability-of-direction columns with three decimals or `<0.001`, then
+returns the table invisibly.
 
-- [`summary()`](https://rdrr.io/r/base/summary.html): one row per pair,
-  with `pair`, `network_a`, `network_b`, `n_cells` (cells compared, the
-  diagonal and the cells that are 0 in both networks included),
+- [`summary()`](https://rdrr.io/r/base/summary.html): One row per pair
+  with `pair`, `network_a`, `network_b`, `n_cells` (all compared cells,
+  including the diagonal and cells that are `0` in both networks),
   `n_differing` (cells whose absolute difference exceeds
-  `sqrt(.Machine$double.eps)`), `share_higher_a` and `share_higher_b`
-  (the shares of the `n_cells` cells in which `a`, or `b`, is higher by
-  more than that tolerance), `mean_abs_diff`, `max_abs_diff`, `pearson`,
+  `sqrt(.Machine$double.eps)`), `share_higher_a`, `share_higher_b` (the
+  shares of the `n_cells` cells in which `a`, or `b`, is higher by more
+  than that tolerance), `mean_abs_diff`, `max_abs_diff`, `pearson`,
   `spearman`, `cosine`, `jaccard`, `top_edge` (the cell with the largest
-  absolute difference) and `top_edge_higher`; with the permutation or
-  Bayesian test, also `n_sig_edges`, and with the permutation test
-  `n_sig_nodes` (when there is a node table), `m_stat`, `m_p`, `s_stat`
-  and `s_p`.
+  absolute difference), and `top_edge_higher`. The permutation and the
+  Bayesian test add `n_sig_edges`. The permutation test also adds
+  `m_stat`, `m_p`, `s_stat`, `s_p`, and, when there is a node table,
+  `n_sig_nodes`.
 
-- `edge_differences()`: one row per pair and cell, with `pair`,
+- `edge_differences()`: One row per pair and cell with `pair`,
   `network_a`, `network_b`, `from`, `to`, `weight_a`, `weight_b`,
   `diff`, `abs_diff`, `rel_diff`, `ratio`, `log_ratio`, `rank_a`,
   `rank_b`, `rank_diff`, `percentile_diff`, `status`, `higher`, and the
   inference columns when `test` was used.
 
-- `node_differences()`: one row per pair, node and measure, with `pair`,
+- `node_differences()`: One row per pair, node, and measure with `pair`,
   `network_a`, `network_b`, `node`, `measure`, `value_a`, `value_b`,
   `diff`, `abs_diff`, `rank_a`, `rank_b`, `higher`, and the inference
-  columns. It raises an error of class `nestimate_compare_no_nodes` when
+  columns. This table exists only when
   [`compare_networks()`](https://pak.dynasite.org/Nestimate/reference/compare_networks.md)
-  was called without `measures`.
+  was called with `measures`.
 
-- `global_differences()`: one row per pair and metric, with `pair`,
+- `global_differences()`: One row per pair and metric with `pair`,
   `network_a`, `network_b`, `category`, `metric`, `key`, `value`, and
-  the inference rows and columns.
+  inference rows and columns.
 
-- `network_metrics()`: one row per network and structural metric, with
-  `network`, `metric` and `value`.
+- `network_metrics()`: One row per network and structural metric with
+  `network`, `metric`, and `value`.
+
+## See also
 
 [`compare_networks()`](https://pak.dynasite.org/Nestimate/reference/compare_networks.md)
-describes every column under *Details* and *Value*.
+describes every column in its Details and Value.
 
 ## Examples
 

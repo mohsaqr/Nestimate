@@ -1,17 +1,12 @@
 # Compute centrality measures for a network
 
-`net_centrality()` scores how central each node is in a network, for one
-or more measures, and returns one row per node. Strength sums a node's
-edge weights (incoming or outgoing); closeness and betweenness read the
-shortest paths between nodes, where a heavier edge is a shorter step;
-diffusion counts the weighted walks that start at a node; and clustering
-measures how strongly a node's neighbours are tied to each other. It
-takes a single network or a group of them (a `netobject_group`, the
-clusters of an `mcml`), scoring each separately.
+`net_centrality()` scores how central each node is in a network across
+one or more measures, and returns one row per node. It accepts a single
+network or a group of networks, scoring each one separately.
 
-Centralities describe the estimated network, not the population it was
-estimated from. Rankings built on a few weak edges change from sample to
-sample: check them with
+Centralities describe the estimated network rather than the population
+behind it. Because rankings built on a few weak edges can shift from
+sample to sample, check them with
 [`centrality_stability()`](https://pak.dynasite.org/Nestimate/reference/centrality_stability.md)
 before reporting which node is most central.
 
@@ -79,61 +74,55 @@ plot(
 
 - x:
 
-  The network: a `netobject`, `netobject_group`, `mcml` or
-  `cograph_network`. A `tna` model or a `group_tna` (package tna) is
-  first rebuilt as a network from its own sequences (see
+  The network to score, or a centrality result when calling
+  [`print()`](https://rdrr.io/r/base/print.html) or
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html). For
+  `net_centrality()`, pass a single network or a group of networks; a
+  group can also be the clusters of a multi-cluster model from
+  [`build_mcml()`](https://pak.dynasite.org/Nestimate/reference/build_mcml.md).
+  A model from the tna package is first rebuilt as a network from its
+  own sequences (see
   [`as_netobject()`](https://pak.dynasite.org/Nestimate/reference/as_netobject.md)).
-  For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
-  methods: the result of `net_centrality()`.
 
 - measures:
 
-  The measures to compute. The default is `"InStrength"`,
-  `"Betweenness"` and `"Diffusion"`; `"all"` computes every built-in
-  one: `"OutStrength"` and `"InStrength"` (sum of outgoing or incoming
-  weights), `"ClosenessOut"`, `"ClosenessIn"` and `"Closeness"` (inverse
-  of the summed shortest-path distances from, to, or ignoring the
-  direction of edges, summed over the nodes the node reaches or is
-  reached from; unreachable nodes are left out, and a node joined to
-  none gets `NaN`), `"Betweenness"` (how many shortest paths pass
-  through the node), `"BetweennessRSP"` (betweenness over randomised
-  shortest paths, which also counts near-shortest routes), `"Diffusion"`
-  (the summed weights of walks of length 1 to n from the node) and
-  `"Clustering"` (weighted clustering coefficient, computed on
-  `W + t(W)`, so a directed network is read as undirected).
-  `"InCloseness"` and `"OutCloseness"` are accepted for `"ClosenessIn"`
-  and `"ClosenessOut"`. With `centrality_fn`, name its measures here to
-  have them returned.
+  Character vector of centrality measures to compute. The default is
+  `"InStrength"`, `"Betweenness"`, and `"Diffusion"`, while `"all"`
+  requests every built-in measure. When you supply `centrality_fn`, list
+  its output names here so they are returned.
 
 - loops:
 
-  Whether self-loops (staying in a state) count. With `FALSE` (default)
-  they are left out of every measure, and a message says so.
+  Controls whether self-transitions (edges from a node to itself) remain
+  in the calculation. The default is `FALSE`, which removes them from
+  every measure and prints a message. Setting `TRUE` includes
+  self-transitions.
 
 - normalize:
 
-  Whether to range-normalise every measure to 0–1, as
-  `tna::centralities(normalize = TRUE)` does. Default `FALSE`, which
-  scales `"Diffusion"` only.
+  Controls whether every requested measure is rescaled to the range `0`
+  to `1`. The default is `FALSE`, which rescales only `"Diffusion"`.
+  Setting `TRUE` rescales all measures to `0` to `1`.
 
 - invert:
 
-  Whether a heavier edge is a shorter step in the shortest-path measures
-  (distance = 1 / weight), as in `tna`. With `FALSE`, the weight itself
-  is the distance. Default `TRUE`.
+  Controls whether stronger edges act as shorter steps in shortest-path
+  measures (`1 / weight`). The default is `TRUE`. Setting `FALSE` uses
+  edge weights directly as distances. It has no effect on
+  `"BetweennessRSP"`.
 
 - centrality_fn:
 
-  A function of your own that takes the weight matrix and returns a
-  named list of centrality vectors, one per measure; list their names in
-  `measures`. Default `NULL`.
+  Optional user function that takes the weight matrix and returns a
+  named list of centrality vectors. The default is `NULL`, which uses
+  only the built-in measures.
 
 - format:
 
-  For a `netobject_group` or an `mcml`: `"long"` (default), one row per
-  network and node, or `"wide"`, one row per node with a
-  `<measure>_<network>` column per measure and network. Ignored for a
-  single network.
+  Controls table layout for a group of networks, either `"long"`
+  (default) or `"wide"`. Changing it to `"wide"` puts one row per node
+  with separate columns per measure and network; for a single network,
+  the argument is ignored.
 
 - ...:
 
@@ -141,133 +130,187 @@ plot(
 
 - n:
 
-  For [`print()`](https://rdrr.io/r/base/print.html): the number of rows
-  shown. Default `20`.
+  Number of rows printed by
+  [`print()`](https://rdrr.io/r/base/print.html), defaulting to `20`.
+  Larger values display more rows before truncation.
 
 - digits:
 
-  For [`print()`](https://rdrr.io/r/base/print.html): the decimals
-  shown. Default `2`.
+  Number of decimal places shown when
+  [`print()`](https://rdrr.io/r/base/print.html) formats values,
+  defaulting to `2`. Higher values keep more precision in the console
+  output.
 
 - object:
 
-  For [`summary()`](https://rdrr.io/r/base/summary.html): a
-  `net_centrality` or `net_centrality_group` result.
+  A centrality result passed to
+  [`summary()`](https://rdrr.io/r/base/summary.html). It determines
+  which table is extracted and returned.
 
 - i, j:
 
-  For `[`: rows and columns, as for a data frame. A subset of a
-  centrality result is a plain data frame.
+  Row and column indices for subsetting, matching standard data-frame
+  indexing. Subsetting returns a plain data frame without centrality
+  attributes.
 
 - reorder:
 
-  For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
-  methods: whether to sort the nodes in each measure's panel by their
-  value (for a group, by their mean value across networks). Default
-  `TRUE`.
+  Controls whether
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) sorts nodes
+  in each panel by their score (or mean score across groups). The
+  default is `TRUE`, which orders the nodes from highest to lowest
+  value; setting `FALSE` keeps the original order. The line plot always
+  sorts the nodes.
 
 - ncol:
 
-  For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
-  methods: the number of panel columns. Default `3`.
+  Number of columns in the facet grid of
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html), defaulting
+  to `3`. Changing it widens or narrows the panel layout.
 
 - type:
 
-  For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
-  methods: the kind of plot. `"bar"` (default) draws one panel of bars
-  per measure, grouped bars for several networks. `"line"` draws each
-  node's profile across the measures (for several networks, one panel
-  per node and one line per network); `"profile"` is accepted for it. A
-  single network also takes `"heatmap"`, a nodes-by-measures grid with
-  each measure scaled to 0–1 for the colour and its raw value printed in
-  the tile. Several networks also take `"delta"`, bars of the
-  differences between networks: the second minus the first with two,
-  each network's deviation from the per-node mean with more.
+  Chooses the chart kind in
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html).
+  Single-network plots accept `"bar"` (default), `"line"` (also
+  `"profile"`), or `"heatmap"`; group plots accept `"bar"` (default),
+  `"line"` (also `"profile"`), or `"delta"`. The section Plots describes
+  each kind.
 
 - scales:
 
-  For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
-  methods: `"free_x"` (default) gives each measure its own value axis,
-  `"fixed"` one shared axis.
+  Controls whether the panels of the bar plot share one axis (`"fixed"`)
+  or use separate axes (`"free_x"`, default). Switching to `"fixed"`
+  makes magnitudes directly comparable across panels.
 
 - profile_scale:
 
-  For `type = "line"`: `"measure"` (default) rescales each measure to
-  0–1 so the profiles compare across measures; `"none"` draws raw
-  values.
+  Controls scaling for `type = "line"`, either `"measure"` (default) or
+  `"none"`. Choosing `"measure"` rescales each measure to `0` to `1` for
+  profile comparison; choosing `"none"` plots raw values.
 
 - labels:
 
-  For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
-  methods: whether to print the values on the plot. Default `TRUE` for
-  one network, `FALSE` for several.
+  Controls whether numeric values are printed on the plot. For a single
+  network, the default is `TRUE`; for a group of networks, the default
+  is `FALSE`. The line plot prints them only when you set
+  `labels = TRUE`.
 
 - drop_zero:
 
-  For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
-  methods: whether to leave out measures that are zero for every node.
-  Default `FALSE`.
+  Controls whether measures that are zero for every node are omitted
+  from [`plot()`](https://rdrr.io/r/graphics/plot.default.html). The
+  default is `FALSE`; setting `TRUE` hides all-zero panels. For a single
+  network, only the bar plot reads it.
 
 - palette:
 
-  For [`plot()`](https://rdrr.io/r/graphics/plot.default.html) of
-  several networks: the ColorBrewer palette for the networks. Default
-  `"Set2"`. Ignored by `type = "delta"` with two networks, whose bars
-  are coloured by which network is higher.
+  ColorBrewer palette name used for group plots, defaulting to `"Set2"`.
+  For `type = "delta"` with two networks, it is ignored, with a warning
+  when you supply it, because the bars are coloured by which network is
+  higher.
 
 ## Value
 
-For a `netobject` or `cograph_network`: a `net_centrality` data frame
-with one row per node, a `state` column and one column per requested
-measure (the node names are also the row names). For a `netobject_group`
-or an `mcml`: a `net_centrality_group` data frame with one row per
-network and node, a `group` column (the network's name), a `state`
-column and one column per measure; with `format = "wide"`, one row per
-node. The settings are attributes (`measures`, `groups`, `format`, ...).
-[`print()`](https://rdrr.io/r/base/print.html) shows the first `n` rows
-rounded, [`summary()`](https://rdrr.io/r/base/summary.html) returns
-every row as a plain data frame, and
-[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the
-measures per node.
+For a single network, `net_centrality()` returns a centrality data frame
+with one row per node, a `state` column, and one column per requested
+measure, with node names also set as row names. For a group of networks
+in `"long"` format, it returns a grouped centrality data frame with
+`group` and `state` columns and one column per measure; in `"wide"`
+format, it returns one row per node with `<measure>_<network>` columns.
 
-For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
-methods: a `ggplot` object.
+Result objects store settings as attributes, and
+[`print()`](https://rdrr.io/r/base/print.html) shows up to `n` rounded
+rows. [`summary()`](https://rdrr.io/r/base/summary.html) returns all
+rows as a plain data frame, and
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) returns a
+`ggplot` object.
 
 ## Details
 
-Strength is read from the weight matrix directly, and closeness and
-betweenness from all-pairs shortest paths (Floyd-Warshall), without
-igraph; the values agree with
-[`tna::centralities()`](https://sonsoles.me/tna/reference/centralities.html).
-Diffusion is always range-normalised to 0–1, as in `tna`.
+A centrality measure summarises a node's position in a network from a
+specific angle. Strength sums the incoming or outgoing edge weights of a
+node. Closeness and betweenness rely on shortest paths, where a heavier
+edge is a shorter step by default. Diffusion sums weighted walks
+starting from a node, and clustering measures how tightly a node's
+neighbours connect to one another.
 
-Range normalisation of a measure that is the same for every node is
-undefined and gives `NaN`, with a warning of class
-`nestimate_constant_measure`. Diffusion on a `"relative"` network with
-`loops = TRUE` is such a case when every state is left at least once:
-each row then sums to 1, so every node has the same diffusion.
+### Built-in measures
+
+- `"OutStrength"` and `"InStrength"`: Sum outgoing or incoming edge
+  weights for each node.
+
+- `"ClosenessOut"`, `"ClosenessIn"`, and `"Closeness"`: Take the inverse
+  of summed shortest-path distances from, to, or ignoring edge direction
+  over reachable nodes; unreachable nodes are excluded, and a node with
+  no reachable nodes in that direction receives `NaN`.
+
+- `"InCloseness"` and `"OutCloseness"`: Accepted aliases for
+  `"ClosenessIn"` and `"ClosenessOut"`.
+
+- `"Betweenness"`: Counts how many shortest paths pass through each
+  node.
+
+- `"BetweennessRSP"`: Computes betweenness over randomised shortest
+  paths, which also accounts for near-shortest routes. It is `NA` for
+  every node when some node has no outgoing edge.
+
+- `"Diffusion"`: Sums the weights of walks of length `1` to `n` starting
+  from each node.
+
+- `"Clustering"`: Computes a weighted clustering coefficient on
+  `W + t(W)`, treating directed networks as undirected.
+
+### Computation and scaling
+
+Strength is read directly from the weight matrix. Closeness and
+betweenness use all-pairs shortest paths (Floyd-Warshall), without the
+igraph package. The values agree with
+[`tna::centralities()`](https://sonsoles.me/tna/reference/centralities.html).
+
+Diffusion is always range-normalised to `0` to `1`, as in `tna`.
+Range-normalising a measure that is identical for every node is
+undefined and yields `NaN`, with a warning. On a relative network with
+`loops = TRUE`, if every state is left at least once, each row sums to
+`1` and all nodes share the same diffusion.
+
+### Plots
+
+- `"bar"`: Draws one panel of bars per measure, with grouped bars for
+  several networks.
+
+- `"line"`: Draws one panel per measure, with the nodes along the axis,
+  and one line per network when there are several.
+
+- `"heatmap"`: Draws a grid of nodes by measures for a single network.
+  The colour shows each measure scaled to `0` to `1`, and the tile
+  prints the raw value.
+
+- `"delta"`: Draws bars of the differences between networks. With two
+  networks it shows the second minus the first, and with more it shows
+  each network's deviation from the per-node mean.
 
 ## References
 
 Freeman, L. C. (1978). Centrality in social networks: conceptual
-clarification. *Social Networks*, 1(3), 215–239. (betweenness,
+clarification. *Social Networks*, 1(3), 215-239. (betweenness,
 closeness)
 
 Opsahl, T., Agneessens, F. & Skvoretz, J. (2010). Node centrality in
 weighted networks: generalizing degree and shortest paths. *Social
-Networks*, 32(3), 245–251. (weighted strength and geodesics)
+Networks*, 32(3), 245-251. (weighted strength and geodesics)
 
 Kivimaki, I., Lebichot, B., Saramaki, J. & Saerens, M. (2016). Two
 betweenness centrality measures based on randomized shortest paths.
-*Scientific Reports*, 6, 19668. (`BetweennessRSP`)
+*Scientific Reports*, 6, 19668. ('BetweennessRSP')
 
 Banerjee, A., Chandrasekhar, A. G., Duflo, E. & Jackson, M. O. (2013).
 The diffusion of microfinance. *Science*, 341(6144), 1236498.
-(`Diffusion`)
+('Diffusion')
 
 Onnela, J.-P., Saramaki, J., Kertesz, J. & Kaski, K. (2005). Intensity
 and coherence of motifs in weighted complex networks. *Physical Review
-E*, 71, 065103. (`Clustering`)
+E*, 71, 065103. ('Clustering')
 
 ## Examples
 

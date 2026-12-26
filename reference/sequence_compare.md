@@ -1,28 +1,30 @@
 # Compare subsequence patterns between groups
 
 `sequence_compare()` compares how often short subsequences occur in two
-or more groups of sequences. For each pattern length in `sub` it counts
-every k-gram (a run of k consecutive states, such as `"A->B->C"`) in
-each group, keeps the patterns that are frequent enough in every group,
-and returns a `net_sequence_comparison` whose pattern table has one row
-per pattern with its count, proportion and standardised residual in each
-group and, optionally, a permutation or chi-square test of whether its
-frequency differs between the groups. It takes a grouped network, a
-single network or wide sequences with a grouping.
+or more groups of sequences. For each pattern length in `sub`, the
+function counts every k-gram in each group. A k-gram is a run of `k`
+consecutive states, such as `"A->B->C"`. It keeps the patterns that
+reach `min_freq` in every group and returns a comparison object with a
+pattern table.
 
-A residual says how far a group's count of a pattern lies from the count
-expected if pattern and group were independent, in approximately
-standard-normal units (Haberman, 1973); a positive value means the
-pattern is more frequent in that group than independence predicts. The
-p-values are adjusted across every pattern tested. The permutation test
-treats the sequence as the unit, while the chi-square test treats every
-occurrence as independent, which overstates the evidence when
-occurrences within a sequence depend on each other (see *Details*).
-Patterns of different lengths overlap (each 3-gram contains two
-2-grams), so their tests are not independent of each other.
+The pattern table has one row per kept pattern, with its count, share,
+and standardised residual in each group. When requested, it also adds a
+permutation or chi-square test of whether the pattern's frequency
+differs between groups. The function accepts a grouped network, a single
+network, or wide sequences with a grouping label.
+
+A standardised residual shows how far a group's count departs from the
+count expected under independence, in roughly standard-normal units
+(Haberman, 1973). A positive value means the pattern occurs more often
+in that group than independence predicts. Adjusted p-values span all
+tested patterns. The permutation test treats the sequence as the unit,
+whereas the chi-square test treats every occurrence as independent,
+which overstates evidence when occurrences within a sequence depend on
+each other. Patterns of different lengths overlap because each 3-gram
+contains two 2-grams, so their tests are not independent. For whether a
+pattern appears in more sequences of one group, use
 [`sequence_patterns()`](https://pak.dynasite.org/Nestimate/reference/sequence_patterns.md)
-with `group` asks the related question of whether a pattern is present
-in more sequences of one group.
+with `group`.
 
 ## Usage
 
@@ -60,308 +62,245 @@ plot(
 
 - x:
 
-  The sequences:
-
-  - a `netobject_group`, from
-    [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
-    with `group` or from a clustering, whose groups are compared;
-
-  - a `netobject`, `tna` model or `cograph_network` built from
-    sequences;
-
-  - a wide data frame with numbered position columns, as in
-    [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md),
-    or a character matrix, one row per sequence;
-
-  - a `group_tna`, read as the group of networks it converts to (see
-    [`as_netobject()`](https://pak.dynasite.org/Nestimate/reference/as_netobject.md)).
-
-  Every input except a `netobject_group` needs `group`. One-hot data,
-  association networks and data frames with extra columns raise
-  `nestimate_bad_input`. With `actor`, a tna model must keep its
-  metadata, as one built with
-  [`tna::prepare_data()`](https://sonsoles.me/tna/reference/prepare_data.html)
-  does. For [`print()`](https://rdrr.io/r/base/print.html) and
-  [`plot()`](https://rdrr.io/r/graphics/plot.default.html): a
-  `sequence_compare()` result.
+  Input sequences for `sequence_compare()`, or a comparison result for
+  [`print()`](https://rdrr.io/r/base/print.html) and
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html). Accepted
+  sequence inputs are a grouped network from
+  [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
+  with `group` or clustering, a single network or `tna` model built from
+  sequences, a wide data frame with numbered position columns or a
+  character matrix with one row per sequence, or a `group_tna`,
+  converted as in
+  [`as_netobject()`](https://pak.dynasite.org/Nestimate/reference/as_netobject.md).
+  Every input except a grouped network requires `group`. One-hot tables,
+  association networks, and data frames with extra columns are rejected.
+  With `actor`, a `tna` model must retain its metadata, as produced by
+  [`tna::prepare_data()`](https://sonsoles.me/tna/reference/prepare_data.html).
 
 - group:
 
-  The group of each sequence: the name of a column of a data frame or
-  matrix `x` (that column is then not read as a position), or a vector
-  with one label per sequence. Ignored for a `netobject_group`; required
-  otherwise. At least two groups are needed. Sequences with a missing
-  group are left out of the counts with a warning of class
-  `nestimate_missing_group`. Default `NULL`.
+  Group label for each sequence, given as a column name of `x` (excluded
+  from position columns) or a vector with one label per sequence. It is
+  ignored for a grouped network and required otherwise. At least two
+  groups are required, and sequences with missing group labels are
+  omitted from counts with a warning. The default is `NULL`.
 
 - sub:
 
-  The pattern lengths to count, positive whole numbers. Lengths longer
-  than the sequences are dropped, and an error is raised when none
-  remains. Default `3:5`.
+  Pattern lengths to count, as one or more positive whole numbers.
+  Lengths longer than the sequences are removed before counting, and at
+  least one valid length must remain. The default is `3:5`.
 
 - min_freq:
 
-  The smallest count a pattern must reach in every group to be kept, a
-  positive whole number; when no pattern of any length reaches it, an
-  error is raised. Default `5`.
+  Minimum count a pattern must reach in every group to stay in the
+  table, as a positive whole number. At least one pattern must meet this
+  threshold across all groups. The default is `5L`.
 
 - test:
 
-  The inference: `"permutation"` (default), `"chisq"` or `"none"`; see
-  *Details*.
+  Inference method: `"permutation"` (default), `"chisq"`, or `"none"`.
+  See Details.
 
 - iter:
 
-  The number of permutations for `test = "permutation"`, a positive
-  whole number; ignored otherwise. With `iter = 1` the effect size is
-  undefined, and a warning says so. Default `1000`.
+  Number of permutations when `test = "permutation"`, as a positive
+  whole number; ignored otherwise. Setting `iter = 1` leaves the effect
+  size as `NA` and triggers a warning. The default is `1000L`.
 
 - adjust:
 
-  The p-value adjustment, any method of
-  [`stats::p.adjust()`](https://rdrr.io/r/stats/p.adjust.html)
-  (`"holm"`, `"hochberg"`, `"hommel"`, `"bonferroni"`, `"BH"`, `"BY"`,
-  `"fdr"` or `"none"`). Default `"fdr"` (Benjamini-Hochberg).
+  P-value adjustment method passed to
+  [`stats::p.adjust()`](https://rdrr.io/r/stats/p.adjust.html), such as
+  `"holm"`, `"hochberg"`, `"hommel"`, `"bonferroni"`, `"BH"`, `"BY"`,
+  `"fdr"`, or `"none"`. The default is `"fdr"` (Benjamini-Hochberg).
 
 - actor:
 
-  The column identifying the actor each sequence belongs to, or several
-  columns for nested levels, outermost first (`c("Group", "Student")`);
-  see *Nested data and actor*. With several levels, labels are shuffled
-  at the level where they are assigned, within the units above it, and
-  `n_actors` counts the innermost level. For a `netobject_group`,
-  `netobject` or `tna` model the columns are looked up in the network's
-  `$metadata` (for example the `Group` column kept by
-  [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
-  when students are nested in teams); for a data frame or matrix `x`,
-  they are columns of `x`, which are then not read as positions. Only
-  used with `test = "permutation"`; with `"chisq"` or `"none"` it is
-  ignored with a warning of class `nestimate_ignored_argument`.
-  Duplicated, missing or empty names, and levels that are not nested
-  outermost first (a level that adds no units below the one before it),
-  raise an error of class `nestimate_bad_actor`; a column that is absent
-  or has missing values, `nestimate_actor_missing`; a column that does
-  not give one id per sequence, `nestimate_actor_misaligned`. Default
-  `NULL`: every sequence is shuffled on its own.
+  Column name identifying the actor for each sequence, or several column
+  names outermost first (`c("Group", "Student")`) for nested levels.
+  With multiple levels, labels are shuffled at the level where they are
+  assigned, within the units above it, and `n_actors` counts the
+  innermost level. For network or model inputs, columns are read from
+  the network's metadata; for data frames or matrices, they are columns
+  of `x` and excluded from positions. It applies only when
+  `test = "permutation"` and is ignored with a warning otherwise. Names
+  must be non-empty, unique, nested outermost first, present, complete,
+  and aligned one-to-one with sequences. The default is `NULL`, which
+  shuffles each sequence on its own.
 
 - n:
 
-  For [`print()`](https://rdrr.io/r/base/print.html): the number of
-  patterns shown, the first ones of the pattern table. Default `10`.
+  Number of patterns shown by
+  [`print()`](https://rdrr.io/r/base/print.html), taken from the start
+  of the pattern table. The default is `10L`.
 
 - digits:
 
-  For [`print()`](https://rdrr.io/r/base/print.html): the decimals of
-  the counts' shares, residuals and effect sizes. Default `2`; p-values
-  show 3 significant digits.
+  Decimal places used by [`print()`](https://rdrr.io/r/base/print.html)
+  for proportions, residuals, and effect sizes. The default is `2L`;
+  p-values print with 3 significant digits.
 
 - ...:
 
-  Not used.
+  Unused extra arguments.
 
 - object:
 
-  For the [`summary()`](https://rdrr.io/r/base/summary.html) method: a
-  `net_sequence_comparison`.
+  A comparison result passed to
+  [`summary()`](https://rdrr.io/r/base/summary.html).
 
 - format:
 
-  For [`summary()`](https://rdrr.io/r/base/summary.html): `"wide"`
-  (default), the pattern table, one row per pattern with a `freq_`,
-  `prop_` and `resid_` column per group; `"long"`, one row per pattern
-  and group, with columns `pattern`, `length`, `group`, `count`,
-  `proportion`, `residual` and the pattern's `effect_size` (or
-  `statistic`) and `p_value`.
+  Output layout for [`summary()`](https://rdrr.io/r/base/summary.html):
+  `"wide"` (default) gives the pattern table, one row per pattern, and
+  `"long"` gives one row per pattern and group, with columns `pattern`,
+  `length`, `group`, `count`, `proportion`, `residual`, `effect_size`
+  (or `statistic`) and `p_value`.
 
 - top_n:
 
-  For [`plot()`](https://rdrr.io/r/graphics/plot.default.html): the
-  number of patterns drawn, the first ones after ranking by `sort`.
-  Default `10`.
+  Number of patterns drawn by
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html), after
+  ranking by `sort`. The default is `10L`.
 
 - style:
 
-  For [`plot()`](https://rdrr.io/r/graphics/plot.default.html): `"auto"`
-  (default) draws the back-to-back pyramid for exactly 2 groups and the
-  heatmap for any other number; `"pyramid"` and `"heatmap"` force one.
-  `"pyramid"` with other than 2 groups raises an error.
+  Plot layout for
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html): `"auto"`
+  (default) chooses the pyramid for two groups and the heatmap
+  otherwise; `"pyramid"` and `"heatmap"` force that style. The pyramid
+  requires exactly two groups.
 
 - sort:
 
-  For [`plot()`](https://rdrr.io/r/graphics/plot.default.html): how to
-  pick and order the patterns. `"statistic"` (default) ranks them by the
-  absolute effect size after a permutation test, by the chi-square
-  statistic after a chi-square test, and by the largest absolute
-  residual without a test. `"frequency"` ranks them by their total count
-  across the groups.
+  Ranking rule for
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html):
+  `"statistic"` (default) orders by absolute effect size for permutation
+  tests, chi-square statistic for chi-square tests, or largest absolute
+  residual without a test; `"frequency"` orders by total count across
+  groups.
 
 - alpha:
 
-  For the pyramid: the significance level for the p-value labels.
-  Patterns with `p_value < alpha` are starred and drawn in bold dark
-  text, the rest in plain grey. Default `0.05`. The heatmap and a
-  comparison without a test ignore it.
+  Significance cutoff for pyramid p-value labels; patterns with
+  `p_value < alpha` are starred and bold dark, others plain grey. The
+  default is `0.05`; heatmaps and untested results ignore it.
 
 - show_residuals:
 
-  For the pyramid: whether to print each bar's standardised residual
-  inside it. Default `FALSE`. The heatmap always prints the residuals.
+  Whether [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
+  prints each pyramid bar's standardised residual inside the bar, where
+  the bar is wide enough to hold it. The default is `FALSE`; heatmaps
+  always display residuals.
 
 ## Value
 
-A `net_sequence_comparison` object.
-[`print()`](https://rdrr.io/r/base/print.html) shows the numbers of
-patterns and groups, the settings and the first `n` patterns, one row
-per pattern and group, rounded, and returns its input invisibly;
+A comparison object ([`print()`](https://rdrr.io/r/base/print.html)
+displays counts, settings, and the first `n` patterns in long form and
+returns the object invisibly;
 [`summary()`](https://rdrr.io/r/base/summary.html) returns the pattern
-table, a data frame with one row per pattern (`format = "long"`: one row
-per pattern and group);
-[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the
-residuals of the top patterns (see *Plot styles*). The object holds:
+table in the layout set by `format`;
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the top
+patterns). Its components are:
 
-- patterns:
+- `patterns`: Data frame with one row per kept k-gram, containing
+  `pattern`, `length`, and per-group `freq_<group>`, `prop_<group>`
+  (share of all k-grams of that length in the group), and
+  `resid_<group>`. Tested results add `p_value` (adjusted, with
+  unadjusted values discarded) plus `effect_size` for permutation tests
+  or `statistic` for chi-square tests. Rows sort by ascending `p_value`
+  (ties by larger `abs(effect_size)` or `statistic`) when tested, or
+  descending largest `abs(resid_<group>)` otherwise.
 
-  The pattern table, one row per k-gram kept. Always: `pattern`,
-  `length`, and per group `freq_<group>` (the count), `prop_<group>`
-  (the count as a share of all k-grams of that length in the group, rare
-  ones included) and `resid_<group>` (the standardised residual). With
-  `test = "permutation"` also `effect_size` and `p_value`; with
-  `test = "chisq"`, `statistic` and `p_value`. `p_value` holds the
-  p-value adjusted with `adjust`; the unadjusted value is not stored.
-  Rows are ordered by ascending `p_value` (ties by the larger absolute
-  effect size, or the larger statistic) when a test was run, and by
-  descending largest absolute residual otherwise.
+- `groups`: Sorted group names.
 
-- groups:
+- `n_patterns`: Number of rows in `patterns`.
 
-  The group names, sorted.
-
-- n_patterns:
-
-  The number of rows of the pattern table: the patterns that reach
-  `min_freq` in every group.
-
-- params:
-
-  The settings used: `sub` (after dropping lengths longer than the
-  sequences), `min_freq`, `test`, `iter` and `adjust`; with `actor` and
-  `test = "permutation"` also `actor` (the column name), `n_actors` (the
-  number of distinct actors among the sequences with a group) and
-  `design` (`"between"` when every actor lies in one group, `"within"`
-  when every actor lies in several, `"mixed"` otherwise). With several
-  `actor` levels, `n_actors` counts the innermost level, `design` reads
-  `"<level>: <design> (<n> actors)"` for every level, and `actor_levels`
-  is a data frame with one row per level: `level`, `n_actors`, `n_pure`
-  and `n_crossed` (the units the shuffle met at that level, inside
-  crossed units above, in one group or in several) and `design`
-  (`"not opened"` when no unit above was crossed).
+- `params`: List of settings used: `sub` (after dropping lengths longer
+  than the sequences), `min_freq`, `test`, `iter`, and `adjust`. With
+  permutation tests and `actor`, it also includes `actor`, `n_actors`
+  (innermost level for nested inputs), `design` (`"between"` when every
+  actor lies in one group, `"within"` when every actor lies in several,
+  `"mixed"` otherwise, or `"<level>: <design> (<n> actors)"` for every
+  level), and `actor_levels` for multi-level inputs. That is a data
+  frame with one row per level: `level`, `n_actors`, `n_pure` and
+  `n_crossed` (the units the shuffle met at that level, inside crossed
+  units above, in one group or in several) and `design` (`"not opened"`
+  when no unit above was crossed).
 
 ## Details
 
-The standardised residuals come from the 2 x G table of the pattern's
-counts against the counts of all other k-grams of the same length in
-each group, with the formula
-`(o - e) / sqrt(e * (1 - r/N) * (1 - c/N))`. They are always computed,
-whatever `test` is. A k-gram that spans a missing position is not
-counted.
+### Residuals and filtering
 
-`test` chooses the inference:
+Standardised residuals come from the 2 by G table of each pattern's
+count against all other k-grams of the same length in each group, using
+`(o - e) / sqrt(e * (1 - r/N) * (1 - c/N))`. Group totals use unfiltered
+counts so the remainder includes rare patterns, and residuals are
+computed even when `test = "none"`. A k-gram crossing a missing position
+is not counted.
 
-- `"permutation"`:
+### Tests
 
-  Shuffles the group labels across sequences `iter` times and
-  recomputes, for each pattern, the Euclidean norm of its row of
-  differences between observed and expected counts in the
-  patterns-by-groups table of every pattern observed at that length
-  (expected under independence), whether or not `min_freq` keeps it, so
-  the filter does not change the null distribution of a reported
-  pattern. It asks whether the pattern's distribution is associated with
-  group membership at the level of the sequence, which respects the
-  sequence as the unit of analysis but has little power when there are
-  few sequences. The p-value is `(b + 1) / (iter + 1)`, where `b` counts
-  the permutations with a statistic at least as large as the observed
-  one, so it cannot fall below `1 / (iter + 1)`. The effect size is the
-  observed statistic minus the mean of the permuted ones, divided by
-  their standard deviation (taken as 1 when the permuted statistics do
-  not vary; with `iter = 1` the effect size is `NA`, since at least two
-  permutations are needed). The shuffles use R's random number
-  generator: call
+- `"permutation"`: Shuffles group labels across sequences `iter` times
+  and computes, for each pattern, the Euclidean norm of its row of
+  observed-minus-expected differences in the full patterns-by-groups
+  table for that length (before `min_freq` filtering, so the filter does
+  not change the null distribution). This respects the sequence as the
+  unit of analysis, though power is low with few sequences. The p-value
+  is `(b + 1) / (iter + 1)`, where `b` counts permutations at least as
+  extreme as the observed statistic. Effect size is
+  `(stat_obs - perm_mean) / perm_sd`, with `perm_sd` set to `1` when
+  constant and `NA` when `iter = 1`. Call
   [`base::set.seed()`](https://rdrr.io/r/base/Random.html) first for
   reproducible p-values.
 
-- `"chisq"`:
+- `"chisq"`: Runs
+  [`stats::chisq.test()`](https://rdrr.io/r/stats/chisq.test.html) on
+  each pattern's 2 by G table (with Yates' continuity correction for two
+  groups). It treats occurrences as independent, which is fast and
+  powerful with small sample sizes but optimistic under autocorrelation.
 
-  Runs [`stats::chisq.test()`](https://rdrr.io/r/stats/chisq.test.html)
-  on each pattern's 2 x G table (with Yates' continuity correction when
-  there are two groups). It asks whether the groups' streams of k-grams
-  produce the pattern at different rates, treating every occurrence as
-  an independent event: it is fast and has power with few sequences, but
-  the independence it assumes is optimistic when sequences are strongly
-  autocorrelated.
+- `"none"`: Skips testing and returns counts, proportions, and residuals
+  only.
 
-- `"none"`:
-
-  No test; the counts, proportions and residuals only.
-
-The p-values are adjusted once across all patterns of all lengths, with
+P-values are adjusted once across all patterns and lengths with
 [`stats::p.adjust()`](https://rdrr.io/r/stats/p.adjust.html).
 
-## Nested data and `actor`
+### Nested data and actor
 
-The permutation test treats every sequence as exchangeable. When several
-sequences come from the same actor (sessions of one student, students of
-one team), they resemble each other, and shuffling single sequences
-understates how much the pattern counts vary by chance: when the groups
-are made of different actors, the test then rejects too often. `actor`
-names the column identifying the actor of each sequence, and the shuffle
-respects it, as in
+When multiple sequences share an actor (such as sessions of one
+student), shuffling single sequences understates chance variation and
+inflates false positives in between-actor groups. With `actor`, actors
+whose sequences stay in one group move as whole blocks; within-actor
+sequences shuffle labels inside each actor; mixed designs combine both.
+The shuffle is that of
 [`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md)
-(Good, 2005; Anderson & ter Braak, 2003): an actor whose sequences all
-lie in one group keeps them together and moves as a whole, its group
-label shuffled among the other such actors; an actor with sequences in
-several groups (a within-actor design, such as pre and post sessions of
-each student) has its labels shuffled among its own sequences only, so
-it keeps its number of sequences in each group. Mixed designs combine
-the two. Use it whenever the groups are made of different actors; for
-groups within actors it costs little. The observed counts, proportions
-and residuals do not change; only the p-values and effect sizes do.
-Sequences with a missing group keep it. With few actors there are few
-distinct ways to shuffle them, and a warning of class
-`nestimate_few_actors` is raised when no p-value could fall below 0.05.
+(Good, 2005; Anderson & ter Braak, 2003). Use `actor` whenever the
+groups are made of different actors; for groups within actors it costs
+little. Observed counts, proportions, and residuals do not change; only
+p-values and effect sizes change. Sequences with a missing group are not
+shuffled. With few actors, a warning notes when no p-value can fall
+below 0.05.
 
-Several columns, outermost first (`actor = c("Group", "Student")`), are
-nested levels, the unit at each level being the combination of its
-column with the ones before it. The labels are then shuffled at the
-level where they are assigned, within the units above it, as in
-[`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md):
-units whose sequences all lie in one group exchange their labels with
-the other such units of the same parent (all top-level units at the
-first level), each moving whole; a unit with sequences in several groups
-is opened at the next level, and inside such a unit of the last level
-single sequences exchange labels. One column runs exactly the one-level
-scheme above.
+With multiple `actor` columns outermost first, units are combinations up
+to each level. Labels shuffle within parent units: pure units move
+whole, and units spanning multiple groups open to the next level down,
+ending with single sequences.
 
-## Plot styles
+### Plot styles
 
-[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the
-standardised residuals of the top `top_n` patterns, prints the plot and
-returns the `ggplot` invisibly (`NULL`, with a message, when there are
-no patterns). `style = "auto"` (the default) picks the style from the
-number of groups:
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws residuals
+for the top `top_n` patterns, prints the plot, and returns the `ggplot`
+invisibly (or `NULL` with a message if no patterns exist).
 
-- `"pyramid"`:
+- `"pyramid"`: Back-to-back proportion bars for two groups, shaded by
+  standardised residual (saturating at plus or minus 3), with adjusted
+  p-values between bars when tested.
 
-  Back-to-back bars of each pattern's proportion in the two groups, each
-  bar shaded by that group's standardised residual (the colour saturates
-  at plus or minus 3), with the (adjusted) p-value in the gap between
-  the bars when a test was run. Needs exactly 2 groups.
-
-- `"heatmap"`:
-
-  One tile per pattern and group, coloured by the standardised residual
-  (the colour saturates at plus or minus 3) and labelled with its value.
-  Works for any number of groups.
+- `"heatmap"`: Tiles for patterns by groups, coloured and labelled by
+  standardised residual (saturating at plus or minus 3), for any group
+  count.
 
 The residuals are filled whatever `test` was chosen, so both styles work
 after `test = "none"`.
@@ -376,10 +315,10 @@ Good, P. (2005). *Permutation, Parametric, and Bootstrap Tests of
 Hypotheses* (3rd ed.). Springer. (the `actor` shuffle)
 
 Haberman, S. J. (1973). The analysis of residuals in cross-classified
-tables. *Biometrics*, 29(1), 205–220. (standardised residuals)
+tables. *Biometrics*, 29(1), 205-220. (standardised residuals)
 
 Benjamini, Y. & Hochberg, Y. (1995). Controlling the false discovery
-rate. *Journal of the Royal Statistical Society B*, 57(1), 289–300. (the
+rate. *Journal of the Royal Statistical Society B*, 57(1), 289-300. (the
 default `adjust = "fdr"`)
 
 ## Examples

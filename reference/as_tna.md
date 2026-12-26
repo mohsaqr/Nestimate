@@ -1,21 +1,12 @@
-# Convert the layers of an MCML model to a group of networks
+# Convert MCML layers to a group of networks
 
-`as_tna()` turns an `mcml` object into a `netobject_group`: one network
-for the cluster-level (macro) layer, followed by one per cluster for the
-within-cluster layers. The stored weights are carried over as they are –
-nothing is re-normalised – so the networks hold the aggregation and
-`type` chosen when the `mcml` was built. Despite its name it returns
-Nestimate networks, not `tna` models; a `tna` model passed to it is
-returned unchanged.
-
-This is the step that lets an MCML result reach the verbs that take a
-group of networks: printing, the network metrics of
-[`summary()`](https://rdrr.io/r/base/summary.html),
-[`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
-(for an `mcml` built from sequences, whose layers keep them; the layers
-of a
-[`cluster_summary()`](https://pak.dynasite.org/Nestimate/reference/cluster_summary.md)
-result carry none) and drawing with cograph.
+`as_tna()` converts an MCML model into a group of networks for
+downstream analysis. It creates one network for the cluster-level macro
+layer, followed by one network for each within-cluster layer. The
+function keeps the stored weights as they are without re-normalising
+them, so the result preserves the aggregation and type chosen when the
+model was built. Despite its name, it returns Nestimate network objects
+rather than TNA models, and it returns a TNA model unchanged.
 
 ## Usage
 
@@ -33,89 +24,89 @@ as_tna(x, ...)
 
 - x:
 
-  An `mcml` object from
+  An MCML model created by
   [`cluster_summary()`](https://pak.dynasite.org/Nestimate/reference/cluster_summary.md)
   or
   [`build_mcml()`](https://pak.dynasite.org/Nestimate/reference/build_mcml.md).
-  The default method also takes a `tna` model.
+  The default method also accepts a TNA model and returns it as is. Any
+  other input is rejected.
 
 - ...:
 
-  Not used.
+  Unused extra arguments passed to methods.
 
 - expand:
 
-  For the `mcml` method: clusters whose member states replace the
-  collapsed cluster node in the macro network, as in
+  Clusters whose member states replace the collapsed cluster node in the
+  macro network, matching
   [`macro_network()`](https://pak.dynasite.org/Nestimate/reference/macro_network.md).
-  Default `NULL` (the macro network stays fully collapsed). The
-  within-cluster networks are not affected. It needs an `mcml` that
-  [`build_mcml()`](https://pak.dynasite.org/Nestimate/reference/build_mcml.md)
-  built from a wide sequence frame, a sequence matrix or an event log;
-  one from
-  [`cluster_summary()`](https://pak.dynasite.org/Nestimate/reference/cluster_summary.md),
-  an edge list, a `netobject` or a `tna` model raises an error of class
-  `nestimate_no_expand_source`.
+  The default is `NULL`, which leaves the macro network fully collapsed
+  and does not change the within-cluster networks. Providing `expand`
+  requires an MCML model built from a wide sequence frame, a sequence
+  matrix, or an event log.
 
 ## Value
 
-A `netobject_group`: a named list whose first element, `macro`, is the k
-x k cluster-level network, followed by one network per cluster. Print it
-for one row per layer (nodes, edges, weight range), call
-[`summary()`](https://rdrr.io/r/base/summary.html) for the network
-metrics of each layer, and draw a layer with
-[`cograph::splot()`](https://sonsoles.me/cograph/reference/splot.html).
-Each element is a `netobject` (class
-`c("netobject", "cograph_network")`) with the layer's weights, initial
-probabilities, node and edge tables and data, and records
-`method = "relative"` when the `mcml` holds row-normalised weights
-(`type = "tna"`) and `method = "frequency"` for counts (`type` `"raw"`,
-`"frequency"` or `"cooccurrence"`) and for the aggregates of
-[`cluster_summary()`](https://pak.dynasite.org/Nestimate/reference/cluster_summary.md).
-An undirected `mcml` (`type = "cooccurrence"` or `directed = FALSE`)
-also records `params$symmetrize = TRUE`, and one built from a weighted
-edge list carries the edge weights in its data, so the resampling verbs
-recount each layer as it was fitted. An `mcml` built with a `method`
-other than `"sum"` records it as `params$aggregation`, so
-[`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
-combines the transitions of each resample the same way. With `expand`,
-the `macro` element is the mixed-resolution network of
+A named list of layer networks whose first element, `macro`, is the
+`k x k` cluster-level network, followed by one network per cluster. With
+`expand`, `macro` is the mixed-resolution network from
 [`macro_network()`](https://pak.dynasite.org/Nestimate/reference/macro_network.md)
-instead of the fully collapsed one. The default method returns a `tna`
-model unchanged and raises an error for any other class.
+instead of the fully collapsed one. Each element holds the layer's
+weights, initial probabilities, node and edge tables, and underlying
+data.
+
+The returned layers record `"relative"` for row-normalised weights and
+`"frequency"` for counts or
+[`cluster_summary()`](https://pak.dynasite.org/Nestimate/reference/cluster_summary.md)
+aggregates. Undirected fits also record `params$symmetrize = TRUE`,
+weighted edge-list fits keep edge weights for recounting during
+resampling, and non-sum aggregations record `params$aggregation` for
+[`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md),
+with `"density"` recorded only on the macro layer.
 
 ## Details
 
 ### Workflow
 
+Use `as_tna()` after fitting an MCML model so the layers can be passed
+to group-network functions. The layers keep their stored weights and,
+when built from sequences, the sequences needed by resampling functions
+such as
+[`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md).
+The layers of a
+[`cluster_summary()`](https://pak.dynasite.org/Nestimate/reference/cluster_summary.md)
+result carry no sequences.
+[`cograph::splot()`](https://sonsoles.me/cograph/reference/splot.html)
+draws a layer.
 
     # Full MCML workflow
     net <- build_network(data, method = "relative")
     cs   <- cluster_summary(net, clusters = group_assignments)
     nets <- as_tna(cs)
 
-    # Every layer is an ordinary netobject
+    # Every layer is an ordinary network object
     print(nets)      # one line per layer
     summary(nets)    # network metrics per layer
 
 ### Sink nodes
 
-Every cluster is returned, whatever its row sums. A node with no
-outgoing weight is a legitimate sink (a terminal state), and its row
-stays all zero in the network, for `method = "relative"` and
-`"frequency"` alike: the stored weights are never re-normalised, so a
-sink row needs no special handling.
+Every cluster is returned regardless of its row sums. A node with no
+outgoing weight is a terminal sink state, and its row stays all zero for
+both `"relative"` and `"frequency"` weights. Because stored weights are
+never re-normalised, sink rows need no special adjustment.
 
 ## See also
 
-[`cluster_summary`](https://pak.dynasite.org/Nestimate/reference/cluster_summary.md)
-and
-[`build_mcml`](https://pak.dynasite.org/Nestimate/reference/build_mcml.md)
-to create the input object,
-[`macro_network`](https://pak.dynasite.org/Nestimate/reference/macro_network.md)
-for a macro layer with one cluster expanded,
-[`as_networks`](https://pak.dynasite.org/Nestimate/reference/as_networks.md)
-for the psychometric-network counterpart
+- [`cluster_summary()`](https://pak.dynasite.org/Nestimate/reference/cluster_summary.md)
+  and
+  [`build_mcml()`](https://pak.dynasite.org/Nestimate/reference/build_mcml.md)
+  to create the input object.
+
+- [`macro_network()`](https://pak.dynasite.org/Nestimate/reference/macro_network.md)
+  for a macro layer with one cluster expanded.
+
+- [`as_networks()`](https://pak.dynasite.org/Nestimate/reference/as_networks.md)
+  for the psychometric-network counterpart.
 
 ## Examples
 

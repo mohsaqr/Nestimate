@@ -1,28 +1,28 @@
 # Detect over- and under-represented paths with HYPA
 
 `build_hypa()` tests which paths in a set of sequences occur more or
-less often than expected, with HYPA (LaRock et al., 2020). For an order
-`k` it builds the order-`k` De Bruijn graph, whose nodes are runs of `k`
-states and whose edges are paths of `k + 1` states, and compares each
-path's count with a hypergeometric null model that keeps every node's
-observed in- and out-strength. Paths that are rarer than the null model
-allows are labelled under-represented, paths that are more common
-over-represented, and the rest normal. Unobserved paths that the
-observed transitions make possible are tested too, so a path that never
-occurs can be under-represented. Several orders can be tested in one
-call.
+less often than expected under the HYPA method (LaRock et al., 2020).
+For a given order `k`, the function builds the order-`k` De Bruijn
+graph. Its nodes are runs of `k` states, and its edges are paths of
+`k + 1` states. Each path count is compared against a hypergeometric
+null model that keeps every node's observed in-strength and
+out-strength. Paths rarer than the null model allows are labelled
+under-represented, paths more common than it allows are labelled
+over-represented, and the rest are normal. Unobserved paths that the
+observed transitions allow are tested too, so a path that never occurs
+can be under-represented. One call can test several orders at once.
 
 A path is over-represented when its last state follows its `k`-state
-context more often than the null model predicts from the strengths of
-the De Bruijn nodes alone (at order 2, from the first-order
-transitions). Each path is tested on its own at `alpha`, so with many
-possible paths some are flagged by chance: `p_adjust` corrects for that,
-and with small counts the upper-tail test rejects more often than
-`alpha` (see `p_adjust`). Whether the sequences need a higher order
-overall is a separate question, tested by
+context more often than the De Bruijn node strengths predict on their
+own. At order `2`, that baseline comes from the first-order transitions.
+Each path is tested separately at `alpha`, so testing many paths flags
+some by chance. `p_adjust` corrects for multiple testing. With small
+counts, the upper-tail test rejects more often than `alpha`, as
+explained under `p_adjust`. Testing whether sequences need a higher
+order overall is a separate question, tested by
 [`markov_order_test()`](https://pak.dynasite.org/Nestimate/reference/markov_order_test.md);
 [`build_mogen()`](https://pak.dynasite.org/Nestimate/reference/build_mogen.md)
-selects an order and
+selects an order, and
 [`build_hon()`](https://pak.dynasite.org/Nestimate/reference/build_hon.md)
 builds a network of variable order.
 
@@ -55,250 +55,225 @@ summary(
 
 - data:
 
-  The sequences: a wide data frame (one row per trajectory, position
-  columns only, named as a numbered run), a character matrix with the
-  same layout, a list of character vectors, a `tna` model, or a
-  `netobject` built from sequences. For a `tna` model or a `netobject`,
-  numeric state codes are converted to their labels. A frame with other
-  columns beside the positions, a frame or matrix of only 0 and 1, a
-  `netobject_group`, and a one-hot or association network raise an error
-  of class `nestimate_bad_input`.
+  Sequence input to test. It accepts a wide data frame with numbered
+  position columns only, a character matrix in that layout, a list of
+  character vectors, a `tna` model, or a network from
+  [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
+  built from sequences. Numeric state codes in a `tna` model are
+  converted to labels. Frames with other columns beside the positions,
+  binary `0`/`1` tables, grouped networks, and one-hot or association
+  networks are rejected.
 
 - order:
 
-  The order or orders of the De Bruijn graph, whole numbers of at least
-  1 without duplicates. Default `2`. Order `k` tests paths of `k + 1`
-  states (`k` transitions), each conditioned on the `k`-state context
-  before its last state. With several orders, one layer is built per
-  order, in ascending order whatever the order given; an order with no
-  paths (longer than the sequences allow) is dropped with a warning of
-  class `nestimate_ignored_argument`, and an error is raised when none
-  is left. The network fields (`weights`, `edges`, `adjacency`, `xi`,
-  `nodes`, `meta`) describe the lowest order built, while `scores` holds
-  every order.
+  Order or orders of the De Bruijn graph, supplied as whole numbers of
+  at least `1` with no duplicates. The default is `2`. Order `k` tests
+  paths of `k + 1` states (`k` transitions), conditioning on the `k`
+  states before the final state. When multiple orders are given, layers
+  are built in ascending order. Any order with no paths is dropped with
+  a warning, and an error is raised if no order remains. Top-level
+  network fields describe the lowest order built, while `scores`
+  contains all built orders.
 
 - alpha:
 
-  The significance threshold for the labels, a number in (0, 0.5).
-  Default `0.05`. A path is under-represented when its adjusted
-  lower-tail p-value (`p_adjusted_under`) is below `alpha`, otherwise
-  over-represented when its adjusted upper-tail p-value
-  (`p_adjusted_over`) is at most `alpha`, and normal otherwise.
+  Significance cutoff for anomaly labels, as a number strictly between
+  `0` and `0.5`. The default is `0.05`. A path is under-represented when
+  `p_adjusted_under` is below `alpha`, over-represented when
+  `p_adjusted_over` is at most `alpha` otherwise, and normal otherwise.
 
 - min_count:
 
-  The smallest count a path needs to be labelled, a whole number of at
-  least 1. Default `5`. An over-represented path must be observed at
-  least `min_count` times, an under-represented path expected at least
-  `min_count` times under the null model, so a path that never occurs
-  can still be under-represented. Paths below it are normal.
+  Minimum count required for a path to receive an anomaly label, as a
+  whole number of at least `1`. The default is `5`. Over-represented
+  paths must have `observed >= min_count`, and under-represented paths
+  must have `expected >= min_count`. Paths below this threshold stay
+  normal.
 
 - p_adjust:
 
-  The correction of the p-values for multiple testing: any of
-  [stats::p.adjust.methods](https://rdrr.io/r/stats/p.adjust.html), such
-  as `"BH"` for Benjamini-Hochberg false discovery rate control. Default
-  `"none"`, which compares the raw p-values with `alpha`, as LaRock et
-  al. (2020) do. Under- and over-representation p-values are adjusted
-  separately, within each order, over every possible path. With small
-  counts the paper's upper-tail score `P(X > f)` rejects more often than
-  `alpha` under the null, so neither the raw nor the corrected labels
-  carry an exact type-I error or false discovery rate guarantee;
-  `min_count` limits the problem.
+  Multiple-testing adjustment method from
+  [`stats::p.adjust.methods`](https://rdrr.io/r/stats/p.adjust.html),
+  such as `"BH"` for Benjamini-Hochberg false discovery rate control.
+  The default is `"none"`, which compares raw p-values with `alpha` as
+  in LaRock et al. (2020). Lower- and upper-tail p-values are adjusted
+  separately within each order across all possible paths. With small
+  counts, the paper's upper-tail score `P(X > f)` rejects more often
+  than `alpha` under the null, so neither raw nor adjusted labels
+  guarantee exact type-I error or false discovery control; `min_count`
+  limits the problem.
 
 - k:
 
-  The former name of `order`, deprecated: when given, it replaces
-  `order`, with a warning of class `deprecatedWarning`. Default `NULL`.
+  Deprecated alias for `order`. When supplied, it replaces `order` with
+  a deprecation warning. The default is `NULL`.
 
 - x:
 
-  For the [`print()`](https://rdrr.io/r/base/print.html) method: a
-  `net_hypa`.
+  Model object passed to [`print()`](https://rdrr.io/r/base/print.html).
 
 - ...:
 
-  For the [`print()`](https://rdrr.io/r/base/print.html) and
-  [`summary()`](https://rdrr.io/r/base/summary.html) methods: ignored.
+  Unused extra arguments for
+  [`print()`](https://rdrr.io/r/base/print.html) and
+  [`summary()`](https://rdrr.io/r/base/summary.html).
 
 - object:
 
-  For the [`summary()`](https://rdrr.io/r/base/summary.html) method: a
-  `net_hypa`.
+  Model object passed to
+  [`summary()`](https://rdrr.io/r/base/summary.html).
 
 - n:
 
-  For the [`summary()`](https://rdrr.io/r/base/summary.html) method: the
-  most paths to show and return per direction. Default `10`.
+  Maximum number of paths shown and returned per direction by
+  [`summary()`](https://rdrr.io/r/base/summary.html). The default is
+  `10`.
 
 - type:
 
-  For the [`summary()`](https://rdrr.io/r/base/summary.html) method:
-  which anomalies to show, `"all"` (default), `"over"` or `"under"`.
+  Anomaly directions included by
+  [`summary()`](https://rdrr.io/r/base/summary.html), chosen from
+  `"all"` (default), `"over"`, or `"under"`.
 
 - order_by:
 
-  For the [`summary()`](https://rdrr.io/r/base/summary.html) method: how
-  the paths are ranked within each direction before the top `n` are
-  kept. `"sig"` (default) ranks by the tail probability of that
-  direction, `"freq"` (or `"frequency"`) by observed count, `"ratio"` by
-  observed / expected (highest first for over-represented paths, lowest
-  first for under-represented ones), and `"path"` alphabetically. With
-  `type = "all"` the returned rows of both directions are ranked
-  together the same way, by how far the ratio is from 1 on the log scale
-  (`abs(log(ratio))`) for `"ratio"`.
+  Ranking rule used by
+  [`summary()`](https://rdrr.io/r/base/summary.html) within each
+  direction before taking the top `n` rows. Options are `"sig"`
+  (default, tail probability for that direction), `"freq"` or
+  `"frequency"` (descending `observed`), `"ratio"` (descending `ratio`
+  for over-represented paths, ascending for under-represented paths),
+  and `"path"` (alphabetical). When `type = "all"`, the combined
+  returned rows are ranked together by the same rule, using
+  `abs(log(ratio))` for `"ratio"`.
 
 ## Value
 
-A `net_hypa` object (class `c("net_hypa", "cograph_network")`).
-[`print()`](https://rdrr.io/r/base/print.html) reports the orders, the
-number of paths tested and how many are over- and under-represented (per
-order when there are several);
-[`summary()`](https://rdrr.io/r/base/summary.html) prints and returns
-the strongest anomalies;
+An object with the tested paths and the De Bruijn graph.
+[`print()`](https://rdrr.io/r/base/print.html) reports the built orders,
+total tested paths, and anomaly counts (per order when multiple orders
+are built), returning its input invisibly.
+[`summary()`](https://rdrr.io/r/base/summary.html) prints the settings,
+anomaly counts, and top `n` paths per direction, and invisibly returns a
+data frame with one row per path and columns `order` (the order the path
+was tested at), `path`, `observed`, `expected`, `ratio`, `p_tail`
+(`p_over` for over-represented paths, `p_under` for under-represented
+paths), and `direction` (`"over"` or `"under"`). When no path of the
+requested `type` is anomalous,
+[`summary()`](https://rdrr.io/r/base/summary.html) returns a zero-row
+data frame with the same columns except `order`.
 [`pathways()`](https://pak.dynasite.org/Nestimate/reference/pathways.md)
-gives the anomalous paths as pathway strings for
+extracts anomalous paths as pathway strings for
 [`cograph::plot_simplicial()`](https://sonsoles.me/cograph/reference/plot_simplicial.html).
-The object's fields:
 
-- scores:
+### Test tables and summaries
 
-  A data frame with one row per possible path of each order: every
-  observed path and every unobserved one the observed transitions permit
-  (`observed = 0`). Within each order the over-represented paths come
-  first (by decreasing ratio), then the under-represented (by increasing
-  ratio), then the rest. Columns: `path`, the full state sequence
-  (`"A -> B -> C"`); `from`, the context (the conditioning states);
-  `to`, the next state; `observed`; `expected`, the count under the null
-  model, whose propensity matrix keeps the observed in- and out-strength
-  of every De Bruijn node (at order 2 this equals the first-order Markov
-  expectation \\n(a b \cdot) n(\cdot b c) / n(\cdot b \cdot)\\), from
-  the continuous fit; `ratio`, observed / expected; `p_under`, the
-  hypergeometric lower-tail probability `P(X <= observed)`, whose pool
-  sizes are the propensities rounded to whole numbers, as the
-  hypergeometric distribution requires, so its mean can differ from
-  `expected` by up to about `0.5 / m` for `m` observed paths of that
-  order; and `p_value`, the same value under its older name; `p_over`,
-  the strict upper tail `P(X > observed) = 1 - p_under`, so that
-  `p_over <= alpha` is the paper's HYPA score of at least `1 - alpha`;
-  `p_adjusted_under` and `p_adjusted_over`, the same after `p_adjust`;
-  `anomaly` (`"over"`, `"under"` or `"normal"`); and `order`.
+- `scores`: Data frame with one row per possible path in each order,
+  including unobserved paths allowed by the observed transitions
+  (`observed = 0`). Within each order, over-represented rows appear
+  first (decreasing `ratio`), then under-represented rows (increasing
+  `ratio`), then normal rows. Columns are `path` (`"A -> B -> C"`),
+  `from` (conditioning context), `to` (next state), `observed`,
+  `expected` (null-model count from the continuous propensity fit,
+  matching `n(a,b,.) * n(.,b,c) / n(.,b,.)` at order `2`), `ratio`
+  (`observed / expected`), `p_under` (lower-tail hypergeometric
+  probability `P(X <= observed)` using rounded propensities, so its mean
+  can differ from `expected` by up to about `0.5 / m`, where `m` is the
+  number of observed paths of that order), `p_value` (alias for
+  `p_under`), `p_over` (`P(X > observed) = 1 - p_under`, so
+  `p_over <= alpha` matches a HYPA score of at least `1 - alpha`),
+  `p_adjusted_under`, `p_adjusted_over`, `anomaly` (`"over"`, `"under"`,
+  or `"normal"`), and `order`.
 
-- ho_edges:
+- `ho_edges`: Same table as `scores`, matching the naming convention of
+  other higher-order builders.
 
-  The same table as `scores`, under the name the other higher-order
-  builders use.
+- `over`: Rows of `scores` labelled over-represented.
 
-- over, under:
+- `under`: Rows of `scores` labelled under-represented.
 
-  The rows of `scores` labelled over- or under-represented.
+### Graph slots and metadata
 
-- adjacency:
+- `adjacency`: Weighted adjacency matrix of observed path counts for the
+  lowest built order.
 
-  The weighted adjacency matrix (path counts) of the lowest-order De
-  Bruijn graph.
+- `weights`: Same matrix as `adjacency`, stored under the network field
+  name.
 
-- weights:
+- `xi`: Fitted propensity matrix for the lowest built order.
 
-  The same matrix as `adjacency` (the observed path counts of the
-  lowest-order graph), under the `cograph_network` field name.
+- `edges`: Edge data frame for the lowest built order.
 
-- xi:
+- `by_order`: Named list of per-order result objects for each built
+  order.
 
-  The fitted propensity matrix of the lowest-order graph.
+- `order`: Integer vector of built orders in ascending order.
 
-- edges:
+- `k`: Backward-compatible alias for `order`.
 
-  The cograph edge data frame of the lowest-order graph.
+- `alpha`: Significance threshold used.
 
-- by_order:
+- `p_adjust`: Adjustment method used.
 
-  A list with the results of each order built, named by order.
+- `n_anomalous`: Total number of over- and under-represented paths
+  across all orders.
 
-- order:
+- `n_over`: Total number of over-represented paths across all orders.
 
-  The orders built, ascending.
+- `n_under`: Total number of under-represented paths across all orders.
 
-- k:
+- `n_edges`: Total number of possible paths tested across all orders.
 
-  The same as `order`, kept for backward compatibility.
+- `nodes`: Node data frame (`id`, `label`, `name`) for the lowest built
+  order, with `label`, `name`, and dimnames of `adjacency`, `weights`,
+  and `xi` joined by `"\x01"`.
 
-- alpha:
+- `directed`: Always `TRUE`.
 
-  The significance threshold used.
+- `meta`: Metadata list for the lowest built order.
 
-- p_adjust:
-
-  The correction used.
-
-- n_anomalous, n_over, n_under:
-
-  The number of anomalous, over- and under-represented paths, over all
-  orders.
-
-- n_edges:
-
-  The number of possible paths tested, over all orders.
-
-- nodes:
-
-  A data frame (`id`, `label`, `name`) of the nodes of the lowest-order
-  De Bruijn graph; `label` and `name` are the node's `k` states joined
-  by the internal separator `"\x01"`, as are the dimnames of
-  `adjacency`, `weights` and `xi`.
-
-- directed:
-
-  Always `TRUE`.
-
-- meta:
-
-  The cograph meta list of the lowest-order graph.
-
-- node_groups:
-
-  Always `NULL`.
-
-[`print()`](https://rdrr.io/r/base/print.html) returns its input
-invisibly. [`summary()`](https://rdrr.io/r/base/summary.html) prints the
-settings, the anomaly counts and the top `n` paths of each direction,
-and returns invisibly a data frame of those paths, one row per path:
-`order` (the De Bruijn order the path was tested at), `path`,
-`observed`, `expected`, `ratio`, `p_tail` (the raw tail probability of
-its direction, `p_over` for over-represented paths and `p_under` for
-under-represented ones) and `direction` (`"over"` or `"under"`). When
-nothing is anomalous it is a zero-row data frame with the same columns
-except `order`.
+- `node_groups`: Always `NULL`.
 
 ## Details
 
-Internal missing states split a trajectory, so no path spans a gap, and
-pieces shorter than two states are dropped. State labels must not
-contain the control characters `"\x01"` or `"\x02"`, which are used
-internally as separators; such labels raise an error of class
-`nestimate_hypa_bad_label`.
+Internal missing states split a trajectory into separate pieces, so no
+path crosses a gap. Pieces shorter than two states are dropped. State
+labels must not contain the control characters `"\x01"` or `"\x02"`,
+which serve as internal separators; such labels raise an error.
 
-The possible paths of order `k` link each node with an observed outgoing
-path to every node with an observed incoming path that continues it (its
-last `k - 1` states are the other's first) through an observed
-first-order transition; at order 1 they are the observed transitions.
-The propensity matrix of the null model is fitted on them by continuous
-iterative proportional fitting; when the fit does not reach its
-tolerance, a warning of class `nestimate_hypa_no_converge` is raised.
-The original Python implementation rounds the propensities inside every
-sweep, so its expected counts can differ from these by a few
-thousandths.
+Possible paths of order `k` connect each node with an observed outgoing
+path to every node with an observed incoming path that continues it. A
+continuation matches the last `k - 1` states of the first node to the
+first `k - 1` states of the second through an observed first-order
+transition. At order `1`, the possible paths are the observed
+transitions.
 
-As in the original implementation, when an order has only one possible
-path, that path's upper-tail p-value is 0, so it is labelled
-over-represented once it is observed `min_count` times, even when its
-count equals the expected one.
+### Estimation and convergence
+
+The null model's propensity matrix is fitted on the possible paths by
+continuous iterative proportional fitting. If the fit does not reach its
+tolerance, a warning is issued. The original Python implementation
+rounds propensities inside every sweep, so its expected counts can
+differ from these values by a few thousandths.
+
+### Edge cases
+
+When an order has only one possible path, its upper-tail p-value is `0`.
+That path is therefore labelled over-represented once
+`observed >= min_count`, even if its count equals `expected`.
 
 ## References
 
 LaRock, T., Nanumyan, V., Scholtes, I., Casiraghi, G., Eliassi-Rad, T.,
 & Schweitzer, F. (2020). HYPA: Efficient Detection of Path Anomalies in
 Time Series Data on Networks. *SDM 2020*, 460-468.
+
+## See also
+
+[`markov_order_test()`](https://pak.dynasite.org/Nestimate/reference/markov_order_test.md),
+[`build_mogen()`](https://pak.dynasite.org/Nestimate/reference/build_mogen.md),
+[`build_hon()`](https://pak.dynasite.org/Nestimate/reference/build_hon.md),
+[`pathways()`](https://pak.dynasite.org/Nestimate/reference/pathways.md)
 
 ## Examples
 

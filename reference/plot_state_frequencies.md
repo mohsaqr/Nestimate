@@ -1,41 +1,42 @@
 # Plot state frequencies as bars or treemaps
 
 `plot_state_frequencies()` counts how often each state occurs in the
-sequences behind a network and draws the shares, per group, as bars or
-treemaps; it returns the chart together with the table of counts. It
-takes a `netobject`, a `netobject_group` (one group per network), an
-`mcml` (one group per cluster) or an `htna` network (one group per
-actor). A single `netobject` is one group, `"all"`, unless it carries
-node groups, which then form the groups. Missing and empty cells are not
+sequences behind a network and draws those shares per group as bars or
+treemaps. It returns the chart together with the table of counts. The
+function accepts a network object, a grouped network object with one
+group per network, a cluster model from
+[`build_mcml()`](https://pak.dynasite.org/Nestimate/reference/build_mcml.md)
+with one group per cluster, or an `htna` network with one group per
+actor. A single network forms one group named `"all"`, unless it carries
+node groups that define the groups. Missing and empty cells are not
 counted.
 
-With `style = "stacked"` (default for a `netobject` and a
-`netobject_group`), each group is one thin bar, with its states stacked
-by their share in the same order and colours in every bar. The bars keep
-their proportions, so a larger figure does not make them thicker; a
+With `style = "stacked"`, which is the default for a single network and
+a grouped network, each group appears as one thin bar. States stack by
+their share in the same order and colours across every bar. The bars
+keep their proportions, so a larger figure does not make them thicker. A
 figure height of about 0.6 inch per group plus one inch for the legend
-leaves no empty space.
+avoids empty space.
 
-With `style = "marimekko"` (default for an `htna` network and an
-`mcml`), each group is a treemap whose tiles have areas proportional to
-the states' shares within that group. The groups of a `netobject` or
-`netobject_group` are panels of one plot, with the states in the same
-order and colours in every panel. The actors of an `htna` network and
-the clusters of an `mcml` usually have states of their own, so each is
-drawn as a separate treemap with its own legend
-(`legend = "per_facet"`). An `mcml` drawn with any other legend is a
-single marimekko instead: one column per cluster, as wide as the
-cluster's share of all events, with its states stacked by their share
-within the cluster. With `style = "bars"`, each group is a panel of
+With `style = "marimekko"`, which is the default for an `htna` network
+and a cluster model, each group forms a treemap whose tile areas match
+state shares within that group. Groups in a single or grouped network
+appear as panels of one plot with shared state order and colours. Actors
+in an `htna` network and clusters in a cluster model usually have their
+own states, so each receives a separate treemap and legend when
+`legend = "per_facet"`, their default. A cluster model drawn with any
+other legend becomes one combined marimekko, with one column per cluster
+scaled to its share of all events and its states stacked by their share
+within the cluster. With `style = "bars"`, each group becomes a panel of
 horizontal bars, one per state.
 
-The shares describe how often states occur, not how they follow each
-other. Two groups can have the same state mix and different transitions;
-compare the networks for that, with
-[`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md).
-[`mosaic_plot()`](https://pak.dynasite.org/Nestimate/reference/mosaic_plot.md)
-shows which cells of a `netobject_group`'s group-by-state table depart
-from independence.
+These shares describe how often states occur, not how they follow one
+another. Two groups can share the same state mix yet differ in
+transitions. Compare networks for transition differences with
+[`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md),
+and inspect departures from independence in a grouped network's
+group-by-state table with
+[`mosaic_plot()`](https://pak.dynasite.org/Nestimate/reference/mosaic_plot.md).
 
 ## Usage
 
@@ -146,188 +147,170 @@ plot(x, ...)
 
 - x:
 
-  The object to count: a `netobject`, `netobject_group`, `mcml` or
-  `htna` network built from sequences. A `tna` model or a `group_tna`
-  (package tna) is first rebuilt as a network from its own sequences
-  (see
-  [`as_netobject()`](https://pak.dynasite.org/Nestimate/reference/as_netobject.md)).
-  A network without sequence data raises an error; in a
-  `netobject_group` or `mcml`, groups without it are left out. For the
-  [`print()`](https://rdrr.io/r/base/print.html) and
-  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods of
-  the result: the `state_freq` object; for the
-  [`print()`](https://rdrr.io/r/base/print.html) methods of a per-panel
-  figure: an object of class `nestimate_facet_plot` or
-  `nestimate_facet_list`.
+  The object whose sequence states are counted, such as a single
+  network, grouped network, cluster model, or `htna` network built from
+  sequences. A `tna` model or `group_tna` from the `tna` package is
+  rebuilt as a network from its sequences first; for the print and plot
+  methods, `x` is the returned frequency object or a per-panel figure
+  object. A network without sequence data raises an error, and so does a
+  one-hot or association network. Groups without sequence data are
+  omitted in grouped networks and cluster models.
 
 - ...:
 
-  Not used: the `netobject`, `netobject_group` and `htna` methods ignore
-  an argument they do not take with a warning of class
-  `nestimate_ignored_argument`; the `mcml` method raises an error for
-  it. For the [`print()`](https://rdrr.io/r/base/print.html) and
-  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods of
-  the result: ignored.
+  Extra arguments passed to methods. The methods for single, grouped,
+  and `htna` networks ignore unused arguments with a warning, whereas
+  the cluster model method rejects them; print and plot methods ignore
+  them.
 
 - style:
 
-  The chart. `"stacked"` (default for a `netobject` and a
-  `netobject_group`) draws one thin stacked bar per group; `"marimekko"`
-  (default for an `htna` network and an `mcml`) draws treemaps, or the
-  cluster marimekko for an `mcml` (see Description); `"bars"` draws
-  horizontal bars, the most frequent state on top when
-  `sort_states = "frequency"`, with one panel per group.
+  Controls the chart layout. Use `"stacked"` (default for single and
+  grouped networks) for one thin stacked bar per group, `"marimekko"`
+  (default for `htna` networks and cluster models) for treemaps or a
+  cluster marimekko, or `"bars"` for horizontal bars with the most
+  frequent state on top when `sort_states = "frequency"`.
 
 - metric:
 
-  For `style = "bars"`: what the bar length shows, `"prop"` (default),
-  the share within the group, or `"freq"`, the count. Stacked bars,
-  treemaps and marimekkos always show the share within the group.
+  Controls bar length for `style = "bars"`, choosing `"prop"` (default)
+  for within-group share or `"freq"` for raw counts. Stacked bars,
+  treemaps, and marimekkos always display within-group shares.
 
 - label:
 
-  The text printed on each tile or bar, on one line: `"prop"` (default)
-  the share, as in `"66.0%"`; `"freq"` the count, as in `"1,234"`;
-  `"both"` the two, `"1,234 (66.0%)"`; `"state"` the state name; `"all"`
-  the name and share, `"Average (66.0%)"`; `"none"` no text.
+  Controls the single-line text printed on each tile or bar. Accepted
+  values are `"prop"` (default, such as `"66.0%"`), `"freq"`
+  (`"1,234"`), `"both"` (`"1,234 (66.0%)"`), `"state"` (state name),
+  `"all"` (`"Average (66.0%)"`), and `"none"` (no text). In a stacked
+  bar, a segment narrower than its text stays unlabelled.
 
 - legend:
 
-  Where the colour legend goes: `"bottom"`, `"top"`, `"right"`,
-  `"left"`, `"none"` or `"per_facet"`. `"auto"` (default) resolves to
-  `"none"` for bars, whose axis names the states, to `"per_facet"` for
-  `htna` and `mcml` treemaps, and to `"bottom"` otherwise. `"per_facet"`
-  draws each group as its own treemap with its own legend (on the right
-  with up to two panels, at the bottom with more), and its colours
-  restart in every panel; it falls back to `"bottom"` when every group
-  has the same states, and to a legend on the right for bars. It returns
-  a combined figure or a list of plots, as `combine` sets.
+  Controls where the colour legend is placed: `"bottom"`, `"top"`,
+  `"right"`, `"left"`, `"none"`, or `"per_facet"`. `"auto"` (default)
+  chooses `"none"` for bars, `"per_facet"` for `htna` and cluster
+  treemaps, and `"bottom"` otherwise. `"per_facet"` draws separate
+  treemaps with per-panel legends (on the right with up to two panels,
+  at the bottom with more) and restarted colours, falling back to
+  `"bottom"` when all groups share the same states or the bars are
+  stacked, and to a right legend for `style = "bars"`.
 
 - legend_dir:
 
-  The direction of the legend's keys: `"auto"` (default) lays them out
-  horizontally for a legend on top or bottom and vertically on the left
-  or right; `"horizontal"` and `"vertical"` force one.
+  Controls the orientation of legend keys. `"auto"` (default) uses
+  horizontal layout for top or bottom legends and vertical layout for
+  left or right legends; `"horizontal"` and `"vertical"` force a fixed
+  direction.
 
 - legend_frame:
 
-  `"none"` (default) draws the legend unframed; `"border"` draws a thin
-  grey rectangle around it.
+  Controls whether a border surrounds the legend. `"none"` (default)
+  leaves it unframed, and `"border"` draws a thin grey rectangle around
+  it.
 
 - sort_states:
 
-  The order of the states in the legend, the tiles and the bars:
-  `"frequency"` (default), the most frequent first; `"alpha"`,
-  alphabetical; or `"none"`, the order in which the states first appear
-  in the frequency table, which lists each group's states from most to
-  least frequent (so the first group's order, then states new in later
-  groups).
+  Controls state ordering across legends, tiles, and bars. `"frequency"`
+  (default) orders states from most to least frequent, `"alpha"` sorts
+  alphabetically, and `"none"` keeps first-appearance order from the
+  frequency table, which lists each group's states from most to least
+  frequent (alphabetically when `abbreviate` or `node_groups` is used).
 
 - colors:
 
-  Deprecated name of `state_colors`; it still works, with a warning of
-  class `nestimate_deprecated`.
+  Deprecated alias for `state_colors` that remains supported with a
+  deprecation warning.
 
 - label_size:
 
-  The size of the tile and bar labels; with ggfittext installed, the
-  largest size, as labels shrink to fit their tiles. Default `3.5`.
+  Sets the base text size for tile and bar labels, defaulting to `3.5`.
+  When `ggfittext` is installed, this acts as an upper bound because
+  labels shrink to fit inside their tiles.
 
 - abbreviate:
 
-  Whether to shorten the state names with
+  Controls whether state names are shortened with
   [`base::abbreviate()`](https://rdrr.io/r/base/abbreviate.html), which
-  drops lower-case vowels and then letters from the end until a name
-  fits, keeping the names distinct. `FALSE` (default) keeps the full
-  names; `TRUE` shortens them to at least three characters; a positive
-  whole number sets that minimum length. It applies to the labels, the
-  legend and the returned table.
+  drops lowercase vowels and trailing letters while preserving
+  distinctness. `FALSE` (default) keeps full names, `TRUE` uses a
+  minimum length of three, and a positive integer sets that minimum
+  across labels, legends, and the returned table.
 
 - include_macro:
 
-  For an `mcml`: whether to add a `"macro"` group in front, holding the
-  state counts over all clusters. Default `FALSE`. Ignored for the other
-  classes.
+  For cluster models, prepends a `"macro"` group containing state counts
+  pooled across all clusters. Defaults to `FALSE` and is ignored for
+  other inputs.
 
 - combine:
 
-  With per-panel legends: `"auto"` (default) combines up to three panels
-  into one figure and returns a list of plots, one per panel, for four
-  or more, which knitr draws as separate figures at the chunk's size.
-  `TRUE` always combines them; `FALSE` always returns the list. A
-  combined figure, whether from `TRUE` or from `"auto"` with up to three
-  panels, needs gridExtra and raises an error without it; `FALSE` does
-  not.
+  Controls layout when per-panel legends are used. `"auto"` (default)
+  combines up to three panels into one figure and returns a list for
+  four or more panels; `TRUE` always combines them, and `FALSE` always
+  returns a list. A combined figure needs `gridExtra` and raises an
+  error without it; a list does not.
 
 - ncol:
 
-  For a combined figure with per-panel legends: the number of columns.
-  Default `NULL`: one column per panel with up to two panels, two
-  columns with more.
+  Sets the column count for a combined per-panel figure. Defaults to
+  `NULL`, which uses one column per panel for up to two panels and two
+  columns for more.
 
 - node_groups:
 
-  A named character vector that maps states to broader groups, such as
-  `c(plan = "Regulation", monitor = "Regulation")`. The chart is then
-  drawn and coloured by these groups, states not named keeping their own
-  name; the returned table keeps one row per state. Default `NULL`.
+  Maps states to broader categories using a named character vector, such
+  as `c(plan = "Regulation", monitor = "Regulation")`. The chart is
+  drawn and coloured by those categories while keeping unnamed states as
+  themselves, and the returned table keeps one row per state. Defaults
+  to `NULL`.
 
 - state_colors:
 
-  Fill colours for the states, overriding the palette attached to `x`
-  with
+  Overrides the palette attached to `x` via
   [`set_state_colors()`](https://pak.dynasite.org/Nestimate/reference/set_state_colors.md)
-  for this chart: an unnamed vector in state order (at least one per
-  state) or a named lookup such as `c(plan = "#0072B2")` that sets the
-  colours of the states it names. The states it does not name are dealt
-  the Okabe-Ito colours afresh, in the chart's state order, skipping any
-  colour given to a named state, so they can differ from their default
-  colours; name every state whose colour must stay fixed. Default
-  `NULL`: the attached palette, or else Okabe-Ito, as every figure of
-  `x` draws them.
+  for this chart only. Accepts an unnamed vector in state order, at
+  least one colour per state, or a named lookup such as
+  `c(plan = "#0072B2")`, filling unnamed states from the Okabe-Ito
+  palette in chart order after skipping named colours. Those states can
+  then differ from their usual colours, so name every state whose colour
+  must stay fixed. Defaults to `NULL`, which uses the attached palette
+  or else Okabe-Ito.
 
 - digits:
 
-  For [`print()`](https://rdrr.io/r/base/print.html) of the result:
-  decimal places of the percentages. Default `1`.
+  Sets the number of decimal places shown for percentages when printing
+  the result, defaulting to `1`.
 
 - max_states:
 
-  For [`print()`](https://rdrr.io/r/base/print.html) of the result: the
-  most states shown per group (default `20`); the rest are folded into
-  one `"(+k more)"` row.
-  [`state_distribution()`](https://pak.dynasite.org/Nestimate/reference/state_distribution.md)
-  gives the full table.
+  Sets the maximum number of states printed per group before folding the
+  remainder into a `"(+k more)"` row, defaulting to `20`.
 
 ## Value
 
-A `state_freq` object. Printing it shows the event totals per group and
-the share of each state within its group, then draws the chart;
-[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the chart
-alone.
+Returns an object containing the chart, the frequency table (columns
+`group`, `state`, `count`, and `proportion`, the share within the
+group), and metadata (`style`, `metric`, and source class). The chart is
+a `ggplot`, or with per-panel legends a combined figure or a list of
+`ggplot`s. Printing it displays per-group event totals and within-group
+proportions before drawing the chart, returning the input invisibly;
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws only the
+chart and returns `NULL` invisibly. Calling
 [`state_distribution()`](https://pak.dynasite.org/Nestimate/reference/state_distribution.md)
-of the result returns the table as drawn, one row per group and state;
-[`state_distribution()`](https://pak.dynasite.org/Nestimate/reference/state_distribution.md)
-of the network gives the same counts, with the full state names and, for
-an `mcml`, without the macro group unless `include_macro = TRUE`. The
-object holds the chart (a `ggplot`; with per-panel legends either a
-combined figure, a `gtable` of class `nestimate_facet_plot`, or a list
-of `ggplot`s of class `nestimate_facet_list`), the table (one row per
-group and state, with columns `group`, `state`, `count` and
-`proportion`, the share within the group), and the `style`, `metric` and
-source class of the call. The
-[`print()`](https://rdrr.io/r/base/print.html) methods return their
-input invisibly,
-[`plot()`](https://rdrr.io/r/graphics/plot.default.html) returns `NULL`
-invisibly. A `tna` model, a `group_tna` or a bare `cograph_network` is
-converted to a network first; any other class raises an error of class
-`nestimate_bad_input`.
+on the result returns this table, whereas calling it on the network
+returns the counts with full state names and, for a cluster model,
+without a macro group unless `include_macro = TRUE`. A `tna` model, a
+`group_tna`, or a bare network is converted before counting, and any
+other class raises an error.
 
-## The state_freq object
+## Details
 
-In a knitr document, printing the object puts the table in the text and
-the chart in a figure of the chunk's size; a list of per-panel plots
-gives one figure per panel.
+### Working with the returned object
+
+In a `knitr` document, printing the returned object places the table in
+the text and renders the chart at the chunk's size. A list of per-panel
+plots produces one figure per panel.
 
 ## Examples
 

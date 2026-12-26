@@ -23,7 +23,7 @@ before trusting it."><meta property="og:image" content="https://pak.dynasite.org
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -105,89 +105,91 @@ before trusting it.</p>
 
 
 <dl><dt id="arg-data">data<a class="anchor" aria-label="anchor" href="#arg-data"></a></dt>
-<dd><p>The sequences: a data frame with one row per sequence and one
-column per position, a <code>netobject</code> or bare <code>cograph_network</code> built from
-sequences, or a <code>tna</code> model (whose stored states are decoded to their
-labels). Columns take the same roles as in <code><a href="build_network.html">build_network()</a></code>: an id or a
-covariate is not a position, and the columns set aside are named in a
-message and kept as metadata. Association networks (<code>cor</code>, <code>pcor</code>,
-<code>glasso</code>, <code>ising</code>, <code>mgm</code>) hold variables, not sequences, and raise an
-error of class <code>nestimate_bad_input</code>, as do other fitted objects (an
-<code>mcml</code>, a <code>group_tna</code>, a <code>netobject_group</code>).</p></dd>
+<dd><p>The sequences to cluster. It can be a data frame with one row
+per sequence and one column per position, a network object or bare network
+built from sequences, or a <code>tna</code> model whose stored states are decoded to
+their labels (a windowed <code>tna</code> model, or one without its sequence data, is
+rejected). Columns take the same roles as in <code><a href="build_network.html">build_network()</a></code>: an
+identifier or covariate column is not a position, and columns set aside are
+named in a message and kept as metadata. Association networks hold variables
+rather than sequences and are rejected, as are multi-network collections and
+other fitted objects.</p></dd>
 
 
 <dt id="arg-k">k<a class="anchor" aria-label="anchor" href="#arg-k"></a></dt>
-<dd><p>The number of subgroups (mixture components), a whole number of
-at least 2. Default <code>2</code>.</p></dd>
+<dd><p>The number of subgroups in the mixture, given as a whole finite
+number of at least <code>2</code>. The default is <code>2</code>.</p></dd>
 
 
 <dt id="arg-n-starts">n_starts<a class="anchor" aria-label="anchor" href="#arg-n-starts"></a></dt>
-<dd><p>How many starting configurations to try, a positive whole
-number. More starts make it likelier that the best local maximum is
-found. Default <code>50</code>. On Unix the starts are screened in parallel on at
-most <code>getOption("mc.cores", 2L)</code> cores; the fit does not depend on the
-number of cores. A start whose EM stops with an error is left out with
-a warning of class <code>nestimate_mmm_start_failed</code> that counts them; when
-every start fails the error has class <code>nestimate_mmm_failed</code>.</p></dd>
+<dd><p>The number of starting configurations to try, given as a
+positive whole finite number. More starts make it more likely that the best
+local maximum is found. The default is <code>50</code>. On Unix systems, starts are
+screened in parallel on at most <code>getOption("mc.cores", 2L)</code> cores, and the
+fit does not depend on the number of cores. Starts that fail during
+screening are left out with a warning that counts them, and the function
+stops with an error when every start fails.</p></dd>
 
 
 <dt id="arg-max-iter">max_iter<a class="anchor" aria-label="anchor" href="#arg-max-iter"></a></dt>
-<dd><p>The most EM iterations a start may run, a positive whole
-number. Default <code>200</code>.</p></dd>
+<dd><p>The maximum number of expectation-maximisation iterations a
+start may run, given as a positive whole finite number. The default is
+<code>200</code>.</p></dd>
 
 
 <dt id="arg-tol">tol<a class="anchor" aria-label="anchor" href="#arg-tol"></a></dt>
-<dd><p>The convergence tolerance: EM stops when the log-likelihood
-changes by less than this between iterations (with <code>covariate_effect = "em"</code>, also when its relative change does). A finite positive number;
-default <code>1e-6</code>.</p></dd>
+<dd><p>The convergence tolerance for stopping iterations. Iterations
+stop when the log-likelihood changes by less than <code>tol</code> between steps, and
+under <code>covariate_effect = "em"</code> also when its relative change falls below
+<code>tol</code>. It must be a finite positive number, with default <code>1e-6</code>.</p></dd>
 
 
 <dt id="arg-smooth">smooth<a class="anchor" aria-label="anchor" href="#arg-smooth"></a></dt>
-<dd><p>A pseudo-count added to every (posterior-weighted)
-transition count and every initial-state count of each subgroup before
-its transition matrix and initial-state probabilities are estimated, so
-a transition or first state unseen in a subgroup gets a small
-probability instead of zero. A finite non-negative number; default
-<code>0.01</code>.</p></dd>
+<dd><p>A pseudo-count added to every posterior-weighted transition
+count and every initial-state count of each subgroup before estimating its
+transition matrix and initial-state probabilities. This gives a transition
+or first state unseen in a subgroup a small probability instead of zero. It
+must be a finite non-negative number, with default <code>0.01</code>.</p></dd>
 
 
 <dt id="arg-seed">seed<a class="anchor" aria-label="anchor" href="#arg-seed"></a></dt>
-<dd><p>An integer that makes the random starts reproducible.
-Default <code>NULL</code>. The session's own random stream is left as it was.</p></dd>
+<dd><p>An integer that makes the random starts reproducible. The
+default is <code>NULL</code>, and the session's own random stream is left as it was.</p></dd>
 
 
 <dt id="arg-covariates">covariates<a class="anchor" aria-label="anchor" href="#arg-covariates"></a></dt>
-<dd><p>Variables describing each sequence (such as a course or
-a grade), given as a column name, a character vector of names, a
-one-sided formula or a data frame, as in <code><a href="build_clusters.html">build_clusters()</a></code>. For a
-<code>netobject</code>, names are looked up in its metadata first, so a typical call
-is <code>build_mmm(net, k = 3, covariates = "session_label")</code>. How they enter
-the model is set by <code>covariate_effect</code>. Default <code>NULL</code>.</p></dd>
+<dd><p>Variables describing each sequence, such as a course or a
+grade. They can be a column name, a character vector of names, a one-sided
+formula, or a data frame, as in <code><a href="build_clusters.html">build_clusters()</a></code>. For a network object,
+names are looked up in its metadata first, so a typical call is
+<code>build_mmm(net, k = 3, covariates = "session_label")</code>. How they enter the
+model is controlled by <code>covariate_effect</code>, and the default is <code>NULL</code>.</p></dd>
 
 
 <dt id="arg-covariate-effect">covariate_effect<a class="anchor" aria-label="anchor" href="#arg-covariate-effect"></a></dt>
-<dd><p>How <code>covariates</code> enter the model. <code>"em"</code>
-(default) makes the mixing proportions depend on them during EM, so they
-shape the subgroups found and add <code>(k - 1) * p</code> parameters, where <code>p</code>
-counts the columns of the covariates' design matrix (a numeric
-covariate counts 1, a factor with L levels counts L - 1, and a
-collinear column or unused level counts 0); rows with a missing
-covariate are dropped first, with
-a warning. <code>"posthoc"</code> fits a plain mixture on every sequence and relates
-the covariates to the subgroups only afterwards, with a multinomial logit,
-so neither their values nor their missingness change the subgroups.
-Ignored without <code>covariates</code>.</p></dd>
+<dd><p>Controls how <code>covariates</code> enter the model. <code>"em"</code>
+(the default) makes the mixing proportions depend on the covariates during
+estimation, so they shape the subgroups found and add <code>(k - 1) * p</code>
+parameters, where <code>p</code> is the number of columns in the covariates' design
+matrix. In that count, a numeric covariate adds <code>1</code>, a factor with <code>L</code>
+levels adds <code>L - 1</code>, and a collinear column or unused level adds <code>0</code>; rows
+with a missing covariate are dropped first with a warning. <code>"posthoc"</code> fits
+a plain mixture on every sequence and relates the covariates to the
+subgroups afterwards with a multinomial logit, so neither their values nor
+their missingness change the subgroups. This argument is ignored when
+<code>covariates</code> is <code>NULL</code>.</p></dd>
 
 
 <dt id="arg-estimator">estimator<a class="anchor" aria-label="anchor" href="#arg-estimator"></a></dt>
-<dd><p>How the after-fit multinomial logit is estimated; it never
-affects the EM. <code>"auto"</code> (default) uses Firth's penalised likelihood
-(<code><a href="https://rdrr.io/pkg/brglm2/man/brmultinom.html" class="external-link">brglm2::brmultinom()</a></code>, finite under separation) when a cell of the
-subgroup-by-covariate table has fewer than 5 sequences, and
-<code><a href="https://rdrr.io/pkg/nnet/man/multinom.html" class="external-link">nnet::multinom()</a></code> otherwise. <code>"firth"</code> and <code>"multinom"</code> force one of
-them (<code>"multinom"</code> warns about separation risk), and <code>"chisq"</code> runs
-descriptive tests instead of a logit. <code><a href="build_clusters.html">build_clusters()</a></code> has the details.
-Ignored without <code>covariates</code>.</p></dd>
+<dd><p>Controls how the after-fit multinomial logit is estimated,
+without affecting the mixture estimation itself. <code>"auto"</code> (the default) uses
+Firth's penalised likelihood (<code><a href="https://rdrr.io/pkg/brglm2/man/brmultinom.html" class="external-link">brglm2::brmultinom()</a></code>, finite under
+separation) when a cell in the subgroup-by-covariate table has fewer than
+<code>5</code> sequences, and a standard multinomial logit (<code><a href="https://rdrr.io/pkg/nnet/man/multinom.html" class="external-link">nnet::multinom()</a></code>)
+otherwise. <code>"firth"</code> and <code>"multinom"</code> force their respective estimator, with
+<code>"multinom"</code> warning about separation risk, while <code>"chisq"</code> runs descriptive
+tests instead of a logit. See <code><a href="build_clusters.html">build_clusters()</a></code> for details; this argument
+is ignored when <code>covariates</code> is <code>NULL</code>.</p></dd>
 
 
 <dt id="arg-cluster-by">cluster_by<a class="anchor" aria-label="anchor" href="#arg-cluster-by"></a></dt>

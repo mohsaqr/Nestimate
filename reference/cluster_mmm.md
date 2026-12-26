@@ -39,93 +39,97 @@ cluster_mmm(
 
 - data:
 
-  The sequences: a data frame with one row per sequence and one column
-  per position, a `netobject` or bare `cograph_network` built from
-  sequences, or a `tna` model (whose stored states are decoded to their
-  labels). Columns take the same roles as in
+  The sequences to cluster. It can be a data frame with one row per
+  sequence and one column per position, a network object or bare network
+  built from sequences, or a `tna` model whose stored states are decoded
+  to their labels (a windowed `tna` model, or one without its sequence
+  data, is rejected). Columns take the same roles as in
   [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md):
-  an id or a covariate is not a position, and the columns set aside are
-  named in a message and kept as metadata. Association networks (`cor`,
-  `pcor`, `glasso`, `ising`, `mgm`) hold variables, not sequences, and
-  raise an error of class `nestimate_bad_input`, as do other fitted
-  objects (an `mcml`, a `group_tna`, a `netobject_group`).
+  an identifier or covariate column is not a position, and columns set
+  aside are named in a message and kept as metadata. Association
+  networks hold variables rather than sequences and are rejected, as are
+  multi-network collections and other fitted objects.
 
 - k:
 
-  The number of subgroups (mixture components), a whole number of at
-  least 2. Default `2`.
+  The number of subgroups in the mixture, given as a whole finite number
+  of at least `2`. The default is `2`.
 
 - n_starts:
 
-  How many starting configurations to try, a positive whole number. More
-  starts make it likelier that the best local maximum is found. Default
-  `50`. On Unix the starts are screened in parallel on at most
-  `getOption("mc.cores", 2L)` cores; the fit does not depend on the
-  number of cores. A start whose EM stops with an error is left out with
-  a warning of class `nestimate_mmm_start_failed` that counts them; when
-  every start fails the error has class `nestimate_mmm_failed`.
+  The number of starting configurations to try, given as a positive
+  whole finite number. More starts make it more likely that the best
+  local maximum is found. The default is `50`. On Unix systems, starts
+  are screened in parallel on at most `getOption("mc.cores", 2L)` cores,
+  and the fit does not depend on the number of cores. Starts that fail
+  during screening are left out with a warning that counts them, and the
+  function stops with an error when every start fails.
 
 - max_iter:
 
-  The most EM iterations a start may run, a positive whole number.
-  Default `200`.
+  The maximum number of expectation-maximisation iterations a start may
+  run, given as a positive whole finite number. The default is `200`.
 
 - tol:
 
-  The convergence tolerance: EM stops when the log-likelihood changes by
-  less than this between iterations (with `covariate_effect = "em"`,
-  also when its relative change does). A finite positive number; default
-  `1e-6`.
+  The convergence tolerance for stopping iterations. Iterations stop
+  when the log-likelihood changes by less than `tol` between steps, and
+  under `covariate_effect = "em"` also when its relative change falls
+  below `tol`. It must be a finite positive number, with default `1e-6`.
 
 - smooth:
 
-  A pseudo-count added to every (posterior-weighted) transition count
-  and every initial-state count of each subgroup before its transition
-  matrix and initial-state probabilities are estimated, so a transition
-  or first state unseen in a subgroup gets a small probability instead
-  of zero. A finite non-negative number; default `0.01`.
+  A pseudo-count added to every posterior-weighted transition count and
+  every initial-state count of each subgroup before estimating its
+  transition matrix and initial-state probabilities. This gives a
+  transition or first state unseen in a subgroup a small probability
+  instead of zero. It must be a finite non-negative number, with default
+  `0.01`.
 
 - seed:
 
-  An integer that makes the random starts reproducible. Default `NULL`.
-  The session's own random stream is left as it was.
+  An integer that makes the random starts reproducible. The default is
+  `NULL`, and the session's own random stream is left as it was.
 
 - covariates:
 
-  Variables describing each sequence (such as a course or a grade),
-  given as a column name, a character vector of names, a one-sided
-  formula or a data frame, as in
+  Variables describing each sequence, such as a course or a grade. They
+  can be a column name, a character vector of names, a one-sided
+  formula, or a data frame, as in
   [`build_clusters()`](https://pak.dynasite.org/Nestimate/reference/build_clusters.md).
-  For a `netobject`, names are looked up in its metadata first, so a
+  For a network object, names are looked up in its metadata first, so a
   typical call is `build_mmm(net, k = 3, covariates = "session_label")`.
-  How they enter the model is set by `covariate_effect`. Default `NULL`.
+  How they enter the model is controlled by `covariate_effect`, and the
+  default is `NULL`.
 
 - covariate_effect:
 
-  How `covariates` enter the model. `"em"` (default) makes the mixing
-  proportions depend on them during EM, so they shape the subgroups
-  found and add `(k - 1) * p` parameters, where `p` counts the columns
-  of the covariates' design matrix (a numeric covariate counts 1, a
-  factor with L levels counts L - 1, and a collinear column or unused
-  level counts 0); rows with a missing covariate are dropped first, with
-  a warning. `"posthoc"` fits a plain mixture on every sequence and
-  relates the covariates to the subgroups only afterwards, with a
-  multinomial logit, so neither their values nor their missingness
-  change the subgroups. Ignored without `covariates`.
+  Controls how `covariates` enter the model. `"em"` (the default) makes
+  the mixing proportions depend on the covariates during estimation, so
+  they shape the subgroups found and add `(k - 1) * p` parameters, where
+  `p` is the number of columns in the covariates' design matrix. In that
+  count, a numeric covariate adds `1`, a factor with `L` levels adds
+  `L - 1`, and a collinear column or unused level adds `0`; rows with a
+  missing covariate are dropped first with a warning. `"posthoc"` fits a
+  plain mixture on every sequence and relates the covariates to the
+  subgroups afterwards with a multinomial logit, so neither their values
+  nor their missingness change the subgroups. This argument is ignored
+  when `covariates` is `NULL`.
 
 - estimator:
 
-  How the after-fit multinomial logit is estimated; it never affects the
-  EM. `"auto"` (default) uses Firth's penalised likelihood
+  Controls how the after-fit multinomial logit is estimated, without
+  affecting the mixture estimation itself. `"auto"` (the default) uses
+  Firth's penalised likelihood
   ([`brglm2::brmultinom()`](https://rdrr.io/pkg/brglm2/man/brmultinom.html),
-  finite under separation) when a cell of the subgroup-by-covariate
-  table has fewer than 5 sequences, and
-  [`nnet::multinom()`](https://rdrr.io/pkg/nnet/man/multinom.html)
-  otherwise. `"firth"` and `"multinom"` force one of them (`"multinom"`
-  warns about separation risk), and `"chisq"` runs descriptive tests
-  instead of a logit.
+  finite under separation) when a cell in the subgroup-by-covariate
+  table has fewer than `5` sequences, and a standard multinomial logit
+  ([`nnet::multinom()`](https://rdrr.io/pkg/nnet/man/multinom.html))
+  otherwise. `"firth"` and `"multinom"` force their respective
+  estimator, with `"multinom"` warning about separation risk, while
+  `"chisq"` runs descriptive tests instead of a logit. See
   [`build_clusters()`](https://pak.dynasite.org/Nestimate/reference/build_clusters.md)
-  has the details. Ignored without `covariates`.
+  for details; this argument is ignored when `covariates` is `NULL`.
 
 - cluster_by:
 

@@ -1,20 +1,21 @@
 # Estimate an n-gram transition network analysis model
 
-`build_network(method = "ngram")`, or for short `build_ngram()`,
-estimates an n-gram transition network analysis model from windows of
-`n_gram` consecutive states. Each window adds each of its adjacent pairs
-once, so a pair inside a sequence is counted up to `n_gram - 1` times,
-as `tna::build_model(type = "n-gram")` counts it.
+`build_ngram()` estimates an n-gram transition network analysis model
+from windows of `n_gram` consecutive states. It is a short call for
+`build_network(method = "ngram")`. Each window adds each of its adjacent
+pairs once, so a pair inside a sequence is counted up to `n_gram - 1`
+times, as `tna::build_model(type = "n-gram")` counts it.
 
-Windows run over every position of the row, missing cells included, so a
-pair near the end of a sequence that is followed by missing cells is
-counted more often than the same pair at the end of a full row: with
-`n_gram = 3`, the row `A, B, C` gives `B -> C` a count of 1, and the row
-`A, B, C, NA, NA` a count of 2 (the windows `A B C` and `B C NA`), as in
-tna.
+Windows run over every position of the row, including missing cells.
+Because of this rule, a pair near the end of a sequence followed by
+missing cells can be counted more often than the same pair at the end of
+a full row. With `n_gram = 3`, the row `A, B, C` gives `B -> C` a count
+of `1`, and the row `A, B, C, NA, NA` gives a count of `2` from the
+windows `A B C` and `B C NA`.
 
-The weights are raw counts; add `scaling = "normalize"` for row
-probabilities. With `n_gram = 2` the network equals
+The returned weights are raw counts by default. Set
+`scaling = "normalize"` to obtain row probabilities. When `n_gram = 2`,
+the network matches
 [`build_ftna()`](https://pak.dynasite.org/Nestimate/reference/build_ftna.md).
 
 ## Usage
@@ -47,162 +48,176 @@ build_ngram(
 
 - data:
 
-  The sequences: a data frame with one row per sequence and one column
-  per position, or an event log (one row per event, with `action` set).
+  Supplies the sequences as a data frame with one row per sequence and
+  one column per position, or as an event log with one row per event
+  when `action` is set. One-hot data cannot be used with this method.
 
 - start:
 
-  A start state put before every sequence, so the network shows where
-  sequences begin (an edge from it to each sequence's first state).
-  `FALSE` (default) adds none, `TRUE` adds one labelled `"Start"`, and a
-  single string adds one with that label. One-hot data, whose rows are
-  time points rather than sequences, raises an error.
+  Controls whether a start state is placed before every sequence so the
+  network shows where sequences begin. The default is `FALSE` for no
+  start state; `TRUE` adds `"Start"`, and a single string uses that
+  label, creating an edge from the start state to each sequence's first
+  state.
 
 - end:
 
-  An end state put in the cell after each sequence's last observed
-  state, so the network shows where sequences stop. It has no outgoing
-  edges and no self-loop, unlike
+  Controls whether an end state is placed in the cell after each
+  sequence's last observed state to show where sequences stop. The
+  default is `FALSE`; `TRUE` uses `"End"`, and a single string uses that
+  label. Unlike
   [`mark_terminal_state()`](https://pak.dynasite.org/Nestimate/reference/mark_terminal_state.md),
-  which fills all trailing missing cells with an absorbing state.
-  `FALSE` (default), `TRUE` (`"End"`) or a single string, as `start`.
+  which fills all trailing missing cells with an absorbing state, this
+  state has no outgoing edges and no self-loop.
 
 - actor:
 
-  The column naming who each row belongs to (a person, a team). In an
-  event log, each actor's events form a sequence, split further by
-  `session` or `time_threshold`; in one-hot data, each actor's rows.
-  Default `NULL`.
+  Names the column that identifies who owns each row, such as a person
+  or team. The default is `NULL`. Setting it groups event logs by actor
+  before any `session` or `time_threshold` split.
 
 - action:
 
-  The column holding each event's state; setting it declares the data an
-  event log. Column names give no role: `action`, `actor`, `time` and
-  `session` are read only when set. A column called `Action` with
-  nothing declared raises an error of class `nestimate_bad_input`, and
-  an undeclared time or session column beside `action` is named in a
-  message of class `nestimate_column_role`. Default `NULL`.
+  Names the column holding each event's state and marks the data as an
+  event log. The default is `NULL`, and column names alone do not assign
+  roles. `actor`, `time`, and `session` are read only when declared. A
+  column called `Action` that is not declared is refused, and a message
+  names a time or session column left undeclared beside `action`.
 
 - time:
 
-  The timestamp column of an event log. Events are ordered by it, and a
-  gap longer than `time_threshold` starts a new sequence. Default
-  `NULL`.
+  Names the timestamp column of an event log. The default is `NULL`.
+  When supplied, events are ordered by time and gaps longer than
+  `time_threshold` start a new sequence.
 
 - session:
 
-  The column identifying sessions in an event log; each session is its
-  own sequence, also without `actor`. Default `NULL`.
+  Names the column that identifies sessions in an event log. The default
+  is `NULL`. Each session forms its own sequence, even when `actor` is
+  not set.
 
 - order:
 
-  The column that orders events sharing a timestamp; without it, those
-  events keep their row order. Default `NULL`.
+  Names the column that breaks ties among events sharing a timestamp.
+  The default is `NULL`, which leaves tied events in their original row
+  order.
 
 - time_threshold:
 
-  The longest gap, in seconds, between two events of the same sequence
-  in an event log; a longer gap starts a new sequence. `FALSE` turns the
-  split off, so each actor (or actor-session) is one sequence. Default
-  `900`.
+  Sets the longest allowed gap in seconds between two events of the same
+  sequence in an event log. The default is `900`. Longer gaps start a
+  new sequence, while `FALSE` disables the split so each actor or
+  actor-session stays one sequence.
 
 - timezone:
 
-  The Olson time zone for timestamps without an offset (passed to
-  [`prepare()`](https://pak.dynasite.org/Nestimate/reference/prepare.md));
-  timestamps with an offset, such as `...Z` or `+02:00`, are converted
-  from it. Default `"UTC"`.
+  Sets the Olson time zone used for timestamps without an offset. The
+  default is `"UTC"`. Timestamps that already include an offset, such as
+  `...Z` or `+02:00`, are converted from that offset.
 
 - state_cols:
 
-  The columns of a wide table that are sequence positions; every other
-  column goes to the network's metadata. Declared columns are positions
-  even when they hold only 0 and 1. With nothing declared, the frame
-  must be one column or hold position columns named as a numbered run (a
-  shared prefix and a number, `T1`, `T2`, ..., or `1`, `2`, ...);
-  numeric columns beside the run and character or factor columns outside
-  it are then covariates. Any other frame, and columns of only 0 and 1,
-  raise an error of class `nestimate_bad_input`: nothing says whether
-  they are positions or one-hot codes. Default `NULL`.
+  Names the columns of a wide table that hold sequence positions,
+  sending all other columns to network metadata. The default is `NULL`.
+  Declared columns count as positions even if they contain only `0` and
+  `1`, whereas leaving it `NULL` expects one column or a numbered run
+  such as `T1, T2` or `1, 2`. Numeric columns beside the run, and
+  character or factor columns outside it, are then covariates. Any other
+  frame, and a frame of only `0` and `1`, needs its columns declared.
 
 - metadata_cols:
 
-  Columns to keep as the network's metadata (covariates), never as
-  positions; they cannot overlap `state_cols`. A column left out of a
-  numbered run of positions is named in a message of class
-  `nestimate_column_role`, and listing it here or in `state_cols`
-  settles it. Default `NULL`.
+  Names columns to retain as network metadata rather than sequence
+  positions. The default is `NULL`. These columns cannot overlap
+  `state_cols`, and a message names a column left out of a numbered run
+  of positions. Listing it here or in `state_cols` settles its role.
 
 - n_gram:
 
-  The window length, a whole number of at least 2. Default `2`.
+  Sets the window length as a whole number of at least `2`. The default
+  is `2L`. Larger values allow an adjacent pair inside a sequence to be
+  counted across more overlapping windows.
 
 - group:
 
-  A column to split the data by: one network per value, returned as a
-  `netobject_group`. Default `NULL`.
+  Names a column used to split the data and estimate one network per
+  value. The default is `NULL`. Setting it changes the return object to
+  a grouped network collection.
 
 - scaling:
 
-  Rescaling applied to the weights after estimation, in the order given:
-  `"minmax"` rescales the weights to run from 0 to 1, over every cell
-  for the transition methods (tna's rule, so with no zero cell the
-  smallest weight becomes 0) and over the non-zero weights, into (0,
-  1\], for the other methods, `"max"` divides by the largest absolute
-  weight, `"rank"` replaces the non-zero weights by their ranks (1 for
-  the smallest; tied weights share the average of their ranks), and
-  `"normalize"` makes each row's absolute weights sum to 1; an
-  undirected network whose matrix it makes asymmetric becomes directed,
-  so both of a pair's values are kept as edges. Zero weights stay zero
-  under every option. `"minmax"` and `"rank"` read the signed weight, so
-  on a network with negative edges (`cor`, `pcor`, `glasso`, `ising`,
-  `mgm`) every weight comes out positive and the most negative edge gets
-  the lowest value: a partial correlation of -0.10 among positive ones
-  becomes a small positive weight. `"max"` and `"normalize"` keep the
-  signs. Combine them as in `c("rank", "minmax")`. Default `NULL`
-  (none).
+  Controls post-estimation rescaling of edge weights in the order
+  listed. The default is `NULL`.
+
+  - `"minmax"`: Rescales weights to `[0, 1]` across all cells, so with
+    no zero cell the smallest weight becomes `0`.
+
+  - `"max"`: Divides weights by the largest absolute weight while
+    keeping signs.
+
+  - `"rank"`: Replaces non-zero weights with their ranks, starting at
+    `1` for the smallest and averaging ties.
+
+  - `"normalize"`: Scales each row so its absolute weights sum to `1`,
+    keeping signs.
+
+  - Zero weights remain zero under every option, `"minmax"` and `"rank"`
+    read signed weights so negative edges can become positive, and
+    options can be combined such as `c("rank", "minmax")`.
 
 - threshold:
 
-  Weights whose absolute value is below this are set to zero. The
-  comparison is made after `scaling`, on the scaled weights: with
-  `scaling = "max"` and `threshold = 0.5`, every edge under half the
-  largest weight is removed. Default `0` (none).
+  Sets the cutoff below which scaled weights are set to zero by absolute
+  value. The default is `0`. Applying it after `scaling` removes edges
+  below the cutoff on the rescaled weights. With `scaling = "max"` and
+  `threshold = 0.5`, every edge under half the largest weight is
+  removed.
 
 - labels:
 
-  New display labels for the nodes, applied after estimation: a
-  two-column data frame (`name`, `label`), a named character vector
-  `c(name = "label")` or a named list. It rewrites `nodes$label`, the
-  weight matrix's dimnames, the states in `data` and the names of
-  `initial`; `nodes$name` keeps the original names, and nodes not listed
-  keep their names everywhere. Default `NULL`.
+  Supplies replacement display labels after estimation as a two-column
+  data frame (`name`, `label`), a named character vector
+  `c(name = "label")`, or a named list. The default is `NULL`. It
+  updates node display labels, weight matrix dimension names, states in
+  `data`, and names of `initial`, while keeping original node names and
+  leaving unlisted nodes unchanged.
 
 - params:
 
-  Settings for the estimator, as a named list, as for
-  [`build_tna()`](https://pak.dynasite.org/Nestimate/reference/build_tna.md);
-  also `duration` (one value per position, accumulated into times) or
-  `time_matrix` (one row per sequence, one column per position), which
-  measure the distance in time instead of positions. Default
-  [`list()`](https://rdrr.io/r/base/list.html).
+  Supplies estimator settings as a named list, such as the `concat`
+  option of `tna`. The default is
+  [`list()`](https://rdrr.io/r/base/list.html). The windows of this
+  method are set with `n_gram`, not with `window_size` in `params`.
 
 - ...:
 
-  Further arguments for
-  [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md):
-  `format` (`"auto"`, `"wide"`, `"long"` or `"onehot"`, to force a
-  reading of `data`), and for event logs
-  [`prepare()`](https://pak.dynasite.org/Nestimate/reference/prepare.md)'s
-  time options `unix_time_unit`, `is_unix_time` and `custom_format`.
-  `method` cannot be given: each alias has its own (error of class
-  `nestimate_bad_input`).
+  Passes extra arguments to the underlying network builder, including
+  `format` (`"auto"`, `"wide"`, or `"long"`) and event-log time options
+  (`unix_time_unit`, `is_unix_time`, `custom_format`). A separate method
+  argument cannot be supplied here.
 
 ## Value
 
-A `netobject` (a `netobject_group` with `group`), as
+Returns a network object representing the estimated n-gram model, or a
+grouped network object when `group` is supplied, as
 [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
 returns it.
+
+## Details
+
+### How to read the result
+
+Start with the edge weights and node labels in the returned object. Raw
+counts show how often each transition appeared inside overlapping
+windows of length `n_gram`. Use `scaling = "normalize"` when you want
+row-wise transition shares.
+
+### Window counting and missing values
+
+Each window of `n_gram` consecutive cells contributes each adjacent pair
+once. Because trailing missing values stay inside the sliding window,
+short sequences with `NA` padding can accumulate higher counts on late
+pairs than complete rows of the same length.
 
 ## References
 

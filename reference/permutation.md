@@ -2,35 +2,34 @@
 
 `permutation()` tests whether two networks differ more than chance would
 produce. The sequences (or, for association networks, the rows) behind
-both networks are pooled, the group labels are shuffled `iter` times,
-both networks are re-estimated on every shuffle, and each observed
-difference is compared with the shuffled ones. It tests every edge, the
-network as a whole and, with `measures`, the nodes' centralities.
+both networks are pooled, and the group labels are shuffled `iter`
+times. Both networks are re-estimated on every shuffle, and each
+observed difference is compared with the shuffled ones. The function
+tests every edge, the network as a whole, and, with `measures`, the
+nodes' centralities.
 
-It compares two `netobject`s from
+The test compares two networks from
 [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
 estimated with the same method on the same nodes, for every built-in
 method and for registered estimators whose result keeps the data
 (`cleaned_data`, see
 [`register_estimator()`](https://pak.dynasite.org/Nestimate/reference/register_estimator.md)).
-A `netobject_group` (or an `mcml`, converted with
-[`as_tna()`](https://pak.dynasite.org/Nestimate/reference/as_tna.md)) is
-tested pair by pair: every pair of its groups when `y` is `NULL`, or the
-groups of the same name in a second `netobject_group`. Two `wtna_mixed`
-results of
-[`wtna()`](https://pak.dynasite.org/Nestimate/reference/wtna.md) are
-tested on their transition and co-occurrence networks, and two
-[`net_edge_betweenness()`](https://pak.dynasite.org/Nestimate/reference/net_edge_betweenness.md)
-results on their edge betweenness.
+Grouped networks (or an `mcml`, converted with
+[`as_tna()`](https://pak.dynasite.org/Nestimate/reference/as_tna.md))
+are tested pair by pair: every pair of groups when `y` is `NULL`, or the
+groups of the same name in a second grouped network. Two mixed
+[`wtna()`](https://pak.dynasite.org/Nestimate/reference/wtna.md) results
+are tested on their transition and co-occurrence networks, and two
+edge-betweenness results are tested on their edge betweenness.
 
-A small p-value says that the observed difference is larger than the
-shuffles produce; it does not say how large or how probable the
-difference is, which
+A small p-value shows that the observed difference is larger than the
+shuffles produce. It does not show how large or how probable the
+difference is;
 [`bayes_compare()`](https://pak.dynasite.org/Nestimate/reference/bayes_compare.md)
-estimates. With many edges, some fall below `alpha` by chance: set
-`adjust` to correct for that. The shuffle treats every sequence as
-exchangeable; when sequences are nested in persons or teams, set
-`actor`, and see what the nesting changes with
+estimates that. With many edges, some fall below `alpha` by chance, so
+set `adjust` to correct for multiplicity. The shuffle treats every
+sequence as exchangeable; when sequences are nested in persons or teams,
+set `actor` and inspect what nesting changes with
 [`permutation_diagnostics()`](https://pak.dynasite.org/Nestimate/reference/permutation_diagnostics.md).
 
 ## Usage
@@ -79,482 +78,351 @@ plot(x, ...)
 
 - x:
 
-  The first network:
-
-  - a `netobject` from
-    [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md),
-    or a bare `cograph_network`;
-
-  - a `netobject_group`, an `mcml` or a `wtna_mixed`;
-
-  - a
-    [`net_edge_betweenness()`](https://pak.dynasite.org/Nestimate/reference/net_edge_betweenness.md)
-    result;
-
-  - a `tna` model or `group_tna`, rebuilt as a network from its own
-    sequences (see
-    [`as_netobject()`](https://pak.dynasite.org/Nestimate/reference/as_netobject.md)).
-    Raises `nestimate_actor_missing` when `actor` is given and the model
-    keeps no metadata; models built with
-    [`tna::prepare_data()`](https://sonsoles.me/tna/reference/prepare_data.html)
-    keep it.
-
-  For the [`print()`](https://rdrr.io/r/base/print.html) methods: a
-  `permutation()` result.
+  The first network for the test, or a permutation result for
+  [`print()`](https://rdrr.io/r/base/print.html) and
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html). It can be a
+  network from
+  [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md),
+  a bare network object, a grouped network, an `mcml`, a mixed
+  [`wtna()`](https://pak.dynasite.org/Nestimate/reference/wtna.md)
+  result, an edge-betweenness result, or a `tna` model or `group_tna`,
+  rebuilt from its own sequences with
+  [`as_netobject()`](https://pak.dynasite.org/Nestimate/reference/as_netobject.md).
+  When `actor` is supplied and the model keeps no metadata, the test
+  stops; models built with
+  [`tna::prepare_data()`](https://sonsoles.me/tna/reference/prepare_data.html)
+  keep metadata.
 
 - y:
 
-  The second network, of the same kind as `x`, estimated with the same
-  method on the same nodes (their order may differ); other methods or
-  nodes raise an error. Default `NULL`: when `x` is a `netobject_group`
-  or an `mcml`, every pair of its groups is tested. When both are
-  `netobject_group`s, the groups present in both under the same name are
-  tested, and having none in common raises an error.
+  The second network, of the same kind as `x` and using the same method
+  and nodes (node order may differ); other methods or nodes stop the
+  test. The default is `NULL`, which tests every pair of groups when `x`
+  is grouped or an `mcml`. When both `x` and `y` are grouped networks,
+  only groups with matching names are tested, and having none in common
+  stops the test.
 
 - iter:
 
-  The number of shuffles, at least 2. Default `1000`. The smallest
-  attainable p-value is `1 / (iter + 1)`.
+  The number of shuffles to run, at least `2`, with default `1000`. The
+  smallest attainable p-value is `1 / (iter + 1)`. Increasing `iter`
+  lowers that floor and makes the null distribution more precise.
 
 - alpha:
 
-  The significance level, strictly between 0 and 1, that marks an edge
-  or centrality as significant (`sig`, `diff_sig`) and that the
-  `nestimate_few_actors` warning is checked against. It does not change
-  the p-values. Default `0.05`.
+  The significance level strictly between `0` and `1`, defaulting to
+  `0.05`. It marks significant edges and centralities and sets the
+  threshold for the few-actors warning. Changing `alpha` does not change
+  the p-values.
 
 - paired:
 
-  Whether the two networks hold paired observations (the i-th sequence
-  or row of `x` with the i-th of `y`, such as the same people measured
-  twice; for one-hot data, the i-th actor in the order the actors first
-  appear). Each shuffle then swaps the two members of a pair at random
-  instead of shuffling all labels, so `x` and `y` need the same number
-  of sequences (after `concat`) or rows; otherwise an error is raised.
-  It cannot be combined with `actor`, of which it is the special case of
-  one actor per pair. Default `FALSE`.
+  Whether the two networks hold paired observations, such as the same
+  people measured twice (`FALSE` by default). The i-th sequence or row
+  of `x` is paired with the i-th of `y`; for one-hot data, the i-th
+  actor in the order the actors first appear. Each shuffle swaps the two
+  members of a pair at random instead of shuffling all labels, so `x`
+  and `y` must have the same number of sequences (after `concat`) or
+  rows. It cannot be combined with `actor`, of which pairing is the
+  special case of one actor per pair.
 
 - adjust:
 
-  The multiplicity correction for the p-values, a method of
-  [`stats::p.adjust()`](https://rdrr.io/r/stats/p.adjust.html): `"none"`
-  (default), `"holm"`, `"hochberg"`, `"hommel"`, `"bonferroni"`, `"BH"`,
-  `"BY"` or `"fdr"`. The correction runs over the tested edges: the
-  cells non-zero in either network (a self-loop included), each pair
-  counted once in an undirected network, whose matrix stays symmetric.
-  Cells zero in both networks keep their raw p-value, 1. The centrality
-  p-values are corrected separately, over all states and measures. Any
-  other value raises an error of class `nestimate_bad_input` before
-  anything runs. With `"none"`, about 5% of the edges come out
-  significant at `alpha = 0.05` when the groups do not differ, so a
-  report on many edges should use `"BH"`. With 3+ groups, each pair is
-  corrected over its own edges, not across pairs.
+  The multiplicity correction applied to p-values via
+  [`stats::p.adjust()`](https://rdrr.io/r/stats/p.adjust.html). The
+  default is `"none"`; other choices are `"holm"`, `"hochberg"`,
+  `"hommel"`, `"bonferroni"`, `"BH"`, `"BY"`, and `"fdr"`, and any other
+  value stops the test before anything runs. Edge correction runs over
+  edges non-zero in either network (including self-loops, counting each
+  undirected pair once while keeping symmetry), and cells zero in both
+  networks keep `1`; centrality p-values are adjusted separately across
+  all states and measures. With `"none"` at `alpha = 0.05`, about 5% of
+  null edges appear significant, so use `"BH"` when reporting many
+  edges, and with three or more groups each pair is adjusted over its
+  own edges, not across pairs.
 
 - measures:
 
-  Centrality measures to test as well as the edges: any of
-  `"OutStrength"`, `"InStrength"`, `"ClosenessIn"`, `"ClosenessOut"`,
-  `"Closeness"`, `"Betweenness"`, `"BetweennessRSP"`, `"Diffusion"` and
-  `"Clustering"` (`"InCloseness"` and `"OutCloseness"` are accepted for
-  `"ClosenessIn"` and `"ClosenessOut"`), or `"all"` for the nine.
-  Default `NULL` (edges only). Every state and measure gets the observed
-  difference, an effect size and a p-value from the same shuffled
-  networks as the edge test. The centralities are computed as by
+  Centrality measures to test alongside the edges, with default `NULL`
+  (edges only). Accepted names are `"OutStrength"`, `"InStrength"`,
+  `"ClosenessIn"` (or `"InCloseness"`), `"ClosenessOut"` (or
+  `"OutCloseness"`), `"Closeness"`, `"Betweenness"`, `"BetweennessRSP"`,
+  `"Diffusion"`, `"Clustering"`, or `"all"`. Each state and measure
+  receives an observed difference, an effect size, and a p-value from
+  the same shuffles as the edges, computed with
   [`net_centrality()`](https://pak.dynasite.org/Nestimate/reference/net_centrality.md)
-  with its defaults: self-loops left out, heavier edges as shorter
-  steps, and `Diffusion` range-normalised to 0–1 in each network. An
-  unknown name raises an error, and so does any `measures` with
-  [`net_edge_betweenness()`](https://pak.dynasite.org/Nestimate/reference/net_edge_betweenness.md)
-  input.
+  defaults (no self-loops, heavier edges as shorter steps, and
+  `Diffusion` range-normalised to `0-1` per network); an unknown name
+  stops the test, and edge-betweenness inputs do not accept `measures`.
 
 - nlambda:
 
-  Ignored, kept so existing calls run. Default `NULL`. The shuffled
-  glasso networks use the `nlambda` the networks were built with (see
-  *Details*); a value other than `NULL` gives a warning of class
-  `nestimate_ignored_argument`.
+  Ignored and kept for compatibility, with default `NULL`. Shuffled
+  glasso networks keep the `nlambda` and other settings from the
+  original build, and passing a non-`NULL` value triggers a warning.
 
 - seed:
 
-  An integer that makes the shuffles reproducible. Default `NULL`. The
-  session's own random stream is left as it was; with grouped input each
-  pair, or each shared group, is tested from the same seed.
+  An optional integer seed that makes the shuffles reproducible (`NULL`
+  by default). It leaves the session's random stream as it was, and with
+  grouped input each pair or shared group uses the same seed.
 
 - actor:
 
-  The column identifying the actor each sequence belongs to: the person
-  whose sessions they are, or the team of a student. It is looked up in
-  the network's metadata (such as `"student_id"` when sessions are
-  nested in students, or `"Group"` for students nested in teams) and
-  then in its wide sequence data. Whole actors are then shuffled, and
-  the ICC and design effect are reported; see the sections *Nested data
-  and actor* and *ICC and design effect*. Several column names,
-  outermost first, are nested levels (such as `c("Group", "Student")`):
-  labels are shuffled at the level where they are assigned, within the
-  units above it. Default `NULL`: sequences are shuffled one by one.
-  Raises `nestimate_actor_missing` when the column is absent or
-  incomplete, and `nestimate_actor_misaligned` when it does not give one
-  actor per sequence.
+  Column name or names identifying the actor behind each sequence, such
+  as a student or team (`NULL` by default). The function checks network
+  metadata first and then wide sequence data, shuffling whole actors and
+  reporting nesting diagnostics. Multiple names, outermost first (such
+  as `c("Group", "Student")`), define nested levels shuffled within the
+  units above them; missing, incomplete, or misaligned columns stop the
+  test.
 
 - equal_actors:
 
-  Whether the two groups are compared at the same number of actors.
-  `"none"` (default) uses every actor. `"mean"` and `"max"` draw the
-  larger group down to the smaller one's actor count: 200 subsets are
-  drawn once (each actor gets a fixed random priority in each, and a
-  subset takes each group's highest-priority actors), the difference is
-  computed in every subset, and the tested difference is their mean
-  (`"mean"`) or the subset difference of largest size, its sign kept
-  (`"max"`). Every shuffle is summarised over the same 200 subsets, so
-  the test stays exact; `"max"` answers whether some subset of equal
-  size differs more than chance allows, and its difference is a bound,
-  not an estimate. Whole actors are shuffled: `actor`, or the column the
-  network was built with when `actor` is `NULL`; under `actor_weight` it
-  must be the weighting actor, and every subset is reweighted (under
-  `"icc"` with `rho` estimated again from the subset).
-  [`summary()`](https://rdrr.io/r/base/summary.html) then reports the
-  equal-size difference in `diff`, and the full networks' weights beside
-  it. The design-effect reference is not drawn. Each test costs 200
-  times as many network builds. Only for networks counted from
-  sequences, with each actor in one group (class `nestimate_bad_actor`
-  otherwise); not with `paired = TRUE`, `measures` or edge-betweenness
-  networks (class `nestimate_unsupported_setting`).
+  Whether to compare groups at the same actor count, defaulting to
+  `"none"`. `"mean"` and `"max"` draw the larger group down to the
+  smaller group's actor count across `200` fixed priority subsets,
+  testing either the mean difference or the largest-size subset
+  difference (keeping its sign) against the same `200` subsets in every
+  shuffle. Every subset draws whole actors, those of `actor` or of the
+  column the network was built with when `actor` is `NULL`. Under
+  `actor_weight` this must be the weighting actor, and every subset is
+  reweighted (under `"icc"` with `rho` estimated again from the subset).
+  The equal-size contrast is reported in `diff` alongside full-network
+  weights in [`summary()`](https://rdrr.io/r/base/summary.html), at
+  `200` times the build cost, and the test stays exact. `"max"` answers
+  whether some subset of equal size differs more than chance allows, and
+  its difference is a bound, not an estimate. The design effect is not
+  reported. The option applies only to sequence-counted networks with
+  actors in one group, without `paired = TRUE`, `measures`, or
+  edge-betweenness input.
 
 - ...:
 
-  For the [`print()`](https://rdrr.io/r/base/print.html) and
-  [`summary()`](https://rdrr.io/r/base/summary.html) methods: not used.
-  For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
-  methods: passed to
+  Unused for [`print()`](https://rdrr.io/r/base/print.html) and
+  [`summary()`](https://rdrr.io/r/base/summary.html). For
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html), arguments
+  pass to
   [`cograph::splot()`](https://sonsoles.me/cograph/reference/splot.html),
-  once per comparison for a `net_permutation_group` (one panel each,
-  titled by the pair).
+  once per panel for grouped results.
 
 - object:
 
-  For the [`summary()`](https://rdrr.io/r/base/summary.html) methods: a
-  `net_permutation`, `net_permutation_group` or `wtna_perm_mixed`.
+  A permutation result passed to
+  [`summary()`](https://rdrr.io/r/base/summary.html).
 
 ## Value
 
-A `net_permutation` object.
-[`print()`](https://rdrr.io/r/base/print.html) shows the settings, the
-number of edges tested and significant, the global test and, with
-`actor`, the ICC and design effects;
-[`summary()`](https://rdrr.io/r/base/summary.html) returns the edge
-table, one row per edge present in either network;
-[`cograph::splot()`](https://sonsoles.me/cograph/reference/splot.html)
-draws the difference network. Grouped input gives a
-`net_permutation_group`, a named list of `net_permutation` results (one
-per group pair, named `"<group i> vs <group j>"`, when `y` is `NULL`;
-one per shared group name otherwise), whose
-[`print()`](https://rdrr.io/r/base/print.html) prints each and whose
+The permutation result. [`print()`](https://rdrr.io/r/base/print.html)
+shows the settings, the number of edges tested and significant, the
+global test and, with `actor`, the ICC and design effects, and returns
+its input invisibly. [`summary()`](https://rdrr.io/r/base/summary.html)
+returns the edge table.
+
+Grouped input gives a named list of such results, one per group pair
+(named `"<group i> vs <group j>"`) when `y` is `NULL` and one per shared
+group name otherwise. Its
 [`summary()`](https://rdrr.io/r/base/summary.html) stacks the edge
-tables with a leading `group` column naming the pair or group. Two
-`wtna_mixed` inputs give a `wtna_perm_mixed`, the `net_permutation`
-results of the `transition` and `cooccurrence` networks, whose
-[`print()`](https://rdrr.io/r/base/print.html) prints both and whose
+tables with a leading `group` column. Two mixed
+[`wtna()`](https://pak.dynasite.org/Nestimate/reference/wtna.md) inputs
+give the results for the `transition` and `cooccurrence` networks, and
 [`summary()`](https://rdrr.io/r/base/summary.html) returns a list of
-their two edge tables. The
-[`print()`](https://rdrr.io/r/base/print.html) methods return their
-input invisibly. The `net_permutation`'s fields:
+their two edge tables.
 
-- x, y:
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the
+difference network of a single or grouped result with
+[`cograph::splot()`](https://sonsoles.me/cograph/reference/splot.html)
+and returns `x` invisibly; it needs the cograph package.
 
-  The two networks compared.
+Fields of a single result:
 
-- diff:
+- `x`, `y`: The two networks compared.
 
-  The observed difference matrix, `x - y`.
+- `diff`: Observed difference matrix, `x - y`.
 
-- diff_sig:
+- `diff_sig`: Observed difference where `p < alpha`, and `0` otherwise.
 
-  The observed difference where `p < alpha`, else 0.
+- `p_values`: P-value matrix, adjusted when `adjust` is not `"none"`.
 
-- p_values:
+- `effect_size`: Observed difference divided by the SD of shuffled
+  differences.
 
-  The p-value matrix (adjusted when `adjust` is not `"none"`).
+- `summary`: Edge table returned by
+  [`summary()`](https://rdrr.io/r/base/summary.html), one row per edge
+  present in either network (one per unordered pair when undirected),
+  with columns `from`, `to`, `weight_x`, `weight_y`, `diff`,
+  `effect_size`, `p_value`, and `sig`.
 
-- effect_size:
+- `global`: Data frame with `statistic` (`"M"` and `"S"`), `observed`,
+  and `p_value` (absent for edge-betweenness input).
 
-  The effect-size matrix: the observed difference divided by the SD of
-  the shuffled differences.
-
-- summary:
-
-  The edge table [`summary()`](https://rdrr.io/r/base/summary.html)
-  returns: one row per edge present in either network (an undirected
-  network has one row per unordered pair), with columns `from`, `to`,
-  `weight_x`, `weight_y`, `diff`, `effect_size`, `p_value` and `sig`.
-
-- global:
-
-  The global test, one row per statistic: `statistic` (`"M"`, the sum of
-  absolute differences, and `"S"`, the largest absolute difference),
-  `observed`, and `p_value` from the same shuffles as the edge test.
-  Absent for edge-betweenness input.
-
-- method:
-
-  The network estimation method (`"edge_betweenness"` for
+- `method`: Network estimation method (`"edge_betweenness"` for
   edge-betweenness input).
 
-- source_method:
+- `source_method`: Source network method for edge-betweenness input.
 
-  For edge-betweenness input: the source networks' method.
-
-- edge_betweenness:
-
-  For edge-betweenness input: the `invert` setting and the source method
-  used.
-
-- iter, alpha, paired, adjust:
-
-  The settings used.
-
-- actor:
-
-  The `actor` column name (or names, outermost first), or `NULL`.
-
-- n_actors:
-
-  The number of distinct actors (with several levels, at the innermost
-  level), or `NULL`.
-
-- actor_levels:
-
-  Only with several `actor` levels: one row per level, with `level` (the
-  column), `n_actors` (the units at that level), `n_pure` and
-  `n_crossed` (the units the shuffle met at that level, inside crossed
-  units of the level above, that sit in one group or in both) and
-  `design` (`"between"`, `"within"`, `"mixed"`, or `"not opened"` when
-  no unit above was crossed).
-
-- null_sd:
-
-  The SD of each edge's shuffled differences (the effect-size
-  denominator), as a matrix.
-
-- null_sd_m:
-
-  The SD of the global statistic M over the shuffles. Absent for
+- `edge_betweenness`: `invert` setting and source method for
   edge-betweenness input.
 
-- clustering:
+- `iter`, `alpha`, `paired`, `adjust`: Settings used for the test.
 
-  Only with `actor`: a one-row data frame with `n_sequences`,
-  `n_actors`, `design` (`"between"`, `"within"` or `"mixed"`; with
-  several levels, one `"<level>: <design> (<n> actors)"` entry per
-  level), `icc` (at the innermost level) with `icc_ci_lower` and
-  `icc_ci_upper` (how alike the sequences of one actor are),
-  `deff_edges` (the median design effect over edges), `deff_global` (the
-  design effect for M) and `min_p`, the smallest p-value the exact test
-  over the actors' arrangements can give: one over their number, or
-  `1 / (iter + 1)` when larger. The reported p-values are Monte Carlo
-  estimates, so with few arrangements one can fall below it by chance.
-  Last, `effective_actors`, Kish's effective number of actors weighted
-  by transitions, \\(\sum_a T_a)^2 / \sum_a T_a^2\\ with \\T_a\\ the
-  transitions of actor \\a\\ in both networks: the number of equally
-  sized actors the sample is worth.
+- `actor`: `actor` column name(s), outermost first, or `NULL`.
 
-- clustering_edges:
+- `n_actors`: Number of distinct actors at the innermost level, or
+  `NULL`.
 
-  Only with `actor`: one row per edge of the edge table, with `from`,
-  `to`, `icc`, `null_sd_actor`, `null_sd_sequence` and `deff`.
+- `actor_levels`: Present only with multiple `actor` levels; one row per
+  level with `level`, `n_actors`, `n_pure` and `n_crossed` (the units
+  the shuffle met at that level, inside crossed units of the level
+  above, that sit in one group or in both), and `design` (`"between"`,
+  `"within"`, `"mixed"`, or `"not opened"` when no unit above was
+  crossed).
 
-- equal_actors:
+- `null_sd`: Matrix of shuffled-difference SDs used as effect-size
+  denominators.
 
-  Only with `equal_actors` other than `"none"`: a list of `contrast`
-  (`"mean"` or `"max"`), `n_actors` (the actors each group is drawn down
-  to) and `subsets` (the number of subsets, 200).
+- `null_sd_m`: SD of `M` across shuffles (absent for edge-betweenness
+  input).
 
-- centralities:
+- `clustering`: Present only with `actor` and `equal_actors = "none"`;
+  one-row data frame with `n_sequences`, `n_actors`, `design`, `icc`,
+  `icc_ci_lower`, `icc_ci_upper`, `deff_edges` (the median design effect
+  over edges), `deff_global` (the design effect for `M`), `min_p`, and
+  Kish's `effective_actors` (`(sum_a T_a)^2 / sum_a T_a^2`, with `T_a`
+  the transitions of actor `a` in both networks), the number of equally
+  sized actors the sample is worth. `min_p` is the smallest p-value the
+  exact test over the actors' arrangements can give: one over their
+  number, or `1 / (iter + 1)` when larger. The reported p-values are
+  Monte Carlo estimates, so with few arrangements one can fall below it
+  by chance.
 
-  Only with `measures`: a list of `stats` (one row per state and
-  measure, with `state`, `centrality`, `diff_true`, `effect_size` and
-  `p_value`), `diffs_true` (the observed differences, one row per state
-  and one column per measure) and `diffs_sig` (the same where
-  `p < alpha`, else 0).
+- `clustering_edges`: Present as `clustering`; per-edge table with
+  `from`, `to`, `icc`, `null_sd_actor`, `null_sd_sequence`, and `deff`.
 
-The [`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods
-draw a `net_permutation` or `net_permutation_group` with the cograph
-package and return `x` invisibly; without cograph they raise an error of
-class `nestimate_missing_package`.
+- `equal_actors`: Present only when `equal_actors` is not `"none"`,
+  containing `contrast`, `n_actors` (the actors each group is drawn down
+  to), and `subsets` (`200`).
+
+- `centralities`: Present only with `measures`, containing `stats` (one
+  row per state and measure, with `state`, `centrality`, `diff_true`,
+  `effect_size` and `p_value`), `diffs_true` (the observed differences,
+  one row per state and one column per measure), and `diffs_sig` (the
+  same where `p < alpha`, else `0`).
 
 ## Details
 
+### What is tested
+
+Two questions are answered from the same shuffles. Edge tests ask
+whether each edge's weight difference (`x - y`) is larger in absolute
+value than the shuffles produce, reporting an effect size (observed
+difference divided by the SD of shuffled differences, or `0` when that
+SD is `0`) and a p-value
+`(number of shuffles at least as extreme + 1) / (iter + 1)`. Global
+tests ask whether the two networks differ overall using `M` (sum of
+absolute differences across all matrix cells; undirected edges count
+twice) and `S` (largest absolute difference), needing no multiplicity
+correction.
+
+These letters follow this function's convention rather than
+[`nct()`](https://pak.dynasite.org/Nestimate/reference/nct.md), where
+`M` is the largest edge difference and `S` is global strength
+difference. With `iter = 1000`, the smallest p-value is
+`1 / (iter + 1) = 0.000999`, meaning no shuffle matched or exceeded the
+observed difference.
+
+### Estimation and speed
+
 For transition methods, per-sequence count matrices are computed once
-and each shuffle only re-sums them, which keeps a large `iter` fast; the
-networks' `scaling` and `threshold` are applied to every shuffled
-network as to the observed one. For the other methods the estimator is
-re-run on every shuffle (`cor` and `pcor` through a lighter direct
-path). A network built with `method = "latency"` (alone or in a group)
-raises an error of class `nestimate_latency_resampling`;
+and each shuffle re-sums them, applying the networks' `scaling` and
+`threshold` to every shuffled network. This keeps a large `iter` fast.
+Other methods re-run the estimator on every shuffle (`cor` and `pcor`
+use a lighter direct path). Latency networks, alone or in a group,
+cannot be permuted; use
 [`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
-is the verb that resamples latency networks. For `glasso`, every
-shuffled network is estimated as
-[`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
-estimated the observed ones, with `x`'s `params` (each sample's own
-lambda path, `nlambda`, `lambda.min.ratio`, `gamma`,
-`penalize.diagonal`, `refit`), so the observed difference and its null
-come from one estimator (van Borkulo et al. 2022). Two glasso networks
-built with different settings raise an error of class
-`nestimate_bad_input`. A network that rests on one sequence, or one-hot
-data with no actor or session, has nothing to shuffle and raises an
-error of class `nestimate_single_sequence`. A sequence network with no
-observed transition raises an error of class `nestimate_no_transition`.
+instead. A network that rests on one sequence, one-hot data with no
+actor or session, and a sequence network with no observed transition
+also stop the test.
 
-Wide rows combined with `params = list(concat = k)` are shuffled as the
-merged sequences the estimator used, keeping their internal joins. A
-merged sequence must lie within one actor when `actor` is set (class
-`nestimate_actor_misaligned` otherwise), and paired tests need the same
-number of merged sequences. Both networks must use the same `weighted`
-setting (class `nestimate_bad_input` otherwise).
+For `glasso`, every shuffled network uses its own lambda path and `x`'s
+`params` (`nlambda`, `lambda.min.ratio`, `gamma`, `penalize.diagonal`,
+`refit`) so the observed difference and null come from one estimator
+(van Borkulo et al. 2023). Two association networks built with different
+settings stop the test. Wide rows merged with `concat` are shuffled as
+merged sequences. With `actor`, each merged sequence must lie within one
+actor, and paired tests need the same number of merged sequences. Both
+networks must share the same `weighted` setting. A refit that fails or
+returns non-finite weights stops the test without p-values and reports
+the number of failed shuffles. For edge-betweenness input, source
+networks are shuffled and edge betweenness is recomputed on each shuffle
+using the same source method and `invert` setting. The centrality block
+matches
+[`tna::permutation_test()`](https://sonsoles.me/tna/reference/permutation_test.html),
+so zero-variance shuffled differences can yield `NaN` or `Inf` effect
+sizes.
 
-A refit that fails or produces non-finite weights makes the permutation
-statistic undefined for that shuffle. The test then raises an error of
-class `nestimate_permutation_failed` that reports the number of failed
-shuffles, and returns no p-values: failed shuffles are neither counted
-as non-exceedances nor dropped from the null.
+### Nested data and actor
 
-For
-[`net_edge_betweenness()`](https://pak.dynasite.org/Nestimate/reference/net_edge_betweenness.md)
-input, the source networks are shuffled and edge betweenness is
-recomputed on each shuffle. Both objects must come from the same source
-method and use the same `invert` setting.
+Shuffling normally treats every sequence as exchangeable. When multiple
+sequences belong to one actor, `actor` keeps whole actors together if
+all their sequences sit in one group, or shuffles labels within the
+actor if their sequences span both groups; mixed designs combine both
+(Good, 2005; Anderson & ter Braak, 2003). This changes p-values and
+effect sizes without changing observed differences. When the groups are
+made of different actors, set `actor`: shuffling single sequences then
+treats the sequences of one actor as independent, and the test is too
+liberal. Too few actors can leave no p-value below `alpha` and trigger a
+warning.
 
-The centrality block follows the layout of
-`tna::permutation_test(measures = )`: a centrality whose shuffled
-differences do not vary gets an effect size of `NaN` or `Inf`, as there,
-rather than the 0 the edge table uses.
+With multiple columns ordered outermost first (such as
+`c("Group", "Student")`), units combine with their ancestors and labels
+shuffle within the enclosing units. A team in both groups opens to
+shuffle students within it, never with students of another team, and a
+student in both groups opens down to sequences; specify nested levels
+whenever groups are assigned below the top level. A level that adds no
+units below the one before it stops the test. A column whose ids repeat
+across the units of the next column cannot be told apart from a
+correctly nested one, so the order of the columns is your statement of
+the design. `actor` works for `"relative"`, `"frequency"`, and
+`"co_occurrence"` networks built from sequences, not for methods without
+row identifiers. For a one-hot network it must be constant within each
+of the network's own actors.
 
-## What is tested
+In one data set of sessions nested in students, with two groups of
+different students and no true difference, shuffling single sequences
+gave `11.7%` significant edges at `alpha = 0.05` (`23%` of replicates
+with at least one edge after Benjamini-Hochberg adjustment), versus
+`4.6%` (`0.5%`) when shuffling whole students. For within-actor pre/post
+designs, plain and actor shuffles were similar (`5.1%` vs `5.0%`), but
+this does not establish validity for other within-actor designs, where
+the shuffles must respect the assignment mechanism or exchangeability
+under the null. Nesting impact depends on the design effect rather than
+ICC alone: in that data, transitions correlated at about `0.01`, yet
+with a size-weighted mean of about `59` transitions per student the
+Rao-Scott design effect of the transition table was about `1.5`
+([`mosaic_test()`](https://pak.dynasite.org/Nestimate/reference/mosaic_test.md)),
+while the printed ICC (`0.05`) reflects sequence-level correlation
+(`1.24` design effect for the bootstrap). Kish's approximation with the
+printed ICC therefore counts sequences per actor, not transitions.
 
-Two kinds of question are answered from the same shuffles.
-
-- Edge tests:
-
-  One test per edge: is the difference in this edge's weight, `x - y`,
-  larger in absolute value than the shuffles produce?
-  [`summary()`](https://rdrr.io/r/base/summary.html) reports each with
-  an effect size (the observed difference divided by the SD of the
-  shuffled differences, 0 when that SD is 0) and a p-value,
-  `(number of shuffles at least as extreme + 1) / (iter + 1)`.
-
-- Global test:
-
-  One test for the whole network: do the two networks differ at all? Two
-  statistics: **M**, the sum of the absolute differences over all cells
-  of the weight matrix (the total amount of difference; an undirected
-  edge counts twice), and **S**, the largest absolute difference. Being
-  a single test, it needs no multiplicity correction.
-  [`print()`](https://rdrr.io/r/base/print.html) shows it.
-
-The letters follow this function's historical convention. In
-[`nct()`](https://pak.dynasite.org/Nestimate/reference/nct.md), M is
-instead the largest absolute edge difference and S the difference in
-global strength; the sum of absolute edge differences here measures
-total edge difference, not a difference in global strength. The smallest
-attainable p-value is `1 / (iter + 1)`; with the default `iter = 1000`
-it is 0.000999, meaning that no shuffle came close.
-
-## Nested data and `actor`
-
-Shuffling treats every sequence as an exchangeable unit. When several
-sequences come from the same actor (sessions of one person, students of
-one team), `actor` names the column identifying that actor, and the
-shuffle respects it (Good, 2005; Anderson & ter Braak, 2003): an actor
-whose sequences are all in one group moves to the other group as a
-whole, and an actor with sequences in both groups has their labels
-shuffled among their own sequences only. Mixed designs combine the two.
-The observed differences do not change; only the p-values and effect
-sizes do. With few actors there are few distinct ways to shuffle them,
-and a warning of class `nestimate_few_actors` is raised when no p-value
-could fall below `alpha`.
-
-Several columns, outermost first (`actor = c("Group", "Student")`,
-students within teams), name nested levels; the unit at each level is
-the combination of its column with the ones before it. A level that adds
-no units below the one before it (the levels given innermost first)
-raises an error of class `nestimate_bad_actor`. A column whose ids
-repeat across the units of the next column (a class code reused in every
-team) cannot be told apart from a correctly nested one, so the order of
-the columns is the caller's statement of the design. The labels are then
-shuffled at the level where they are assigned, within the units above it
-(Anderson & ter Braak, 2003; Good, 2005): teams whose sequences are all
-in one group move as wholes among such teams, exactly as with one
-column; a team with sequences in both groups is opened, and inside it
-the students all in one group exchange labels with each other (never
-with students of another team), while a student in both groups is opened
-in turn, down to the last column, inside which single sequences exchange
-labels. Set the levels whenever the groups are assigned below the top
-level (students of one team in different conditions): `actor = "Group"`
-alone would then shuffle single sequences within each team and treat the
-sessions of one student as independent. The number of distinct
-arrangements, the `nestimate_few_actors` check and `min_p` follow the
-whole scheme. One column, or `NULL`, runs exactly the scheme described
-above.
-
-When to set `actor`: when the groups are made of different actors (high-
-versus low-achieving students, each student in one group), set it.
-Shuffling single sequences then treats the sequences of one actor as
-independent, and the test is too liberal. In one data set of sessions
-nested in students, two groups of different students with no true
-difference had 11.7% of edges significant at `alpha = 0.05` when
-sessions were shuffled (23% of replicates had at least one significant
-edge after Benjamini-Hochberg correction), against 4.6% (0.5%) when
-whole students were shuffled. When the groups vary within the same
-actors (pre- and post-test sessions of the same students), `actor`
-shuffles the labels within each actor; the plain test gave similar size
-in that simulation (5.1% against 5.0%). This does not establish validity
-for other within-actor designs: the permitted shuffles must respect the
-assignment mechanism or exchangeability under the null. Whether nesting
-matters is decided by the design effect, not by the ICC alone: in that
-data set the transitions of one student correlated at about 0.01, yet
-with about 59 transitions per student (size-weighted mean) the Rao-Scott
-design effect of the transition table was about 1.5
-([`mosaic_test()`](https://pak.dynasite.org/Nestimate/reference/mosaic_test.md)).
-The printed ICC is a different quantity, the correlation between the
-sequences of one actor (0.05 in that data set, with a printed design
-effect of 1.24 for the bootstrap), so Kish's approximation with it
-counts sequences per actor, not transitions.
-
-`actor` works for the transition networks built from sequences:
-`"relative"`, `"frequency"` and `"co_occurrence"`. The other methods
-keep no row identifiers after estimation, and with them `actor` raises
-`nestimate_actor_unsupported`; one-hot data, which hold the actor per
-row, raise `nestimate_actor_misaligned`.
-
-## ICC and design effect
+### ICC and design effect
 
 With `actor`, [`print()`](https://rdrr.io/r/base/print.html) also
-reports:
+reports the intraclass correlation (ICC), the share of variance between
+actors (Shrout & Fleiss, 1979), where a value close to 0 indicates
+little evidence of a nesting effect. It is computed as a jackknife
+bias-corrected, edge-frequency-weighted mean of one-way ANOVA ICCs on
+transition shares within each group, with a 95% leave-one-actor-out
+interval (Efron & Tibshirani, 1993). With multiple `actor` levels, ICC
+is computed at the innermost level.
 
-- ICC:
+The design effect (Kish, 1965) is the ratio of clustered-shuffle
+variance (the full nested scheme with multiple levels) to
+single-sequence-shuffle variance from the same run, reported as the
+median over edges and for `M`. For equal cluster size `m`, Kish's
+approximation is `1 + (m - 1) * ICC`.
 
-  The intraclass correlation, the proportion of the total variance that
-  lies between actors (Shrout & Fleiss, 1979). An ICC close to 0
-  indicates little evidence of a nesting effect. It is the one-way ANOVA
-  ICC of each sequence's transition shares within each group, averaged
-  over edges weighted by edge frequency and jackknife bias-corrected,
-  with a 95% interval from the leave-one-actor-out jackknife (Efron &
-  Tibshirani, 1993). With several `actor` levels it is computed at the
-  innermost level (the finest actor, such as the student within a team),
-  and [`print()`](https://rdrr.io/r/base/print.html) says so.
-
-- Design effect:
-
-  The ratio of the variance of an estimate under the clustered design to
-  its variance had the units been sampled independently (Kish, 1965).
-  Here it is the variance of the shuffled differences when whole actors
-  are moved, divided by the variance when single sequences are moved
-  (with several levels: under the whole nested scheme), both drawn in
-  the same run, reported as the median over edges and for the global
-  statistic M. For equal numbers of sequences per actor m, Kish gives
-  the approximation `1 + (m - 1) * ICC`.
-
-## Reading the printed output
-
+### Reading the printed output
 
     Permutation Test: Transition Network (relative probabilities) [directed]
       Iterations: 1000  |  Alpha: 0.05  |  Actor: Group (200 actors)
@@ -562,19 +430,16 @@ reports:
       Global test (networks differ overall?): M = 2.612 (p = 0.000999)  |  ...
       Nesting in Group: ICC = -0.002 [95% CI -0.006, 0.002]  |  between design
       Design effect (1 = nesting does not matter): edges 1.03  |  global 1.20
+      Effective actors (equal-sized actors the transitions are worth): 193.0 of 200
 
-Line 2: the settings, and the actor column with its number of actors.
-Line 3: the edges present in either network and how many differ at
-`alpha`. Line 4: the global test. Lines 5 and 6, only with `actor`: the
-ICC with its interval, whether actors sit in one group (`between`), in
-both (`within`) or either (`mixed`), and the design effects. With
-`actor`, when `min_p` is above `alpha` (too few actors for the exact
-test, or too small an `iter`), a last line says so. With several `actor`
-levels, line 2 names the levels (`Actor: Group > Student (nested)`), and
-line 5 is replaced by two: the design at every level, with its number of
-actors
-(`Design: Group: mixed (200 actors), Student: between (2000 actors)`),
-and the ICC at the innermost level.
+The second line shows settings and the `actor` column with its count (or
+`Actor: Group > Student (nested)` for multiple levels). The third line
+reports tested and significant edges, and the fourth line reports the
+global test. With `actor`, later lines report ICC, its interval, the
+design (`between`, `within`, or `mixed`), design effects and the
+effective number of actors; multiple levels print one line with the
+design and number of actors at every level before the innermost ICC, and
+a final note appears when `min_p` exceeds `alpha`.
 
 ## References
 
@@ -601,13 +466,12 @@ Methods*, 28(6), 1273-1285.
 ## See also
 
 [`permutation_diagnostics()`](https://pak.dynasite.org/Nestimate/reference/permutation_diagnostics.md)
-to compare the actor-level and ordinary tests side by side;
+to compare actor-level and ordinary tests side by side;
 [`bayes_compare()`](https://pak.dynasite.org/Nestimate/reference/bayes_compare.md)
-for the Bayesian complement, which instead of "is this difference more
-extreme than chance?" answers "how probable is a difference, and how
-large?";
+for the Bayesian complement, which answers how probable a difference is
+and how large;
 [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md),
-[`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
+[`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md).
 
 ## Examples
 

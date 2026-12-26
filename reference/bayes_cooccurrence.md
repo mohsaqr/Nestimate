@@ -1,22 +1,22 @@
 # Bayesian comparison of two co-occurrence networks
 
 `bayes_cooccurrence()` compares how often pairs of states appear
-together in the same unit (a message, a day, a session) between two
-groups, beyond what chance predicts from how common each state is. For
-each pair it returns the lift in each group (1 = the two appear together
-as often as chance predicts), the ratio of the two lifts with a credible
-interval, and whether the pair is flagged. How common each state is, the
-node-level difference, is reported separately.
+together in the same unit between two groups, beyond what chance
+predicts from how common each state is. A unit can be a message, a day,
+or a session. For each pair, the function returns the lift in each
+group, the ratio of the two lifts with a credible interval, and whether
+the pair is flagged. A lift of `1` means the two states appear together
+as often as chance predicts. Node-level prevalence differences are
+reported separately.
 
-The comparison adjusts for unit size: a unit with more events contains
-more states, so any two states are more likely to appear in it together
-by chance. Chance is therefore judged among units of the same size, and
-the sizes are combined with the same weights in both groups. Sizes too
-rare to judge on their own (fewer than `min_units` units in a group) are
-combined with neighbouring sizes, so units can be messages of 2 codes or
-sequences of 100 events. Units with fewer than `min_size` events (with
-the default 2, units holding a single state) cannot contain a pair and
-are left out.
+The comparison adjusts for unit size because a unit with more events
+holds more states, which raises the chance that two states appear
+together. Chance is therefore judged among units of the same size, and
+the sizes are combined with the same weights in both groups. Sizes with
+fewer than `min_units` units in a group are combined with neighbouring
+sizes, so units can be messages of two codes or sequences of 100 events.
+Units smaller than `min_size` are left out. With the default `2`, these
+units hold at most one state and cannot contain a pair.
 
 ## Usage
 
@@ -52,197 +52,253 @@ plot(x, significant_only = TRUE, title = NULL, state_colors = NULL, ...)
 
 - data:
 
-  The units, either a long data frame with one row per event (`field`
-  the state column, `by` the unit column), or a 0/1 data frame with one
-  row per unit (`field` the state columns, `by = NULL`).
+  The input units, provided either as a long data frame with one row per
+  event or as a 0/1 data frame with one row per unit. In long data,
+  `field` names the state column and `by` names the unit column. In 0/1
+  data, `field` names the state columns and `by` is `NULL`.
 
 - field:
 
-  The column holding the states (long data), or the state columns (0/1
-  data).
+  The name of the column holding states in long data, or the names of
+  the state columns in 0/1 data.
 
 - by:
 
-  Long data: the column identifying the unit (for example
-  `"message_id"`). `NULL` for 0/1 data.
+  For long data, the column that identifies each unit, such as
+  `"message_id"`. Set this argument to `NULL` for 0/1 data.
 
 - group:
 
-  The column giving each unit's group (two values, constant within a
-  unit), or for 0/1 data a vector with one value per row. The first
-  group (`x`) is the first factor level, or the first value in sorted
-  order.
+  The column giving each unit's group in long data, or a vector with one
+  value per row for 0/1 data. There must be exactly two groups, and the
+  value must be constant within each unit. The first group (`x`) is the
+  first factor level, or the first value in sorted order.
 
 - actor:
 
-  Optional: the column giving the actor each unit belongs to (constant
-  within a unit), for example a student or session, when units are
-  nested in actors. Default `NULL`: every unit treated as independent.
+  An optional column giving the actor that each unit belongs to, such as
+  a student or session, which must be constant within a unit. The
+  default is `NULL`, which treats every unit as independent.
 
 - size:
 
-  The size of each unit: `"events"` (default for long data, the number
-  of rows of the unit), `"states"` (the number of distinct states; the
-  default for 0/1 data), or the name of a numeric column.
+  How unit size is measured. Use `"events"` for the number of rows in a
+  unit (the default for long data), `"states"` for the number of
+  distinct states (the default for 0/1 data), or the name of a numeric
+  column.
 
 - prior:
 
-  The prior's weight, in expected co-occurrences added to the "both"
-  cell of every size. Default `0.5`.
+  The prior weight, measured in expected co-occurrences added to the
+  "both" cell of every unit size. The default is `0.5`.
 
 - min_size:
 
-  Units smaller than this are left out. Default `2`.
+  The smallest unit size kept in the comparison; smaller units are left
+  out. The default is `2`.
 
 - min_units:
 
-  Units are compared with units of the same size. Sizes with fewer than
-  this many units, in either group, are combined with neighbouring sizes
-  until they reach it. Default `30`.
+  The minimum number of units required for a size to be judged on its
+  own. Sizes with fewer units in either group are combined with
+  neighbouring sizes until they reach this count. The default is `30`.
 
 - ratio_threshold:
 
-  The lift ratio a pair must be beyond to be flagged. Default `1.1`.
+  The lift ratio cutoff a pair must pass to be flagged. The default is
+  `1.1`.
 
 - min_pair:
 
-  The fewest units containing the pair, in each group, for it to be
-  flagged (rarer pairs are reported with `rare = TRUE`). Default `20`.
+  The fewest units containing the pair in each group needed for the pair
+  to be flagged. Rarer pairs are kept in the output with `rare = TRUE`.
+  The default is `20`.
 
 - draws:
 
-  Posterior (or, with `actor`, bootstrap) draws, at least 100. Default
-  `4000`.
+  The number of posterior draws, or bootstrap draws when `actor` is
+  supplied, which must be at least `100`. The default is `4000`.
 
 - ci:
 
-  The mass of the credible interval. Default `0.95`.
+  The probability mass contained in the credible interval. The default
+  is `0.95`.
 
 - seed:
 
-  An integer that makes the draws reproducible. Default `NULL`.
+  An optional integer that makes the draws reproducible. The default is
+  `NULL`.
 
 - x:
 
-  A `net_bayes_cooc` object.
+  A result of `bayes_cooccurrence()` passed to
+  [`print()`](https://rdrr.io/r/base/print.html) or
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html).
 
 - ...:
 
-  Ignored, or for `plot(type = "network")` passed to
-  [`cograph::splot()`](https://sonsoles.me/cograph/reference/splot.html).
+  Extra arguments that are ignored, or passed to
+  [`cograph::splot()`](https://sonsoles.me/cograph/reference/splot.html)
+  when [`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws a
+  network.
 
 - object:
 
-  A `net_bayes_cooc` object.
+  A result of `bayes_cooccurrence()` passed to
+  [`summary()`](https://rdrr.io/r/base/summary.html).
 
 - what:
 
-  For [`summary()`](https://rdrr.io/r/base/summary.html): `"pairs"`
-  (default) or `"prevalence"`.
+  The table returned by
+  [`summary()`](https://rdrr.io/r/base/summary.html), either `"pairs"`
+  (the default) or `"prevalence"`.
 
 - significant_only:
 
-  For [`plot()`](https://rdrr.io/r/graphics/plot.default.html): only the
-  flagged pairs. Default `TRUE`.
+  Controls whether
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws only
+  the flagged pairs. The default is `TRUE`.
 
 - title:
 
-  For [`plot()`](https://rdrr.io/r/graphics/plot.default.html): the
-  title.
+  An optional plot title for
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html).
 
 - state_colors:
 
-  For [`plot()`](https://rdrr.io/r/graphics/plot.default.html): colours
-  for the states, a named vector as in
+  Optional colours for the states in
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html), given as a
+  named vector like
   [`set_state_colors()`](https://pak.dynasite.org/Nestimate/reference/set_state_colors.md).
-  Default `NULL`: the package's default state colours (Okabe-Ito, dealt
-  in alphabetical order of the states), the colours the same states have
-  in a network built from the same data. Nodes are filled with them; a
-  state whose prevalence ratio is flagged shows its prevalence ratio
-  (first group / second) under its name.
+  The default is `NULL`, which uses the package's Okabe-Ito palette in
+  alphabetical order of states, matching a network built from the same
+  data. Nodes are filled with these colours, and a state with a flagged
+  prevalence ratio shows its ratio (`x / y`) under its name.
 
 ## Value
 
-A `net_bayes_cooc` object, a list with
+The function returns a list with these elements:
 
-- results:
+- `results`: A data frame with one row per state pair (`a` and `b`).
 
-  One row per pair of states `a`, `b`: `both_x` and `both_y` (units with
-  both), `share_x` and `share_y` (the share of units with both),
-  `lift_x` and `lift_y` (the size-adjusted lifts, posterior medians;
-  with `actor`, medians over the bootstrap draws), `ratio`,
-  `ratio_lower` and `ratio_upper` (the median lift ratio `x / y` and its
-  interval), `p_difference` (the probability of direction: the share of
-  draws on the more probable side of a ratio of 1), `n_sizes` (the size
-  groups with enough data, below), `consistent`, `rare` (fewer than
-  `min_pair` units with both in either group) and `sig`. A size group
-  has enough data when each group holds at least 2 units of that size
-  and at least 5 of them contain the pair; `consistent` is `TRUE` when
-  at least 2 size groups have enough data and the crude lift ratio of
-  every one of them lies on the same side of 1 as `ratio`, and `FALSE`
-  otherwise. With `actor`, also `pooled_lower`, `pooled_upper` and
-  `width_ratio` (see *Details*).
+  - `both_x`, `both_y`: Counts of units in each group that contain both
+    states.
 
-- prevalence:
+  - `share_x`, `share_y`: Shares of units in each group that contain
+    both states.
 
-  One row per state: `share_x` and `share_y` (its observed share of
-  units in each group), `ratio`, `ratio_lower` and `ratio_upper` (the
-  posterior median share ratio `x / y` and its interval; with `actor`,
-  over the bootstrap draws) and `sig` (the interval excludes 1 and the
-  ratio is beyond `ratio_threshold`).
+  - `lift_x`, `lift_y`: Size-adjusted lifts, given as posterior medians
+    (or medians over bootstrap draws when `actor` is used).
 
-- ratio, ratio_lower, ratio_upper, sig, diff, p_values:
+  - `ratio`, `ratio_lower`, `ratio_upper`: The median lift ratio `x / y`
+    and its credible interval.
 
-  Symmetric state x state matrices of the same, with `diff` the log lift
-  ratio and `p_values` the two-sided p-equivalent
-  `2 * (1 - p_difference)`, which is not a p-value.
+  - `p_difference`: The probability of direction, defined as the share
+    of draws on the more probable side of a ratio of `1`.
 
-- groups, n_units, n_dropped, sizes, size_range, settings:
+  - `n_sizes`: The number of size groups with enough data for the
+    consistency check.
 
-  The two group labels, units per group, units left out for being too
-  small, the labels of the size groups used (`"3"` or `"13-20"`), the
-  smallest and largest unit size kept, and the settings.
+  - `consistent`: Logical flag that is `TRUE` when at least `2` size
+    groups have enough data and every one of their crude lift ratios
+    lies on the same side of `1` as `ratio`, and `FALSE` otherwise. A
+    size group has enough data when each group holds at least `2` units
+    of that size and at least `5` of them contain both states.
 
-- actor, n_actors:
+  - `rare`: Logical flag indicating fewer than `min_pair` units with
+    both states in either group.
 
-  The `actor` column and the actors per group (`NULL` without `actor`).
+  - `sig`: Logical flag indicating whether the pair is flagged.
 
-- units, args:
+  - `pooled_lower`, `pooled_upper`, `width_ratio`: Included when `actor`
+    is supplied, giving the independent-unit interval bounds and the
+    nested-to-pooled width ratio.
 
-  The parsed units (a units x states presence matrix `P`, the group
-  indicator `g`, the size group `size` and the actor `cluster`) and the
-  call's arguments, which
+- `prevalence`: A data frame with one row per state.
+
+  - `state`: The state label.
+
+  - `share_x`, `share_y`: Observed share of units in each group
+    containing the state.
+
+  - `ratio`, `ratio_lower`, `ratio_upper`: Posterior median share ratio
+    `x / y` and its credible interval (from bootstrap draws when `actor`
+    is used).
+
+  - `sig`: Logical flag that is `TRUE` when the interval excludes `1`
+    and `abs(log(ratio)) > log(ratio_threshold)`.
+
+- `ratio`, `ratio_lower`, `ratio_upper`, `sig`, `diff`, `p_values`:
+  Symmetric state-by-state matrices matching the pair results. `diff`
+  holds `log(ratio)`, and `p_values` holds `2 * (1 - p_difference)`,
+  which is not a p-value.
+
+- `groups`: The two group labels.
+
+- `n_units`: Counts of units kept per group.
+
+- `n_dropped`: Counts of units excluded for being smaller than
+  `min_size` per group.
+
+- `sizes`: Labels of the size groups used, such as `"3"` or `"13-20"`.
+
+- `size_range`: The smallest and largest unit sizes kept.
+
+- `settings`: A list of the settings used in the fit (`prior`,
+  `min_size`, `min_units`, `ratio_threshold`, `min_pair`, `draws`, `ci`,
+  and `size`).
+
+- `actor`: The `actor` column name, or `NULL` when omitted.
+
+- `n_actors`: Counts of actors per group, or `NULL` when `actor` is
+  omitted.
+
+- `units`: A list with the parsed units (`P`, the units-by-states
+  presence matrix; `g`, the group indicator; `size`, the size group; and
+  `cluster`, the actor IDs).
+
+- `args`: A list of the call's arguments, which
   [`bayes_sensitivity()`](https://pak.dynasite.org/Nestimate/reference/bayes_sensitivity.md)
   reruns.
 
-[`print()`](https://rdrr.io/r/base/print.html) summarises it,
-[`summary()`](https://rdrr.io/r/base/summary.html) returns `results`,
-[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the
-difference network, and
+[`print()`](https://rdrr.io/r/base/print.html) summarises the object,
+[`summary()`](https://rdrr.io/r/base/summary.html) returns `results` or
+`prevalence`, [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
+draws the difference network, and
 [`cooccurrence_pair()`](https://pak.dynasite.org/Nestimate/reference/cooccurrence_pair.md)
 breaks one pair down into its parts.
 
 ## Details
 
-For a pair \\a, b\\, group \\g\\ and unit size \\s\\, the counts of
-units with both, \\a\\ only, \\b\\ only and neither are multinomial with
-probabilities \\\theta\_{gs}\\, with prior \\\mathrm{Dirichlet}(c\\m)\\,
-where \\m\\ is the table expected if \\a\\ and \\b\\ were unrelated
-(from their shares in that size) and \\c\\ is set so the "both" cell
-receives `prior` units. The lift is standardised over sizes with \\w_s\\
-the pooled share of units of size \\s\\: \$\$L_g = \frac{\sum_s w_s
-\theta\_{gs,11}}{\sum_s w_s \pi\_{gs,a}\pi\_{gs,b}}.\$\$ A pair is
-flagged when the interval of \\L_x / L_y\\ excludes 1, the ratio is
-beyond `ratio_threshold` (or below its inverse), and both groups have at
-least `min_pair` units containing the pair.
+### Model and flagging
 
-Without `actor`, the interval comes from the Dirichlet posteriors, which
-treat units as independent. With `actor`, it comes from a Bayesian
-bootstrap over actors: whole actors are reweighted on each draw, so the
-interval reflects how much actors differ. The interval that treats units
-as independent is kept in the result for comparison (`pooled_lower`,
-`pooled_upper`, and `width_ratio`, the nested interval's width over the
-independent one's).
+For a pair of states `a` and `b`, a group `g`, and a unit size `s`, the
+counts of units with both states, `a` only, `b` only, and neither follow
+a multinomial distribution with probabilities `theta_gs`. The prior is
+Dirichlet(`c * m`), where `m` is the expected table if `a` and `b` were
+unrelated (computed from their shares at size `s`), and `c` is chosen so
+the "both" cell receives `prior` units. The lift is standardised across
+sizes using `w_s`, the pooled share of units of size `s`:
+
+    L_g = sum_s(w_s * theta_gs11) / sum_s(w_s * pi_gsa * pi_gsb)
+
+Here `theta_gs11` is the probability of both states, and `pi_gsa` and
+`pi_gsb` are the probabilities of `a` and of `b`.
+
+A pair is flagged when the credible interval for `L_x / L_y` excludes
+`1`, the ratio is above `ratio_threshold` or below
+`1 / ratio_threshold`, and both groups have at least `min_pair` units
+containing both states.
+
+### Accounting for actors
+
+Without `actor`, the credible interval comes from the Dirichlet
+posteriors, which treat units as independent. With `actor`, the interval
+comes from a Bayesian bootstrap over actors that reweights whole actors
+on each draw, so the interval reflects between-actor variation. The
+independent-unit interval is still stored for comparison as
+`pooled_lower` and `pooled_upper`, together with `width_ratio` (the
+nested interval's width divided by the independent interval's width).
 
 ## References
 

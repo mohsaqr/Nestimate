@@ -1,21 +1,19 @@
 # Measure how far frequency and probability networks disagree
 
-`magnitude_difference()` measures, edge by edge, how far the two usual
-summaries of one set of sequences disagree: the raw transition counts
-(frequency network, FTNA, `build_network(method = "frequency")`) and the
-row-conditional probabilities (TNA,
-`build_network(method = "relative")`). It builds both networks from the
-same event log or wide sequences, puts the two weight matrices on a
-common scale and returns the per-edge discrepancy, the *magnitude
-difference*, under one of five metrics.
+`magnitude_difference()` compares two network summaries built from the
+same sequence data: raw transition counts and row-conditional
+probabilities. In transition network analysis, the count network (FTNA)
+is built with `build_network(method = "frequency")`, and the probability
+network (TNA) is built with `build_network(method = "relative")`. The
+function places both weight matrices on a common scale and returns the
+discrepancy for each edge.
 
-The two matrices rank edges differently because row normalisation
-divides each count by its source state's total: an edge that is large in
-counts can be modest in probability when its source state is frequent,
-and an edge from a rare source state can dominate its row in
-probability. A large magnitude difference marks an edge whose importance
-depends on which view is reported; it says nothing about sampling
-uncertainty, which
+The two views rank edges differently because probability networks divide
+each count by the total departures from its source state. A frequent
+source state can produce a large count with a modest probability,
+whereas a rare source state can produce a high probability from a small
+count. Large differences mark edges whose prominence depends on the view
+reported. They say nothing about sampling uncertainty, which
 [`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
 estimates for each view.
 
@@ -53,159 +51,175 @@ plot(
 
 - data:
 
-  The event log (long format, with `action` set) or wide sequences, as a
-  data frame.
+  A data frame containing either a long event log or wide sequences.
 
-- actor, action, time:
+- actor:
 
-  The columns of a long event log, as in
+  Column name for actors in a long event log, passed to
   [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md).
-  Column names are not read: without `action` the data is read as wide
-  sequences, and a frame whose roles cannot be told raises an error of
-  class `nestimate_bad_input`, as does a name that is not a column of
-  `data`. Default `NULL`.
+  The default is `NULL`.
+
+- action:
+
+  Column name for actions in a long event log, passed to
+  [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md).
+  The default is `NULL`, and omitting it with `format = "auto"` treats
+  the input as wide sequences. Column names are not read, so a table
+  whose roles cannot be told is refused, and so is a name that is not a
+  column of `data`.
+
+- time:
+
+  Column name for ordering events within a long event log, passed to
+  [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md).
+  The default is `NULL`.
 
 - metric:
 
-  The discrepancy metric, computed on the two scaled weight vectors.
-  `"abs_diff"` (default) is the absolute difference; `"chord_dist"` the
-  absolute difference after each vector is scaled to unit length (chord
-  distance on the unit sphere); `"atanh_diff"` the absolute difference
-  of the Fisher z ([`atanh()`](https://rdrr.io/r/base/Hyperbolic.html))
-  transforms, with values capped at `1 - 1e-6`, so it needs weights in
-  \[0, 1) and is not meaningful with `scale = "none"`;
-  `"geom_norm_diff"` the absolute difference after each vector is
-  divided by its geometric mean (of the weights plus 0.001, so zeros are
-  allowed), which enlarges small edges; and `"cv_inflation"` the
-  absolute difference after each vector is divided by its standard
-  deviation (at least 0.001).
+  Discrepancy metric applied to the two scaled weight vectors. The
+  default is `"abs_diff"` (absolute difference). `"chord_dist"` computes
+  the absolute difference after scaling each vector to unit length.
+  `"atanh_diff"` computes the absolute difference after applying
+  [`atanh()`](https://rdrr.io/r/base/Hyperbolic.html), the Fisher z
+  transform. It caps values at `1 - 1e-6`, expects weights in `[0, 1)`,
+  and is not meaningful with `scale = "none"`. `"geom_norm_diff"`
+  divides each vector by the geometric mean of its weights plus `0.001`
+  before taking the absolute difference, which allows zeros and
+  magnifies small edges. `"cv_inflation"` divides each vector by its
+  standard deviation, floored at `0.001`, before taking the absolute
+  difference.
 
 - scale:
 
-  How the two weight matrices are put on a common scale before
-  differencing. `"tna_range"` (default) rescales the counts linearly
-  into the `[min, max]` range of the probabilities and leaves the
-  probabilities as they are, so the difference is in probability units.
-  `"rank_minmax"` replaces each matrix's values by their ranks scaled to
-  \[0, 1\] (ordinal). `"minmax"` scales each matrix to \[0, 1\]
-  separately, so the two maxima map to the same value although their
-  native ranges differ. `"none"` uses the raw weights. A matrix whose
-  weights are all equal has no range to rescale and maps to the middle
-  of the target range (0.5, or for `"tna_range"` the middle of the
-  probability range).
+  Rule used to align the two weight matrices before computing
+  differences. The default is `"tna_range"`, which rescales the
+  frequency weights linearly into the `[min, max]` range of the
+  probability weights while leaving the probability weights unscaled.
+  `"rank_minmax"` replaces each matrix's entries with ranks scaled to
+  `[0, 1]`. `"minmax"` scales each matrix separately to `[0, 1]`, so the
+  two maxima map to the same value although their native ranges differ.
+  `"none"` leaves both weight matrices unscaled.
 
 - format:
 
-  The input format passed to
+  Input layout passed to
   [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md).
-  `"auto"` (default) reads wide sequences when `action` is `NULL` and an
-  event log otherwise; `"long"` and `"wide"` force a reading. `"long"`
-  needs `action`; without it, an error of class `nestimate_bad_input` is
-  raised.
+  The default is `"auto"`, which reads wide sequences when `action` is
+  `NULL`, and reads a long event log otherwise. `"long"` requires
+  `action`, and `"wide"` forces wide reading.
 
 - x:
 
-  For the [`print()`](https://rdrr.io/r/base/print.html) and
-  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods: a
-  `magnitude_difference` object.
+  A fitted result passed to
+  [`print()`](https://rdrr.io/r/base/print.html) or
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html).
 
 - ...:
 
-  For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
-  method: further settings of the drawing.
+  Additional arguments forwarded to the drawing backend in
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html), and ignored
+  by [`print()`](https://rdrr.io/r/base/print.html) and
+  [`summary()`](https://rdrr.io/r/base/summary.html).
 
-  - `"stacked"`: `threshold` (the magnitude marked "small" in the colour
-    key, default 10% of the largest), the radii `r_inner`, `r_outer` and
-    `gap_rad`, and the labels `label_offset`, `label_size` and
-    `src_label_size`;
+  - For `type = "stacked"`: `threshold` (the magnitude marked "small" in
+    the colour key, by default 10% of the largest), the radii `r_inner`,
+    `r_outer`, and `gap_rad`, and the label settings `label_offset`,
+    `label_size`, and `src_label_size`.
 
-  - `"circular"`: `self_loops` (default `TRUE`), `label_offset` and
-    `edge_curve`.
-
-  The [`print()`](https://rdrr.io/r/base/print.html) and
-  [`summary()`](https://rdrr.io/r/base/summary.html) methods ignore it.
+  - For `type = "circular"`: `self_loops` (default `TRUE`),
+    `label_offset`, and `edge_curve`.
 
 - object:
 
-  For the [`summary()`](https://rdrr.io/r/base/summary.html) method: a
-  `magnitude_difference` object.
+  A fitted result passed to
+  [`summary()`](https://rdrr.io/r/base/summary.html).
 
 - n:
 
-  For the [`summary()`](https://rdrr.io/r/base/summary.html) method: the
-  number of edges to return, the largest differences first. Default
-  `NULL` returns every edge.
+  Maximum number of edges returned by
+  [`summary()`](https://rdrr.io/r/base/summary.html), ordered from
+  largest to smallest difference. The default is `NULL`, which returns
+  all edges.
 
 - type:
 
-  For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
-  method: the kind of plot. `"stacked"` (default) is a polar portrait
-  with one sector per source state and one wedge per edge, grey up to
-  the smaller of the two scaled weights and coloured by the magnitude
-  difference from there to the larger; edges absent from both views are
-  left out. `"circular"` is a chord-style diagram of the signed
-  difference (`tna - ftna`), its colour giving the sign and its width
-  and opacity the magnitude.
+  Plot layout for
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html). The default
+  is `"stacked"`, which draws a polar portrait with one sector per
+  source state and one wedge per edge, shaded grey up to the smaller
+  scaled weight and coloured by the difference up to the larger.
+  `"circular"` draws a chord-style diagram of `tna - ftna`, with colour
+  for sign and width and opacity for magnitude.
 
 - min_show:
 
-  For `type = "circular"`: edges whose magnitude difference is below
-  this fraction of the largest are left out. Default `0.01`.
+  Fraction of the largest difference below which edges are omitted when
+  `type = "circular"`. The default is `0.01`.
 
 - title:
 
-  For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
-  method: the plot title. Default `NULL`, which names the metric and the
-  scale.
+  Plot title for
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html). The default
+  is `NULL`, which names the metric and scaling rule.
 
 - state_colors:
 
-  For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
-  method with `type = "stacked"`: colours for the source states, for
-  this figure only, named (`c(state = "#0072B2")`) or one per state in
-  `states` order. Default `NULL`: Okabe-Ito dealt in alphabetical order,
-  as every figure deals them.
+  Source-state colours for
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) when
+  `type = "stacked"`, used for this figure only and either named, as in
+  `c(state = "#0072B2")`, or ordered to match `states`. The default is
+  `NULL`, which uses Okabe-Ito colours in alphabetical order.
 
 ## Value
 
-A `magnitude_difference` object.
-[`print()`](https://rdrr.io/r/base/print.html) reports the metric, the
-scale, the states, the number of edges and the minimum, quartiles, mean
-and maximum of the magnitude differences;
-[`summary()`](https://rdrr.io/r/base/summary.html) returns the edges,
-largest difference first;
-[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws them. The
-object's fields:
+A result object containing:
 
-- edges:
+- `edges`: Data frame with one row per ordered pair of states and
+  columns `from`, `to`, `ftna`, `tna`, `signed` (`tna - ftna`), and
+  `value`. The columns `ftna` and `tna` hold the scaled weights, and
+  `value` holds the chosen metric.
 
-  One row per ordered pair of states (the self-transitions and absent
-  edges included), with the columns `from`, `to`, `ftna` and `tna` (the
-  scaled weights), `signed` (`tna - ftna`) and `value` (the chosen
-  metric).
+- `metric`: Name of the discrepancy metric used.
 
-- metric, scale:
+- `scale`: Name of the scaling rule used.
 
-  The metric and scale used.
+- `weights_ftna`: Scaled frequency weight matrix.
 
-- weights_ftna, weights_tna:
+- `weights_tna`: Scaled probability weight matrix.
 
-  The two scaled weight matrices.
+- `states`: Character vector of state names.
 
-- states:
+[`summary()`](https://rdrr.io/r/base/summary.html) returns a data frame
+with columns `from`, `to`, `ftna`, `tna`, `signed`, and `value`, sorted
+by descending `value` with ties broken by `from` and `to`. Positive
+`signed` values indicate edges larger in the probability view than in
+the count view. [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
+returns a `ggplot` object.
 
-  The state names.
+## Details
 
-For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html) method:
-a `ggplot` object. The [`print()`](https://rdrr.io/r/base/print.html)
-method returns `x` invisibly.
+A single call to `magnitude_difference()` builds both views on the same
+data, aligns their weights, and tabulates every ordered pair of states,
+including self-transitions and pairs with zero weight.
 
-For the [`summary()`](https://rdrr.io/r/base/summary.html) method: a
-data frame with one row per ordered pair of states and the columns
-`from`, `to`, `ftna`, `tna`, `signed` and `value`, sorted by `value`
-from largest to smallest (ties by `from`, then `to`). A positive
-`signed` marks an edge the probability view makes larger than the count
-view.
+### Scaling and metrics
+
+`"tna_range"` rescales the frequency matrix into the range of the
+probability matrix while keeping the probability matrix unchanged. That
+puts the difference in probability units. The other scaling options
+transform both matrices by the same rule. A matrix whose weights are all
+equal has no range to rescale and maps to the middle of the target
+range. That is `0.5`, or the middle of the probability range for
+`"tna_range"`.
+
+### Plotting
+
+In `type = "stacked"`, edges whose scaled weight is `0` in both views
+are omitted from the drawing. In
+[`print()`](https://rdrr.io/r/base/print.html), the console summary
+reports the metric, scaling rule, states, edge count, and the minimum,
+quartiles, mean, and maximum of `edges$value`, then returns `x`
+invisibly.
 
 ## See also
 

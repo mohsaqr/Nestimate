@@ -1,20 +1,24 @@
 # Estimate a network
 
 `build_network()` estimates a network from sequences, an event log,
-one-hot codes or numeric variables, with the estimator named by
-`method`, and returns a `netobject`: the object every other Nestimate
-verb reads (bootstrap, permutation, centrality, clustering, plotting).
-Each method's arguments are on its own page, named under `method`; they
-are given here by name, as in
+one-hot codes, or numeric variables. It uses the estimator named by
+`method` and returns a network object that every other Nestimate verb
+reads, including
+[`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md),
+[`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md),
+[`net_centrality()`](https://pak.dynasite.org/Nestimate/reference/net_centrality.md),
+clustering, and plotting. Each estimator's own arguments live on its own
+page and are passed by name, as in
 `build_network(df, method = "relative", actor = "id")`.
 
-Column roles are declared, never read from names or values, and input
-that fits none of the readings raises an error of class
-`nestimate_bad_input`. The weights are point estimates: see how far they
-move under resampling with
-[`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md),
-and compare groups with
-[`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md).
+The function reads column roles from the arguments you declare, never
+from column names or values. Input that matches none of the supported
+layouts is rejected. Because the returned weights are point estimates,
+use
+[`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
+to see how far they shift under resampling and
+[`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md)
+to compare groups.
 
 ## Usage
 
@@ -70,427 +74,429 @@ print(x, ...)
 
 - data:
 
-  The data the method reads (see its page), or a fitted clustering
-  (`net_clustering`, `net_mmm`), to build one network per cluster with
-  the clustering's method. Per-cluster `"latency"` networks are not
-  available (a clustering keeps the sequences, not the event times):
-  name another `method`, or the error has class
-  `nestimate_latency_clusters`.
+  The input data expected by the chosen estimator, or a fitted
+  clustering from
+  [`build_clusters()`](https://pak.dynasite.org/Nestimate/reference/build_clusters.md)
+  or
+  [`build_mmm()`](https://pak.dynasite.org/Nestimate/reference/build_mmm.md)
+  to build one network per cluster with that clustering's method.
+  Per-cluster `"latency"` networks are unavailable because clustering
+  keeps sequences rather than event times.
 
 - method:
 
-  The estimator. Each has its own page with its arguments:
-
-  |  |  |  |
-  |----|----|----|
-  | *Sequences and event logs* |  |  |
-  | `"relative"` | transition network analysis (TNA) | see [`build_tna()`](https://pak.dynasite.org/Nestimate/reference/build_tna.md) for details |
-  | `"frequency"` | frequency transition network analysis (FTNA) | see [`build_ftna()`](https://pak.dynasite.org/Nestimate/reference/build_ftna.md) for details |
-  | `"attention"` | attention transition network analysis (ATNA) | see [`build_atna()`](https://pak.dynasite.org/Nestimate/reference/build_atna.md) for details |
-  | `"co_occurrence"` | co-occurrence network analysis (CNA) | see [`build_cna()`](https://pak.dynasite.org/Nestimate/reference/build_cna.md) for details |
-  | `"ngram"` | n-gram transition network analysis | see [`build_ngram()`](https://pak.dynasite.org/Nestimate/reference/build_ngram.md) for details |
-  | `"gap"` | gap transition network analysis | see [`build_gap()`](https://pak.dynasite.org/Nestimate/reference/build_gap.md) for details |
-  | `"reverse"` | reverse (reply) transition network analysis | see [`build_reverse()`](https://pak.dynasite.org/Nestimate/reference/build_reverse.md) for details |
-  | *Message logs* |  |  |
-  | `"latency"` | latency network analysis | see [`build_latency()`](https://pak.dynasite.org/Nestimate/reference/build_latency.md) for details |
-  | *One-hot codes* |  |  |
-  | `"wtna"` | window transition network analysis (WTNA) | see [`build_wtna()`](https://pak.dynasite.org/Nestimate/reference/build_wtna.md) for details |
-  | `"wtna_cooccurrence"` | window co-occurrence network analysis | see [`wtna()`](https://pak.dynasite.org/Nestimate/reference/wtna.md) for details |
-  | *Numeric variables* |  |  |
-  | `"cor"` | correlation network | see [`build_cor()`](https://pak.dynasite.org/Nestimate/reference/build_cor.md) for details |
-  | `"pcor"` | partial correlation network | see [`build_pcor()`](https://pak.dynasite.org/Nestimate/reference/build_pcor.md) for details |
-  | `"glasso"` | EBIC graphical lasso network | see [`build_glasso()`](https://pak.dynasite.org/Nestimate/reference/build_glasso.md) for details |
-  | `"ising"` | Ising model | see [`build_ising()`](https://pak.dynasite.org/Nestimate/reference/build_ising.md) for details |
-  | `"mgm"` | mixed graphical model (MGM) | see [`build_mgm()`](https://pak.dynasite.org/Nestimate/reference/build_mgm.md) for details |
-
-  These aliases also work, and are resolved to the method on the right
-  before the estimator registry is read: `"tna"` and `"transition"`
-  (`"relative"`); `"ftna"` and `"counts"` (`"frequency"`); `"atna"`
-  (`"attention"`); `"cna"`, `"wcna"` and `"co-occurrence"`
-  (`"co_occurrence"`); `"n-gram"` and `"n_gram"` (`"ngram"`);
-  `"wtna_transition"` (`"wtna"`); `"corr"` and `"correlation"`
-  (`"cor"`); `"partial"` (`"pcor"`); `"ebicglasso"` and `"regularized"`
-  (`"glasso"`); `"isingfit"` (`"ising"`); `"mixed"` and
-  `"mixed_graphical"` (`"mgm"`). The names are matched exactly, case
-  included.
+  The estimator to fit. It is required except when `data` is a fitted
+  clustering whose own method is used. Names are matched exactly,
+  including case, and
   [`list_estimators()`](https://pak.dynasite.org/Nestimate/reference/list_estimators.md)
-  shows the registered names, not the aliases, and an estimator added
-  with
+  lists registered names rather than aliases. Estimators added with
   [`register_estimator()`](https://pak.dynasite.org/Nestimate/reference/register_estimator.md)
-  is called by its name. Required, except for a fitted clustering, whose
-  own method is used.
+  are called by their registered name.
+
+  - `"relative"`, for sequences and event logs: transition network
+    analysis (TNA), see
+    [`build_tna()`](https://pak.dynasite.org/Nestimate/reference/build_tna.md).
+
+  - `"frequency"`, for sequences and event logs: frequency transition
+    network analysis (FTNA), see
+    [`build_ftna()`](https://pak.dynasite.org/Nestimate/reference/build_ftna.md).
+
+  - `"attention"`, for sequences and event logs: attention transition
+    network analysis (ATNA), see
+    [`build_atna()`](https://pak.dynasite.org/Nestimate/reference/build_atna.md).
+
+  - `"co_occurrence"`, for sequences and event logs: co-occurrence
+    network analysis (CNA), see
+    [`build_cna()`](https://pak.dynasite.org/Nestimate/reference/build_cna.md).
+
+  - `"ngram"`, for sequences and event logs: n-gram transition network
+    analysis, see
+    [`build_ngram()`](https://pak.dynasite.org/Nestimate/reference/build_ngram.md).
+
+  - `"gap"`, for sequences and event logs: gap transition network
+    analysis, see
+    [`build_gap()`](https://pak.dynasite.org/Nestimate/reference/build_gap.md).
+
+  - `"reverse"`, for sequences and event logs: reverse (reply)
+    transition network analysis, see
+    [`build_reverse()`](https://pak.dynasite.org/Nestimate/reference/build_reverse.md).
+
+  - `"latency"`, for message logs: latency network analysis, see
+    [`build_latency()`](https://pak.dynasite.org/Nestimate/reference/build_latency.md).
+
+  - `"wtna"`, for one-hot codes: window transition network analysis
+    (WTNA), see
+    [`build_wtna()`](https://pak.dynasite.org/Nestimate/reference/build_wtna.md).
+
+  - `"wtna_cooccurrence"`, for one-hot codes: window co-occurrence
+    network analysis, see
+    [`wtna()`](https://pak.dynasite.org/Nestimate/reference/wtna.md).
+
+  - `"cor"`, for numeric variables: correlation network, see
+    [`build_cor()`](https://pak.dynasite.org/Nestimate/reference/build_cor.md).
+
+  - `"pcor"`, for numeric variables: partial correlation network, see
+    [`build_pcor()`](https://pak.dynasite.org/Nestimate/reference/build_pcor.md).
+
+  - `"glasso"`, for numeric variables: EBIC graphical lasso network, see
+    [`build_glasso()`](https://pak.dynasite.org/Nestimate/reference/build_glasso.md).
+
+  - `"ising"`, for numeric variables: Ising model, see
+    [`build_ising()`](https://pak.dynasite.org/Nestimate/reference/build_ising.md).
+
+  - `"mgm"`, for numeric variables: mixed graphical model (MGM), see
+    [`build_mgm()`](https://pak.dynasite.org/Nestimate/reference/build_mgm.md).
+
+  - Aliases resolved before reading the registry: `"tna"` and
+    `"transition"` to `"relative"`, `"ftna"` and `"counts"` to
+    `"frequency"`, `"atna"` to `"attention"`, `"cna"`, `"wcna"`, and
+    `"co-occurrence"` to `"co_occurrence"`, `"n-gram"` and `"n_gram"` to
+    `"ngram"`, `"wtna_transition"` to `"wtna"`, `"corr"` and
+    `"correlation"` to `"cor"`, `"partial"` to `"pcor"`, `"ebicglasso"`
+    and `"regularized"` to `"glasso"`, `"isingfit"` to `"ising"`, and
+    `"mixed"` and `"mixed_graphical"` to `"mgm"`.
 
 - ...:
 
-  The method's arguments, by name, as listed on its page, such as
-  `actor`, `action`, `start` or `lambda`. For the
+  Estimator-specific arguments passed by name, such as `actor`,
+  `action`, `start`, or `lambda`. The
   [`print()`](https://rdrr.io/r/base/print.html) and
-  [`summary()`](https://rdrr.io/r/base/summary.html) methods: ignored.
-  For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
-  methods: passed to
-  [`cograph::splot()`](https://sonsoles.me/cograph/reference/splot.html)
-  (a network) or to
-  [`cograph::plot_netobject_group()`](https://sonsoles.me/cograph/reference/plot-results.html)
-  and
+  [`summary()`](https://rdrr.io/r/base/summary.html) methods ignore
+  extra arguments. The
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods
+  forward extra arguments to
+  [`cograph::splot()`](https://sonsoles.me/cograph/reference/splot.html),
+  [`cograph::plot_netobject_group()`](https://sonsoles.me/cograph/reference/plot-results.html),
+  or
   [`cograph::plot_netobject_ml()`](https://sonsoles.me/cograph/reference/plot-results.html).
 
 - group:
 
-  A column to split the data by: one network per value, returned as a
-  `netobject_group`. Default `NULL`.
+  One or more column names used to split the data into one network per
+  value, or per combination of values, returned as a grouped network
+  object. The default is `NULL`.
 
 - scaling:
 
-  Rescaling applied to the weights after estimation, in the order given:
-  `"minmax"` rescales the weights to run from 0 to 1, over every cell
-  for the transition methods (tna's rule, so with no zero cell the
-  smallest weight becomes 0) and over the non-zero weights, into (0,
-  1\], for the other methods, `"max"` divides by the largest absolute
-  weight, `"rank"` replaces the non-zero weights by their ranks (1 for
-  the smallest; tied weights share the average of their ranks), and
-  `"normalize"` makes each row's absolute weights sum to 1; an
-  undirected network whose matrix it makes asymmetric becomes directed,
-  so both of a pair's values are kept as edges. Zero weights stay zero
-  under every option. `"minmax"` and `"rank"` read the signed weight, so
-  on a network with negative edges (`cor`, `pcor`, `glasso`, `ising`,
-  `mgm`) every weight comes out positive and the most negative edge gets
-  the lowest value: a partial correlation of -0.10 among positive ones
-  becomes a small positive weight. `"max"` and `"normalize"` keep the
-  signs. Combine them as in `c("rank", "minmax")`. Default `NULL`
-  (none).
+  Post-estimation rescaling applied in the order given, with `NULL` as
+  the default for no rescaling. Zero weights remain zero under every
+  option, and options can be combined such as `c("rank", "minmax")`.
+
+  - `"minmax"`: Rescales weights to `[0, 1]` across all cells for
+    transition estimators, so the smallest weight becomes `0` when no
+    cell is zero, or across non-zero weights into `(0, 1]` for other
+    estimators.
+
+  - `"max"`: Divides weights by the largest absolute weight while
+    keeping signs.
+
+  - `"rank"`: Replaces non-zero weights by their ranks, assigning `1` to
+    the smallest and average ranks to ties.
+
+  - `"normalize"`: Scales each row's absolute weights to sum to `1`
+    while keeping signs, which can make the matrix of an undirected
+    network asymmetric. The network then becomes directed and keeps both
+    values of a pair as edges.
+
+  - Sign handling: `"minmax"` and `"rank"` read signed weights, so
+    negative edges on `"cor"`, `"pcor"`, `"glasso"`, `"ising"`, and
+    `"mgm"` become positive and the most negative edge receives the
+    lowest value.
 
 - scaling_scope:
 
-  With `group`: whether `scaling` puts each group's network on its own
-  scale (`"group"`, the default) or all of them on one scale (`"all"`),
-  so a weight means the same in every group: `"max"` then divides by the
-  largest absolute weight of any group, `"minmax"` uses the range over
-  all groups and `"rank"` ranks the weights of all groups together.
-  `"normalize"` works row by row, so it is the same under both.
-  [`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md)
-  and
-  [`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
-  scale every shuffled or resampled network on the same shared scale; a
-  group that is not being redrawn (a third group in a pairwise test, the
-  other groups when one group's network is bootstrapped alone) enters it
-  at its observed weights. Two networks compared on a shared scale must
-  come from the same build (class `nestimate_bad_input` otherwise). Not
-  available for latency networks.
+  With `group`, controls whether `scaling` uses each group's own scale
+  (`"group"`, the default) or a shared scale across all groups
+  (`"all"`), so a weight means the same in every group. Under `"all"`,
+  `"max"` divides by the largest absolute weight across groups,
+  `"minmax"` uses the global range, and `"rank"` ranks all groups
+  together, whereas `"normalize"` is row-wise and unchanged. A shared
+  scale is not available for latency networks, for the networks of a
+  mixture model, or together with `inherit = TRUE`.
 
 - threshold:
 
-  Weights whose absolute value is below this are set to zero. The
-  comparison is made after `scaling`, on the scaled weights: with
-  `scaling = "max"` and `threshold = 0.5`, every edge under half the
-  largest weight is removed. Default `0` (none).
+  Sets weights whose absolute value is below this cutoff to zero after
+  `scaling`. For example, `scaling = "max"` with `threshold = 0.5`
+  removes edges below half the largest weight. The default is `0`.
 
 - labels:
 
-  New display labels for the nodes, applied after estimation: a
-  two-column data frame (`name`, `label`), a named character vector
-  `c(name = "label")` or a named list. It rewrites `nodes$label`, the
-  weight matrix's dimnames, the states in `data` and the names of
-  `initial`; `nodes$name` keeps the original names, and nodes not listed
-  keep their names everywhere. Default `NULL`.
+  Replacement display labels applied after estimation as a two-column
+  data frame (`name` and `label`), a named character vector, or a named
+  list. It updates `nodes$label`, weight matrix dimension names, states
+  in `data`, and names of `initial`, while `nodes$name` keeps original
+  names and unlisted nodes stay unchanged. The default is `NULL`.
 
 - inherit:
 
-  Only when `data` is a fitted clustering (`net_clustering` or
-  `net_mmm`) of a network: whether the per-cluster networks also take
-  that network's `threshold`, `scaling` and estimator settings. `FALSE`
-  (default) builds them with its method and the arguments given here;
-  `TRUE` uses its settings for any not given here, when the clusters are
-  built with its method. The relative networks of a `net_mmm` are the
-  fitted chains, which take only its `threshold` and `scaling`.
+  Applies only when `data` is a fitted clustering of a network and
+  controls whether per-cluster networks reuse its `threshold`,
+  `scaling`, and estimator settings. With `FALSE` (the default),
+  clusters use the arguments passed here; with `TRUE`, arguments not
+  given here take that network's settings when the clusters are built
+  with its method. Relative networks from a mixture model are its fitted
+  chains and take only `threshold` and `scaling`.
 
 - actor_weight:
 
-  How much each actor's transitions count, for the networks counted from
-  sequences (`"relative"`, `"frequency"`, `"co_occurrence"`) built with
-  `actor`. `"pooled"` (the default) counts every transition once, so an
-  actor with many transitions weighs more in proportion. The others
-  rescale each actor's counts to a weight: `"icc"` the Kish effective
-  size `n / (1 + (n - 1) * rho)`, with `n` the actor's transitions and
-  `rho` the intraclass correlation of the actors' transitions, so an
-  actor's weight grows with its data but never passes `1 / rho` (Kish,
-  1965); `"sqrt"` the square root of `n`; `"equal"` the same weight for
-  every actor. The counts are then rescaled to their total, so a
-  frequency network stays on the scale of counts. A relative network
-  weights its actors row by row (`n` is the actor's transitions out of
-  that state, `rho` that state's intraclass correlation), so an actor
-  rarely in a state counts little in its row. `rho` is estimated by
-  moments from the actors' counts (Brier, 1980) within groups, each
-  group's actors compared with that group's own proportions, so a
-  difference between groups is not read as clustering of actors. It is
-  recorded in the network's `actor_weight` field with the rule and the
-  actor column, and
-  [`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md)
-  and
-  [`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
-  estimate it again on every shuffle and resample. A co-occurrence
-  network counts an actor's data in unordered pairs. Initial
-  probabilities stay pooled. Not available with `weighted = TRUE` (which
-  already divides each sequence's transitions by its length), for
-  multilevel networks, or for the networks of a clustering or mixture
-  model.
-  [`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
-  then resamples whole actors (or blocks that contain them; at least
-  two), and the other resampling verbs,
-  [`mosaic_test()`](https://pak.dynasite.org/Nestimate/reference/mosaic_test.md)
-  and
-  [`entropy_bayes()`](https://pak.dynasite.org/Nestimate/reference/entropy_bayes.md)
-  refuse such a network (class `nestimate_unsupported_setting`).
+  Controls how strongly each actor's transitions count for sequence
+  estimators `"relative"`, `"frequency"`, and `"co_occurrence"` when
+  `actor` is supplied. `"pooled"` (the default) counts every transition
+  once. The other rules rescale each actor's counts to weights and
+  normalize back to the original total, leaving initial probabilities
+  pooled. In the rules below, `n` is the actor's number of transitions
+  and `rho` is the intraclass correlation of the actors' transitions.
+
+  - `"icc"`: Uses Kish effective size `n / (1 + (n - 1) * rho)`, bounded
+    above by `1 / rho` (Kish, 1965).
+
+  - `"sqrt"`: Uses `sqrt(n)`.
+
+  - `"equal"`: Gives every actor the same weight.
+
+  - Scope and limits: Not available with `weighted = TRUE`, for
+    multilevel networks, for clustering or mixture-model networks, or
+    combined with `inherit = TRUE`. Under `actor_weight` other than
+    `"pooled"`,
+    [`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
+    resamples whole actors, or blocks that contain them, and needs at
+    least two.
+    [`casedrop_reliability()`](https://pak.dynasite.org/Nestimate/reference/casedrop_reliability.md),
+    [`centrality_stability()`](https://pak.dynasite.org/Nestimate/reference/centrality_stability.md),
+    [`network_reliability()`](https://pak.dynasite.org/Nestimate/reference/network_reliability.md),
+    [`bayes_compare()`](https://pak.dynasite.org/Nestimate/reference/bayes_compare.md),
+    [`bayes_certainty()`](https://pak.dynasite.org/Nestimate/reference/bayes_certainty.md),
+    [`mosaic_test()`](https://pak.dynasite.org/Nestimate/reference/mosaic_test.md),
+    and
+    [`entropy_bayes()`](https://pak.dynasite.org/Nestimate/reference/entropy_bayes.md)
+    refuse the network.
 
 - x:
 
-  For the [`print()`](https://rdrr.io/r/base/print.html) methods: a
-  `netobject`, `netobject_group` or `netobject_ml`, or the result of
-  [`summary()`](https://rdrr.io/r/base/summary.html) on one. For the
-  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods: a
-  `netobject`, `netobject_group` or `netobject_ml`.
+  The network object, grouped network object, multilevel network object,
+  or summary object passed to
+  [`print()`](https://rdrr.io/r/base/print.html) or
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html).
 
 - n:
 
-  For [`print()`](https://rdrr.io/r/base/print.html) of a `netobject`:
-  the number of edges listed, strongest first, self-loops included.
-  Default `10`; `Inf` lists them all, as does
+  Number of strongest edges shown when printing a single network,
+  including self-loops. The default is `10`, and `Inf` shows all edges,
+  matching
   [`extract_edges()`](https://pak.dynasite.org/Nestimate/reference/extract_edges.md)
-  with `include_self = TRUE`;
-  [`extract_transition_matrix()`](https://pak.dynasite.org/Nestimate/reference/extract_transition_matrix.md)
-  the weight matrix and
-  [`extract_initial_probs()`](https://pak.dynasite.org/Nestimate/reference/extract_initial_probs.md)
-  the initial probabilities.
+  with `include_self = TRUE`.
 
 - digits:
 
-  For [`print()`](https://rdrr.io/r/base/print.html) of a
-  `netobject_group`: decimal places of the weight range. Default `3`.
+  Decimal places used for the weight range when printing a grouped
+  network. The default is `3`.
 
 - object:
 
-  For [`summary()`](https://rdrr.io/r/base/summary.html): a `netobject`
-  or `netobject_group`.
+  A single or grouped network object passed to
+  [`summary()`](https://rdrr.io/r/base/summary.html).
 
 - combined:
 
-  For [`summary()`](https://rdrr.io/r/base/summary.html) of a
-  `netobject_group`: `TRUE` (default) joins the groups' metrics into one
-  data frame; `FALSE` returns a named list of the per-group tables.
+  For [`summary()`](https://rdrr.io/r/base/summary.html) on a grouped
+  network, `TRUE` (the default) merges group metrics into one table, and
+  `FALSE` returns a named list of per-group tables.
 
 - format:
 
-  For [`summary()`](https://rdrr.io/r/base/summary.html) of a
-  `netobject_group` with `combined = TRUE`: `"long"` (default), one row
-  per metric and group (`metric`, `group`, `value`), or `"wide"`, one
-  row per metric with a column per group. Both print as a
-  metric-by-group grid.
+  For a combined grouped summary, `"long"` (the default) puts one row
+  per metric and group (`metric`, `group`, `value`), while `"wide"`
+  places groups in separate columns. Both print as a metric-by-group
+  grid.
 
 - i, j:
 
-  For `[` on a grouped summary: rows and columns, as for a data frame. A
-  subset is a plain data frame.
+  Row and column indices for subsetting a grouped summary, returning a
+  plain data frame when the result is a data frame.
 
 ## Value
 
-A `netobject` (class `c("netobject", "cograph_network")`). Print it for
-an overview;
+A network object, or a grouped or multilevel network object when
+`group`, clustering input, or multilevel decomposition is used. Printing
+returns the input invisibly.
 [`extract_edges()`](https://pak.dynasite.org/Nestimate/reference/extract_edges.md)
-gives one row per edge,
+returns one row per edge,
 [`extract_transition_matrix()`](https://pak.dynasite.org/Nestimate/reference/extract_transition_matrix.md)
-and
+returns the weight matrix,
 [`extract_initial_probs()`](https://pak.dynasite.org/Nestimate/reference/extract_initial_probs.md)
-the weights and initial-state probabilities, and
+returns initial probabilities, and
 [`cograph::splot()`](https://sonsoles.me/cograph/reference/splot.html)
-draws it. [`summary()`](https://rdrr.io/r/base/summary.html) returns the
-descriptive metrics as a data frame with one row per metric and the
-columns `metric` and `value` (a `netobject_group` gives one row per
-metric and group, with a `group` column). The
-[`print()`](https://rdrr.io/r/base/print.html) methods return their
-input invisibly. The `netobject`'s fields:
+draws the network. [`summary()`](https://rdrr.io/r/base/summary.html)
+returns a data frame with `metric` and `value` columns for a single
+network, and adds `group` for a combined grouped network. The
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods draw
+with `cograph` and return `x` invisibly.
 
-- data:
+Fields on a single network object:
 
-  The cleaned input the network was estimated from. For the sequence and
-  one-hot methods, a data frame of the state (or code) columns. For
-  `cor`, `pcor`, `glasso` and `ising`, a numeric matrix of the variables
-  over the complete rows; for `mgm`, a data frame of the modelled
-  variables.
+- `data`: Cleaned input data, such as a state or code data frame for the
+  sequence and one-hot methods, a numeric matrix over complete rows for
+  `"cor"`, `"pcor"`, `"glasso"`, and `"ising"`, or a data frame for
+  `"mgm"`.
 
-- metadata:
+- `metadata`: Non-state columns of the cleaned input (and per-sequence
+  metadata for long input), or `NULL`; association methods drop
+  non-variable columns.
 
-  Data frame of the non-state columns of the cleaned input (and, for
-  long input, the per-sequence metadata), or NULL. The association
-  methods (`cor`, `pcor`, `glasso`, `ising`, `mgm`) keep no metadata:
-  their non-variable columns are dropped.
-
-- event_metadata:
-
-  For an event log, the other columns of every event (`.row` and
-  `.position` give its cell in `data`), which `periods =` in
+- `event_metadata`: For event logs, the other columns of every event,
+  which `periods` in
   [`landscape_trend()`](https://pak.dynasite.org/Nestimate/reference/landscape_trend.md)
   and
   [`sequence_plot()`](https://pak.dynasite.org/Nestimate/reference/sequence_plot.md)
-  reads. Text columns whose values mostly occur once (ids, free text)
-  are left out.
+  reads. `.row` and `.position` give the event's cell in `data`. Text
+  columns whose values mostly occur once are left out.
 
-- weights:
+- `weights`: Estimated weight matrix.
 
-  The estimated network weight matrix.
+- `nodes`: Data frame with `id` (the node's row and column in
+  `weights`), `label` (after `labels`), and `name` (original name).
 
-- nodes:
+- `edges`: Data frame of non-zero edges with `from` and `to` (integer
+  node ids) and `weight`.
 
-  Data frame with columns `id` (the node's row and column in `weights`),
-  `label` (the name drawn, changed by `labels`) and `name` (the original
-  state or variable name).
+- `directed`: Logical flag for directedness.
 
-- edges:
+- `method`: Resolved estimator name.
 
-  Data frame of non-zero edges with integer `from`/`to` (node IDs) and
-  numeric `weight`.
+- `params`: Parameters used for reproducibility.
 
-- directed:
+- `scaling`: Applied scaling options, or `NULL`.
 
-  Logical. Whether the network is directed.
+- `actor_weight`: Present when `actor_weight` is not `"pooled"`, holding
+  `rule`, `actor` column(s), and, under `"icc"`, `icc` (one per state
+  for a relative network) with the network's `group` and the group
+  `tables` for re-estimating `rho`.
 
-- method:
+- `shared_scale`: Present with `scaling_scope = "all"` (except
+  `"normalize"` alone), holding `group` and unscaled per-group weights;
+  grouped objects also record `scaling_scope`.
 
-  The resolved method name.
+- `threshold`: Applied threshold.
 
-- params:
+- `n_nodes`: Number of nodes.
 
-  The params list used (for reproducibility).
+- `n_edges`: Number of non-zero edges.
 
-- scaling:
+- `level`: Decomposition level or `NULL`, or per-variable category
+  counts for un-decomposed `"mgm"`.
 
-  The scaling applied (or NULL).
+- `build_args`: Resolved column and format arguments (`actor`, `action`,
+  `time`, `session`, `order`, `codes`, `format`, `window_size`, `mode`).
 
-- actor_weight:
+- `meta`: Metadata and drawing defaults for `cograph`.
 
-  Only with `actor_weight` other than `"pooled"`: a list with the
-  `rule`, the `actor` column(s) and the intraclass correlation `icc`
-  (one per state for a relative network; `NULL` unless the rule is
-  `"icc"`). Under `"icc"` also the network's `group` and every group's
-  actors x cells `tables`, from which the resampling verbs estimate
-  `rho` again.
+- `node_groups`: Node grouping data frame, or `NULL`.
 
-- shared_scale:
+- `predictability`: Named numeric vector of R-squared values for
+  `"cor"`, `"pcor"`, and `"glasso"` when `predictability = TRUE`,
+  otherwise `NULL`.
 
-  Only with `scaling_scope = "all"` and a scaling that reads a range or
-  an order (not `"normalize"` alone): a list with the network's `group`
-  and the unscaled `weights` of every group of the build, from which
-  [`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md)
-  and
-  [`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
-  rebuild the shared scale. The `netobject_group` records the scope in
-  its `scaling_scope` attribute.
+Estimator-specific fields sit beside these entries, depending on the
+method. For example:
 
-- threshold:
+- `frequency_matrix` and `initial`: For `"relative"`, `"frequency"`,
+  `"ngram"`, `"gap"`, and `"reverse"`. `"attention"` keeps only
+  `initial`, and `"co_occurrence"` keeps neither.
 
-  The threshold applied.
+- `cor_matrix` and `n` (the sample size): For `"cor"`, `"pcor"`, and
+  `"glasso"`.
 
-- n_nodes:
+- `precision_matrix`: For `"pcor"` and `"glasso"`.
 
-  Number of nodes.
+- `lambda_selected`: For `"glasso"`.
 
-- n_edges:
+- `initial`, `n_replies` and `median_latency` (matrices laid out as the
+  weights): For `"latency"`.
 
-  Number of non-zero edges.
+- `latency_cap_seconds` (the global cap) and `latency_unit_caps` (the
+  caps per unit of a non-global `latency_scope`): For `"latency"`, also
+  in `params`.
 
-- level:
+- `latency_time` (the event times in seconds, one row per row of
+  `data`): For `"latency"`. With the `"actor"` and `"session"` scopes it
+  also holds each sequence's unit.
 
-  Decomposition level used, or NULL; for `mgm` built without a
-  decomposition, the category count of each variable.
+Multilevel fits with `level = "both"` return the `between` and `within`
+network objects and the `method`, while `"between"` or `"within"`
+returns one network object. Grouped fits return a named list with one
+network object per group and record the grouping column in the
+`group_col` attribute.
 
-- build_args:
+## Details
 
-  The resolved column/format arguments (`actor`, `action`, `time`,
-  `session`, `order`, `codes`, `format`, `window_size`, `mode`) used for
-  this build.
+### Rescaling and shared scales
 
-- meta:
-
-  List with `source`, `layout` and `tna` metadata (cograph-compatible)
-  and `splot`, the drawing defaults
-  [`cograph::splot()`](https://sonsoles.me/cograph/reference/splot.html)
-  reads.
-
-- node_groups:
-
-  Node groupings data frame, or NULL.
-
-- predictability:
-
-  Named numeric vector of R-squared predictability values per node, for
-  `cor`, `pcor` and `glasso` when `predictability = TRUE`; NULL
-  otherwise.
-
-The estimator's own results are kept beside these fields, depending on
-the method: for example `frequency_matrix` and `initial` for `relative`,
-`frequency`, `ngram`, `gap` and `reverse` (only `initial` for
-`attention`, neither for `co_occurrence`), `cor_matrix` and the sample
-size `n` for `cor`, `pcor` and `glasso`, `precision_matrix` for `pcor`
-and `glasso`, and `lambda_selected` for `glasso`. A `latency` network
-keeps `initial`, `n_replies` and `median_latency` (matrices laid out as
-the weights), `latency_cap_seconds` (the resolved global cap, also in
-`params`), `latency_unit_caps` (the per-unit caps of a non-global
-`latency_scope`, named by unit, also in `params`) and `latency_time`,
-the event times in seconds (and, for the `"actor"` and `"session"`
-scopes, each sequence's unit), one row per row of `data`.
-
-With `level = "both"`, the result is a `netobject_ml` holding the
-between-person and within-person networks (`between` and `within`, each
-a `netobject`) and the `method`. `level = "between"` or `"within"`
-returns a single `netobject` estimated on the decomposed data.
-
-With `group`, or when `data` is a `net_clustering` or `net_mmm` object,
-the result is a `netobject_group`: a named list of `netobject`s, one per
-group, that records the grouping column in its `group_col` attribute.
-
-The [`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods
-draw the network with the cograph package and return `x` invisibly;
-without cograph they raise an error of class
-`nestimate_missing_package`.
-
-## Methods
-
-Printing a `netobject` shows the kind of network, the range of its
-weights (with the numbers of positive and negative edges for `cor`,
-`pcor`, `glasso` and `ising`, the mean weight otherwise), the weight
-matrix under the node labels, the initial probabilities and the
-predictability values when present, the sample size for `cor`, `pcor`,
-`glasso` and `ising`, the tuning values of `glasso` and `ising`, and any
-scaling or threshold. Printing a `netobject_group` gives a header naming
-its source (a clustering from `build_network()` on a `net_clustering` or
-`net_mmm` fit, or
-[`cluster_network()`](https://pak.dynasite.org/Nestimate/reference/cluster_network.md),
-or a plain split by the grouping column) and one row per group with its
-node and edge counts and weight range; when the groups are clusters, it
-also shows the number and share of sequences in each, in the layout of
-the
-[`build_clusters()`](https://pak.dynasite.org/Nestimate/reference/build_clusters.md)
+Signed correlation and graphical models can produce negative edges, so
+`"minmax"` and `"rank"` can turn a negative edge into a small positive
+weight. When comparing groups with `scaling_scope = "all"`,
+[`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md)
 and
-[`build_mmm()`](https://pak.dynasite.org/Nestimate/reference/build_mmm.md)
-prints. A `netobject_ml` prints the node, edge and sample counts of its
-between- and within-person networks.
+[`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
+place shuffled or resampled networks on the same shared scale. Any group
+not redrawn in a test enters at its observed weights, and compared
+networks must come from the same build.
 
-[`summary()`](https://rdrr.io/r/base/summary.html) gives the descriptive
-metrics
-[`tna::summary.tna()`](https://sonsoles.me/tna/reference/summary.tna.html)
-reports: node and edge counts, density, mean shortest-path distance, the
-mean and SD of out- and in-strength, the mean and SD of out-degree, out-
-and in-degree centralisation (Freeman) and reciprocity. A self-loop
-counts as an edge, and an undirected edge is counted once. Density
-divides the edge count, self-loops included, by the n(n - 1)
-off-diagonal pairs (n(n - 1) / 2 when undirected), as
-[`tna::summary.tna()`](https://sonsoles.me/tna/reference/summary.tna.html)
-and `igraph::edge_density(loops = FALSE)` do, and is capped at 1.
-Strengths sum absolute weights. Distances take each edge's absolute
-weight as its length, not its inverse, and pairs with no path between
-them are left out of the mean. Degree centralisation ignores self-loops,
-and reciprocity is the share of off-diagonal edges whose reverse is also
-present (1 for an undirected network). Mean distance and reciprocity are
-`NaN` when no pair qualifies. Printing a summary shows the counts as
-integers and the other metrics to four significant digits.
+### Actor weighting and intraclass correlation
+
+In `"relative"` networks, actor weighting runs row by row using each
+actor's outgoing transitions from a state and that state's intraclass
+correlation. In `"co_occurrence"` networks, an actor's data are counted
+in unordered pairs. The intraclass correlation `rho` is estimated by
+moments from actor counts (Brier, 1980) within groups against each
+group's own proportions, so group differences are not mistaken for actor
+clustering.
+[`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md)
+and
+[`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
+re-estimate `rho` on every shuffle or resample.
+
+### Network summaries and printing
+
+Printing a single network reports its type, sample size when present,
+weight range, positive and negative edge counts for association methods
+or mean weight otherwise, strongest edges, predictability bars when
+present, method tuning values, and any actor weighting, scaling, or
+threshold. Printing a grouped network shows a header for its source
+(clustering, mixture model, clustering via
+[`cluster_network()`](https://pak.dynasite.org/Nestimate/reference/cluster_network.md),
+or group split) plus a table of node counts, edge counts, weight ranges,
+and cluster sizes and shares when available. Printing a multilevel
+network shows node, edge, and sample counts for the between-person and
+within-person networks.
+
+[`summary()`](https://rdrr.io/r/base/summary.html) computes the
+descriptive metrics reported by
+[`tna::summary.tna()`](https://sonsoles.me/tna/reference/summary.tna.html):
+
+- Node and edge counts, where a self-loop counts as an edge and an
+  undirected edge counts once.
+
+- Density, equal to edge count (including self-loops) divided by
+  `n * (n - 1)` for directed networks or `n * (n - 1) / 2` for
+  undirected networks, capped at `1`.
+
+- Mean shortest-path distance using absolute edge weights as lengths
+  (not inverses) and omitting unreachable pairs, returning `NaN` when no
+  pair qualifies.
+
+- Mean and standard deviation of out-strength and in-strength, summing
+  absolute weights.
+
+- Mean and standard deviation of out-degree.
+
+- Freeman out-degree and in-degree centralisation, ignoring self-loops.
+
+- Reciprocity, the share of off-diagonal edges with a reverse edge (`1`
+  for undirected networks), returning `NaN` when no pair qualifies.
+
+- Printing a summary displays counts as integers and other metrics to
+  four significant digits.
 
 ## References
 
@@ -504,7 +510,7 @@ Learning Analytics and Knowledge Conference (LAK25)*. ACM.
 Kish, L. (1965). *Survey Sampling*. Wiley.
 
 Brier, S. S. (1980). Analysis of contingency tables under cluster
-sampling. *Biometrika*, 67(3), 591–596.
+sampling. *Biometrika*, 67(3), 591-596.
 
 ## See also
 
@@ -513,7 +519,7 @@ and
 [`register_estimator()`](https://pak.dynasite.org/Nestimate/reference/register_estimator.md)
 for the estimator registry;
 [`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md),
-[`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md)
+[`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md),
 and
 [`net_centrality()`](https://pak.dynasite.org/Nestimate/reference/net_centrality.md)
 for what to do with the network.

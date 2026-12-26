@@ -1,47 +1,40 @@
 # Collect the quality measures of a clustering
 
 `cluster_diagnostics()` collects the quality measures of a clustering in
-one `net_cluster_diagnostics` object, laid out the same way whichever
-route produced the clusters: a distance clustering from
+one object, laid out the same way whichever route produced the clusters.
+It accepts a distance clustering from
 [`build_clusters()`](https://pak.dynasite.org/Nestimate/reference/build_clusters.md),
 a mixed Markov model from
 [`build_mmm()`](https://pak.dynasite.org/Nestimate/reference/build_mmm.md)
 or
 [`cluster_mmm()`](https://pak.dynasite.org/Nestimate/reference/cluster_mmm.md),
-the `netobject_group` that
+a grouped network object built from one of them by
 [`cluster_network()`](https://pak.dynasite.org/Nestimate/reference/cluster_network.md)
 or
-[`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
-builds from one of them, or the `net_mmm_clustering` attribute of such a
-group. It packages what the fit already computed and adds only the
-per-cluster summaries the fit does not store (silhouette means and mean
-within-cluster distances for a distance clustering, the classification
-error within each cluster for a mixture); it does not refit.
+[`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md),
+or the clustering attribute of such a group. The function packages what
+the fit already computed and adds only the per-cluster summaries the fit
+does not store, without refitting. These are the silhouette means and
+within-cluster distances for a distance clustering, and the
+classification error within each cluster for a mixture.
 
-For a distance clustering it reports the average silhouette width,
-overall and per cluster, and each cluster's mean within-cluster
-distance. For a mixture it reports each cluster's average posterior
-probability (AvePP) and mixing proportion, the overall AvePP, the
-normalised entropy of the posterior probabilities (0 when every sequence
-is assigned with certainty, 1 when all assignments are equally likely;
-the reverse of the relative entropy often reported for latent class
-models), the classification error (the expected share of sequences
-misclassified when each is assigned to its most likely cluster: one
-minus the largest posterior, averaged over all sequences and over each
-cluster's members, so it equals one minus the AvePP; Vermunt & Magidson,
-2005), and the log-likelihood with BIC, AIC and ICL.
+For a distance clustering, it reports the average silhouette width
+overall and per cluster, plus each cluster's mean within-cluster
+distance. For a mixture model, it reports each cluster's average
+posterior probability (AvePP) and mixing proportion, the overall average
+posterior probability, normalised entropy, classification error, and the
+log-likelihood with BIC, AIC, and ICL.
 
-These measures describe how cleanly one solution separates the
-sequences; none of them picks the number of clusters. Compare solutions
-with
+These measures describe how cleanly one solution separates sequences,
+and none of them picks the number of clusters. Compare solutions with
 [`cluster_choice()`](https://pak.dynasite.org/Nestimate/reference/cluster_choice.md)
 for distance clustering or
 [`compare_mmm()`](https://pak.dynasite.org/Nestimate/reference/compare_mmm.md)
-for mixtures, and build the clusters' networks with
+for mixtures. Build cluster networks with
 [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
-on the clustering to see how they differ, with
+to see how they differ, and use
 [`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
-for how stable their edges are.
+to check edge stability.
 
 ## Usage
 
@@ -62,124 +55,129 @@ summary(object, ...)
 
 - x:
 
-  The clustering: a `net_clustering`, a `net_mmm`, a `netobject_group`
-  carrying a clustering (built by
-  [`cluster_network()`](https://pak.dynasite.org/Nestimate/reference/cluster_network.md)
-  or by
-  [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
-  from a `net_clustering` or `net_mmm`), or a `net_mmm_clustering`. A
-  `netobject_group` without a clustering, and any other object, raise an
-  error. For the [`print()`](https://rdrr.io/r/base/print.html) and
-  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods: a
-  `net_cluster_diagnostics`.
+  The clustering object to inspect, or the diagnostics object for
+  [`print()`](https://rdrr.io/r/base/print.html) and
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html). For
+  `cluster_diagnostics()`, supply a distance clustering, a mixed Markov
+  model, a grouped network carrying one of those clusterings, or a
+  clustering attribute from such a group. A grouped network without a
+  clustering, or another object type, is not accepted.
 
 - ...:
 
-  Not used: an extra argument raises an error, here and in the
-  [`print()`](https://rdrr.io/r/base/print.html) and
-  [`summary()`](https://rdrr.io/r/base/summary.html) methods. For
-  [`plot()`](https://rdrr.io/r/graphics/plot.default.html): further
-  arguments for the clustering's own
-  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) method, such
+  Unused in `cluster_diagnostics()`,
+  [`print()`](https://rdrr.io/r/base/print.html), and
+  [`summary()`](https://rdrr.io/r/base/summary.html), where extra
+  arguments are rejected. In
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html), extra
+  arguments pass through to the clustering's own plotting method, such
   as `combined`.
 
 - digits:
 
-  For [`print()`](https://rdrr.io/r/base/print.html): decimal places of
-  the silhouette widths, distances, AvePP, entropy and information
-  criteria, a non-negative whole number. Default `3`. Percentages are
-  always shown to one decimal.
+  Controls how many decimal places
+  [`print()`](https://rdrr.io/r/base/print.html) shows for silhouette
+  widths, distances, average posterior probabilities, entropy, and
+  information criteria. It takes a non-negative whole number and
+  defaults to `3`. Percentages always appear with one decimal place.
 
 - type:
 
-  For [`plot()`](https://rdrr.io/r/graphics/plot.default.html): the
-  view, passed to the clustering's own
-  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) method.
-  Default `NULL`, which draws `"silhouette"` for a distance clustering
-  and `"posterior"` for a mixture. A distance clustering also takes
-  `"mds"`, `"heatmap"` and `"predictors"` (see
-  [`build_clusters()`](https://pak.dynasite.org/Nestimate/reference/build_clusters.md));
-  a mixture takes `"covariates"`, with `"predictors"` accepted for it
-  when the source is a `net_mmm_clustering` (see
+  Controls which view
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws by
+  passing the choice to the clustering's own plotting method. The
+  default is `NULL`, which draws `"silhouette"` for a distance
+  clustering and `"posterior"` for a mixture. Distance clusterings also
+  accept `"mds"`, `"heatmap"`, and `"predictors"` (see
+  [`build_clusters()`](https://pak.dynasite.org/Nestimate/reference/build_clusters.md)),
+  while mixtures accept `"covariates"` and also `"predictors"` when
+  sourced from a clustering attribute (see
   [`build_mmm()`](https://pak.dynasite.org/Nestimate/reference/build_mmm.md)).
 
 - object:
 
-  For the [`summary()`](https://rdrr.io/r/base/summary.html) method: a
-  `net_cluster_diagnostics`.
+  The diagnostics object passed to
+  [`summary()`](https://rdrr.io/r/base/summary.html).
 
 ## Value
 
-A `net_cluster_diagnostics` object.
-[`print()`](https://rdrr.io/r/base/print.html) shows the numbers of
-sequences and clusters (with the method and dissimilarity of a distance
-clustering, or the number of states of a mixture), the overall quality
-measures, the information criteria of a mixture, one row per cluster,
-and the covariates of the fit, if any;
+A diagnostics object containing the clustering summary and its source
+fit. Printing it shows sequence and cluster counts (with method and
+dissimilarity for distance fits, or state count for mixtures), overall
+quality measures, mixture information criteria, one row per cluster, and
+any covariates from the fit. Calling
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the
-clustering's own views. The object's fields:
+clustering's own views without recomputing anything.
 
-- family:
+- `family`: Indicates `"distance"` or `"mmm"`.
 
-  `"distance"` or `"mmm"`.
+- `k`, `n`, `sizes`: Give the number of clusters, the number of
+  sequences, and the vector of cluster sizes.
 
-- k, n, sizes:
+- `per_cluster`: A data frame with one row per cluster whose columns
+  depend on `family`. Distance fits include `cluster`, `size`, `pct`
+  (cluster size as a percentage of all sequences), `mean_within_dist`
+  (mean dissimilarity between member pairs, or `0` for a one-member
+  cluster), and `sil_mean` (mean silhouette width). Mixture fits include
+  `cluster`, `size`, `pct`, `mix_pct` (mixing proportion in percent),
+  `avepp` (mean posterior probability over sequences assigned to the
+  cluster), and `class_err_pct` (mean of `1` minus the largest posterior
+  probability over those sequences, in percent).
 
-  Number of clusters, number of sequences, and the cluster sizes.
+- `overall`: A list of overall measures, containing `silhouette` for
+  distance fits and `avepp_overall`, `entropy`, and
+  `classification_error` (as a proportion) for mixtures.
 
-- per_cluster:
+- `ics`: A list with `BIC`, `AIC`, `ICL`, and `log_likelihood` for
+  mixtures, or `NULL` for distance fits.
 
-  Data frame with one row per cluster; its columns depend on the family.
-  Distance: `cluster`, `size`, `pct`, `mean_within_dist`, `sil_mean`.
-  Mixture: `cluster`, `size`, `pct`, `mix_pct`, `avepp`,
-  `class_err_pct`. `pct` is the cluster's size as a percentage of all
-  sequences; `mean_within_dist` the mean dissimilarity between pairs of
-  its members (0 for a one-member cluster, which has no pairs);
-  `sil_mean` the mean silhouette width of its members; `mix_pct` its
-  mixing proportion in percent; `avepp` the mean posterior probability
-  of the cluster over the sequences assigned to it; `class_err_pct` the
-  mean of one minus the largest posterior over those sequences, in
-  percent.
-
-- overall:
-
-  List of the family's summary measures: `silhouette` for distance;
-  `avepp_overall`, `entropy` and `classification_error` (a proportion)
-  for a mixture.
-
-- ics:
-
-  For a mixture, a list with `BIC`, `AIC`, `ICL` and `log_likelihood`;
-  NULL for distance.
-
-- metadata:
-
-  The settings of the fit. Distance: `method`, `dissimilarity`,
-  `weighted`, `lambda`, `medoids`, `covariates`. Mixture: `states`,
-  `n_states`, `iterations`, `converged`, `covariates`. In both,
-  `covariates` lists the design columns of the covariate logit, not the
-  covariate names: a factor covariate `grp` with levels `w`, `x`, `y`,
-  `z` gives `"grpx"`, `"grpy"`, `"grpz"`. It is `NULL` without
-  covariates and after a chi-square analysis (`estimator = "chisq"`),
-  which fits no logit. The covariate names are in the `variable` column
-  of `source$covariates$profiles$categorical` and
+- `metadata`: Fit settings for the clustering. Distance fits record
+  `method`, `dissimilarity`, `weighted`, `lambda`, `medoids`, and
+  `covariates`; mixtures record `states`, `n_states`, `iterations`,
+  `converged`, and `covariates`. In both families, `covariates` lists
+  the design columns of the covariate logit rather than raw covariate
+  names (for example, factor `grp` with levels `w`, `x`, `y`, `z` gives
+  `"grpx"`, `"grpy"`, `"grpz"`). It is `NULL` without covariates and
+  after a chi-square analysis (`estimator = "chisq"`), which fits no
+  logit; raw names appear in the `variable` column of
+  `source$covariates$profiles$categorical` and
   `source$covariates$profiles$numeric`.
 
-- source:
+- `source`: The clustering object itself, used by
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) to draw views
+  without recomputing.
 
-  The clustering object itself, which
-  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws without
-  recomputing anything.
+The [`print()`](https://rdrr.io/r/base/print.html) method returns the
+input invisibly. The
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) method returns
+what the clustering's plotting method returns: a `ggplot` object
+invisibly, or a named list of `ggplot` objects by cluster for covariate
+views with `combined = FALSE`. The
+[`summary()`](https://rdrr.io/r/base/summary.html) method returns the
+`per_cluster` data frame.
 
-For [`print()`](https://rdrr.io/r/base/print.html): the input,
-invisibly. For [`plot()`](https://rdrr.io/r/graphics/plot.default.html):
-what the clustering's own
-[`plot()`](https://rdrr.io/r/graphics/plot.default.html) method returns,
-a `ggplot` object (invisibly) or, for the covariate views with
-`combined = FALSE`, a list of `ggplot` objects named by cluster
-(invisibly). For [`summary()`](https://rdrr.io/r/base/summary.html): the
-per-cluster table described under `per_cluster`, a data frame with one
-row per cluster.
+## Details
+
+### Reading the output
+
+Start with the printed summary to check cluster sizes and overall
+separation before inspecting individual clusters. For distance
+clustering, look at overall silhouette width and per-cluster
+within-cluster distances; for mixtures, check overall average posterior
+probability, normalised entropy, and the information criteria.
+
+### Mixture quality measures
+
+Normalised entropy of the posterior probabilities equals `0` when every
+sequence is assigned with certainty and `1` when all assignments are
+equally likely. This ordering is the reverse of the relative entropy
+often reported for latent class models.
+
+Classification error is the expected share of sequences misclassified
+when each is assigned to its most likely cluster. It equals `1` minus
+the largest posterior probability, averaged over all sequences and
+within each cluster, so it matches `1` minus the average posterior
+probability (Vermunt & Magidson, 2005).
 
 ## References
 
@@ -188,11 +186,8 @@ Statistical Innovations.
 
 ## See also
 
-[`build_clusters`](https://pak.dynasite.org/Nestimate/reference/build_clusters.md),
-[`build_mmm`](https://pak.dynasite.org/Nestimate/reference/build_mmm.md),
-[`cluster_choice`](https://pak.dynasite.org/Nestimate/reference/cluster_choice.md),
-[`compare_mmm`](https://pak.dynasite.org/Nestimate/reference/compare_mmm.md)
-for k-sweep model selection (MMM only).
+`build_clusters`, `build_mmm`, `cluster_choice`, `compare_mmm` for
+k-sweep model selection (MMM only).
 
 ## Examples
 

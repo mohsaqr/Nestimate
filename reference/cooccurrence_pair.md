@@ -1,10 +1,11 @@
 # Break one pair of a co-occurrence comparison into its parts
 
-Why does a pair differ (or not)? The share of units containing both
-states is the product of how common each state is and how much they go
-together (the lift), and the lift itself depends on unit size.
-`cooccurrence_pair()` shows each part for both groups, and the 2 x 2
-table of every unit size.
+`cooccurrence_pair()` decomposes a single state pair from a
+co-occurrence comparison so researchers can see why two groups differ or
+agree. The share of units containing both states equals the product of
+the prevalence of the two states and their unadjusted lift, and lift
+itself depends on unit size. The function reports each component for
+both groups alongside 2 x 2 tables for each unit size.
 
 ## Usage
 
@@ -19,12 +20,20 @@ print(x, ...)
 
 - x:
 
-  A `net_bayes_cooc` object from
+  A co-occurrence comparison object returned by
   [`bayes_cooccurrence()`](https://pak.dynasite.org/Nestimate/reference/bayes_cooccurrence.md).
+  It supplies the unit-level indicators, group labels, unit sizes, and
+  pairwise results.
 
-- a, b:
+- a:
 
-  The two states.
+  The name of the first state in the pair to inspect. It must be one of
+  the states in `x` and differ from `b`.
+
+- b:
+
+  The name of the second state in the pair to inspect. It must be one of
+  the states in `x` and differ from `a`.
 
 - ...:
 
@@ -32,16 +41,39 @@ print(x, ...)
 
 ## Value
 
-A `net_bayes_cooc_pair` object: `parts`, a data frame of the parts
-(share with both, share with each state, crude lift, size-adjusted lift)
-for each group and their ratio; and `tables`, one 2 x 2 table (with
-totals) per unit size and group, each with the count expected by chance
-and the lift. [`print()`](https://rdrr.io/r/base/print.html) shows both.
+A list containing:
+
+- `parts`: A data frame with the share of units with both states, the
+  share with each state, the unadjusted lift, and the size-adjusted lift
+  for each group, and the ratio between groups.
+
+- `tables`: Named entries, one per non-empty unit size and group, each
+  holding a 2 x 2 table with totals, expected count under independence,
+  and lift.
+
+Calling [`print()`](https://rdrr.io/r/base/print.html) displays both
+summaries.
+
+## Details
+
+### Components and tables
+
+For each group, `cooccurrence_pair()` computes the share of units with
+both states, the share with `a`, the share with `b`, and the unadjusted
+lift (`share_both / (share_a * share_b)`). It pairs those values with
+the size-adjusted lift from `x` and their ratios between the two groups.
+For every non-empty combination of unit size and group, it also builds a
+2 x 2 table with totals, expected count under independence, and
+observed-to-expected lift.
 
 ## References
 
 Johnston, L. & Jendoubi, T. (2026). How Delivery Mode Reshapes Resource
 Engagement: A Bayesian Differential Network Analysis. TNA Workshop 2026.
+
+## See also
+
+[`bayes_cooccurrence()`](https://pak.dynasite.org/Nestimate/reference/bayes_cooccurrence.md)
 
 ## Examples
 

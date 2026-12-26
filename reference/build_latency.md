@@ -1,37 +1,18 @@
 # Estimate a latency network analysis model
 
-`build_network(method = "latency")`, or for short `build_latency()`,
-estimates a latency network analysis model from a message log. The edge
-from sender A to sender B is the average weight of A's replies to B,
-each reply weighted by its speed: 1 for an immediate reply, falling
-linearly to `floor` at `cap` (Templeton et al., 2022).
-
-Its edges are the replies of
-[`build_reverse()`](https://pak.dynasite.org/Nestimate/reference/build_reverse.md):
-within each sequence (an `actor`'s events, split by `session` or
-`time_threshold`), each event points from its sender, the responder, to
-the sender of the event before it. A reply that takes \\t\\ seconds
-weighs \\1 - (1 - f) \min(t / c, 1)\\, with \\f\\ the `floor` and \\c\\
-the `cap` in seconds, and the weights of a pair are averaged, or summed
-with `aggregate = "sum"`. A sender who posts twice in a row is a
-self-loop on the diagonal, weighted by the same rule. Shifting every
-time by a constant leaves the weights unchanged, and so does a change of
-time unit when the cap is a percentile.
-[`extract_edges()`](https://pak.dynasite.org/Nestimate/reference/extract_edges.md)
-adds each edge's number of replies (`n_replies`) and their median
-latency in seconds (`median_latency`). `start`, `end` and
-`params = list(weighted = TRUE)` raise an error of class
-`nestimate_bad_input`.
-[`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
-resamples latency networks by their sequences and judges stability on
-the speed score; the other resampling verbs, such as
-[`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md),
-raise an error of class `nestimate_latency_resampling` on one.
+`build_latency()`, which is shorthand for
+`build_network(method = "latency")`, estimates a latency network
+analysis model from a message log. It helps researchers measure how
+quickly senders respond to one another in sequences of messages. In the
+resulting network, the edge from sender A to sender B holds the average
+weight of A's replies to B, where faster replies receive higher weights.
+An immediate reply weighs `1`, and the weight falls linearly to `floor`
+at `cap` (Templeton et al., 2022).
 
 In
-[`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
-the four settings are named `latency_floor`, `latency_cap`,
-`latency_aggregate` and `latency_scope`.
+[`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md),
+the four latency settings are named `latency_floor`, `latency_cap`,
+`latency_aggregate`, and `latency_scope`.
 
 ## Usage
 
@@ -61,140 +42,189 @@ build_latency(
 
 - data:
 
-  A message log: one row per message, `action` the sender.
+  A message log with one row per message, where `action` names the
+  sender. It has no default and must be supplied. Changing it changes
+  the events used to build the network.
 
 - action:
 
-  The column holding each message's sender.
+  The column in `data` that holds each message's sender. It has no
+  default and must be supplied. Changing it changes which senders form
+  the nodes and edges.
 
 - time:
 
-  The timestamp column. Events are ordered by it, and a gap longer than
-  `time_threshold` starts a new sequence.
+  The timestamp column used to order events. It has no default and must
+  be supplied. Every message needs a timestamp. A gap longer than
+  `time_threshold` between consecutive events starts a new sequence.
 
 - actor:
 
-  The column naming who each row belongs to (a person, a team). In an
-  event log, each actor's events form a sequence, split further by
-  `session` or `time_threshold`; in one-hot data, each actor's rows.
-  Default `NULL`.
+  The column naming who owns each row, such as a person or a team. The
+  default is `NULL`. Each actor's events form a sequence that `session`
+  or `time_threshold` can split further.
 
 - session:
 
-  The column identifying sessions in an event log; each session is its
-  own sequence, also without `actor`. Default `NULL`.
+  The column identifying sessions in an event log. The default is
+  `NULL`. Each session forms its own sequence, even when `actor` is
+  omitted.
 
 - order:
 
-  The column that orders events sharing a timestamp; without it, those
-  events keep their row order. Default `NULL`.
+  The column that breaks ties when events share the same timestamp. The
+  default is `NULL`, which keeps tied events in their original row
+  order.
 
 - time_threshold:
 
-  The longest gap, in seconds, between two events of the same sequence
-  in an event log; a longer gap starts a new sequence. `FALSE` turns the
-  split off, so each actor (or actor-session) is one sequence. Default
-  `900`.
+  The longest gap, in seconds, allowed between two events in the same
+  event-log sequence. The default is `900`. Setting it to `FALSE`
+  disables gap splitting, so each actor or actor-session stays one
+  sequence.
 
 - timezone:
 
-  The Olson time zone for timestamps without an offset (passed to
-  [`prepare()`](https://pak.dynasite.org/Nestimate/reference/prepare.md));
-  timestamps with an offset, such as `...Z` or `+02:00`, are converted
-  from it. Default `"UTC"`.
+  The Olson time zone applied to timestamps that lack an offset, passed
+  to
+  [`prepare()`](https://pak.dynasite.org/Nestimate/reference/prepare.md).
+  The default is `"UTC"`. Timestamps that already include an offset,
+  such as `...Z` or `+02:00`, are converted from that offset instead.
 
 - floor:
 
-  The weight of a reply that takes `cap` or longer, a single number from
-  0 to 1. `1` ignores time (with `aggregate = "sum"`, the counts of
-  [`build_reverse()`](https://pak.dynasite.org/Nestimate/reference/build_reverse.md));
-  `0` gives replies at or past the cap no weight. Default `0.5`.
+  The weight assigned to a reply whose latency is at or above `cap`,
+  given as a single number from `0` to `1`. The default is `0.5`.
+  Setting `floor` to `1` ignores response time, matching
+  [`build_reverse()`](https://pak.dynasite.org/Nestimate/reference/build_reverse.md)
+  counts under `aggregate = "sum"`, while `0` gives replies at or past
+  the cap zero weight.
 
 - cap:
 
-  The time at which a reply's weight reaches `floor`. A number in (0,
-  1\] is a percentile of the latencies of the replies to another sender,
-  pooled over all of `data` (with `group`, over every group, so the
-  groups share one cap); a string such as `"120s"` is a number of
-  seconds. The resolved cap, in seconds, is stored on the network.
-  Default `0.95`.
+  The response time at which a reply's weight reaches `floor`. The
+  default is `0.95`. A number in `(0, 1]` sets a percentile of reply
+  latencies to another sender across `data` (or across every group when
+  `group` is set, sharing one cap); a string such as `"120s"` sets a
+  fixed cap in seconds, and the resolved cap in seconds is stored on the
+  network. A percentile needs at least one reply to another sender and
+  must not come out as 0 seconds; otherwise give the cap in seconds.
 
 - aggregate:
 
-  How the replies of a pair of senders make one weight: `"mean"`
-  (default) averages their weights, the pair's typical reply speed;
-  `"sum"` adds them, so an edge grows with both the speed and the number
-  of replies.
+  Controls how reply weights for a sender pair are combined into one
+  edge weight. The default is `"mean"`, which averages weights to
+  reflect typical reply speed. Choosing `"sum"` adds weights so edges
+  grow with both speed and reply count.
 
 - scope:
 
-  With a percentile `cap`: the units that get their own cap. `"global"`
-  (default) takes one cap from all of `data`; `"actor"` one per value of
-  `actor`; `"session"` one per sequence; `"responder"` one per
-  responding sender. A unit with fewer than 5 replies to another sender
-  takes the global cap, and a message of class
-  `nestimate_latency_fallback` says how many units did. A cap in seconds
-  applies to every reply, so a scope other than `"global"` is then
-  ignored with a message of class `nestimate_ignored_argument`.
+  Controls which units receive their own percentile `cap`. The default
+  is `"global"`, which uses one cap for all of `data`. Other options are
+  `"actor"` (one cap per `actor` value, which needs `actor`),
+  `"session"` (one cap per sequence), and `"responder"` (one cap per
+  responding sender); units with fewer than 5 replies to another sender
+  fall back to the global cap, and a fixed-second `cap` ignores
+  non-global scopes. A message reports both cases.
 
 - group:
 
-  A column to split the data by: one network per value, returned as a
-  `netobject_group`. Default `NULL`.
+  A column used to split the data before estimation. The default is
+  `NULL`. Supplying it produces one network per group value as a grouped
+  network object.
 
 - scaling:
 
-  Rescaling applied to the weights after estimation, in the order given:
-  `"minmax"` rescales the weights to run from 0 to 1, over every cell
-  for the transition methods (tna's rule, so with no zero cell the
-  smallest weight becomes 0) and over the non-zero weights, into (0,
-  1\], for the other methods, `"max"` divides by the largest absolute
-  weight, `"rank"` replaces the non-zero weights by their ranks (1 for
-  the smallest; tied weights share the average of their ranks), and
-  `"normalize"` makes each row's absolute weights sum to 1; an
-  undirected network whose matrix it makes asymmetric becomes directed,
-  so both of a pair's values are kept as edges. Zero weights stay zero
-  under every option. `"minmax"` and `"rank"` read the signed weight, so
-  on a network with negative edges (`cor`, `pcor`, `glasso`, `ising`,
-  `mgm`) every weight comes out positive and the most negative edge gets
-  the lowest value: a partial correlation of -0.10 among positive ones
-  becomes a small positive weight. `"max"` and `"normalize"` keep the
-  signs. Combine them as in `c("rank", "minmax")`. Default `NULL`
-  (none).
+  Rescaling steps applied to weights after estimation, in the order
+  listed. The default is `NULL` (no rescaling), and options can be
+  combined such as `c("rank", "minmax")`. Zero weights remain zero under
+  every option, and details of each rule appear below.
 
 - threshold:
 
-  Weights whose absolute value is below this are set to zero. The
-  comparison is made after `scaling`, on the scaled weights: with
-  `scaling = "max"` and `threshold = 0.5`, every edge under half the
-  largest weight is removed. Default `0` (none).
+  A cutoff below which scaled weights are set to zero by absolute value.
+  The default is `0` (no thresholding). For example, `scaling = "max"`
+  with `threshold = 0.5` removes every edge below half the largest
+  weight.
 
 - labels:
 
-  New display labels for the nodes, applied after estimation: a
+  Replacement display labels for nodes, applied after estimation as a
   two-column data frame (`name`, `label`), a named character vector
-  `c(name = "label")` or a named list. It rewrites `nodes$label`, the
-  weight matrix's dimnames, the states in `data` and the names of
-  `initial`; `nodes$name` keeps the original names, and nodes not listed
-  keep their names everywhere. Default `NULL`.
+  `c(name = "label")`, or a named list. The default is `NULL`. It
+  updates node display labels, weight-matrix dimension names, states in
+  `data`, and names of `initial`, while keeping original names in
+  `nodes$name` and leaving unlisted nodes unchanged.
 
 - ...:
 
-  Further arguments for
-  [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md):
-  [`prepare()`](https://pak.dynasite.org/Nestimate/reference/prepare.md)'s
-  time options `unix_time_unit`, `is_unix_time` and `custom_format`.
-  `method` cannot be given (error of class `nestimate_bad_input`).
+  Extra arguments forwarded to
+  [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md),
+  including the time options `unix_time_unit`, `is_unix_time`, and
+  `custom_format` from
+  [`prepare()`](https://pak.dynasite.org/Nestimate/reference/prepare.md).
+  `method`, `start`, `end`, and `params = list(weighted = TRUE)` cannot
+  be used.
 
 ## Value
 
-A `netobject` (a `netobject_group` with `group`), as
-[`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
-returns it. Beside the weights it keeps `initial`, `n_replies` and
-`median_latency` (matrices laid out as the weights),
-`latency_cap_seconds` (the resolved global cap), `latency_unit_caps`
-(the per-unit caps of a non-global `scope`) and `latency_time`, the
-event times in seconds.
+The function returns a network object, or a grouped network object when
+`group` is supplied, matching
+[`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md).
+Alongside the weights, it stores the following components:
+
+- `initial`: The initial probabilities.
+
+- `n_replies`: Matrix of reply counts laid out like the weights.
+
+- `median_latency`: Matrix of median reply latencies in seconds laid out
+  like the weights.
+
+- `latency_cap_seconds`: The resolved global cap in seconds.
+
+- `latency_unit_caps`: The per-unit caps when `scope` is not `"global"`.
+
+- `latency_time`: Event times in seconds.
+
+[`extract_edges()`](https://pak.dynasite.org/Nestimate/reference/extract_edges.md)
+adds each edge's reply count (`n_replies`) and median latency in seconds
+(`median_latency`).
+[`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
+resamples latency networks by sequence and evaluates stability using the
+speed score. The other resampling functions, such as
+[`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md),
+refuse a latency network.
+
+## Details
+
+### Reply weights and sequences
+
+The edges come from the directed replies of
+[`build_reverse()`](https://pak.dynasite.org/Nestimate/reference/build_reverse.md).
+Within each sequence, an event points from its sender (the responder) to
+the sender of the preceding event. A sender who posts twice in a row
+produces a self-loop on the diagonal using the same rule.
+
+For a reply taking `t` seconds, the weight is
+`1 - (1 - f) * min(t / c, 1)`, where `f` is `floor` and `c` is `cap` in
+seconds. Shifting all timestamps by a constant leaves weights unchanged.
+Changing the time unit also leaves weights unchanged when `cap` is a
+percentile.
+
+### Scaling options
+
+- `"minmax"`: Rescales weights to `[0, 1]` over every cell, so with no
+  zero cell the smallest weight becomes `0`.
+
+- `"max"`: Divides weights by the largest absolute weight while keeping
+  signs.
+
+- `"rank"`: Replaces non-zero weights with their ranks (`1` for the
+  smallest; ties share the average rank).
+
+- `"normalize"`: Scales each row so absolute weights sum to `1`, which
+  can turn an undirected symmetric matrix into a directed one and keep
+  both directions as edges.
 
 ## References
 

@@ -1,13 +1,15 @@
 # Estimate a transition network analysis (TNA) model
 
-`build_network(method = "relative")`, or for short `build_tna()`,
-estimates a transition network analysis (TNA) model from sequences of
-states. The edge from state A to state B is the probability that B comes
-next after A: the A-to-B transitions divided by all transitions out of A
-(Saqr et al., 2025).
+`build_tna()` is a short way to call
+`build_network(method = "relative")`. It estimates a transition network
+analysis model from sequences of states. Each directed edge from state A
+to state B gives the probability that B comes next after A, computed as
+the count of transitions from A to B divided by all transitions leaving
+A (Saqr et al., 2025).
 
-A state's edges compare within its row, not across rows. The weights are
-point estimates: check how far they move under resampling with
+The edge weights for a given state compare transitions within that
+state's row, not across rows. The returned weights are point estimates.
+Check how far they move under resampling with
 [`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md),
 and compare groups with
 [`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md).
@@ -44,188 +46,202 @@ build_tna(
 
 - data:
 
-  The sequences: a data frame with one row per sequence and one column
-  per position, an event log (one row per event, with `action` set),
-  one-hot code columns (declared with `codes`), or a square matrix of
-  transition counts or weights, which is row-normalised (every row needs
-  a positive sum).
+  Supplies the sequences or transition weights to model. Accepted forms
+  are:
+
+  - A wide data frame with one row per sequence and one column per
+    position.
+
+  - An event log with one row per event when `action` is supplied.
+
+  - One-hot indicator columns declared through `codes`.
+
+  - A square matrix of transition counts or weights, which is
+    row-normalised and requires a positive sum in every row.
 
 - start:
 
-  A start state put before every sequence, so the network shows where
-  sequences begin (an edge from it to each sequence's first state).
-  `FALSE` (default) adds none, `TRUE` adds one labelled `"Start"`, and a
-  single string adds one with that label. One-hot data, whose rows are
-  time points rather than sequences, raises an error.
+  Controls whether a start state is placed before each sequence so the
+  network shows entry points. The default `FALSE` adds no start state,
+  `TRUE` adds one labelled `"Start"`, and a single string uses that
+  label. It cannot be used with one-hot data, whose rows represent time
+  points rather than sequences.
 
 - end:
 
-  An end state put in the cell after each sequence's last observed
-  state, so the network shows where sequences stop. It has no outgoing
-  edges and no self-loop, unlike
+  Controls whether an end state is inserted after each sequence's last
+  observed state to show exit points. It has no outgoing edges and no
+  self-loop, unlike
   [`mark_terminal_state()`](https://pak.dynasite.org/Nestimate/reference/mark_terminal_state.md),
-  which fills all trailing missing cells with an absorbing state.
-  `FALSE` (default), `TRUE` (`"End"`) or a single string, as `start`.
+  which fills trailing missing cells with an absorbing state. Values
+  follow `start`: `FALSE` (default), `TRUE` (`"End"`), or a single
+  string.
 
 - actor:
 
-  The column naming who each row belongs to (a person, a team). In an
-  event log, each actor's events form a sequence, split further by
-  `session` or `time_threshold`; in one-hot data, each actor's rows.
-  Default `NULL`.
+  Names the column identifying who owns each row, such as a person or
+  team. In an event log, each actor's events form a sequence that
+  `session` or `time_threshold` can split further; in one-hot data, rows
+  are grouped by actor. The default is `NULL`.
 
 - action:
 
-  The column holding each event's state; setting it declares the data an
-  event log. Column names give no role: `action`, `actor`, `time` and
-  `session` are read only when set. A column called `Action` with
-  nothing declared raises an error of class `nestimate_bad_input`, and
-  an undeclared time or session column beside `action` is named in a
-  message of class `nestimate_column_role`. Default `NULL`.
+  Names the column holding each event's state and marks `data` as an
+  event log. Column names alone do not assign roles, because `action`,
+  `actor`, `time`, and `session` are read only when named here. A column
+  called `Action` with nothing declared is therefore refused, and an
+  undeclared time or session column beside `action` is named in a
+  message. The default is `NULL`.
 
 - time:
 
-  The timestamp column of an event log. Events are ordered by it, and a
-  gap longer than `time_threshold` starts a new sequence. Default
-  `NULL`.
+  Names the timestamp column of an event log. Events are sorted by this
+  column, and gaps longer than `time_threshold` start a new sequence.
+  The default is `NULL`.
 
 - session:
 
-  The column identifying sessions in an event log; each session is its
-  own sequence, also without `actor`. Default `NULL`.
+  Names the session identifier column in an event log. Each session
+  forms its own sequence, even when `actor` is omitted. The default is
+  `NULL`.
 
 - ...:
 
-  Further arguments for
-  [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md):
-  `format` (`"auto"`, `"wide"`, `"long"` or `"onehot"`, to force a
-  reading of `data`), and for event logs
-  [`prepare()`](https://pak.dynasite.org/Nestimate/reference/prepare.md)'s
-  time options `unix_time_unit`, `is_unix_time` and `custom_format`.
-  `method` cannot be given: each alias has its own (error of class
-  `nestimate_bad_input`).
+  Passes additional arguments to
+  [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md),
+  such as `format` (`"auto"`, `"wide"`, `"long"`, or `"onehot"`) and the
+  event-log time options `unix_time_unit`, `is_unix_time`, and
+  `custom_format`. Do not supply `method`, because each alias fixes its
+  own method.
 
 - order:
 
-  The column that orders events sharing a timestamp; without it, those
-  events keep their row order. Default `NULL`.
+  Names a tie-breaking column for events that share the same timestamp.
+  When `NULL` (the default), tied events keep their original row order.
 
 - time_threshold:
 
-  The longest gap, in seconds, between two events of the same sequence
-  in an event log; a longer gap starts a new sequence. `FALSE` turns the
-  split off, so each actor (or actor-session) is one sequence. Default
-  `900`.
+  Sets the maximum gap, in seconds, allowed between consecutive events
+  in the same event-log sequence. Longer gaps start a new sequence, and
+  `FALSE` disables gap splitting so each actor or actor-session stays
+  one sequence. The default is `900`.
 
 - timezone:
 
-  The Olson time zone for timestamps without an offset (passed to
-  [`prepare()`](https://pak.dynasite.org/Nestimate/reference/prepare.md));
-  timestamps with an offset, such as `...Z` or `+02:00`, are converted
-  from it. Default `"UTC"`.
+  Sets the Olson time zone for timestamps that lack an offset.
+  Timestamps carrying an offset (such as `...Z` or `+02:00`) are
+  converted from that offset instead. The default is `"UTC"`.
 
 - state_cols:
 
-  The columns of a wide table that are sequence positions; every other
-  column goes to the network's metadata. Declared columns are positions
-  even when they hold only 0 and 1. With nothing declared, the frame
-  must be one column or hold position columns named as a numbered run (a
-  shared prefix and a number, `T1`, `T2`, ..., or `1`, `2`, ...);
-  numeric columns beside the run and character or factor columns outside
-  it are then covariates. Any other frame, and columns of only 0 and 1,
-  raise an error of class `nestimate_bad_input`: nothing says whether
-  they are positions or one-hot codes. Default `NULL`.
+  Names the wide-table columns that represent sequence positions; all
+  other columns become network metadata. Declared columns stay positions
+  even when they contain only `0` and `1`. When `NULL` (the default),
+  the table must have one column or a numbered run of position columns
+  (such as `T1`, `T2` or `1`, `2`), with extra numeric columns treated
+  as covariates and outside character or factor columns treated as
+  covariates. Any other table, and columns of only `0` and `1`, must be
+  declared, because nothing says whether they are positions or one-hot
+  codes.
 
 - metadata_cols:
 
-  Columns to keep as the network's metadata (covariates), never as
-  positions; they cannot overlap `state_cols`. A column left out of a
-  numbered run of positions is named in a message of class
-  `nestimate_column_role`, and listing it here or in `state_cols`
-  settles it. Default `NULL`.
+  Names columns to retain as network metadata (covariates) rather than
+  sequence positions, with no overlap with `state_cols`. A column left
+  out of a numbered run is named in a message, and listing it here or in
+  `state_cols` settles its role. The default is `NULL`.
 
 - codes:
 
-  The one-hot code columns (one per state, 1 when the state is active);
-  setting them declares one-hot data. Default `NULL`.
+  Names the one-hot indicator columns (one per state, `1` when active)
+  and marks `data` as one-hot data. The default is `NULL`.
 
 - window_size:
 
-  For one-hot data: how many consecutive rows form one window. Default
-  `3`. Windows on sequence data are set through `params` instead.
+  Sets how many consecutive rows form one window for one-hot data,
+  defaulting to `3L`. For sequence data, windowing is configured inside
+  `params` instead.
 
 - mode:
 
-  For one-hot data: `"non-overlapping"` (default) or `"overlapping"`
-  windows;
+  Chooses `"non-overlapping"` (the default) or `"overlapping"` windows
+  for one-hot data. See
   [`build_wtna()`](https://pak.dynasite.org/Nestimate/reference/build_wtna.md)
-  describes how overlapping windows are counted.
+  for how overlapping window counts are computed.
 
 - group:
 
-  A column to split the data by: one network per value, returned as a
-  `netobject_group`. Default `NULL`.
+  Names a column used to split the data into separate networks,
+  returning a grouped network object. The default is `NULL`.
 
 - scaling:
 
-  Rescaling applied to the weights after estimation, in the order given:
-  `"minmax"` rescales the weights to run from 0 to 1, over every cell
-  for the transition methods (tna's rule, so with no zero cell the
-  smallest weight becomes 0) and over the non-zero weights, into (0,
-  1\], for the other methods, `"max"` divides by the largest absolute
-  weight, `"rank"` replaces the non-zero weights by their ranks (1 for
-  the smallest; tied weights share the average of their ranks), and
-  `"normalize"` makes each row's absolute weights sum to 1; an
-  undirected network whose matrix it makes asymmetric becomes directed,
-  so both of a pair's values are kept as edges. Zero weights stay zero
-  under every option. `"minmax"` and `"rank"` read the signed weight, so
-  on a network with negative edges (`cor`, `pcor`, `glasso`, `ising`,
-  `mgm`) every weight comes out positive and the most negative edge gets
-  the lowest value: a partial correlation of -0.10 among positive ones
-  becomes a small positive weight. `"max"` and `"normalize"` keep the
-  signs. Combine them as in `c("rank", "minmax")`. Default `NULL`
-  (none).
+  Applies post-estimation rescaling to edge weights in the order given,
+  while keeping zero weights at zero. Options are:
+
+  - `"minmax"`: Rescales weights to `[0, 1]` across all cells for
+    transition methods (so with no zero cell the smallest weight becomes
+    `0`) or across non-zero weights into `(0, 1]` for other methods.
+
+  - `"max"`: Divides weights by the largest absolute weight while
+    preserving signs.
+
+  - `"rank"`: Replaces non-zero weights with their ranks (`1` for the
+    smallest; ties receive the average rank).
+
+  - `"normalize"`: Scales each row so absolute weights sum to `1`,
+    preserving signs; an undirected matrix that becomes asymmetric is
+    kept as directed edges for both directions.
+
+  Both `"minmax"` and `"rank"` read the signed weight, so on a network
+  with negative edges (`cor`, `pcor`, `glasso`, `ising`, `mgm`) every
+  weight comes out positive and the most negative edge gets the lowest
+  value. A partial correlation of `-0.10` among positive ones becomes a
+  small positive weight. Options can be combined, such as
+  `c("rank", "minmax")`. The default is `NULL`.
 
 - threshold:
 
-  Weights whose absolute value is below this are set to zero. The
-  comparison is made after `scaling`, on the scaled weights: with
-  `scaling = "max"` and `threshold = 0.5`, every edge under half the
-  largest weight is removed. Default `0` (none).
+  Sets a cutoff on scaled edge weights after `scaling`; weights with
+  absolute value below this number become zero. For example,
+  `scaling = "max"` with `threshold = 0.5` drops edges below half the
+  largest weight. The default is `0`.
 
 - labels:
 
-  New display labels for the nodes, applied after estimation: a
+  Supplies replacement display labels applied after estimation as a
   two-column data frame (`name`, `label`), a named character vector
-  `c(name = "label")` or a named list. It rewrites `nodes$label`, the
-  weight matrix's dimnames, the states in `data` and the names of
-  `initial`; `nodes$name` keeps the original names, and nodes not listed
-  keep their names everywhere. Default `NULL`.
+  `c(name = "label")`, or a named list. It updates node display labels,
+  weight-matrix dimnames, states in `data`, and names of `initial`,
+  while leaving underlying node names and unlisted nodes unchanged. The
+  default is `NULL`.
 
 - params:
 
-  Settings for the estimator, as a named list. Transitions are counted
-  with tna's `weighted` and `concat` options, and `window_size` (with
-  `window_span`, or `windowed = TRUE` for a size of 2) counts them
-  between consecutive non-overlapping blocks of that many positions, as
+  Supplies estimator settings as a named list, defaulting to
+  [`list()`](https://rdrr.io/r/base/list.html). It carries
+  transition-counting options (`weighted`, `concat`) and windowing
+  options (`window_size` with `window_span`, or `windowed = TRUE` for
+  size `2`). With a window, transitions are counted between consecutive
+  non-overlapping blocks of that many positions, as
   [`tna::tna()`](https://sonsoles.me/tna/reference/build_model.html)
-  does; `mode = "overlapping"` then raises a warning of class
-  `nestimate_ignored_mode`. The network keeps these settings, and the
-  resampling verbs such as
+  does, and `mode = "overlapping"` has no effect and gives a warning.
+  The network keeps these settings, and the resampling verbs such as
   [`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
-  re-estimate with them. Default
-  [`list()`](https://rdrr.io/r/base/list.html).
+  estimate again with them.
 
 ## Value
 
-A `netobject` (a `netobject_group` with `group`), as
-[`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
-returns it: print it for an overview, read the edges with
+Returns a network object (or a grouped network object when `group` is
+set), matching
+[`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md).
+Printing the object gives an overview,
 [`extract_edges()`](https://pak.dynasite.org/Nestimate/reference/extract_edges.md)
-and the weights with
-[`extract_transition_matrix()`](https://pak.dynasite.org/Nestimate/reference/extract_transition_matrix.md),
-and draw it with
-[`cograph::splot()`](https://sonsoles.me/cograph/reference/splot.html).
+returns the edges,
+[`extract_transition_matrix()`](https://pak.dynasite.org/Nestimate/reference/extract_transition_matrix.md)
+returns the weights, and
+[`cograph::splot()`](https://sonsoles.me/cograph/reference/splot.html)
+draws the network.
 
 ## References
 
@@ -233,7 +249,7 @@ Saqr, M., López-Pernas, S., Törmänen, T., Kaliisa, R., Misiejuk, K., &
 Tikka, S. (2025). Transition network analysis: A novel framework for
 modeling, visualizing, and identifying the temporal patterns of learners
 and learning processes. In *Proceedings of the 15th International
-Learning Analytics and Knowledge Conference (LAK25)* (pp. 351–361). ACM.
+Learning Analytics and Knowledge Conference (LAK25)* (pp. 351-361). ACM.
 [doi:10.1145/3706468.3706513](https://doi.org/10.1145/3706468.3706513)
 
 Tikka, S., López-Pernas, S., & Saqr, M. (2025). tna: An R package for
@@ -245,7 +261,7 @@ transition network analysis. *Applied Psychological Measurement*.
 [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
 for every method;
 [`build_ftna()`](https://pak.dynasite.org/Nestimate/reference/build_ftna.md),
-[`build_atna()`](https://pak.dynasite.org/Nestimate/reference/build_atna.md)
+[`build_atna()`](https://pak.dynasite.org/Nestimate/reference/build_atna.md),
 and
 [`build_cna()`](https://pak.dynasite.org/Nestimate/reference/build_cna.md)
 for the other transition networks;

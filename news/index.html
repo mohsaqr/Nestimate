@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">Nestimate</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -53,6 +53,13 @@
       <small>Source: <a href="https://github.com/mohsaqr/Nestimate/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.5.2" id="nestimate-152">Nestimate 1.5.2<a class="anchor" aria-label="anchor" href="#nestimate-152"></a></h2>
+<ul><li>
+<code><a href="../reference/transition_effects.html">transition_effects()</a></code> and <code><a href="../reference/transition_curve.html">transition_curve()</a></code> draw their bootstrap intervals about twice as fast, with the same numbers under the same seed: the patterns of each resample are counted without <code><a href="https://rdrr.io/r/stats/aggregate.html" class="external-link">aggregate()</a></code>, each distinct covariate row is predicted once, and a resample is a set of row numbers instead of a new data frame.</li>
+<li>
+<code>transition_regression(estimator = "firth")</code> is about ten times faster: brglm2 is given one row per distinct covariate row with the counts of the next states. Coefficients agree with the earlier ones to 4e-15 and the reported deviance is unchanged.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.5.1" id="nestimate-151">Nestimate 1.5.1<a class="anchor" aria-label="anchor" href="#nestimate-151"></a></h2>
 <ul><li>

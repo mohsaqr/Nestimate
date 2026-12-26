@@ -1,28 +1,22 @@
 # Build a node-level network with clusters as node groups
 
-`as_htna()` builds the full node-level network from the original data
-with
-[`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
-and attaches a cluster to every node, returning a single `htna` network:
-every state is a node, and the clusters group the nodes. It is the
-node-level counterpart of
-[`build_mcml()`](https://pak.dynasite.org/Nestimate/reference/build_mcml.md):
-where
+`as_htna()` builds a single node-level network from your data and
+attaches a cluster label to each node. Researchers use it when they want
+to keep every state and every transition, including transitions between
+clusters, rather than collapsing the network to cluster-level summaries
+as
 [`build_mcml()`](https://pak.dynasite.org/Nestimate/reference/build_mcml.md)
-collapses the network to a cluster-level (macro) summary, `as_htna()`
-keeps every node and every transition, including the between-cluster
-transitions an `mcml` keeps only in aggregate. It takes data with a
-clustering, an `mcml` (which supplies the clustering, and often the
-data), or a fitted `net_mmm`.
-
-The result is an ordinary `netobject`, so the inference verbs apply to
-it
-([`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md),
+does. You can pass data with a clustering, a
+[`build_mcml()`](https://pak.dynasite.org/Nestimate/reference/build_mcml.md)
+result that already holds cluster assignments, or a mixture fitted by
+[`cluster_mmm()`](https://pak.dynasite.org/Nestimate/reference/cluster_mmm.md).
+The returned network works with the package's inference and plotting
+functions, including
+[`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md),
 [`net_centrality()`](https://pak.dynasite.org/Nestimate/reference/net_centrality.md),
-[`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md)),
+[`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md),
 and
-[`cograph::plot_htna()`](https://sonsoles.me/cograph/reference/plot_htna.html)
-draws it as a grouped network.
+[`cograph::plot_htna()`](https://sonsoles.me/cograph/reference/plot_htna.html).
 
 ## Usage
 
@@ -43,89 +37,95 @@ as_htna(x, clusters = NULL, method = "relative", ...)
 
 - x:
 
-  The data, in any form
+  Supplies the input to convert into a node-level network. It accepts
+  data that
   [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
-  accepts (a sequence data frame, an event log, an edge list, a
-  transition matrix, a `netobject` or a `tna` model); or an `mcml`
-  object, which provides the cluster membership and, when it was built
-  from a wide sequence frame or an event log, the data as well (see
-  `data`); or a `net_mmm` fitted by
+  reads (a sequence data frame, an event log, or a transition matrix), a
+  [`build_mcml()`](https://pak.dynasite.org/Nestimate/reference/build_mcml.md)
+  result, or a mixture fitted by
   [`cluster_mmm()`](https://pak.dynasite.org/Nestimate/reference/cluster_mmm.md)
-  on an HTNA network, which is materialised into one HTNA per sequence
-  cluster using its preserved actor partition.
+  on an HTNA network. A
+  [`build_mcml()`](https://pak.dynasite.org/Nestimate/reference/build_mcml.md)
+  result provides the cluster of each node and, when it keeps its
+  source, the data as well. When `x` is a fitted mixture, the function
+  materialises one HTNA network per sequence cluster using its preserved
+  actor partition.
 
 - clusters:
 
-  The cluster of each node: a named list of node-name vectors, a
-  membership vector with one value per node (in the order of the built
-  network's nodes, alphabetical for sequence data, or named by node), or
-  a two-column data frame of node and cluster names. Default `NULL`,
-  under which the node groups of the network (`node_groups` with `node`
-  and `group` columns) or an `mcml`'s clusters are used; with neither,
-  an error is raised. Every node must belong to a cluster, and
-  unassigned nodes are named in an error. A fitted `net_mmm` takes no
-  `clusters`: passing them raises an error.
+  Defines which cluster each node belongs to. By default (`NULL`), the
+  function uses the clusters stored in a
+  [`build_mcml()`](https://pak.dynasite.org/Nestimate/reference/build_mcml.md)
+  result. For any other data, `clusters` is required. You can supply a
+  named list of node-name vectors, a membership vector with one value
+  per node, in the node order of the network (alphabetical for sequence
+  data) or named by node, or a two-column data frame of node and cluster
+  names; every node must be assigned, and a fitted mixture does not
+  accept `clusters`.
 
 - method:
 
-  The estimator passed to
+  Sets the network estimator passed to
   [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md).
-  Default `"relative"` (row-normalised transitions).
+  The default is `"relative"`, which computes row-normalised
+  transitions.
 
 - ...:
 
-  Further arguments for
+  Passes additional arguments to
   [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md),
-  such as `actor`, `action` and `time` for an event log. A `group`
-  argument raises an error, because a single network is expected.
+  such as `actor`, `action`, and `time` for an event log. Supplying a
+  `group` argument is not supported because `as_htna()` expects a single
+  network.
 
 - data:
 
-  For the `mcml` method: the original data the `mcml` was built from.
-  Optional when it was built from a wide sequence frame, a character
-  sequence matrix, or an event log (which
+  Provides the original data when `x` is a
   [`build_mcml()`](https://pak.dynasite.org/Nestimate/reference/build_mcml.md)
-  turns into sequences first): that source is kept on the object, so
-  `as_htna(mcml)` works on its own, except for an `mcml` built with
-  `labels`, whose kept source holds the original state names (pass
-  `clusters` with those names then). Required for an `mcml` built from a
-  matrix, an edge list, a `netobject` or a `tna` model, which keep no
-  usable node-level source; without it an error is raised. Default
-  `NULL`.
+  result. The default is `NULL`. The argument is optional when `x` was
+  built from a wide sequence frame, a character sequence matrix, or an
+  event log, because that source is kept on the object. It is required
+  when `x` was built from a transition matrix, an edge list, a network,
+  or a `tna` model. The data you pass must be of a kind that `x`
+  accepts, such as the original sequences.
 
 ## Value
 
-For data and `mcml` input, a single `htna` network (class
-`c("htna", "netobject", "cograph_network")`) over all nodes. Print it
-for an overview, call [`summary()`](https://rdrr.io/r/base/summary.html)
-for its network metrics, and draw it with
-[`cograph::plot_htna()`](https://sonsoles.me/cograph/reference/plot_htna.html).
-The clusters are stored as a factor in the `groups` column of the node
-table and as character values in the `group` column of `node_groups`;
-`actor_levels` records their order and is also attached to
-`node_groups`, so the partition survives a round trip. For
-compatibility, the node table also keeps a `cluster` column, and the
-membership is kept in the `"cluster_members"` attribute. A fitted
-`net_mmm` returns an `htna_group`, one HTNA network per sequence
-cluster, with the MMM diagnostics kept; a `net_mmm` fitted on data
-without an HTNA actor partition raises an error.
+For data and
+[`build_mcml()`](https://pak.dynasite.org/Nestimate/reference/build_mcml.md)
+results, `as_htna()` returns a single HTNA network over all nodes.
+Printing the object shows an overview,
+[`summary()`](https://rdrr.io/r/base/summary.html) reports network
+metrics, and
+[`cograph::plot_htna()`](https://sonsoles.me/cograph/reference/plot_htna.html)
+draws the grouped network. Cluster labels are stored as a factor in the
+`groups` column of the node table and as character values in `group`
+inside `node_groups`, with `actor_levels` recording their order on both
+the object and `node_groups`. For backward compatibility, the node table
+also includes a `cluster` column, and membership is stored in the
+`"cluster_members"` attribute. For a fitted mixture, the function
+returns a group containing one HTNA network per sequence cluster along
+with the mixture diagnostics, provided the model carries an HTNA actor
+partition.
 
 ## Details
 
 ### Why it rebuilds from data
 
-It rebuilds from data because an `mcml` holds no faithful node-level
-network: its macro sequences are recoded to cluster labels, and its
-per-cluster data keep only that cluster's states, so the node-level
-transitions between clusters survive only in the original data. An
-`mcml` therefore supplies the cluster membership, and either the source
-it retained or the `data` passed supplies the transitions.
+A
+[`build_mcml()`](https://pak.dynasite.org/Nestimate/reference/build_mcml.md)
+result does not preserve a complete node-level network because its macro
+sequences are recoded to cluster labels and its per-cluster data keep
+only states within each cluster. As a result, transitions between states
+in different clusters remain only in the original data. `as_htna()`
+takes the cluster membership from the
+[`build_mcml()`](https://pak.dynasite.org/Nestimate/reference/build_mcml.md)
+result and rebuilds the transitions from the retained source or from
+`data`.
 
 ## See also
 
-[`build_mcml`](https://pak.dynasite.org/Nestimate/reference/build_mcml.md),
-[`build_network`](https://pak.dynasite.org/Nestimate/reference/build_network.md);
-plot with
+`build_mcml`, `build_network`; plot with
 [`cograph::plot_htna()`](https://sonsoles.me/cograph/reference/plot_htna.html).
 
 ## Examples

@@ -1,21 +1,27 @@
 # Aggregate a network's weights to clusters of nodes
 
 `cluster_summary()` aggregates a node-level weight matrix to clusters of
-nodes and returns an `mcml` object with two levels: a macro network
-whose entry (i, j) combines every edge from a node of cluster i to a
-node of cluster j (the diagonal combines the edges inside a cluster),
-and one within-cluster network per cluster, the submatrix of its nodes.
-It takes a weight matrix, a `netobject`, a bare `cograph_network` or a
-`tna` model, and the clusters as a membership vector, a node-to-cluster
-data frame or a named list. This is the matrix route of Multi-Cluster
-Multi-Level (MCML) analysis;
+nodes. It returns an object with two levels: a macro network and one
+within-cluster network per cluster. Entry `(i, j)` of the macro network
+combines every edge from a node of cluster `i` to a node of cluster `j`,
+and the diagonal combines the edges inside a cluster. Each
+within-cluster network is the submatrix of its cluster's nodes.
+
+Use `cluster_summary()` when you start from a weight matrix, a network
+object from
+[`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
+or a bare network object, or a `tna` model. It also accepts an existing
+result of `cluster_summary()` or
+[`build_mcml()`](https://pak.dynasite.org/Nestimate/reference/build_mcml.md)
+and returns it unchanged. This is the matrix route of Multi-Cluster
+Multi-Level analysis, and
 [`build_mcml()`](https://pak.dynasite.org/Nestimate/reference/build_mcml.md)
 calls it for matrix input.
 
-The macro weights are arithmetic aggregates (see `method`) of weights
-that already exist. They are not row-normalised and are not the
-transition probabilities of a process over clusters: the transitions
-between clusters can be counted only from the sequences, which
+The macro weights are arithmetic aggregates of existing weights,
+controlled by `method`. They are not row-normalised and are not
+transition probabilities over clusters. Transitions between clusters can
+be counted only from sequences, which
 [`build_mcml()`](https://pak.dynasite.org/Nestimate/reference/build_mcml.md)
 does (its default `type = "tna"` gives transition probabilities between
 clusters).
@@ -38,162 +44,128 @@ cluster_summary(
 
 - x:
 
-  The node-level network: a numeric square matrix whose row and column
-  names (identical, in the same order) label the nodes, with finite
-  weights such as transition counts, co-occurrence frequencies or
-  probabilities; a `netobject` from
-  [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
-  or a bare `cograph_network`, whose weight matrix is used; or a `tna`
-  model, whose weights are used. An `mcml` object is returned unchanged.
-  A matrix without names labels its nodes `"1"`, `"2"`, ....
+  The node-level network. It can be a numeric square matrix with finite
+  weights (such as transition counts, co-occurrence frequencies, or
+  probabilities) whose identical row and column names label the nodes in
+  the same order. It can also be a network object from
+  [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md),
+  a bare network object, or a `tna` model, in which case its weight
+  matrix is used. A matrix without names labels its nodes `"1"`, `"2"`,
+  and so on, and an existing result of `cluster_summary()` or
+  [`build_mcml()`](https://pak.dynasite.org/Nestimate/reference/build_mcml.md)
+  is returned unchanged.
 
 - clusters:
 
-  The cluster of each node, required (`NULL`, the default, raises an
-  error;
-  [`build_mcml()`](https://pak.dynasite.org/Nestimate/reference/build_mcml.md)
-  is the verb that reads clusters from a `netobject`'s node table).
-  Accepted forms:
+  The cluster assignment for each node, which is required: the default
+  `NULL` raises an error
+  ([`build_mcml()`](https://pak.dynasite.org/Nestimate/reference/build_mcml.md)
+  reads clusters from a network's node table instead). Every node must
+  belong to exactly one cluster, and an unknown node, a duplicate, an
+  omission, or an empty cluster raises an error. Accepted forms are:
 
-  membership vector
+  - Membership vector: One value per node in matrix-row order, or a
+    named vector matched by name; numeric values sort clusters, while
+    character values follow first appearance.
 
-  :   One value per node, in the order of the matrix rows, such as
-      `c(1, 1, 2, 2, 3, 3)` or `c("A", "A", "B")`. A named vector is
-      matched to the nodes by name instead. Numeric values give clusters
-      in sorted order, character values in order of first appearance.
+  - Data frame: Node names in the first column and cluster names in the
+    second, producing clusters in alphabetical order.
 
-  data frame
-
-  :   Node names in the first column, cluster names in the second, such
-      as
-      `data.frame(node = c("A", "B", "C"), group = c("G1", "G1", "G2"))`;
-      the clusters come in alphabetical order.
-
-  named list
-
-  :   Cluster names mapped to their nodes, such as
-      `list(Alpha = c("A", "B"), Beta = c("C", "D"))`; the clusters keep
-      the list's order.
-
-  Every node must belong to exactly one cluster: an unknown node, a node
-  listed twice, a node left out or an empty cluster raises an error.
+  - Named list: Cluster names mapped to their node vectors, keeping the
+    list's order.
 
 - method:
 
-  How the edges between (or within) two clusters are combined into one
-  weight, with
-  [`net_aggregate_weights()`](https://pak.dynasite.org/Nestimate/reference/net_aggregate_weights.md);
-  zero edges are left out first.
+  Controls how edges between or within two clusters are combined into
+  one weight, after leaving out zero edges. The default is `"sum"`.
 
-  `"sum"`
+  - `"sum"`: Keeps the total weight and total flow, which fits counts
+    such as transition frequencies.
 
-  :   (default) The total weight, which keeps the total flow. Suits
-      counts such as transition frequencies.
+  - `"mean"`: Computes the mean weight so a five-node cluster does not
+    get five times the weight of a one-node cluster, which fits
+    probability matrices.
 
-  `"mean"`
+  - `"median"`: Computes the median weight to reduce the effect of
+    extreme weights.
 
-  :   The mean weight, so a cluster of 5 nodes does not get 5 times the
-      weight of a cluster of 1. Suits a matrix of probabilities (rows
-      summing to 1), where a sum would grow with cluster size.
+  - `"max"`: Takes the strongest connection.
 
-  `"median"`
+  - `"min"`: Takes the weakest connection.
 
-  :   The median weight, less affected by a few extreme weights.
+  - `"density"`: Divides the total weight by `n_i * n_j` possible edges,
+    matching `"mean"` with no zero edges and falling below it otherwise.
 
-  `"max"`
-
-  :   The strongest connection.
-
-  `"min"`
-
-  :   The weakest connection.
-
-  `"density"`
-
-  :   The total weight divided by the number of possible edges between
-      the two clusters (`n_i * n_j`). It equals `"mean"` when the block
-      has no zero edges and is smaller than it when it has some.
-
-  `"geomean"`
-
-  :   The geometric mean of the positive weights, for multiplicative
-      processes.
+  - `"geomean"`: Computes the geometric mean of positive weights for
+    multiplicative processes.
 
 - directed:
 
-  Whether the network is directed, so that A-\>B and B-\>A are separate
-  edges. Default `TRUE`. `FALSE` replaces the matrix by the mean of it
-  and its transpose before aggregating, which makes every layer
-  symmetric; each undirected edge then counts once, so a cluster's macro
-  self-loop aggregates the upper triangle of its block with the diagonal
-  (and `"density"` divides by its `n_i (n_i + 1) / 2` possible edges).
+  Controls whether `A -> B` and `B -> A` are treated as separate edges.
+  The default is `TRUE`. Setting `FALSE` replaces the matrix by the mean
+  of itself and its transpose before aggregating, making each layer
+  symmetric so each undirected edge counts once: a cluster's macro
+  self-loop aggregates the upper triangle of its block with the
+  diagonal, and `"density"` divides it by `n_i * (n_i + 1) / 2`.
 
 - compute_within:
 
-  Whether to build the within-cluster networks, one n_i x n_i matrix per
-  cluster. Default `TRUE`; `FALSE` skips them when only the macro
-  network is needed, and
-  [`summary()`](https://rdrr.io/r/base/summary.html) then reports their
-  totals as `NA`.
+  Controls whether to build the `n_i x n_i` within-cluster networks. The
+  default is `TRUE`. Setting `FALSE` skips those matrices when only the
+  macro network is needed, and summary tables then report their totals
+  as `NA`.
 
 ## Value
 
-An `mcml` object. Print it for the aggregation method, the node and
-cluster counts, the clusters and the macro weights;
-[`summary()`](https://rdrr.io/r/base/summary.html) returns a data frame
-with one row per cluster with its size, total absolute within-cluster
-weight and between-cluster weight sent and received (described under
-[`build_mcml()`](https://pak.dynasite.org/Nestimate/reference/build_mcml.md));
+The function returns an object with the macro network and the
+within-cluster networks. Printing it shows the aggregation method, node
+and cluster counts, the clusters with their nodes, and the macro
+weights. Calling [`summary()`](https://rdrr.io/r/base/summary.html)
+returns a data frame with one row per cluster containing its size, total
+absolute within-cluster weight, and between-cluster weight sent and
+received (with `directed = FALSE`, the received weight is `NA`;
+described under
+[`build_mcml()`](https://pak.dynasite.org/Nestimate/reference/build_mcml.md)).
 [`as_tna()`](https://pak.dynasite.org/Nestimate/reference/as_tna.md)
-turns the layers into a `netobject_group`;
+converts the layers into a network group, and
 [`simplicial_features()`](https://pak.dynasite.org/Nestimate/reference/simplicial_features.md)
-summarises the topology of each within-cluster network.
-[`macro_network()`](https://pak.dynasite.org/Nestimate/reference/macro_network.md),
-which opens chosen clusters into their states, needs an `mcml` built
-from sequences by
+summarises each within-cluster network's topology. Expanding a chosen
+cluster back into its states with
+[`macro_network()`](https://pak.dynasite.org/Nestimate/reference/macro_network.md)
+requires an object built from sequences by
 [`build_mcml()`](https://pak.dynasite.org/Nestimate/reference/build_mcml.md);
-on this result it raises an error of class `nestimate_no_expand_source`.
-The object's fields:
+on this result it raises an error.
 
-- macro:
+The object contains these fields:
 
-  The cluster-level layer (class `mcml_layer`): `weights`, the k x k
-  matrix of aggregated weights, diagonal included and rows not
-  normalised; `inits`, the column sums of that matrix normalised to sum
-  to 1 (equal shares when every weight is zero); `labels`, the cluster
-  names; and `data`, `NULL` on this route.
+- `macro`: The cluster-level layer containing `weights` (the `k x k`
+  unnormalised matrix including the diagonal), `inits` (column sums
+  normalised to sum to `1`, or equal shares when their total is not
+  positive), `labels` (cluster names), and `data` (`NULL` on this
+  route).
 
-- clusters:
-
-  A named list of one `mcml_layer` per cluster: the n_i x n_i submatrix
-  of its nodes, self-loops included, and its normalised column sums as
-  `inits` (1 for a single-node cluster). `NULL` when
+- `clusters`: A named list with one layer per cluster, holding its
+  `n_i x n_i` submatrix including self-loops and its normalised column
+  sums as `inits` (`1` for a single-node cluster), or `NULL` when
   `compute_within = FALSE`.
 
-- cluster_members:
+- `cluster_members`: A named list mapping each cluster name to its node
+  labels.
 
-  A named list of each cluster's node labels, such as
-  `list(A = c("n1", "n2"), B = c("n3", "n4", "n5"))`.
-
-- edges:
-
-  `NULL`: a matrix carries no node-level transitions. The sequence and
-  edge-list routes of
+- `edges`: `NULL`, because a matrix carries no node-level transitions;
+  sequence and edge-list routes in
   [`build_mcml()`](https://pak.dynasite.org/Nestimate/reference/build_mcml.md)
-  fill it.
+  populate it.
 
-- meta:
-
-  A list with `type` (always `"aggregate"` here), `method`, `directed`,
-  `n_nodes`, `n_clusters`, `cluster_sizes` (a named integer vector) and
-  `source` (`"matrix"`).
+- `meta`: A list containing `type` (always `"aggregate"` here),
+  `method`, `directed`, `n_nodes`, `n_clusters`, `cluster_sizes` (a
+  named integer vector), and `source` (`"matrix"`).
 
 ## Details
 
 ### Workflow
 
-A typical MCML analysis:
-
+A typical Multi-Cluster Multi-Level analysis follows four steps:
 
     # 1. Create the node-level network
     net <- build_network(data, method = "relative")
@@ -210,39 +182,36 @@ A typical MCML analysis:
 
 ### The macro matrix
 
-The macro matrix has clusters as both rows and columns. An off-diagonal
-entry (i, j) is the aggregated weight from cluster i to cluster j; a
-diagonal entry (i, i) aggregates the edges inside cluster i.
+The macro matrix places clusters on both rows and columns. An
+off-diagonal entry `(i, j)` aggregates weights from cluster `i` to
+cluster `j`, and a diagonal entry `(i, i)` aggregates weights inside
+cluster `i`.
 
-Rows are not normalised: each entry is the aggregate `method` produces.
-Row-normalising an arithmetic aggregate here (the old `type = "tna"`
-combined with `method = "min"`, `"mean"` and so on) gave rows that sum
-to 1 but are not a probability distribution over any process, which is
-why `type` was removed from the matrix route. The sequence and edge-list
-routes of
+Rows are not normalised, so each entry is the aggregate `method`
+produces. Row-normalising an arithmetic aggregate (the old
+`type = "tna"`) previously produced rows summing to `1` that did not
+form a probability distribution, so `type` was removed from the matrix
+route. Sequence and edge-list routes in
 [`build_mcml()`](https://pak.dynasite.org/Nestimate/reference/build_mcml.md)
-keep `type`: there the aggregate is always a count, and `type` chooses
-between well-defined network constructions.
+keep `type` because their aggregates are counts.
 
 ### Choosing method
 
-|  |  |  |
-|----|----|----|
-| **Input data** | **Suggested method** | **Reason** |
-| Edge counts | `"sum"` | Keeps the total flow between clusters |
-| Transition matrix | `"mean"` | Avoids cluster-size bias |
-| Correlation matrix | `"mean"` | Average correlations |
-| Dense weighted | `"max"` / `"median"` | Less sensitive to single weights |
+- Edge counts: `"sum"` keeps the total flow between clusters.
+
+- Transition matrix: `"mean"` avoids cluster-size bias.
+
+- Correlation matrix: `"mean"` averages correlations.
+
+- Dense weighted: `"median"` reduces sensitivity to single weights, and
+  `"max"` keeps the strongest connection.
 
 ## See also
 
-[`build_mcml`](https://pak.dynasite.org/Nestimate/reference/build_mcml.md)
-to build an mcml from raw transitions instead of a weight matrix,
-[`as_tna`](https://pak.dynasite.org/Nestimate/reference/as_tna.md) to
-promote the layers to netobjects,
-[`macro_network`](https://pak.dynasite.org/Nestimate/reference/macro_network.md)
-for the cluster-level network with one cluster expanded back into its
-member states
+`build_mcml` to build the same kind of model from raw transitions
+instead of a weight matrix, `as_tna` to promote the layers to networks,
+`macro_network` for the cluster-level network with one cluster expanded
+back into its member states
 
 ## Examples
 

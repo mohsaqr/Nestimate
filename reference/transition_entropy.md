@@ -1,33 +1,35 @@
 # Compute the transition entropy of a Markov chain
 
-`transition_entropy()` measures how uncertain a Markov chain's next step
-is, at three levels: the branching entropy of each state (how evenly its
-outgoing transitions spread), the entropy of the stationary
-distribution, and the chain's entropy rate, the average uncertainty per
-step. It takes a transition network, a `tna` model, a transition matrix
-or wide sequence data; a `netobject_group` gives one result per group.
-The entropy rate \$\$h(P) = -\sum_i \pi_i \sum_j P\_{ij} \log_b
-P\_{ij},\$\$ with \\\pi\\ the stationary distribution, is the per-step
-uncertainty of the chain's trajectories (Cover & Thomas, 2006, ch. 4).
-It was introduced to behavioural research as gaze transition entropy by
-Krejtz et al. (2015) and tracked in real time as mobile transition
-matrix entropy by Krejtz et al. (2025). The normalised values divide by
-\\\log_b n\\, the entropy of uniform branching among \\n\\ states; they
-are the scale-free variants those papers report.
+`transition_entropy()` measures how uncertain the next step of a Markov
+chain is. It reports three levels: the branching entropy of each state
+(how evenly its outgoing transitions spread), the entropy of the
+stationary distribution, and the chain's entropy rate (the average
+uncertainty per step).
 
-An entropy rate near 0 means the current state almost fixes the next
-one; near the ceiling \\\log_b n\\ (normalised 1), every next state is
-about equally likely. The redundancy \\H(\pi) - h(P)\\ is the
-uncertainty that knowing the current state removes, zero when successive
-states are independent. All of these are point estimates from one
-transition matrix:
-[`entropy_bayes()`](https://pak.dynasite.org/Nestimate/reference/entropy_bayes.md)
-gives their credible intervals,
-[`entropy_network()`](https://pak.dynasite.org/Nestimate/reference/entropy_network.md)
-shows which transitions carry the entropy, and
-[`entropy_trajectory()`](https://pak.dynasite.org/Nestimate/reference/entropy_trajectory.md)
-how it changes over time. A chain with more than one closed class has
-more than one stationary distribution; check its classes with
+The function accepts a transition network, a `tna` model, a transition
+matrix, or wide sequence data. A grouped network returns one result per
+group. The entropy rate is
+`h(P) = -sum_i pi_i * sum_j P_{ij} * log_b(P_{ij})`, where `pi` is the
+stationary distribution (Cover & Thomas, 2006, ch. 4). Behavioural
+research introduced this measure as gaze transition entropy (Krejtz et
+al., 2015) and later tracked it in real time as mobile transition matrix
+entropy (Krejtz et al., 2025). Normalised values divide by `log_b(n)`,
+the entropy of uniform branching among `n` states, matching the
+scale-free measures in those studies.
+
+An entropy rate near `0` means the current state almost fixes the next
+one. A value near `log_b(n)` (normalised `1`) means every next state is
+about equally likely. Redundancy, `H(pi) - h(P)`, measures the
+uncertainty that knowing the current state removes; it is `0` when
+successive states are independent. All outputs are point estimates from
+one transition matrix. For credible intervals, use
+[`entropy_bayes()`](https://pak.dynasite.org/Nestimate/reference/entropy_bayes.md).
+For edge-level decomposition, use
+[`entropy_network()`](https://pak.dynasite.org/Nestimate/reference/entropy_network.md).
+For changes over time, use
+[`entropy_trajectory()`](https://pak.dynasite.org/Nestimate/reference/entropy_trajectory.md).
+A chain with more than one closed class has more than one stationary
+distribution; check classes with
 [`chain_structure()`](https://pak.dynasite.org/Nestimate/reference/chain_structure.md).
 
 ## Usage
@@ -58,175 +60,168 @@ plot(x, title = "Transition Entropy", fill = "#0072B2", ...)
 
 - x:
 
-  The chain: a `netobject` or `cograph_network` with non-negative
-  transition weights, a `tna` model, a numeric transition matrix, or
-  wide sequence data (a data frame or a character matrix, one row per
-  sequence) that holds a numbered run of positions (T1, T2, ...), from
-  which a relative transition network is built; other columns are set
-  aside with a message. For a frame without such a run, build the
-  network with
-  [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
-  (`state_cols =` or `action =`) and pass that. A `netobject_group`
-  gives one result per group. An association network (`cor`, `pcor`,
-  `glasso`, `ising`, `mgm`) or a matrix with negative entries raises an
-  error of class `nestimate_not_markov`. A `group_tna` (package tna)
-  gives one result per group, as a `netobject_group` does. For the
+  Supply the chain to `transition_entropy()` as a transition network or
+  a cograph network with non-negative weights, a `tna` model, a numeric
+  transition matrix, or wide sequence data (a data frame or character
+  matrix with one row per sequence and numbered position columns `T1`,
+  `T2`, ...). For wide sequence data, a relative transition network is
+  built and other columns are set aside with a message; if the data have
+  no such numbered run, build the network first with
+  `build_network(state_cols = )` or `build_network(action = )`. A
+  grouped network or a `group_tna` model returns one result per group.
+  Association networks (`cor`, `pcor`, `glasso`, `ising`, `mgm`) and
+  matrices with negative entries are rejected. For
   [`print()`](https://rdrr.io/r/base/print.html) and
-  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods: a
-  `transition_entropy()` result;
-  [`print()`](https://rdrr.io/r/base/print.html) also takes a group
-  result.
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html), pass a
+  `transition_entropy()` result, and for
+  [`print()`](https://rdrr.io/r/base/print.html) you may also pass a
+  grouped result.
 
 - base:
 
-  The logarithm base, which sets the unit: `2` (default) for bits,
-  `exp(1)` for nats, `10` for hartleys. Any finite number greater than
-  1; another value raises an error of class `nestimate_bad_input`.
+  Sets the logarithm base and measurement unit. The default is `2`
+  (bits); `exp(1)` gives nats and `10` gives hartleys. Any finite number
+  greater than `1` is accepted.
 
 - normalize:
 
-  Whether rows that do not sum to 1 (a frequency network, a count
-  matrix) are divided by their sums, with a warning. With `FALSE`, such
-  rows raise an error. Default `TRUE`. A state with no outgoing
-  transitions (a row summing to zero) is an error either way.
+  Controls whether rows that do not sum to `1` (such as frequency
+  networks or count matrices) are divided by their row sums. The default
+  is `TRUE`, which rescales rows with a warning; setting `FALSE` rejects
+  unnormalised rows. A row summing to `0` is rejected either way.
 
 - digits:
 
-  For the [`print()`](https://rdrr.io/r/base/print.html) methods:
-  decimal places of the values. Default `3`. The normalised values
-  always print with three decimals.
+  Sets the number of decimal places shown by
+  [`print()`](https://rdrr.io/r/base/print.html) for raw values. The
+  default is `3`. Normalised values are always printed with three
+  decimal places. The print of a grouped result ignores `digits` and
+  shows the entropy rates with four.
 
 - ...:
 
-  For the [`print()`](https://rdrr.io/r/base/print.html),
-  [`summary()`](https://rdrr.io/r/base/summary.html) and
-  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods: not
-  used.
+  Additional arguments passed to
+  [`print()`](https://rdrr.io/r/base/print.html),
+  [`summary()`](https://rdrr.io/r/base/summary.html), or
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) are ignored.
 
 - object:
 
-  For [`summary()`](https://rdrr.io/r/base/summary.html): a
-  `transition_entropy()` result.
+  Supply a `transition_entropy()` result to
+  [`summary()`](https://rdrr.io/r/base/summary.html).
 
 - table:
 
-  For [`summary()`](https://rdrr.io/r/base/summary.html): `"states"`
-  (default), the per-state table, or `"chain"`, the chain-level
-  quantities.
+  Chooses which table [`summary()`](https://rdrr.io/r/base/summary.html)
+  returns. The default is `"states"` for the per-state table, or
+  `"chain"` for chain-level quantities.
 
 - title:
 
-  For [`plot()`](https://rdrr.io/r/graphics/plot.default.html): the plot
-  title. Default `"Transition Entropy"`.
+  Sets the title of the plot drawn by
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html). The default
+  is `"Transition Entropy"`.
 
 - fill:
 
-  For [`plot()`](https://rdrr.io/r/graphics/plot.default.html): the bar
-  fill colour. Default `"#0072B2"`, the Okabe-Ito blue.
+  Sets the bar fill colour in
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html). The default
+  is `"#0072B2"` (Okabe-Ito blue).
 
 ## Value
 
-A `net_transition_entropy` object, or for a `netobject_group` a
-`net_transition_entropy_group`: a named list of them, one per group.
-[`print()`](https://rdrr.io/r/base/print.html) shows the entropy rate,
-stationary entropy and redundancy, raw and normalised, and for a group
-the entropy rate of each group.
-[`summary()`](https://rdrr.io/r/base/summary.html) returns a data frame.
-With `table = "states"` (default), one row per state, sorted by
-contribution, largest first, with the columns `state`, `stationary`
-(\\\pi_i\\), `row_entropy` and `row_entropy_norm` (the branching
-entropy, raw and divided by \\\log_b n\\), `contribution` (\\\pi_i
-H(P\_{i\cdot})\\, the state's additive share of the entropy rate, in
-`base` units) and `contribution_pct` (`contribution` as a percentage of
-the entropy rate; the column sums to 100, or is 0 throughout when the
-entropy rate is 0); for a group, with a `group` column first. With
-`table = "chain"`, four rows (entropy rate, stationary entropy,
-redundancy and the ceiling \\\log_b n\\) with the columns `quantity`,
-`raw`, `normalised` and `unit`; `normalised` is the value divided by the
-ceiling, except for the redundancy, whose `normalised` value is the
-relative redundancy (see `redundancy_norm`), and the ceiling, which
-is 1. For a group, `table = "chain"` gives one row per group (`group`,
-`n_states`, `entropy_rate`, `entropy_rate_norm`, `stationary_entropy`,
-`stationary_entropy_norm`, `redundancy` and `unit`). For a group,
-[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the bar
-chart below in one panel per group.
+`transition_entropy()` returns a result object for a single chain, or a
+named list of results for a grouped input.
+[`print()`](https://rdrr.io/r/base/print.html) prints the entropy rate,
+stationary entropy, and redundancy (raw and normalised), or only the
+entropy rate of each group for a grouped input, and returns its input
+invisibly. [`summary()`](https://rdrr.io/r/base/summary.html) returns a
+data frame:
+
+- With `table = "states"` (ungrouped): one row per state, sorted by
+  `contribution_pct` descending, with columns `state`, `stationary`,
+  `row_entropy`, `row_entropy_norm`, `contribution`, and
+  `contribution_pct` (summing to `100`, or `0` throughout when the
+  entropy rate is `0`). The `contribution` is
+  `stationary * row_entropy`, the additive share of the state in the
+  entropy rate, in `base` units. The `contribution_pct` is the same
+  share as a percentage of the entropy rate.
+
+- With `table = "states"` (grouped): the same columns with `group`
+  first.
+
+- With `table = "chain"` (ungrouped): four rows (`entropy_rate h(P)`,
+  `stationary H(pi)`, `redundancy H(pi)-h(P)`, and `ceiling log_b(n)`)
+  with columns `quantity`, `raw`, `normalised`, and `unit`. The
+  `normalised` value is the raw value divided by the ceiling. For
+  `redundancy`, it is `redundancy_norm` instead; for the ceiling, it is
+  `1`.
+
+- With `table = "chain"` (grouped): one row per group with columns
+  `group`, `n_states`, `entropy_rate`, `entropy_rate_norm`,
+  `stationary_entropy`, `stationary_entropy_norm`, `redundancy`, and
+  `unit`.
+
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) returns a
-`ggplot` bar chart of each state's branching entropy, with bar widths
-proportional to the stationary probability (so a bar's area is
-proportional to the state's contribution), a dashed line at the entropy
-rate \\h(P)\\ and a dotted line at the ceiling \\\log_b n\\ (uniform
-branching). The [`print()`](https://rdrr.io/r/base/print.html) methods
-return their input invisibly. The object's fields:
+`ggplot` bar chart of each state's branching entropy. Bar widths are
+proportional to stationary probability, so the area of a bar is
+proportional to the contribution of the state, with a dashed line at
+`h(P)` and a dotted line at `log_b(n)`. Grouped inputs facet by group.
 
-- row_entropy:
+Object fields:
 
-  Named numeric vector, one value per state: its branching entropy
-  \$\$H(P\_{i\cdot}) = -\sum_j P\_{ij} \log_b P\_{ij}.\$\$
+- `row_entropy`: Named numeric vector of per-state branching entropies
+  `H(P_{i.}) = -sum_j P_{ij} * log_b(P_{ij})`.
 
-- row_entropy_norm:
+- `row_entropy_norm`: `row_entropy` divided by `log_b(n)` in `[0, 1]`,
+  or `0` for all states when `n = 1`.
 
-  `row_entropy` divided by the ceiling \\\log_b n\\, in \\\[0, 1\]\\;
-  all zeros when \\n = 1\\.
+- `stationary`: Named numeric vector giving the stationary distribution
+  `pi`.
 
-- stationary:
+- `stationary_entropy`: `H(pi) = -sum_i pi_i * log_b(pi_i)`, the entropy
+  of `pi` read as an independent draw at each step, and an upper bound
+  on the entropy rate.
 
-  Named numeric vector: the stationary distribution \\\pi\\.
+- `stationary_entropy_norm`: `stationary_entropy` divided by `log_b(n)`.
 
-- stationary_entropy:
-
-  \\H(\pi) = -\sum_i \pi_i \log_b \pi_i\\, the entropy of \\\pi\\ read
-  as an independent draw each step; an upper bound on the entropy rate.
-
-- stationary_entropy_norm:
-
-  `stationary_entropy` divided by the ceiling \\\log_b n\\.
-
-- entropy_rate:
-
-  \\h(P) = \sum_i \pi_i H(P\_{i\cdot})\\, the Shannon-McMillan-Breiman
+- `entropy_rate`: `h(P) = sum_i pi_i * row_entropy`, the per-step
   entropy rate.
 
-- entropy_rate_norm:
+- `entropy_rate_norm`: `entropy_rate` divided by `log_b(n)`.
 
-  `entropy_rate` divided by the ceiling \\\log_b n\\.
+- `redundancy`: `H(pi) - h(P)`, the entropy deficit from serial
+  dependence. It is `0` for an independent chain, in which every row of
+  `P` equals `pi`.
 
-- redundancy:
+- `redundancy_norm`: `(H(pi) - h(P)) / H(pi)` when `H(pi) > 0`,
+  otherwise `0` (not divided by `log_b(n)`). It is the share of the
+  stationary entropy that first-order memory removes.
 
-  \\H(\pi) - h(P)\\, the entropy deficit due to serial dependence; zero
-  for an independent chain (every row of \\P\\ equal to \\\pi\\).
+- `max_entropy`: The ceiling `log_b(n)`.
 
-- redundancy_norm:
+- `base`: The logarithm base used.
 
-  The relative redundancy \\(H(\pi) - h(P)) / H(\pi)\\, the share of the
-  stationary entropy that order-1 memory removes; **not** `redundancy`
-  divided by \\\log_b n\\. `0` when \\H(\pi) = 0\\.
-
-- max_entropy:
-
-  The normalising ceiling \\\log_b n\\.
-
-- base:
-
-  The logarithm base used.
-
-- states:
-
-  Character vector of state names.
+- `states`: Character vector of state names.
 
 ## Details
 
-The convention \\0 \log 0 = 0\\ applies, so an absorbing or
-deterministic row has zero branching entropy. The chain need not be
-irreducible: \\\pi\\ is the eigenvector of \\P^\top\\ for the eigenvalue
-closest to 1, as elsewhere in the package. For a chain with more than
-one closed class this is one stationary distribution among many; when
-some of its probabilities are zero, a warning says so, and they are set
-to machine epsilon and the distribution renormalised before the
-entropies are computed.
+### Zero weights and stationarity
 
-\\h(P) \le H(\pi)\\ holds, with equality if and only if successive
-states are independent. The deficit \\H(\pi) - h(P)\\ is reported as
-`redundancy`, a measure of how much memory the chain has at order 1.
+The convention `0 * log(0) = 0` is used, so an absorbing or
+deterministic row has zero branching entropy. The chain does not need to
+be irreducible. The stationary distribution `pi` is computed from the
+eigenvector of the transposed matrix closest to eigenvalue `1`. When a
+chain has more than one closed class, this yields one stationary
+distribution among several. If any entry of `pi` is zero, a warning is
+issued, those entries are set to machine epsilon, and `pi` is
+renormalised before computing entropies.
+
+### Memory and redundancy
+
+The inequality `h(P) <= H(pi)` always holds, with equality if and only
+if successive states are independent. The difference `H(pi) - h(P)` is
+reported as `redundancy`, which reflects first-order serial dependence.
 
 ## References
 
@@ -248,16 +243,10 @@ System Technical Journal*, 27, 379-423.
 
 ## See also
 
-[`entropy_network`](https://pak.dynasite.org/Nestimate/reference/entropy_network.md)
-for the edge-level decomposition,
-[`entropy_trajectory`](https://pak.dynasite.org/Nestimate/reference/entropy_trajectory.md)
-for the sliding-window version,
-[`entropy_bayes`](https://pak.dynasite.org/Nestimate/reference/entropy_bayes.md)
-for credible intervals;
-[`markov_stability`](https://pak.dynasite.org/Nestimate/reference/markov_stability.md),
-[`passage_time`](https://pak.dynasite.org/Nestimate/reference/passage_time.md),
-[`markov_order_test`](https://pak.dynasite.org/Nestimate/reference/markov_order_test.md),
-[`chain_structure`](https://pak.dynasite.org/Nestimate/reference/chain_structure.md)
+`entropy_network` for the edge-level decomposition, `entropy_trajectory`
+for the sliding-window version, `entropy_bayes` for credible intervals;
+`markov_stability`, `passage_time`, `markov_order_test`,
+`chain_structure`
 
 ## Examples
 

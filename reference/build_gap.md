@@ -1,11 +1,11 @@
 # Estimate a gap transition network analysis model
 
-`build_network(method = "gap")`, or for short `build_gap()`, estimates a
-gap transition network analysis model, which links each state to the
-states up to `max_gap + 1` positions later, each pair weighted by one
-over its distance, as `tna::build_model(type = "gap")` does.
-
-The weights are raw weighted counts; add `scaling = "normalize"` for row
+`build_gap()` estimates a gap transition network analysis model. It is a
+shorthand for `build_network(method = "gap")`. The model links each
+state to states that appear up to `max_gap + 1` positions later,
+weighting each pair by one over its distance, as
+`tna::build_model(type = "gap")` does. The resulting weights are raw
+weighted counts. Set `scaling = "normalize"` to obtain row
 probabilities.
 
 ## Usage
@@ -38,163 +38,170 @@ build_gap(
 
 - data:
 
-  The sequences: a data frame with one row per sequence and one column
-  per position, or an event log (one row per event, with `action` set).
+  Provides the sequences as a data frame with one row per sequence and
+  one column per position, or as an event log with one row per event and
+  `action` set. This method does not read one-hot data.
 
 - start:
 
-  A start state put before every sequence, so the network shows where
-  sequences begin (an edge from it to each sequence's first state).
-  `FALSE` (default) adds none, `TRUE` adds one labelled `"Start"`, and a
-  single string adds one with that label. One-hot data, whose rows are
-  time points rather than sequences, raises an error.
+  Adds a start state before every sequence so the network shows where
+  sequences begin, with an edge to each sequence's first state and, as
+  for any other state, weaker edges to later states up to `max_gap + 1`
+  positions away. The default is `FALSE` (no start state). `TRUE` adds a
+  state labelled `"Start"`, and a single string uses that label.
 
 - end:
 
-  An end state put in the cell after each sequence's last observed
-  state, so the network shows where sequences stop. It has no outgoing
-  edges and no self-loop, unlike
+  Places an end state in the cell after each sequence's last observed
+  state so the network shows where sequences stop. The default is
+  `FALSE` (no end state). `TRUE` uses `"End"`, and a single string uses
+  that label. Unlike
   [`mark_terminal_state()`](https://pak.dynasite.org/Nestimate/reference/mark_terminal_state.md),
-  which fills all trailing missing cells with an absorbing state.
-  `FALSE` (default), `TRUE` (`"End"`) or a single string, as `start`.
+  which fills all trailing missing cells with an absorbing state, an end
+  state has no outgoing edges and no self-loop.
 
 - actor:
 
-  The column naming who each row belongs to (a person, a team). In an
-  event log, each actor's events form a sequence, split further by
-  `session` or `time_threshold`; in one-hot data, each actor's rows.
-  Default `NULL`.
+  Names the column that identifies who each row belongs to, such as a
+  person or a team. The default is `NULL`. In an event log, each actor's
+  events form a sequence that `session` or `time_threshold` can split
+  further.
 
 - action:
 
-  The column holding each event's state; setting it declares the data an
-  event log. Column names give no role: `action`, `actor`, `time` and
-  `session` are read only when set. A column called `Action` with
-  nothing declared raises an error of class `nestimate_bad_input`, and
-  an undeclared time or session column beside `action` is named in a
-  message of class `nestimate_column_role`. Default `NULL`.
+  Names the column holding each event's state, and setting it marks the
+  data as an event log. The default is `NULL`. Column names alone assign
+  no role, so `action`, `actor`, `time`, and `session` are read only
+  when declared. A column called `Action` with nothing declared is
+  therefore refused, and an undeclared time or session column beside
+  `action` is named in a message.
 
 - time:
 
-  The timestamp column of an event log. Events are ordered by it, and a
-  gap longer than `time_threshold` starts a new sequence. Default
-  `NULL`.
+  Names the timestamp column of an event log. The default is `NULL`.
+  Events are ordered by this column, and a gap longer than
+  `time_threshold` starts a new sequence.
 
 - session:
 
-  The column identifying sessions in an event log; each session is its
-  own sequence, also without `actor`. Default `NULL`.
+  Names the column that identifies sessions in an event log. The default
+  is `NULL`. Each session forms its own sequence, even when `actor` is
+  not set.
 
 - order:
 
-  The column that orders events sharing a timestamp; without it, those
-  events keep their row order. Default `NULL`.
+  Names the column that orders events sharing a timestamp. The default
+  is `NULL`. Without it, tied events keep their original row order.
 
 - time_threshold:
 
-  The longest gap, in seconds, between two events of the same sequence
-  in an event log; a longer gap starts a new sequence. `FALSE` turns the
-  split off, so each actor (or actor-session) is one sequence. Default
-  `900`.
+  Sets the longest allowed gap, in seconds, between two events in the
+  same sequence of an event log. The default is `900`. A longer gap
+  starts a new sequence, whereas `FALSE` disables the split so each
+  actor or actor-session stays one sequence.
 
 - timezone:
 
-  The Olson time zone for timestamps without an offset (passed to
-  [`prepare()`](https://pak.dynasite.org/Nestimate/reference/prepare.md));
-  timestamps with an offset, such as `...Z` or `+02:00`, are converted
-  from it. Default `"UTC"`.
+  Sets the Olson time zone for timestamps that have no offset. The
+  default is `"UTC"`. Timestamps that carry an offset, such as `...Z` or
+  `+02:00`, are converted from it.
 
 - state_cols:
 
-  The columns of a wide table that are sequence positions; every other
-  column goes to the network's metadata. Declared columns are positions
-  even when they hold only 0 and 1. With nothing declared, the frame
-  must be one column or hold position columns named as a numbered run (a
-  shared prefix and a number, `T1`, `T2`, ..., or `1`, `2`, ...);
+  Names the columns of a wide table that represent sequence positions.
+  The default is `NULL`. Any other column moves to the network's
+  metadata, and declared columns stay positions even when they contain
+  only `0` and `1`. When left `NULL`, the table must have one column or
+  a numbered run of position columns such as `T1`, `T2`, or `1`, `2`;
   numeric columns beside the run and character or factor columns outside
-  it are then covariates. Any other frame, and columns of only 0 and 1,
-  raise an error of class `nestimate_bad_input`: nothing says whether
-  they are positions or one-hot codes. Default `NULL`.
+  it act as covariates. Any other table must have its columns declared,
+  and so must a table of only `0` and `1` columns, because nothing says
+  whether those are positions or one-hot codes.
 
 - metadata_cols:
 
-  Columns to keep as the network's metadata (covariates), never as
-  positions; they cannot overlap `state_cols`. A column left out of a
-  numbered run of positions is named in a message of class
-  `nestimate_column_role`, and listing it here or in `state_cols`
-  settles it. Default `NULL`.
+  Names columns to keep as network metadata (covariates) rather than
+  positions. The default is `NULL`. These columns cannot overlap
+  `state_cols`, and a column left out of a numbered run is named in a
+  message, which listing it here or in `state_cols` settles.
 
 - max_gap:
 
-  How many states may lie between the two states of a pair, a whole
-  number of at least 0. Default `1`.
+  Sets how many states may lie between the two states of a pair, as a
+  whole number of at least `0`. The default is `1`.
 
 - group:
 
-  A column to split the data by: one network per value, returned as a
-  `netobject_group`. Default `NULL`.
+  Names a column used to split the data into one network per value. The
+  default is `NULL`.
 
 - scaling:
 
-  Rescaling applied to the weights after estimation, in the order given:
-  `"minmax"` rescales the weights to run from 0 to 1, over every cell
-  for the transition methods (tna's rule, so with no zero cell the
-  smallest weight becomes 0) and over the non-zero weights, into (0,
-  1\], for the other methods, `"max"` divides by the largest absolute
-  weight, `"rank"` replaces the non-zero weights by their ranks (1 for
-  the smallest; tied weights share the average of their ranks), and
-  `"normalize"` makes each row's absolute weights sum to 1; an
-  undirected network whose matrix it makes asymmetric becomes directed,
-  so both of a pair's values are kept as edges. Zero weights stay zero
-  under every option. `"minmax"` and `"rank"` read the signed weight, so
-  on a network with negative edges (`cor`, `pcor`, `glasso`, `ising`,
-  `mgm`) every weight comes out positive and the most negative edge gets
-  the lowest value: a partial correlation of -0.10 among positive ones
-  becomes a small positive weight. `"max"` and `"normalize"` keep the
-  signs. Combine them as in `c("rank", "minmax")`. Default `NULL`
-  (none).
+  Applies post-estimation rescaling to the weights in the order listed.
+  The default is `NULL` (no rescaling). Options are:
+
+  - `"minmax"`: Rescales weights to `[0, 1]` across every cell for
+    transition methods (following `tna`'s rule, so with no zero cell the
+    smallest weight becomes `0`), or across non-zero weights into
+    `(0, 1]` for other methods.
+
+  - `"max"`: Divides weights by the largest absolute weight while
+    keeping signs.
+
+  - `"rank"`: Replaces non-zero weights with their ranks (starting at
+    `1`, with ties sharing the average rank).
+
+  - `"normalize"`: Scales each row so absolute weights sum to `1`; an
+    undirected network made asymmetric becomes directed so both values
+    remain as edges.
+
+  - Zero weights stay zero under every option, and options can be
+    combined such as `c("rank", "minmax")`.
 
 - threshold:
 
-  Weights whose absolute value is below this are set to zero. The
-  comparison is made after `scaling`, on the scaled weights: with
-  `scaling = "max"` and `threshold = 0.5`, every edge under half the
-  largest weight is removed. Default `0` (none).
+  Sets weights whose absolute value falls below this number to zero. The
+  default is `0` (no thresholding). The cutoff applies after `scaling`,
+  so `scaling = "max"` with `threshold = 0.5` removes every edge below
+  half the largest weight.
 
 - labels:
 
-  New display labels for the nodes, applied after estimation: a
+  Supplies replacement display labels for nodes after estimation, as a
   two-column data frame (`name`, `label`), a named character vector
-  `c(name = "label")` or a named list. It rewrites `nodes$label`, the
-  weight matrix's dimnames, the states in `data` and the names of
-  `initial`; `nodes$name` keeps the original names, and nodes not listed
-  keep their names everywhere. Default `NULL`.
+  `c(name = "label")`, or a named list. The default is `NULL`. It
+  updates node labels, weight matrix dimension names, data states, and
+  initial names while keeping original names as node names and leaving
+  unlisted nodes unchanged.
 
 - params:
 
-  Settings for the estimator, as a named list, as for
-  [`build_tna()`](https://pak.dynasite.org/Nestimate/reference/build_tna.md);
-  also `duration` (one value per position, accumulated into times) or
-  `time_matrix` (one row per sequence, one column per position), which
-  measure the distance in time instead of positions. Default
-  [`list()`](https://rdrr.io/r/base/list.html).
+  Supplies estimator settings as a named list, as in
+  [`build_tna()`](https://pak.dynasite.org/Nestimate/reference/build_tna.md).
+  The default is [`list()`](https://rdrr.io/r/base/list.html). The
+  window settings described there are not available for this method, and
+  `weighted` has no effect.
 
 - ...:
 
-  Further arguments for
-  [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md):
-  `format` (`"auto"`, `"wide"`, `"long"` or `"onehot"`, to force a
-  reading of `data`), and for event logs
-  [`prepare()`](https://pak.dynasite.org/Nestimate/reference/prepare.md)'s
-  time options `unix_time_unit`, `is_unix_time` and `custom_format`.
-  `method` cannot be given: each alias has its own (error of class
-  `nestimate_bad_input`).
+  Passes additional arguments to
+  [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md),
+  including `format` (`"auto"`, `"wide"`, or `"long"`, to force a
+  reading of `data`) and the event-log time options `unix_time_unit`,
+  `is_unix_time`, and `custom_format`. `method` cannot be supplied
+  because each alias fixes its own method.
 
 ## Value
 
-A `netobject` (a `netobject_group` with `group`), as
+A network object, or a grouped collection of network objects when
+`group` is supplied, matching what
 [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
-returns it.
+returns.
+
+## Details
+
+Setting `max_gap = 0` restricts pairs to adjacent positions, while
+larger values also link states up to `max_gap + 1` positions away.
 
 ## References
 

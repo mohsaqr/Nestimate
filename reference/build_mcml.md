@@ -1,28 +1,30 @@
 # Build an MCML model of cluster and within-cluster transitions
 
 `build_mcml()` builds a Multi-Cluster Multi-Level (MCML) model from
-transitions: it recodes every state to its cluster and counts the
-transitions that occur, which gives the Markov chain over clusters (the
-macro network) and one network per cluster of the transitions among its
-own states. It reads sequences (one row per sequence), event logs (with
-`action`), edge lists (with `from` and `to`), `tna` models and
-`netobject`s that carry their data, and it re-partitions an existing
-`mcml` (see `combine` and `expand`). A weight matrix has no transitions
-to count, so it is passed to
-[`cluster_summary()`](https://pak.dynasite.org/Nestimate/reference/cluster_summary.md),
-which aggregates the weights instead.
+transitions. It recodes every state to its cluster and counts the
+transitions that occur. This produces a Markov chain over clusters (the
+macro network) and one network per cluster for transitions among its own
+states.
 
-With the defaults (`type = "tna"`, `method = "sum"`), a macro edge is
+The function reads sequences with one row per sequence, event logs with
+`action`, and edge lists with `from` and `to`. It also accepts `tna`
+models and network objects that carry their data, and it can
+re-partition an existing `mcml` through `combine` or `expand`. A weight
+matrix has no transitions to count, so `build_mcml()` passes it to
+[`cluster_summary()`](https://pak.dynasite.org/Nestimate/reference/cluster_summary.md)
+to aggregate the weights instead.
+
+With the defaults (`type = "tna"` and `method = "sum"`), a macro edge is
 the probability that the next state lies in cluster j given that the
-current one lies in cluster i; its diagonal is the probability of
+current state lies in cluster i. Its diagonal is the probability of
 staying in a cluster, whether in the same state or a different one. Both
-levels depend on the partition, which is the analyst's: compare a few
-partitions with `combine` and `expand` rather than reading one. The
-weights are point estimates;
+levels depend on the analyst's partition, so compare a few partitions
+with `combine` and `expand` rather than reading one. The weights are
+point estimates, and
 [`as_tna()`](https://pak.dynasite.org/Nestimate/reference/as_tna.md)
-turns the levels into networks that carry their sequences, so
+turns the levels into networks that carry their sequences so
 [`bootstrap_network()`](https://pak.dynasite.org/Nestimate/reference/bootstrap_network.md)
-can show how far each edge moves under resampling.
+can show edge movement under resampling.
 
 ## Usage
 
@@ -67,353 +69,276 @@ summary(object, ...)
 
 - x:
 
-  The data. Accepted forms:
+  The input data, or an `mcml` or one of its layers for
+  [`print()`](https://rdrr.io/r/base/print.html). Accepted forms are:
 
-  data frame with `from` and `to` set
+  - A data frame with `from` and `to` set: an edge list with one row per
+    transition and an optional `weight` column.
 
-  :   An edge list: one row per transition, with an optional `weight`
-      column.
+  - A data frame with `action` set: an event log turned into sequences
+    by
+    [`prepare()`](https://pak.dynasite.org/Nestimate/reference/prepare.md).
 
-  data frame with `action` set
+  - A data frame of positions: sequences with one row per sequence and
+    one column per time step, either a numbered run such as `T1`, `T2`
+    alone or the columns in `cols`. Each adjacent observed pair
+    `(t, t + 1)` is a transition, and a missing cell breaks the
+    sequence.
 
-  :   An event log, turned into sequences by
-      [`prepare()`](https://pak.dynasite.org/Nestimate/reference/prepare.md).
+  - A `tna` model: its sequences are decoded and counted, or a model
+    without data is passed to
+    [`cluster_summary()`](https://pak.dynasite.org/Nestimate/reference/cluster_summary.md).
 
-  data frame of positions
+  - A network object: a counting network (`relative`, `frequency`,
+    `co_occurrence`, or aliases) with data is recounted; other methods,
+    one-hot networks, or objects without data go to
+    [`cluster_summary()`](https://pak.dynasite.org/Nestimate/reference/cluster_summary.md).
 
-  :   Sequences, one row per sequence and one column per time step:
-      either a numbered run of columns (`T1`, `T2`, ...) and nothing
-      else, or the columns named in `cols`. Each pair of adjacent
-      columns (t, t + 1) whose two states are both observed is a
-      transition; a missing cell breaks the sequence.
+  - An existing `mcml`: returned unchanged unless `clusters`, `combine`,
+    or `expand` changes its partition, in which case it is re-estimated
+    from stored sequences.
 
-  `tna` model
+  - A square numeric matrix: passed to
+    [`cluster_summary()`](https://pak.dynasite.org/Nestimate/reference/cluster_summary.md).
 
-  :   Its stored sequences are decoded and counted; a model without data
-      is passed to
-      [`cluster_summary()`](https://pak.dynasite.org/Nestimate/reference/cluster_summary.md).
+  - A non-square or character matrix: read as sequences.
 
-  `netobject` or bare `cograph_network`
-
-  :   A network of a counting method (`relative`, `frequency`,
-      `co_occurrence` and their aliases) is re-counted from the data it
-      carries. A network of another method (such as an association or
-      attention network), a one-hot network, or one without data is
-      passed to
-      [`cluster_summary()`](https://pak.dynasite.org/Nestimate/reference/cluster_summary.md),
-      which aggregates its weights.
-
-  `mcml`
-
-  :   Returned unchanged, unless `clusters`, `combine` or `expand`
-      changes its partition: it is then re-estimated from the sequences
-      it carries (see `combine`).
-
-  square numeric matrix
-
-  :   Passed to
-      [`cluster_summary()`](https://pak.dynasite.org/Nestimate/reference/cluster_summary.md).
-
-  non-square or character matrix
-
-  :   Read as sequences.
-
-  A data frame that declares no role and is not a numbered run of
-  positions, or whose columns hold only 0 and 1, raises an error of
-  class `nestimate_bad_input`. For the
-  [`print()`](https://rdrr.io/r/base/print.html) methods: an `mcml`
-  object or one of its layers (an `mcml_layer`).
+  - A data frame with no declared role, not a numbered run of positions,
+    or with only `0` and `1` columns stops with an input error.
 
 - clusters:
 
-  The cluster of each state. Accepted forms:
+  The cluster assignment for each state. Accepted forms are:
 
-  named list
+  - A named list mapping cluster names to state vectors, such as
+    `list(A = c("N1", "N2"), B = c("N3", "N4"))`.
 
-  :   Cluster names mapped to their states, such as
-      `list(A = c("N1", "N2"), B = c("N3", "N4"))`.
+  - A data frame with state names in column one and cluster names in
+    column two.
 
-  data frame
+  - A membership vector with one cluster per state, matched
+    alphabetically or by name if named.
 
-  :   State names in the first column, cluster names in the second, such
-      as
-      `data.frame(node = c("N1", "N2", "N3"), group = c("A", "A", "B"))`.
+  - A column name for an edge list only, giving each row's cluster to
+    both endpoints; nodes with two clusters stop execution, so pass a
+    list or a data frame when edges cross clusters.
 
-  membership vector
+  - `NULL` (default): read from a network object's node table
+    (`clusters`, `cluster`, `groups`, or `group`) or `node_groups`
+    aligned by label. The values are taken in the order of the node
+    table, which must list the states as
+    [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
+    does (alphabetically for sequence data). Other inputs require an
+    explicit assignment.
 
-  :   One cluster per state, such as `c("A", "A", "B", "B")`, matched to
-      the states of the data in alphabetical order (a named vector is
-      matched by name).
-
-  column name
-
-  :   For an edge list only: a column holding each row's cluster, given
-      to both its endpoints. It suits edge lists whose edges never cross
-      clusters; a node that gets two clusters raises an error, so pass a
-      list or a data frame for any other edge list.
-
-  `NULL`
-
-  :   (default) Read from a `netobject`'s node table (a column
-      `clusters`, `cluster`, `groups` or `group`) or from its
-      `node_groups` (aligned to the node table by label). The values are
-      then taken in the order of the node table, which must list the
-      states in the order
-      [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
-      gives them (alphabetical for sequence data). Other input needs an
-      explicit assignment and raises an error without one.
-
-  Every state must belong to exactly one cluster, the `end` state
-  included. On the sequence and edge-list routes the clusters of the
-  result come in alphabetical order.
+  - Every state, including `end`, must belong to one cluster, and
+    sequence and edge-list clusters sort alphabetically.
 
 - method:
 
-  How the transitions between (or within) two clusters are combined into
-  one weight, with
-  [`net_aggregate_weights()`](https://pak.dynasite.org/Nestimate/reference/net_aggregate_weights.md):
-  `"sum"` (default), `"mean"`, `"median"`, `"max"`, `"min"`, `"density"`
-  or `"geomean"`. On sequences and event logs every transition weighs 1,
-  so only `"sum"` keeps the counts: `"mean"`, `"median"`, `"max"`,
-  `"min"` and `"geomean"` give 1 for every pair of clusters with a
-  transition, and `"density"` divides each count by `n_i * n_j`. The
-  other methods suit weighted edge lists and weight matrices, where each
-  row is already a measurement rather than one observation. On sequences
-  and event logs the within-cluster networks keep the counts under
-  `"sum"` and `"density"` (which is not divided by `n_i * n_j` there)
-  and get 1 for each observed pair of states under the other methods; on
-  an edge list they hold the aggregated weights.
+  How transitions between or within two clusters combine into one weight
+  via
+  [`net_aggregate_weights()`](https://pak.dynasite.org/Nestimate/reference/net_aggregate_weights.md).
+  Options are `"sum"` (default), `"mean"`, `"median"`, `"max"`, `"min"`,
+  `"density"`, and `"geomean"`. On sequences and event logs each
+  transition weighs `1`, so only `"sum"` keeps counts; `"mean"`,
+  `"median"`, `"max"`, `"min"`, and `"geomean"` return `1` for any pair
+  with a transition, and `"density"` divides by `n_i * n_j`.
+  Within-cluster networks on sequences and event logs keep counts for
+  `"sum"` and `"density"` (not divided by `n_i * n_j`) and return `1`
+  for observed pairs otherwise; on an edge list they hold the aggregated
+  weights. The methods other than `"sum"` suit weighted edge lists and
+  weight matrices, where each row is already a measurement rather than
+  one observation.
 
 - type:
 
-  How the aggregated counts are turned into weights:
-
-  `"tna"`
-
-  :   (default) Each row is normalised to sum to 1, giving first-order
-      Markov transition probabilities.
-
-  `"raw"`
-
-  :   The counts as they are.
-
-  `"frequency"`
-
-  :   The same counts as `"raw"`, under the name frequency networks use.
-
-  `"cooccurrence"`
-
-  :   The mean of the count matrix and its transpose (undirected
-      co-occurrence); the result is recorded as undirected.
-
-  `"semi_markov"` raises an error: the package has no semi-Markov
-  (holding-time) construction. For input passed to
-  [`cluster_summary()`](https://pak.dynasite.org/Nestimate/reference/cluster_summary.md)
-  (a weight matrix, a `tna` model or `netobject` without data, or a
-  `netobject` of a method that is not a count, such as `"attention"` or
-  `"glasso"`) `type` has no effect; setting it gives a warning for a
-  matrix, or for a `tna` model or `netobject` without data.
+  How aggregated counts become weights. Options are `"tna"` (default,
+  rows normalized to sum to `1`), `"raw"` (counts as is), `"frequency"`
+  (same counts as `"raw"`), and `"cooccurrence"` (mean of the count
+  matrix and its transpose, recorded as undirected). `"semi_markov"` is
+  not supported and stops execution. For inputs sent to
+  [`cluster_summary()`](https://pak.dynasite.org/Nestimate/reference/cluster_summary.md),
+  `type` has no effect and triggers a warning when set.
 
 - directed:
 
-  Whether transitions are directed. Default `TRUE`. `FALSE` replaces the
-  counts by the mean of the count matrix and its transpose before `type`
-  is applied.
+  Controls whether transitions are directed; defaults to `TRUE`. Setting
+  `FALSE` replaces counts with the mean of the count matrix and its
+  transpose before applying `type`.
 
 - compute_within:
 
-  Whether to build the within-cluster networks. Default `TRUE`. An
-  `mcml` built with `FALSE` keeps no per-cluster sequences, so it cannot
-  be re-partitioned (see `combine`).
+  Controls whether within-cluster networks are built; defaults to
+  `TRUE`. Setting `FALSE` omits per-cluster sequences, so the model
+  cannot be re-partitioned later.
 
 - actor, action, time, order, session, time_threshold:
 
-  For an event log: the columns and the session gap (in seconds, default
-  `900`) passed to
-  [`prepare()`](https://pak.dynasite.org/Nestimate/reference/prepare.md),
-  which forms the sequences that are then counted, as
-  `prepare(...) |> build_network() |> build_mcml()` would. Setting
-  `action` declares the data an event log.
+  Columns and session gap (in seconds, default `900`) passed to
+  [`prepare()`](https://pak.dynasite.org/Nestimate/reference/prepare.md)
+  for event logs. Setting `action` marks the input as an event log.
 
 - exclude:
 
-  States to drop before anything is counted, such as a technical marker.
-  In an event log the matching events are removed before sequences are
-  formed, so a dropped state never takes a position; in wide sequences
-  the matching cells become missing. Default `NULL`. Only for wide
-  sequences and event logs: an edge list, a `netobject` or a `tna` model
-  raises an error. The same holds for `trim` and `end`. On an existing
-  `mcml` they raise an error together with a re-partition (`clusters`,
-  `combine` or `expand`); without one the `mcml` is returned unchanged
-  and they have no effect (see `combine`).
+  States dropped before counting, such as technical markers; defaults to
+  `NULL`. Event logs remove matching events before forming sequences,
+  while wide sequences turn matching cells into missing values. Allowed
+  only for wide sequences and event logs, as are `trim` and `end`; an
+  edge list, a network or a `tna` model stops with an error.
 
 - trim:
 
-  How much of each sequence to keep. `NULL` (default) keeps every time
-  step. A fraction in (0, 1) keeps the columns up to that quantile of
-  the sequence lengths (the last observed position of each row), so
-  `trim = 0.95` cuts only the longest 5% of sequences; a value of 1 or
-  more keeps that many leading columns (`trim = 10` keeps the first 10).
-  It changes the data, so it only ever cuts the end of a sequence; the
-  fraction in
-  [`sequence_plot()`](https://pak.dynasite.org/Nestimate/reference/sequence_plot.md)'s
-  `trim` works differently because it changes only the drawing.
+  Portion of each sequence kept; `NULL` (default) keeps all steps.
+  Fractions in `(0, 1)` keep columns up to that quantile of sequence
+  lengths (the last observed position of each row), so `trim = 0.95`
+  cuts only the longest 5% of sequences, and values `>= 1` keep that
+  many leading columns. Unlike in
+  [`sequence_plot()`](https://pak.dynasite.org/Nestimate/reference/sequence_plot.md),
+  where `trim` changes only the drawing, trimming alters the underlying
+  data and only shortens sequence ends.
 
 - end:
 
-  A terminal state put in the cell after each sequence's last observed
-  state. `FALSE` (default) adds none, `TRUE` adds one labelled `"End"`,
-  and a single string adds one with that label; assign it to a cluster
-  in `clusters`. It is added after `trim`, so trimming never removes it.
+  Terminal state placed after each sequence's last observed state.
+  `FALSE` (default) adds none, `TRUE` adds `"End"`, and a string uses
+  that label; assign it in `clusters`. Added after `trim`, so trimming
+  never removes it.
 
 - end_by:
 
-  Columns grouping the terminal marker at a coarser unit than the
-  sequence: only the sequence holding each group's last event is marked.
-  For example,
+  Grouping columns for placing `end` only on the sequence holding each
+  group's last event; defaults to `NULL` (every sequence). Requires
+  `end` and an event log. For example,
   `session = "AttemptID", end = "Conclude", end_by = "SkillID"` closes
-  each skill once, not each attempt. It needs `end` and an event log,
-  and raises an error otherwise. Default `NULL` (every sequence is
-  marked).
+  each skill once, not each attempt.
 
 - labels:
 
-  New display labels for the states of the within-cluster networks,
-  applied after estimation: a two-column data frame (`name`, `label`), a
-  named character vector `c(name = "label")` or a named list. States not
-  listed keep their names. The new labels also replace the state names
-  in the cluster membership and the edge table; the macro network keeps
-  its cluster names.
+  New display labels for within-cluster states after estimation, given
+  as a two-column data frame (`name`, `label`), named character vector,
+  or named list. Unlisted states keep their names, and labels update
+  membership and edge tables while macro cluster names stay unchanged.
 
 - combine, expand:
 
-  Change the partition. `combine` merges clusters into one: a character
-  vector merges one group, and a list merges several, labelled by its
-  names (default label `"A + B"`); the merged cluster lists its states
-  in cluster-name order. `expand` then splits the named clusters (or
-  every cluster, with `"all"` or `TRUE`) into one cluster per state,
-  named by the state. On new input they apply to `clusters` (in any of
-  its forms, auto-detection included) before estimation, so
-  `build_mcml(data, clusters = cl, combine = c("A", "B"))` equals a
-  build with `A` and `B` merged in `cl`; this works for every input,
-  matrices included. On an existing `mcml` they re-estimate the model
-  (macro network, within-cluster networks and stored sequences) from the
-  sequences it carries, with its original `type`, `method` and
-  `directed` unless these are passed; a new `clusters` does the same
-  under that partition, and an unchanged partition returns an equal
-  object. With none of `clusters`, `combine` and `expand` the `mcml` is
-  returned as it is, and a shaping argument passed with it is ignored
-  with a warning of class `nestimate_ignored_argument`. Any session
-  split, `exclude`, `trim` or `end` applied at build time is already in
-  those sequences, so passing one of them (or `actor`, `action`, `time`,
-  `order`, `session`, `time_threshold`, `end_by`, `labels`, `from`,
-  `to`, `weight`, `cols`) with a re-partition raises an error, as does
-  passing `clusters` together with `combine` or `expand`. Raises
-  `nestimate_mcml_no_sequences` on an `mcml` that keeps no sequences,
-  such as one built from a matrix or an edge list.
-  [`sequence_plot()`](https://pak.dynasite.org/Nestimate/reference/sequence_plot.md)
-  takes the same two arguments as display options: its `combine` draws
-  what it draws for `build_mcml(x, combine = )`, while its `expand`
-  opens clusters in the Summary panel only and keeps one panel per
-  cluster.
+  Partition changes applied before estimation on new input or by
+  re-estimating from the stored sequences of an existing `mcml`.
+  `combine` merges clusters (character vector for one group, list for
+  several, labelled by its names, default label `"A + B"`), and `expand`
+  then splits named clusters or all clusters (`"all"` or `TRUE`) into
+  single-state clusters named by the state. A merged cluster lists its
+  states in cluster-name order. On an existing `mcml` with none of
+  `clusters`, `combine`, or `expand`, the object is returned as is and
+  shaping arguments warn and are ignored. Re-partitioning an existing
+  `mcml` stops with an error when any of these shaping arguments
+  (`actor`, `action`, `time`, `order`, `session`, `time_threshold`,
+  `exclude`, `trim`, `end`, `end_by`, `labels`, `from`, `to`, `weight`,
+  `cols`) is passed, when `clusters` comes together with `combine` or
+  `expand`, or when the `mcml` keeps no sequences, such as one built
+  from a matrix or an edge list or with `compute_within = FALSE`.
 
 - from, to, weight:
 
-  The columns of an edge list: its source, its target and an optional
-  non-negative weight (each transition counts 1 without it). Names give
-  no role: a frame is read as an edge list only when `from` and `to` are
-  set, and setting them with `action` or `cols` raises an error of class
-  `nestimate_bad_input`.
+  Edge-list source, target, and optional non-negative weight columns
+  (default weight `1`). Setting `from` and `to` with `action` or `cols`
+  stops execution.
 
 - cols:
 
-  For a wide data frame: the columns holding the positions, needed when
-  the frame is anything but a numbered run (`T1`, `T2`, ...). Default
-  `NULL`.
+  Position column names for wide data frames when columns are not a
+  numbered run (`T1`, `T2`, ...); defaults to `NULL`.
 
 - ...:
 
-  For the [`print()`](https://rdrr.io/r/base/print.html) and
-  [`summary()`](https://rdrr.io/r/base/summary.html) methods: not used;
-  any extra argument raises an error.
+  Unused extra arguments for
+  [`print()`](https://rdrr.io/r/base/print.html) and
+  [`summary()`](https://rdrr.io/r/base/summary.html); any supplied
+  argument stops execution.
 
 - object:
 
-  For [`summary()`](https://rdrr.io/r/base/summary.html): an `mcml`
-  object.
+  An `mcml` passed to
+  [`summary()`](https://rdrr.io/r/base/summary.html).
 
 ## Value
 
-An `mcml` object with the layout described under
+An `mcml` with the layout used by
 [`cluster_summary()`](https://pak.dynasite.org/Nestimate/reference/cluster_summary.md).
-Print it for the type, the method, the node and cluster counts, the
-clusters, the number of transitions between and within clusters and the
-macro weights; printing one layer (an `mcml_layer`) shows its node and
-edge counts, weight range, weight matrix, initial probabilities and the
-size of the data it carries.
+Printing it shows its type, method, node and cluster counts, cluster
+members, transition counts, and macro weights; printing one layer shows
+node and non-zero edge counts, weight range and mean, weight matrix,
+initial probabilities, and data size.
 [`summary()`](https://rdrr.io/r/base/summary.html) returns a data frame
-with one row per cluster, with columns `cluster`, `size`, `within_total`
-(the total absolute weight of the within-cluster network, each
-observation once as on the macro diagonal: an undirected edge of a
-weight matrix once, an undirected transition count as its two halves;
-`NA` when it was not built), `between_out` and `between_in` (the
-absolute macro weight leaving and entering the cluster, diagonal
-excluded); for an undirected macro network, `between_out` is the total
-incident weight and `between_in` is `NA`.
+with one row per cluster and columns `cluster`, `size`, `within_total`,
+`between_out`, and `between_in`. `within_total` is the total absolute
+weight of the within-cluster network, each observation once as on the
+macro diagonal: an undirected edge of a weight matrix once, an
+undirected transition count as its two halves. It is `NA` when the
+network was not built. `between_out` and `between_in` are the absolute
+macro weight leaving and entering the cluster, diagonal excluded. For an
+undirected macro network, `between_out` is the total incident weight and
+`between_in` is `NA`.
+
+On sequence and edge-list inputs, the returned object includes:
+
+- `edges`: Data frame of observed node-level transitions with columns
+  `from`, `to`, `weight`, `cluster_from`, `cluster_to`, and `type`
+  (`"within"` or `"between"`).
+
+- `macro`: Cluster-level layer whose `inits` are the cluster shares
+  among the first-column states, missing cells left out (or normalized
+  column sums for edge lists) and whose `data` holds recoded sequences
+  or transition rows.
+
+- `clusters`: Per-cluster layers counting only internal transitions,
+  with `inits` from the first-column states in that cluster (or
+  normalized column sums for edge lists) and `data` masking other
+  clusters as missing (or the within-cluster transitions of an edge
+  list).
+
+- `meta`: Metadata with `source = "transitions"`, `type`, and `directed`
+  (`FALSE` for `"cooccurrence"`).
+
+Matrix inputs passed to
+[`cluster_summary()`](https://pak.dynasite.org/Nestimate/reference/cluster_summary.md)
+set `source = "matrix"` in `meta` and omit `edges`.
 [`as_tna()`](https://pak.dynasite.org/Nestimate/reference/as_tna.md)
-turns the levels into a `netobject_group`,
+turns the levels into a group of networks,
 [`as_htna()`](https://pak.dynasite.org/Nestimate/reference/as_htna.md)
 rebuilds the node-level network with its clusters,
 [`macro_network()`](https://pak.dynasite.org/Nestimate/reference/macro_network.md)
 opens chosen clusters into their states, and
 [`sequence_plot()`](https://pak.dynasite.org/Nestimate/reference/sequence_plot.md)
-draws the sequences by cluster. The
-[`print()`](https://rdrr.io/r/base/print.html) methods return their
-input invisibly.
+draws the sequences by cluster.
+[`print()`](https://rdrr.io/r/base/print.html) returns its input
+invisibly.
 
-On the sequence and edge-list routes, the object differs from the matrix
-route's in these fields:
+## Details
 
-- edges:
+### Partitioning and re-estimation
 
-  A data frame with one row per observed node-level transition and
-  columns `from`, `to`, `weight`, `cluster_from`, `cluster_to` and
-  `type` (`"within"` or `"between"`).
+When you pass new input of any form, matrices included, `combine` and
+`expand` adjust `clusters` before weights are computed, so
+`build_mcml(data, clusters = cl, combine = c("A", "B"))` equals a build
+with `A` and `B` merged in `cl`. On an existing `mcml`, changing the
+partition re-estimates the macro network, within-cluster networks, and
+stored sequences using the original `type`, `method`, and `directed`
+settings unless you override them. Passing a new `clusters` does the
+same, and an unchanged partition returns an equal object. Any session
+split, `exclude`, `trim` or `end` applied at build time is already in
+the stored sequences.
 
-- macro:
-
-  Its `inits` are the shares of the clusters among the first-column
-  states (missing cells left out), or the normalised column sums for an
-  edge list; its `data` holds the sequences recoded to cluster labels,
-  or one `from`/`to` row per transition for an edge list.
-
-- clusters:
-
-  Each layer counts only the transitions between states of its own
-  cluster. Its `inits` are the shares of its states among the
-  first-column states that belong to it (normalised column sums for an
-  edge list), and its `data` the sequences with the states of other
-  clusters set missing (for an edge list, its within-cluster
-  transitions).
-
-- meta:
-
-  `source` is `"transitions"`, `type` records the `type` used, and
-  `directed` whether the stored weights are directed (`FALSE` for
-  `type = "cooccurrence"`).
-
-Input passed to
-[`cluster_summary()`](https://pak.dynasite.org/Nestimate/reference/cluster_summary.md)
-gives its result: `source` `"matrix"` in `meta`, and no edge table.
+[`sequence_plot()`](https://pak.dynasite.org/Nestimate/reference/sequence_plot.md)
+takes `combine` and `expand` as display options. Its `combine` draws
+what it draws for `build_mcml(x, combine = )`, while its `expand` opens
+clusters in the `Summary` panel only and keeps one panel per cluster.
 
 ## See also
 
-[`cluster_summary`](https://pak.dynasite.org/Nestimate/reference/cluster_summary.md)
-for matrix-based aggregation,
-[`as_tna`](https://pak.dynasite.org/Nestimate/reference/as_tna.md) to
-promote the layers to netobjects,
-[`macro_network`](https://pak.dynasite.org/Nestimate/reference/macro_network.md)
-for the cluster-level network with one cluster expanded
+`cluster_summary` for matrix-based aggregation, `as_tna` to promote the
+layers to networks, `macro_network` for the cluster-level network with
+one cluster expanded
 
 ## Examples
 

@@ -1,19 +1,10 @@
-# Tabulate the item loadings of a psychometric MCML fit
+# Tabulate item loadings of a psychometric MCML fit
 
-`item_loadings()` returns the item table behind a
+`item_loadings()` returns the item diagnostic table from a
 [`build_mcml_pc()`](https://pak.dynasite.org/Nestimate/reference/build_mcml_pc.md)
-fit: one row per item, with how strongly the item connects to its own
-cluster, the weight it carries into that cluster's score, and whether it
-connects more strongly to some other cluster. The loadings are network
-loadings, read from the node-level network (an item's mean absolute
-connection to the members of a cluster), not factor loadings.
-
-An item flagged as `misfit` connects more strongly to another cluster
-than to its own, which is evidence that it is assigned to the wrong
-cluster; every aggregation of the fit inherits that membership. A `sign`
-of -1 marks an item treated as reverse-keyed. How stable the weights are
-under resampling is checked with
-[`loading_stability()`](https://pak.dynasite.org/Nestimate/reference/loading_stability.md).
+fit. It shows how strongly each item connects to its own cluster, how
+much weight it carries into the cluster score, and whether it connects
+more strongly to some other cluster.
 
 ## Usage
 
@@ -28,10 +19,9 @@ item_loadings(x, misfit = NULL, ...)
 
 - x:
 
-  An `mcml_pc` object from
+  A fitted object returned by
   [`build_mcml_pc()`](https://pak.dynasite.org/Nestimate/reference/build_mcml_pc.md).
-  A fit that carries no item table raises an error of class
-  `nestimate_no_loadings`.
+  It must contain a node-level item loading table.
 
 - ...:
 
@@ -39,33 +29,55 @@ item_loadings(x, misfit = NULL, ...)
 
 - misfit:
 
-  Which items to return: `NULL` (default) returns every item, `TRUE`
-  only those whose strongest cross-cluster connection exceeds their
-  own-cluster loading, and `FALSE` only those that fit where they were
-  assigned.
+  Filters which items are returned. The default `NULL` returns every
+  item, `TRUE` keeps only items whose strongest cross-cluster link
+  exceeds their own-cluster loading, and `FALSE` keeps only items that
+  match their assigned cluster; it must be a single non-missing logical
+  value or `NULL`.
 
 ## Value
 
-A data frame with one row per item (only the misfitting or the fitting
-items when `misfit` is set) and columns `node`, `cluster`, `loading`
-(the mean absolute connection to the other members of its own cluster,
-signed by the leading eigenvector of the cluster's block; under a
-sign-carrying weighting the `sign` column holds the sign actually used,
-which can differ), `weight` (its weight in the cluster score, or its
-strength weight for a descriptive aggregation; the weights of a cluster
-sum to 1), `sign` (+1, or -1 for a reverse-keyed item), `max_cross` (its
-strongest mean absolute connection to any other cluster),
-`cross_cluster` (which cluster that is) and `misfit` (logical). An item
-alone in its cluster has loading 0, weight 1 and is never flagged.
+A data frame with one row per selected item and these columns:
+
+- `node`: Item identifier.
+
+- `cluster`: Assigned cluster label.
+
+- `loading`: Mean absolute connection to other members of the same
+  cluster, signed by the leading eigenvector of that cluster's block.
+  When the fit was built with `signed = FALSE`, it has no sign.
+
+- `weight`: Weight in the cluster score, or the item's strength weight
+  for a descriptive aggregation. The weights of a cluster sum to `1`.
+
+- `sign`: `+1`, or `-1` for a reverse-keyed item. Under a weighting that
+  carries its own signs, this column holds the sign actually used, which
+  can differ from the sign of `loading`.
+
+- `max_cross`: Strongest mean absolute connection to any other cluster.
+
+- `cross_cluster`: Cluster that supplies `max_cross`.
+
+- `misfit`: Logical indicator of whether the item is flagged for misfit.
+
+## Details
+
+These values are network loadings computed from the node-level network,
+not factor loadings. An item flagged as `misfit` links more strongly to
+another cluster than to its own, which is evidence that it is assigned
+to the wrong cluster. Every aggregation of the fit inherits that
+assignment. A `sign` of `-1` marks an item treated as reverse-keyed. A
+lone item in a cluster has loading `0`, weight `1`, and is never
+flagged.
 
 ## See also
 
-[`build_mcml_pc`](https://pak.dynasite.org/Nestimate/reference/build_mcml_pc.md)
-to create the fit,
-[`loading_stability`](https://pak.dynasite.org/Nestimate/reference/loading_stability.md)
-for the weights' sampling uncertainty,
-[`composites`](https://pak.dynasite.org/Nestimate/reference/composites.md)
-for the scores these weights produce.
+[`build_mcml_pc()`](https://pak.dynasite.org/Nestimate/reference/build_mcml_pc.md)
+to fit the model,
+[`loading_stability()`](https://pak.dynasite.org/Nestimate/reference/loading_stability.md)
+to check resampling stability, and
+[`composites()`](https://pak.dynasite.org/Nestimate/reference/composites.md)
+for the resulting scores.
 
 ## Examples
 

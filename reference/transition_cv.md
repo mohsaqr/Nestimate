@@ -1,12 +1,13 @@
 # Compare transition regressions on held-out actors
 
-Each model is refitted with one fold of actors left out and then
-predicts the transitions of those actors. The models are compared by
-their log loss on transitions they did not see, which respects the
-clustering of transitions within actors:
-[`AIC()`](https://rdrr.io/r/stats/AIC.html) and
-[`BIC()`](https://rdrr.io/r/stats/AIC.html) assume independent
-transitions.
+`transition_cv()` compares fitted transition regression models by how
+well each one predicts transitions for actors it did not see during
+fitting. Each model is refitted with one fold of actors held out, then
+scored using log loss on those held-out transitions. Standard
+information criteria such as [`AIC()`](https://rdrr.io/r/stats/AIC.html)
+and [`BIC()`](https://rdrr.io/r/stats/AIC.html) assume transitions are
+independent, so comparing models this way respects the clustering of
+transitions within actors.
 
 ## Usage
 
@@ -18,73 +19,108 @@ transition_cv(..., folds = 10L, iter = 2000L, level = 0.95, epsilon = 1e-06)
 
 - ...:
 
-  Two or more `net_transition_regression` or `net_transition_mixed` fits
-  of the same transitions with the same `actor`, named or not. The first
-  is the reference of the differences.
+  Two or more transition regression fits of the same transitions with
+  the same `actor`, named or unnamed. The first fit serves as the
+  reference for the log-loss differences. There is no default.
 
 - folds:
 
-  Integer between 2 and the number of actors. Default `10`.
+  An integer between 2 and the number of actors that sets how many
+  groups actors are split into for cross-validation. The default is
+  `10`. Changing it changes how much training data each refit receives
+  and how many times each model is refitted.
 
 - iter:
 
-  Integer. Resamples of actors for the interval. Default `2000`.
+  An integer giving the number of actor resamples used to build the
+  uncertainty interval for each difference. The default is `2000`.
+  Larger values reduce Monte Carlo variation in the interval endpoints.
 
 - level:
 
-  Numeric. Coverage of the interval. Default `0.95`.
+  A numeric value between 0 and 1 giving the nominal coverage of the
+  difference interval. The default is `0.95`. Higher values widen the
+  interval.
 
 - epsilon:
 
-  Numeric. Smallest predicted probability used in the log loss. Default
-  `1e-6`.
+  A numeric floor applied to predicted probabilities before taking
+  logarithms in the log loss. The default is `1e-6`. Changing it alters
+  the penalty assigned to very unlikely or unseen transitions.
 
 ## Value
 
-A data frame with one row per model: `model`, `parameters`,
-`transitions`, `actors`, `log_loss` (per transition, held out),
-`floored` (held-out transitions whose predicted probability was raised
-to `epsilon`), `difference` (log loss minus that of the first model;
-negative means better than the first), `lower`, `upper` (its interval;
-missing for the first model) and `excludes_zero`.
+A data frame with one row per model and these columns:
+
+- `model`: Label for the fitted model.
+
+- `parameters`: Total parameter count for the fit.
+
+- `transitions`: Number of held-out transitions evaluated.
+
+- `actors`: Number of distinct actors in the data.
+
+- `log_loss`: Mean log loss per held-out transition; lower is better.
+
+- `floored`: Count of held-out transitions whose predicted probability
+  was strictly less than `epsilon`.
+
+- `difference`: Mean log loss minus that of the first model; negative
+  values mean better performance than the first model.
+
+- `lower`: Lower bound of the interval for `difference`, or `NA` for the
+  first model.
+
+- `upper`: Upper bound of the interval for `difference`, or `NA` for the
+  first model.
+
+- `excludes_zero`: Logical indicator of whether the interval excludes
+  zero (`lower > 0 | upper < 0`), or `NA` for the first model.
 
 ## Details
 
-The actors (the resampling unit of the fit) are assigned at random to
-`folds` groups of nearly equal size, one assignment shared by every
-model; call [`set.seed()`](https://rdrr.io/r/base/Random.html) first to
-reproduce it. For each group every model is refitted on the other groups
-and predicts the destination of every transition of the left-out actors.
-With `estimator = "auto"` the estimator of each origin state is chosen
-again on every training set, so the left-out actors have no part in it.
-The log loss of a model is minus the mean log predicted probability of
-the destination that occurred; lower is better. A destination a refit
-never saw from that origin state has predicted probability zero, and so
-has every destination at a categorical value the refit never saw there.
-A zero is raised to `epsilon`.
+Actors are the resampling unit because transitions from the same actor
+are not independent. The function assigns actors at random to `folds`
+groups of nearly equal size, using one assignment for every model so
+comparisons are paired. Call
+[`set.seed()`](https://rdrr.io/r/base/Random.html) beforehand if you
+want the fold assignment to repeat.
 
-The difference in log loss between each model and the first is given
-with a percentile interval from resampling actors (their held-out
-losses, without refitting), so it reflects how consistently one model
-predicts better across actors. The interval treats the fold assignment
+For each fold, every model is refitted on the remaining actors and
+predicts the destination of each transition made by the held-out actors.
+With `estimator = "auto"`, the estimator of each origin state is chosen
+again on each training set so held-out actors do not influence it. Log
+loss is minus the mean log predicted probability of the observed
+destination, so lower values indicate better prediction.
+
+Any destination never seen from an origin state in a training fold
+receives a predicted probability of zero. The same happens for any
+destination at a categorical covariate value that did not appear for
+that origin state in the training fold. Before computing log loss,
+predicted probabilities are floored at `epsilon` using
+`pmax(p, epsilon)`.
+
+To judge whether one model predicts better across actors than the first
+model, the function computes the difference in log loss for each actor's
+held-out transitions. It then resamples actors with replacement `iter`
+times from those held-out losses, without refitting, to form a
+percentile interval at `level`. The interval treats the fold assignment
 as fixed.
 
-A mixed fit (`transition_regression(mixed = TRUE)`) is refitted on each
-training fold. A held-out actor is new to it, so its random intercepts
-are unknown: each destination's probability is averaged over 1,000 draws
-of them from their fitted normal distribution, not set at zero. The
-draws are shared by the mixed models compared, so two equal models
-differ by exactly zero. Its `parameters` count the fixed effects and the
-standard deviations. An origin state the refit has no model for (no
-covariate varies among its departures) predicts the training
-proportions. A categorical value that the training departures from an
-origin state never had predicts nothing (zero), and a coefficient a
-training fold cannot estimate (aliased covariates) is set to zero, with
-a warning of class `nestimate_rank_deficient`.
+### Mixed models and edge cases
 
-Raises `nestimate_bad_input` when fewer than two fits are given, when a
-fit is not a transition regression, or when the fits do not share their
-transitions and actor.
+A mixed fit (`transition_regression(mixed = TRUE)`) is refitted on each
+training fold. Because a held-out actor has no observed training history
+for its random intercepts, each destination probability is averaged over
+1,000 draws from the fitted normal distribution rather than evaluated at
+zero. All mixed models share the same draws, so two identical models
+have a difference of exactly zero. Their parameter count sums the fixed
+effects and the standard deviations.
+
+If a refit has no model for an origin state because no covariate varies
+among its departures, it predicts the training proportions. When a
+training fold cannot estimate a coefficient because covariates are
+aliased, that coefficient is set to zero, with a warning.
 
 ## References
 

@@ -1,23 +1,25 @@
 # Compare mixed Markov models across numbers of subgroups
 
-`compare_mmm()` fits a mixed Markov model with
+`compare_mmm()` fits a mixed Markov model for each candidate number of
+subgroups in `k`. It calls
 [`build_mmm()`](https://pak.dynasite.org/Nestimate/reference/build_mmm.md)
-for each number of subgroups in `k` and returns one row per fit with its
-log-likelihood, information criteria (AIC, BIC, ICL), overall average
-posterior probability (AvePP), entropy and convergence. Every fit uses
-the same data and the same
+once per value of `k` and returns one row per fit with the
+log-likelihood, information criteria (AIC, BIC, and ICL), overall
+average posterior probability (`AvePP`), `Entropy`, and convergence
+status. Every fit uses the same sequence data and the same
 [`build_mmm()`](https://pak.dynasite.org/Nestimate/reference/build_mmm.md)
 settings.
 
-Lower AIC, BIC and ICL indicate more support relative to the other fits.
-ICL adds a penalty for uncertain classification to BIC, so it favours
-subgroups that separate cleanly (Biernacki, Celeux & Govaert, 2000);
-AvePP and entropy describe that separation within each fit. The criteria
-do not settle `k` on their own: check that every fit converged, that the
-subgroups' transition matrices of the chosen fit differ in interpretable
-ways ([`summary()`](https://rdrr.io/r/base/summary.html) of that fit
-prints them), and, when the criteria keep falling at the largest `k`,
-extend the range.
+Lower AIC, BIC, and ICL indicate stronger support relative to the other
+fits in the comparison. ICL adds a penalty for uncertain classification
+to BIC, so it favours subgroups that separate cleanly (Biernacki,
+Celeux, & Govaert, 2000). `AvePP` and `Entropy` describe how cleanly the
+model separates sequences within each fit. These criteria do not choose
+`k` on their own. Check that every fit converged and that the subgroup
+transition matrices of the chosen fit, which its
+[`summary()`](https://rdrr.io/r/base/summary.html) prints, differ in
+interpretable ways. If the criteria keep falling at the largest value of
+`k`, extend the range.
 
 ## Usage
 
@@ -50,143 +52,179 @@ plot(x, ...)
 
 - data:
 
-  The sequences, in any form
-  [`build_mmm()`](https://pak.dynasite.org/Nestimate/reference/build_mmm.md)
-  accepts: a wide data frame, a `netobject` or `cograph_network` built
-  from sequences, or a `tna` model.
+  The sequence data to fit, in any format accepted by
+  [`build_mmm()`](https://pak.dynasite.org/Nestimate/reference/build_mmm.md).
+  You can pass a wide data frame, a network object built from sequences,
+  or a `tna` model.
 
 - k:
 
-  The numbers of subgroups to fit, a non-empty vector of whole numbers
-  of at least 2; one model is fitted per value. Default `2:5`.
+  A non-empty vector of whole finite numbers of at least `2`, giving the
+  numbers of subgroups to compare. One model is fitted for each value,
+  and the default is `2:5`.
 
 - return_fits:
 
-  Whether to keep the fitted models. With `TRUE`, the `net_mmm` fits are
-  attached to the result as its `"fits"` attribute, a list named by `k`,
-  so the chosen model needs no second run of the EM. Default `FALSE`,
-  which returns only the comparison table.
+  Controls whether the fitted models are kept with the comparison table.
+  The default is `FALSE`, which returns only the table. Setting `TRUE`
+  attaches the fitted models as a named list in the `fits` attribute so
+  you do not need to re-run estimation for the chosen model.
 
 - n_starts:
 
-  How many starting configurations to try, a positive whole number. More
-  starts make it likelier that the best local maximum is found. Default
-  `50`. On Unix the starts are screened in parallel on at most
-  `getOption("mc.cores", 2L)` cores; the fit does not depend on the
-  number of cores. A start whose EM stops with an error is left out with
-  a warning of class `nestimate_mmm_start_failed` that counts them; when
-  every start fails the error has class `nestimate_mmm_failed`.
+  The number of starting configurations to try for each fit, given as a
+  positive whole number. The default is `50`. More starts make it more
+  likely that estimation finds the best local maximum. A start that
+  stops with an error is left out, with a warning that counts such
+  starts.
 
 - max_iter:
 
-  The most EM iterations a start may run, a positive whole number.
-  Default `200`.
+  The maximum number of expectation-maximisation iterations for a start
+  that is run to convergence, as a positive whole number. The default is
+  `200`. All starts are first screened with at most `25` iterations, and
+  only the best ones and those that already converged are kept.
 
 - tol:
 
-  The convergence tolerance: EM stops when the log-likelihood changes by
-  less than this between iterations (with `covariate_effect = "em"`,
-  also when its relative change does). A finite positive number; default
-  `1e-6`.
+  The convergence tolerance for expectation-maximisation, given as a
+  finite positive number with default `1e-6`. Iteration stops when the
+  log-likelihood changes by less than `tol` between iterations. When
+  `covariate_effect = "em"`, iteration also stops when the relative
+  change in the log-likelihood is smaller than `tol`.
 
 - smooth:
 
-  A pseudo-count added to every (posterior-weighted) transition count
-  and every initial-state count of each subgroup before its transition
-  matrix and initial-state probabilities are estimated, so a transition
-  or first state unseen in a subgroup gets a small probability instead
-  of zero. A finite non-negative number; default `0.01`.
+  A finite non-negative pseudo-count added to each posterior-weighted
+  transition count and initial-state count before estimating a
+  subgroup's transition matrix and initial-state probabilities. The
+  default is `0.01`. Adding a pseudo-count gives transitions or starting
+  states not observed in a subgroup a small non-zero probability.
 
 - seed:
 
-  A seed for reproducible starts, applied afresh to each fit (every `k`
-  starts from the same random state). Default `NULL`.
+  A random seed for reproducible starting configurations, defaulting to
+  `NULL`. The seed is applied afresh to each value of `k`, so every
+  model starts from the same random state.
 
 - covariates:
 
-  Variables describing each sequence (such as a course or a grade),
-  given as a column name, a character vector of names, a one-sided
-  formula or a data frame, as in
-  [`build_clusters()`](https://pak.dynasite.org/Nestimate/reference/build_clusters.md).
-  For a `netobject`, names are looked up in its metadata first, so a
-  typical call is `build_mmm(net, k = 3, covariates = "session_label")`.
-  How they enter the model is set by `covariate_effect`. Default `NULL`.
+  Variables describing each sequence, such as a course or a grade,
+  defaulting to `NULL`. You may supply a column name, a character vector
+  of column names, a one-sided formula, or a data frame. For a sequence
+  network object, names are looked up in its metadata first. How these
+  variables enter the model depends on `covariate_effect`.
 
 - covariate_effect:
 
-  How `covariates` enter the model. `"em"` (default) makes the mixing
-  proportions depend on them during EM, so they shape the subgroups
-  found and add `(k - 1) * p` parameters, where `p` counts the columns
-  of the covariates' design matrix (a numeric covariate counts 1, a
-  factor with L levels counts L - 1, and a collinear column or unused
-  level counts 0); rows with a missing covariate are dropped first, with
-  a warning. `"posthoc"` fits a plain mixture on every sequence and
-  relates the covariates to the subgroups only afterwards, with a
-  multinomial logit, so neither their values nor their missingness
-  change the subgroups. Ignored without `covariates`.
+  Controls how `covariates` enter the model, and is ignored when
+  `covariates` is `NULL`. The default `"em"` lets the mixing proportions
+  depend on the covariates during estimation, shaping the subgroups and
+  adding `(k - 1) * p` parameters. Here `p` is the number of columns in
+  the covariate design matrix: a numeric covariate adds `1`, a factor
+  with `L` levels adds `L - 1`, and collinear columns or unused levels
+  add `0`. Rows with missing covariate values are dropped before
+  estimation, with a warning. `"posthoc"` fits an unadjusted mixture on
+  all sequences first and relates the covariates to the subgroups
+  afterwards with a multinomial logit, so covariate values and
+  missingness do not change the subgroups.
 
 - estimator:
 
-  How the after-fit multinomial logit is estimated; it never affects the
-  EM. `"auto"` (default) uses Firth's penalised likelihood
-  ([`brglm2::brmultinom()`](https://rdrr.io/pkg/brglm2/man/brmultinom.html),
-  finite under separation) when a cell of the subgroup-by-covariate
-  table has fewer than 5 sequences, and
+  Controls how the post-hoc multinomial logit is estimated, and never
+  affects estimation during the mixture fit; it is ignored when
+  `covariates` is `NULL`. `"auto"` (the default) uses Firth's penalised
+  likelihood
+  ([`brglm2::brmultinom()`](https://rdrr.io/pkg/brglm2/man/brmultinom.html)),
+  which stays finite under separation, whenever any cell of the
+  subgroup-by-covariate table has fewer than `5` sequences, and uses
   [`nnet::multinom()`](https://rdrr.io/pkg/nnet/man/multinom.html)
-  otherwise. `"firth"` and `"multinom"` force one of them (`"multinom"`
-  warns about separation risk), and `"chisq"` runs descriptive tests
-  instead of a logit.
+  otherwise. `"firth"` and `"multinom"` force the corresponding
+  estimator, with a warning about separation risk for `"multinom"`, and
+  `"chisq"` runs descriptive tests instead of a logit.
   [`build_clusters()`](https://pak.dynasite.org/Nestimate/reference/build_clusters.md)
-  has the details. Ignored without `covariates`.
+  has the details.
 
 - x:
 
-  For the [`print()`](https://rdrr.io/r/base/print.html) and
-  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods: an
-  `mmm_compare` table.
+  The comparison table passed to
+  [`print()`](https://rdrr.io/r/base/print.html) or
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html).
 
 - ...:
 
-  For the [`print()`](https://rdrr.io/r/base/print.html),
-  [`summary()`](https://rdrr.io/r/base/summary.html) and
-  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods: not
-  used; any extra argument raises an error.
+  Not used by [`print()`](https://rdrr.io/r/base/print.html),
+  [`summary()`](https://rdrr.io/r/base/summary.html), and
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html), which refuse
+  any extra argument.
 
 - object:
 
-  For the [`summary()`](https://rdrr.io/r/base/summary.html) method: an
-  `mmm_compare` table.
+  The comparison table passed to
+  [`summary()`](https://rdrr.io/r/base/summary.html).
 
 ## Value
 
-An `mmm_compare` object, a data frame with one row per value of `k`.
-[`print()`](https://rdrr.io/r/base/print.html) shows the table with a
-`best` column marking the lowest BIC (`"<-- BIC"`) and, when it falls on
-a different row, the lowest ICL (`"<-- ICL"`), and returns that marked
-table invisibly. [`summary()`](https://rdrr.io/r/base/summary.html)
-returns the same table as a plain data frame with a `best` column
-holding `"BIC"`, `"ICL"` or `""`; when one row has both minima it is
-marked `"BIC"` only.
-[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws BIC, AIC
-and ICL against `k`, and returns the `ggplot` invisibly after printing
-it. The table's columns are `k`, `log_likelihood`, `AIC`, `BIC`, `ICL`
-(defined under
-[`build_mmm()`](https://pak.dynasite.org/Nestimate/reference/build_mmm.md);
-lower is better), `AvePP` (the mean over all sequences of their largest
-posterior probability; higher is a cleaner separation), `Entropy` and
-`converged` (whether the retained EM run met `tol`). `Entropy` is the
-normalised entropy of the posterior probabilities: 0 when every sequence
-is classified with certainty, 1 when all posteriors are equal, so lower
-is cleaner. It is the reverse of the relative entropy often reported for
-latent class models, which is `1 - Entropy`. `return_fits = TRUE` adds
-the `"fits"` attribute.
+A data frame with one row per value of `k`, containing these columns:
+
+- `k`: The number of subgroups in the fit.
+
+- `log_likelihood`: The log-likelihood of the retained fit.
+
+- `AIC`: The Akaike information criterion of the fit; lower values
+  indicate stronger support.
+
+- `BIC`: The Bayesian information criterion of the fit; lower values
+  indicate stronger support.
+
+- `ICL`: The integrated completed likelihood of the fit; lower values
+  indicate stronger support.
+
+- `AvePP`: The mean across all sequences of each sequence's highest
+  posterior subgroup probability; higher values indicate cleaner
+  separation.
+
+- `Entropy`: The normalised entropy of the posterior probabilities,
+  ranging from `0` (certain classification for every sequence) to `1`
+  (equal posterior probabilities), so lower values indicate cleaner
+  separation. This is the reverse of the relative entropy often reported
+  for latent class models, which equals `1 - Entropy`.
+
+- `converged`: Whether the retained fit met the convergence tolerance.
+
+When `return_fits = TRUE`, the fitted models are attached as a list
+named by `k` in the `fits` attribute.
+
+## Details
+
+### Starting values and estimation
+
+On Unix systems, starting configurations are screened in parallel on at
+most `getOption("mc.cores", 2L)` cores. The fitted model does not depend
+on the number of cores used.
+
+### Output methods
+
+[`print()`](https://rdrr.io/r/base/print.html) displays the comparison
+table and marks the lowest BIC row with `<-- BIC`. When the lowest ICL
+falls on a different row, it marks that row with `<-- ICL`. It returns
+the marked table invisibly.
+
+[`summary()`](https://rdrr.io/r/base/summary.html) returns the
+comparison table as a plain data frame with a `best` column containing
+`"BIC"`, `"ICL"`, or `""`. When one row has both minima, it is marked
+`"BIC"` only.
+
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws BIC, AIC,
+and ICL against `k` using distinct colours and point shapes, then prints
+the plot and returns it invisibly.
 
 ## References
 
 Biernacki, C., Celeux, G., & Govaert, G. (2000). Assessing a mixture
 model for clustering with the integrated completed likelihood. *IEEE
 Transactions on Pattern Analysis and Machine Intelligence*, 22(7),
-719–725. [doi:10.1109/34.865189](https://doi.org/10.1109/34.865189)
+719-725. [doi:10.1109/34.865189](https://doi.org/10.1109/34.865189)
 
 ## See also
 

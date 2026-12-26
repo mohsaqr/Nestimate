@@ -1,21 +1,21 @@
 # Model a unit-level outcome from sequence or network predictors
 
-`outcome_model()` fits a regression of a unit-level outcome on predictor
-columns (pattern indicators, topological features from
+`outcome_model()` regresses a unit-level outcome on predictor columns,
+such as pattern indicators, topological features from
 [`simplicial_features()`](https://pak.dynasite.org/Nestimate/reference/simplicial_features.md),
-or any other numeric covariates) and returns a tidy effect table with
+or other numeric covariates. It returns a tidy effect table with
 confidence intervals and multiplicity-corrected p-values. A two-valued
-outcome gets a logistic regression and a numeric one a linear
-regression; a `group` column adds a random intercept per group, and
-`select = "split"` chooses the predictors on one half of the data and
-fits them on the other.
+outcome uses a logistic regression, and a numeric outcome uses a linear
+regression. Supplying `group` adds a random intercept per group, and
+`select = "split"` chooses predictors on one half of the data before
+fitting on the other.
 
-Each effect is conditional on the other terms in the model; for a
+Each effect is conditional on the other terms in the model. For a
 two-valued outcome, the odds ratio is the factor by which the odds of
-the outcome value coded 1 change per unit of the predictor. The p-values
-are corrected across every term except the intercept, the `adjust`
-covariates included. A predictor that counts events also measures how
-long the unit was observed; enter that exposure through `adjust`.
+the outcome coded `1` change per unit of the predictor. P-values are
+corrected across every term except the intercept, including the `adjust`
+covariates. When a predictor counts events, it also reflects how long
+the unit was observed, so pass that exposure through `adjust`.
 
 ## Usage
 
@@ -48,184 +48,178 @@ plot(x, ...)
 
 - data:
 
-  A data frame with one row per unit of analysis. Rows with a missing
-  value in the outcome, a predictor, an `adjust` covariate or the
-  `group` column are left out; when none is left, an error of class
-  `nestimate_empty_model_frame` is raised. A column that is not in
-  `data` raises an error.
+  A data frame with one row per unit of analysis. The function removes
+  rows that have a missing value in `outcome`, any predictor, any
+  `adjust` covariate, or `group`. Every named column must exist in
+  `data`, and at least one complete row must remain.
 
 - outcome:
 
-  The outcome column. With `family = "auto"`, an outcome with two
-  distinct values is modelled with the binomial family (the second value
-  in sort order, level order for a factor, or `TRUE`, coded 1) and any
-  other with the gaussian family, which needs a numeric outcome.
+  Name of the outcome column. Under `family = "auto"`, a two-valued
+  outcome uses the binomial family and any other outcome uses the
+  gaussian family. A gaussian model accepts a numeric or logical
+  outcome, whereas a binomial model should be given a two-valued
+  outcome.
 
 - predictors:
 
-  The predictor columns. A predictor that is not numeric (a logical
-  column included; convert it with
-  [`as.integer()`](https://rdrr.io/r/base/integer.html)) or has no
-  variance in the complete rows is dropped and listed in the result;
-  when every predictor is dropped, an error of class
-  `nestimate_no_variance` is raised.
+  Character vector of predictor column names. The function keeps only
+  numeric columns with positive variance in the complete rows, so
+  convert a logical column with
+  [`as.integer()`](https://rdrr.io/r/base/integer.html) first, and it
+  records any removed columns in `dropped`. At least one predictor must
+  remain after filtering.
 
 - group:
 
-  A grouping column, such as the actor the units are nested in. When
-  lme4 is installed, a random intercept per group is added, the right
-  treatment for units nested in actors. lme4 is a suggested package:
-  without it the random intercept is dropped, a warning of class
-  `nestimate_no_lme4` is raised, and a plain
-  [`stats::glm()`](https://rdrr.io/r/stats/glm.html) is fitted. Default
+  Name of a grouping column, such as the actor in which units are
+  nested. When `lme4` is installed, the function adds a random intercept
+  per group. Without `lme4`, the function drops the random intercept,
+  issues a warning, and fits a plain regression instead. The default is
   `NULL`.
 
 - adjust:
 
-  Covariates entered before the predictors. Use it for exposure: a unit
-  observed longer contains more of every pattern, so an unadjusted
-  effect can be volume in disguise. Default `NULL`.
+  Character vector of covariate names entered before the predictors. Use
+  it for exposure, because a unit observed longer accumulates more of
+  every pattern, so an unadjusted effect can be volume in disguise. The
+  default is `NULL`.
 
 - family:
 
-  The model family: `"auto"` (default) reads it from the outcome,
-  `"binomial"` and `"gaussian"` force one. `"binomial"` codes the
-  second-smallest outcome value (or `TRUE`) as 1 and every other value
-  as 0, so give it a two-valued outcome.
+  Model family, chosen from `"auto"`, `"binomial"`, or `"gaussian"`. The
+  default `"auto"` infers the family from `outcome`. Under binomial
+  coding, `TRUE` or the second value in sort order (level order for a
+  factor) becomes `1`, and every other value becomes `0`.
 
 - select:
 
-  How the predictors are chosen: `"none"` (default) fits all of them;
-  `"split"` ranks them on a random half of the rows (with a `group`, the
-  rows of a random half of the groups) by the absolute z or t statistic
-  of a one-predictor [`glm()`](https://rdrr.io/r/stats/glm.html)
-  (without `adjust` or `group`), keeps the best `n_select`, and fits the
-  reported model on the other half. With a `group`, fewer than two
-  groups in the complete rows raise an error of class
-  `nestimate_bad_input`.
+  Predictor-selection mode, chosen from `"none"` or `"split"`. The
+  default `"none"` fits all retained predictors. `"split"` ranks
+  predictors on a random half of the rows, or of the groups when `group`
+  is supplied, by the absolute z or t statistic from a one-predictor fit
+  without `adjust` or `group`, keeps `n_select` predictors, and fits the
+  reported model on the other half. With `group`, the complete rows must
+  contain at least two groups.
 
 - n_select:
 
-  The number of predictors kept when `select = "split"`. Default `10`.
-  Ignored otherwise.
+  Number of predictors to retain when `select = "split"`. The default is
+  `10L`, and the argument is ignored when `select = "none"`.
 
 - correction:
 
-  The multiplicity correction, any method of
-  [p.adjust()](https://rdrr.io/r/stats/p.adjust.html). Default `"BH"`.
+  Multiplicity-correction method passed to
+  [`p.adjust()`](https://rdrr.io/r/stats/p.adjust.html). The default is
+  `"BH"`.
 
 - ci_level:
 
-  The confidence level of the intervals, between 0 and 1. Default
-  `0.95`.
+  Confidence level for the intervals, strictly between `0` and `1`. The
+  default is `0.95`.
 
 - seed:
 
-  An integer that makes the split reproducible; used only with
-  `select = "split"`. A random-number state that existed before the call
-  is restored afterwards. Default `NULL`.
+  Integer seed that makes the `"split"` partition reproducible. The
+  function restores the prior random-number state afterwards, and the
+  default is `NULL`.
 
 - x:
 
-  For the [`print()`](https://rdrr.io/r/base/print.html) and
-  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods: an
-  `outcome_model()` result.
+  A fitted model object passed to
+  [`print()`](https://rdrr.io/r/base/print.html) or
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html).
 
 - ...:
 
-  For the [`print()`](https://rdrr.io/r/base/print.html),
-  [`summary()`](https://rdrr.io/r/base/summary.html) and
-  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods: not
-  used.
+  Additional arguments, which are not used by
+  [`print()`](https://rdrr.io/r/base/print.html),
+  [`summary()`](https://rdrr.io/r/base/summary.html), or
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html).
 
 - object:
 
-  For [`summary()`](https://rdrr.io/r/base/summary.html): an
-  `outcome_model()` result.
+  A fitted model object passed to
+  [`summary()`](https://rdrr.io/r/base/summary.html).
 
 ## Value
 
-A `net_outcome_model` object.
-[`print()`](https://rdrr.io/r/base/print.html) shows the outcome and
-family, the number of units (and groups), the number of selected terms,
-the adjustments, the dropped predictors and the correction, followed by
-the effect table, and returns its input invisibly.
-[`summary()`](https://rdrr.io/r/base/summary.html) and
+The function returns a fitted model object whose printed output shows
+the outcome, family, unit count (and group count for mixed fits),
+selected term count, `adjust` columns, `dropped` columns, correction
+method, and effect table before returning the object invisibly. Calling
+[`summary()`](https://rdrr.io/r/base/summary.html) returns the effect
+table without the intercept, rounded to three decimals except for
+p-values.
 [`effects_table()`](https://pak.dynasite.org/Nestimate/reference/effects_table.md)
-return the effect table without the intercept, rounded to three decimals
-except the p-values;
-[`effects_table()`](https://pak.dynasite.org/Nestimate/reference/effects_table.md)
-also keeps the intercept, or only the significant terms, on request.
+returns the same table and can also keep the intercept, or only the
+significant terms. Calling
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) returns a
-`ggplot` forest plot of the effects (odds ratios for a binomial fit,
-against a dashed line at no effect), with filled markers for terms whose
-corrected p-value is below 0.05. The object's fields:
+`ggplot2` forest plot of the estimates (or odds ratios on a log10 scale
+for binomial fits) against a dashed reference line at no effect (`0`, or
+`1` for odds ratios).
 
-- effects:
+The returned object contains these fields:
 
-  The effect table: a data frame with one row per model term, the
-  intercept and the `adjust` covariates included, and columns `term`,
-  `estimate`, `std_error`, `statistic`, `ci_lower`, `ci_upper`,
-  `p_value` and `p_adj` (`NA` on the intercept row, which is left out of
-  the correction), plus `odds_ratio`, `or_lower` and `or_upper` for a
-  binomial fit.
+- `effects`: Data frame with one row per model term, including the
+  intercept and `adjust` covariates, and columns `term`, `estimate`,
+  `std_error`, `statistic`, `ci_lower`, `ci_upper`, `p_value`, and
+  `p_adj` (`NA` for the intercept), plus `odds_ratio`, `or_lower`, and
+  `or_upper` for binomial fits.
 
-- model:
+- `model`: The fitted model, from
+  [`stats::glm()`](https://rdrr.io/r/stats/glm.html), or from `lme4`
+  when a random intercept was added.
 
-  The fitted model: a `glm`, or an lme4 fit when a random intercept was
-  added.
+- `family`: Resolved model family, either `"binomial"` or `"gaussian"`.
 
-- family:
+- `n`: Number of rows used to fit the reported model.
 
-  `"binomial"` or `"gaussian"`.
+- `n_groups`: Number of groups in the fit, or `NA` when no random
+  intercept was fitted.
 
-- n:
+- `selected`: Predictor names included in the reported model.
 
-  The number of rows the reported model was fitted on.
+- `dropped`: Predictor names removed because they were non-numeric or
+  had zero variance.
 
-- n_groups:
+- `adjust`: Copy of the `adjust` argument used.
 
-  The number of groups; `NA` unless a random intercept was fitted.
+- `select`: Copy of the `select` argument used.
 
-- selected:
+- `correction`: Copy of the `correction` argument used.
 
-  The predictors in the reported model.
+- `ci_level`: Copy of the `ci_level` argument used.
 
-- dropped:
+- `outcome`: Copy of the `outcome` argument used.
 
-  The predictors dropped as non-numeric or constant.
-
-- adjust, select, correction, ci_level, outcome:
-
-  The settings used.
-
-- mixed:
-
-  Whether a random intercept was fitted.
+- `mixed`: Logical flag indicating whether a random intercept was
+  fitted.
 
 ## Details
 
-Ordinary gaussian fits use Student t confidence limits with the model's
-residual degrees of freedom; binomial and mixed fits use normal (Wald)
-limits. A linear mixed model
-([`lme4::lmer()`](https://rdrr.io/pkg/lme4/man/lmer.html)) reports no
-p-values, so they are computed from the normal distribution of its t
-statistics.
+### Honest inference
 
-## Honest inference
+Selecting predictors by their association with the outcome and then
+testing them on the same rows invalidates the p-values. Setting
+`select = "split"` divides the data in two so that ranking happens on
+one half and the reported fit uses the other. The returned inference is
+then valid for the selected predictors. When `group` is set, the split
+divides groups rather than rows, so no group appears in both halves.
+Setting `select = "none"` fits all retained predictors without
+splitting.
 
-Choosing predictors by their association with the outcome and then
-testing them on the same rows invalidates the p-values. With
-`select = "split"` the data is halved: predictors are ranked on one half
-and the reported model is fitted on the other, so the returned inference
-is valid for the selected set. With a `group`, the groups are halved, so
-no group has rows in both halves. `select = "none"` (default) fits every
-supplied predictor and needs no split.
+### Confidence intervals and p-values
+
+Ordinary gaussian fits compute confidence limits from the Student t
+distribution using the model's residual degrees of freedom. Binomial
+fits and mixed fits use normal (Wald) limits. Because linear mixed
+models do not report p-values directly, `outcome_model()` computes them
+from the normal distribution of the t statistics.
 
 ## See also
 
-[`simplicial_features`](https://pak.dynasite.org/Nestimate/reference/simplicial_features.md),
-[`effects_table`](https://pak.dynasite.org/Nestimate/reference/effects_table.md)
+`simplicial_features`, `effects_table`
 
 ## Examples
 

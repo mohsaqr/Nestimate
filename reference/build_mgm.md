@@ -1,16 +1,12 @@
 # Estimate a mixed graphical model (MGM)
 
-`build_network(method = "mgm")`, or for short `build_mgm()`, estimates a
-mixed graphical model (MGM) of continuous and categorical variables. The
-edge between two variables is the strength of their interaction, fitted
-by penalised node-wise regression with the penalty chosen by EBIC
-(Haslbeck & Waldorp, 2020).
-
-Factor and character columns are categorical, and an integer column with
-at most 10 values is categorical with a warning. Missing continuous
-values are filled with the observed column mean and missing categorical
-values with the modal level; this keeps the rows and is psychnets'
-documented `na_method = "pairwise"` policy, not pairwise deletion.
+`build_mgm()` estimates a mixed graphical model (MGM) for datasets that
+mix continuous and categorical variables. It is a shorthand for calling
+[`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
+with `method = "mgm"`. Each edge represents the strength of the
+interaction between two variables, estimated through penalised node-wise
+regression with the penalty selected by EBIC (Haslbeck & Waldorp, 2020).
+It needs the `glmnet` package.
 
 ## Usage
 
@@ -35,105 +31,133 @@ build_mgm(
 
 - data:
 
-  The variables: a data frame with one row per observation and one
-  column per variable, continuous or categorical.
+  A data frame containing the variables to model, with one row per
+  observation and one column per variable. Variables may be continuous
+  or categorical.
 
 - actor:
 
-  The id column naming whose observation each row is (a person). With
-  `level`, the decomposition groups by it; without, it is left out of
-  the variables and dropped, not modelled. Default `NULL`.
+  Identifies the column that names the person or entity behind each row.
+  When `level` is supplied, the decomposition groups by this column;
+  otherwise the column is excluded from the variables and dropped rather
+  than modelled. The default is `NULL`.
 
 - level:
 
-  With `actor`, a multilevel decomposition (`"between"`, `"within"` or
-  `"both"`), as for
+  Specifies a multilevel decomposition when `actor` is supplied, using
+  `"between"`, `"within"`, or `"both"` as in
   [`build_cor()`](https://pak.dynasite.org/Nestimate/reference/build_cor.md).
-  A numeric vector instead gives one category count per modelled
-  variable (`1` for continuous ones); it is checked and kept for
-  compatibility, and the fit reads the categories from the data. Default
-  `NULL`.
+  The decomposition keeps numeric columns only. Passing a numeric vector
+  instead gives one category count per modelled variable, with `1` for
+  continuous variables; it is checked and kept for compatibility while
+  the fit reads categories from the data. The default is `NULL`.
 
 - lambdaGam:
 
-  The EBIC hyperparameter. Default `0.25`.
+  Sets the EBIC hyperparameter that controls model selection during
+  penalised regression. The default is `0.25`. Changing it alters how
+  strongly the criterion penalises extra edges.
 
 - ruleReg:
 
-  `"AND"` (default) keeps an edge when both regressions select it,
-  `"OR"` when either does.
+  Controls how two node-wise regressions are combined when deciding
+  whether an edge is retained. `"AND"` (the default) keeps an edge only
+  when both regressions select it, whereas `"OR"` keeps an edge when
+  either regression selects it.
 
 - metadata_cols:
 
-  Columns left out of the variables. Association networks keep no
-  metadata, so these columns are dropped: the network's `metadata` is
-  `NULL`. Default `NULL`.
+  Names columns to leave out of the modelled variables. Because
+  association networks do not retain metadata, these columns are dropped
+  and the `metadata` of the network is `NULL`. The default is `NULL`.
 
 - group:
 
-  A column to split the data by: one network per value, returned as a
-  `netobject_group`. Default `NULL`.
+  Names a column used to split the data before estimation so that one
+  network is returned per group value. The default is `NULL`.
 
 - scaling:
 
-  Rescaling applied to the weights after estimation, in the order given:
-  `"minmax"` rescales the weights to run from 0 to 1, over every cell
-  for the transition methods (tna's rule, so with no zero cell the
-  smallest weight becomes 0) and over the non-zero weights, into (0,
-  1\], for the other methods, `"max"` divides by the largest absolute
-  weight, `"rank"` replaces the non-zero weights by their ranks (1 for
-  the smallest; tied weights share the average of their ranks), and
-  `"normalize"` makes each row's absolute weights sum to 1; an
-  undirected network whose matrix it makes asymmetric becomes directed,
-  so both of a pair's values are kept as edges. Zero weights stay zero
-  under every option. `"minmax"` and `"rank"` read the signed weight, so
-  on a network with negative edges (`cor`, `pcor`, `glasso`, `ising`,
-  `mgm`) every weight comes out positive and the most negative edge gets
-  the lowest value: a partial correlation of -0.10 among positive ones
-  becomes a small positive weight. `"max"` and `"normalize"` keep the
-  signs. Combine them as in `c("rank", "minmax")`. Default `NULL`
-  (none).
+  Applies post-estimation rescaling to edge weights in the order given,
+  leaving zero weights at zero under every option. The default is `NULL`
+  (no rescaling).
 
 - threshold:
 
-  Either a number or mgm's rule for thresholding the regression
-  coefficients, `"LW"` or `"none"`. A number (default `0`) sets weights
-  whose absolute value is below it to zero after the fit, and leaves
-  mgm's `"LW"` rule in force, so the default fit equals
-  `threshold = "LW"`. `"none"` turns that rule off; a string threshold
-  applies no numeric cut.
+  Sets a numeric cutoff for the edge weights or mgm's rule for
+  thresholding the regression coefficients, `"LW"` or `"none"`. A number
+  (default `0`) zeroes weights whose absolute value falls below it after
+  the fit while leaving mgm's `"LW"` rule active, so the default matches
+  `threshold = "LW"`; `"none"` disables that rule, and a string
+  threshold skips the numeric cutoff.
 
 - labels:
 
-  New display labels for the nodes, applied after estimation: a
-  two-column data frame (`name`, `label`), a named character vector
-  `c(name = "label")` or a named list. It rewrites `nodes$label`, the
-  weight matrix's dimnames, the states in `data` and the names of
-  `initial`; `nodes$name` keeps the original names, and nodes not listed
-  keep their names everywhere. Default `NULL`.
+  Supplies replacement display labels for nodes after estimation. It
+  accepts a two-column data frame (`name`, `label`), a named character
+  vector (`c(name = "label")`), or a named list, and unlisted nodes keep
+  their original names everywhere. The default is `NULL`.
 
 - params:
 
-  Settings for the estimator, as a named list. The network stores them.
-  Default [`list()`](https://rdrr.io/r/base/list.html).
+  Passes additional estimator settings as a named list that is stored on
+  the returned network object. The default is
+  [`list()`](https://rdrr.io/r/base/list.html).
 
 - ...:
 
-  Further arguments for
+  Forwards extra arguments to
   [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md).
-  `method` cannot be given (error of class `nestimate_bad_input`).
+  Supplying `method` is not allowed.
 
 ## Value
 
-A `netobject` (a `netobject_group` with `group`), as
-[`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
-returns it.
+Returns a network object as produced by
+[`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md),
+a grouped collection of network objects when `group` is supplied, or a
+multilevel network object when `level = "both"`.
+
+## Details
+
+Factor and character columns are treated as categorical. An integer
+column with at most 10 distinct values is also treated as categorical,
+accompanied by a warning.
+
+Missing values are imputed, not removed by pairwise deletion. Missing
+continuous values are filled with the observed column mean, and missing
+categorical values are filled with the modal level, preserving all rows.
+This is what the psychnets package calls `na_method = "pairwise"`.
+
+Rescaling options for `scaling` behave as follows:
+
+- `"minmax"`: Rescales weights to `[0, 1]` across every cell for
+  transition methods, or into `(0, 1]` across non-zero weights for other
+  methods.
+
+- `"max"`: Divides weights by the largest absolute weight while keeping
+  their signs.
+
+- `"rank"`: Replaces non-zero weights with their ranks (`1` for the
+  smallest, with ties sharing the average rank).
+
+- `"normalize"`: Scales rows so that absolute weights in each row sum to
+  `1`, and when the matrix becomes asymmetric the network becomes
+  directed, so both of a pair's values are kept.
+
+`"minmax"` and `"rank"` read the signed weight, so on a network with
+negative edges every weight comes out positive and the most negative
+edge gets the lowest value. `"max"` and `"normalize"` preserve signs.
+Options can be combined, such as `c("rank", "minmax")`.
+
+When `labels` is provided, it updates node display labels, weight matrix
+dimension names, states in `data`, and names of `initial`, while keeping
+the original node identifiers in the node name field.
 
 ## References
 
 Haslbeck, J. M. B., & Waldorp, L. J. (2020). mgm: Estimating
 time-varying mixed graphical models in high-dimensional data. *Journal
-of Statistical Software*, 93(8), 1–46.
+of Statistical Software*, 93(8), 1-46.
 [doi:10.18637/jss.v093.i08](https://doi.org/10.18637/jss.v093.i08)
 
 ## See also

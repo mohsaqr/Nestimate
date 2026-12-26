@@ -338,7 +338,7 @@ Statistical inference for network estimation
   [`network_metrics()`](https://pak.dynasite.org/Nestimate/reference/comparison_tables.md)
   [`print(`*`<net_table>`*`)`](https://pak.dynasite.org/Nestimate/reference/comparison_tables.md)
   [`` `[`( ``*`<net_table>`*`)`](https://pak.dynasite.org/Nestimate/reference/comparison_tables.md)
-  : Tabulate the results of a network comparison
+  : Tabulate network comparison results
 - [`rename_models()`](https://pak.dynasite.org/Nestimate/reference/rename_models.md)
   : Rename the networks of a network group
 - [`magnitude_difference()`](https://pak.dynasite.org/Nestimate/reference/magnitude_difference.md)
@@ -419,7 +419,7 @@ Cluster-based and multilevel network analysis
 - [`composites()`](https://pak.dynasite.org/Nestimate/reference/composites.md)
   : Compute cluster scores from a psychometric MCML fit
 - [`item_loadings()`](https://pak.dynasite.org/Nestimate/reference/item_loadings.md)
-  : Tabulate the item loadings of a psychometric MCML fit
+  : Tabulate item loadings of a psychometric MCML fit
 - [`macro_network()`](https://pak.dynasite.org/Nestimate/reference/macro_network.md)
   : Build the cluster-level network with chosen clusters expanded
 - [`build_mmm()`](https://pak.dynasite.org/Nestimate/reference/build_mmm.md)
@@ -529,7 +529,7 @@ Helper functions and extractors
 - [`coefs()`](https://pak.dynasite.org/Nestimate/reference/coefs.md) :
   Tabulate the temporal coefficients of an mlVAR fit
 - [`as_tna()`](https://pak.dynasite.org/Nestimate/reference/as_tna.md) :
-  Convert the layers of an MCML model to a group of networks
+  Convert MCML layers to a group of networks
 - [`as_htna()`](https://pak.dynasite.org/Nestimate/reference/as_htna.md)
   : Build a node-level network with clusters as node groups
 - [`as_networks()`](https://pak.dynasite.org/Nestimate/reference/as_networks.md)
@@ -597,7 +597,7 @@ Sequence visualization, pattern comparison, and association mining
   [`print(`*`<net_metric_comparison>`*`)`](https://pak.dynasite.org/Nestimate/reference/compare_metrics.md)
   [`summary(`*`<net_metric_comparison>`*`)`](https://pak.dynasite.org/Nestimate/reference/compare_metrics.md)
   [`plot(`*`<net_metric_comparison>`*`)`](https://pak.dynasite.org/Nestimate/reference/compare_metrics.md)
-  : Compare sequence metrics between groups, across periods, or both
+  : Compare sequence metrics across groups or periods
 - [`sequence_compare()`](https://pak.dynasite.org/Nestimate/reference/sequence_compare.md)
   [`print(`*`<net_sequence_comparison>`*`)`](https://pak.dynasite.org/Nestimate/reference/sequence_compare.md)
   [`summary(`*`<net_sequence_comparison>`*`)`](https://pak.dynasite.org/Nestimate/reference/sequence_compare.md)

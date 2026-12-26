@@ -1,17 +1,17 @@
 # Estimate an EBIC graphical lasso network
 
-`build_network(method = "glasso")`, or for short `build_glasso()`,
-estimates an EBIC graphical lasso network, a Gaussian graphical model,
-from numeric variables. The edge between two variables is their partial
-correlation given all the others, shrunk by the graphical lasso, with
-the penalty chosen by EBIC (Friedman et al., 2008; Foygel & Drton,
-2010).
+`build_glasso()` estimates an EBIC graphical lasso network from numeric
+variables. It is a shorthand for calling
+[`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
+with `method = "glasso"`. The model is a Gaussian graphical model in
+which an edge between two variables represents their partial correlation
+given all other variables, shrunk by the graphical lasso.
 
-The penalty is chosen along a path of `nlambda` values; an L1 penalty
-sets small partial correlations to exactly zero. An absent edge means
-the penalty removed it at the selected lambda, not that the two
-variables are shown to be independent. Check the stability of the edges
-and centralities with
+An L1 penalty sets small partial correlations to exactly zero. EBIC
+chooses the penalty along a path of `nlambda` values (Friedman et al.,
+2008; Foygel & Drton, 2010). A missing edge means the penalty removed it
+at the chosen penalty level, not that the two variables are shown to be
+independent. You can check the stability of edges and centralities with
 [`boot_glasso()`](https://pak.dynasite.org/Nestimate/reference/boot_glasso.md).
 
 ## Usage
@@ -39,140 +39,154 @@ build_glasso(
 
 - data:
 
-  The variables: a data frame with one row per observation and one
-  column per variable, or a square symmetric correlation or covariance
-  matrix, which needs the sample size in `params` (as in
-  `params = list(n = 250)`). Non-numeric columns and a column named
-  `rid` are left out of the variables and dropped (the network keeps no
-  metadata); a frame of two or more character or factor columns and
-  fewer than two numeric ones is read as sequences and turned into
-  per-row state counts first. Columns with non-syntactic names,
-  all-missing and constant columns, and rows with a missing value are
-  dropped, each with a message; fewer than 2 variables or 3 complete
-  rows raise an error. A numeric id column that is not named in `actor`
-  or `metadata_cols` is read as a variable.
+  Supplies the numeric variables as a data frame with one row per
+  observation and one column per variable, or as a square symmetric
+  correlation or covariance matrix. If you supply a matrix, pass the
+  sample size in `params`, such as `params = list(n = 250)`. Non-numeric
+  columns and a column named `rid` are excluded and dropped because the
+  network stores no metadata, while a data frame with at least two
+  character or factor columns and fewer than two numeric columns is read
+  as sequences and converted to per-row state counts first. Columns with
+  non-syntactic names, all-missing columns, constant columns, and rows
+  with missing values are dropped with a message, and fewer than two
+  variables or three complete rows stops execution. A numeric ID column
+  that is not listed in `actor` or `metadata_cols` is treated as a
+  variable.
 
 - actor:
 
-  The id column naming whose observation each row is (a person). With
-  `level`, the decomposition groups by it; without, it is left out of
-  the variables and dropped, not modelled. Default `NULL`.
+  Names the column that identifies the person or unit behind each row.
+  The default is `NULL`. When paired with `level`, it defines the
+  grouping for decomposition; without `level`, it is excluded from the
+  variables and dropped without being modelled.
 
 - level:
 
-  Multilevel decomposition, with `actor`: `"between"` estimates the
-  network of person means, `"within"` the network of deviations from
-  them, and `"both"` returns the two as a `netobject_ml`. Default `NULL`
-  (no decomposition).
+  Controls multilevel decomposition when `actor` is supplied. The
+  default is `NULL`, which performs no decomposition. Setting
+  `"between"` estimates the network of person means, `"within"`
+  estimates the network of deviations from those means, and `"both"`
+  returns both networks together. Persons with a single row are left out
+  of the within network, with a message.
 
 - ...:
 
-  Further arguments for
+  Passes additional arguments to
   [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md).
-  `method` cannot be given (error of class `nestimate_bad_input`).
+  Supplying `method` is not allowed.
 
 - gamma:
 
-  The EBIC hyperparameter: larger values give sparser networks. Default
-  `0.5`.
+  Sets the EBIC hyperparameter that governs sparsity. The default is
+  `0.5`. Larger values produce sparser networks.
 
 - nlambda:
 
-  The number of penalties tried. Default `100`.
+  Sets how many penalty values are evaluated along the path. The default
+  is `100`. Changing it alters the grid resolution used to select the
+  final penalty.
 
 - cor_method:
 
-  `"pearson"` (default), `"spearman"` or `"kendall"`, passed to
-  [`stats::cor()`](https://rdrr.io/r/stats/cor.html).
+  Chooses the correlation method passed to
+  [`stats::cor()`](https://rdrr.io/r/stats/cor.html). The options are
+  `"pearson"` (default), `"spearman"`, and `"kendall"`.
 
 - predictability:
 
-  Whether to compute each node's predictability (the R-squared of the
-  node on its neighbours). It is stored on the network, and
+  Controls whether each node's predictability, defined as the R-squared
+  of predicting the node from its neighbours before `threshold` is
+  applied, is computed and stored. The default is `TRUE`. When enabled,
   [`cograph::splot()`](https://sonsoles.me/cograph/reference/splot.html)
-  draws it as a ring around each node. Default `TRUE`.
+  draws this value as a ring around each node.
 
 - metadata_cols:
 
-  Columns left out of the variables. Association networks keep no
-  metadata, so these columns are dropped: the network's `metadata` is
-  `NULL`. Default `NULL`.
+  Lists columns to exclude from the variables. The default is `NULL`.
+  Because association networks keep no metadata, these columns are
+  dropped and stored metadata is `NULL`.
 
 - group:
 
-  A column to split the data by: one network per value, returned as a
-  `netobject_group`. Default `NULL`.
+  Names a column used to split the data and fit one network per value.
+  The default is `NULL`. Supplying it returns a grouped network object
+  instead of a single network.
 
 - scaling:
 
-  Rescaling applied to the weights after estimation, in the order given:
-  `"minmax"` rescales the weights to run from 0 to 1, over every cell
-  for the transition methods (tna's rule, so with no zero cell the
-  smallest weight becomes 0) and over the non-zero weights, into (0,
-  1\], for the other methods, `"max"` divides by the largest absolute
-  weight, `"rank"` replaces the non-zero weights by their ranks (1 for
-  the smallest; tied weights share the average of their ranks), and
-  `"normalize"` makes each row's absolute weights sum to 1; an
-  undirected network whose matrix it makes asymmetric becomes directed,
-  so both of a pair's values are kept as edges. Zero weights stay zero
-  under every option. `"minmax"` and `"rank"` read the signed weight, so
-  on a network with negative edges (`cor`, `pcor`, `glasso`, `ising`,
-  `mgm`) every weight comes out positive and the most negative edge gets
-  the lowest value: a partial correlation of -0.10 among positive ones
-  becomes a small positive weight. `"max"` and `"normalize"` keep the
-  signs. Combine them as in `c("rank", "minmax")`. Default `NULL`
-  (none).
+  Applies post-estimation weight rescaling in the order listed. The
+  default is `NULL`, which leaves weights unscaled.
+
+  - `"minmax"`: Rescales weights to `[0, 1]` across all cells for
+    transition methods, or across non-zero weights into `(0, 1]` for
+    other methods.
+
+  - `"max"`: Divides weights by the largest absolute weight while
+    keeping signs.
+
+  - `"rank"`: Replaces non-zero weights with their ranks, starting at
+    `1` for the smallest with ties averaged.
+
+  - `"normalize"`: Scales each row so absolute weights sum to `1`, while
+    keeping their signs. When the matrix becomes asymmetric, the network
+    becomes directed, so both of a pair's values are kept.
+
+  Zero weights remain zero under every option, and options can be
+  combined, as in `c("rank", "minmax")`. `"minmax"` and `"rank"` read
+  signed weights, so on a network with negative edges (`cor`, `pcor`,
+  `glasso`, `ising`, `mgm`) every weight comes out positive and the most
+  negative edge gets the lowest value. A partial correlation of `-0.10`
+  among positive ones becomes a small positive weight.
 
 - threshold:
 
-  Weights whose absolute value is below this are set to zero. The
-  comparison is made after `scaling`, on the scaled weights: with
-  `scaling = "max"` and `threshold = 0.5`, every edge under half the
-  largest weight is removed. Default `0` (none).
+  Sets edge weights whose absolute value is below this cutoff to zero.
+  The default is `0`, which removes no edges. Filtering runs after
+  `scaling`, so `scaling = "max"` with `threshold = 0.5` removes edges
+  below half the largest weight.
 
 - labels:
 
-  New display labels for the nodes, applied after estimation: a
-  two-column data frame (`name`, `label`), a named character vector
-  `c(name = "label")` or a named list. It rewrites `nodes$label`, the
-  weight matrix's dimnames, the states in `data` and the names of
-  `initial`; `nodes$name` keeps the original names, and nodes not listed
-  keep their names everywhere. Default `NULL`.
+  Supplies replacement display labels applied after estimation as a
+  two-column data frame (`name`, `label`), a named character vector, or
+  a named list. The default is `NULL`. It updates node display labels,
+  weight matrix dimension names, state names in the data, and initial
+  names while keeping original names and unlisted entries unchanged.
 
 - params:
 
-  Settings for the estimator, as a named list: `lambda.min.ratio`
-  (default `0.01`), `penalize.diagonal` (default `FALSE`), `refit`
-  (default `FALSE`; `TRUE` re-estimates the selected edges without the
-  penalty), and `n`, the sample size when `data` is a correlation or
-  covariance matrix. The network stores them, so the resampling verbs
-  re-estimate with the same settings. Default
-  [`list()`](https://rdrr.io/r/base/list.html).
+  Supplies estimator options as a named list. The default is
+  [`list()`](https://rdrr.io/r/base/list.html). Supported entries are
+  `lambda.min.ratio` (default `0.01`), `penalize.diagonal` (default
+  `FALSE`), `refit` (default `FALSE`, which re-estimates selected edges
+  without penalty when `TRUE`), and `n`, the sample size when `data` is
+  a correlation or covariance matrix. The network stores these settings,
+  so the resampling functions re-estimate with them.
 
 ## Value
 
-A `netobject` (a `netobject_group` with `group`, a `netobject_ml` with
-`level = "both"`), as
-[`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
-returns it.
+Returns a network object as produced by
+[`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md),
+or a grouped or multilevel network object when `group` or
+`level = "both"` is requested.
 
 ## References
 
 Friedman, J., Hastie, T., & Tibshirani, R. (2008). Sparse inverse
 covariance estimation with the graphical lasso. *Biostatistics*, 9(3),
-432–441.
+432-441.
 [doi:10.1093/biostatistics/kxm045](https://doi.org/10.1093/biostatistics/kxm045)
 
 Foygel, R., & Drton, M. (2010). Extended Bayesian information criteria
 for Gaussian graphical models. *Advances in Neural Information
-Processing Systems*, 23, 604–612.
+Processing Systems*, 23, 604-612.
 
 ## See also
 
 [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
-for every method;
+for every method,
 [`build_pcor()`](https://pak.dynasite.org/Nestimate/reference/build_pcor.md)
-for the unregularised network;
+for the unregularised network, and
 [`boot_glasso()`](https://pak.dynasite.org/Nestimate/reference/boot_glasso.md)
 and [`nct()`](https://pak.dynasite.org/Nestimate/reference/nct.md) for
 inference.

@@ -1,29 +1,27 @@
 # Estimate transition entropy with Bayesian credible intervals
 
-`entropy_bayes()` puts credible intervals on the entropy quantities of
+`entropy_bayes()` adds credible intervals to the entropy measures from
 [`transition_entropy()`](https://pak.dynasite.org/Nestimate/reference/transition_entropy.md)
-and on the edge-level decomposition of
+and the edge decomposition from
 [`entropy_network()`](https://pak.dynasite.org/Nestimate/reference/entropy_network.md).
-Each row of the transition count matrix gets an independent Dirichlet
-posterior (counts + `prior`), and Monte Carlo draws from it carry the
-uncertainty of the counts into the entropy rate, the stationary entropy,
-the redundancy, each state's branching entropy and stationary
-probability, and every edge's entropy contribution. Each is reported as
-a posterior mean with an equal-tailed credible interval. The counts are
-recovered from a network, a `tna` model, a count matrix or sequence data
-(see `x`); a `netobject_group` or a `group_tna` gives one result per
-group.
+Each row of the transition count matrix receives an independent
+Dirichlet posterior built from observed counts plus `prior`. Monte Carlo
+draws from these posteriors propagate count uncertainty into the entropy
+rate, stationary entropy, redundancy, each state's branching entropy and
+stationary probability, and each edge's entropy contribution. Each
+quantity is summarized by its posterior mean and an equal-tailed
+credible interval.
 
-The practical purpose is to **exclude unstable estimates**: an edge
-whose contribution rests on a handful of observations has a wide
-posterior, and it is flagged as not credible unless it credibly accounts
-for at least `min_share` of the entropy rate. The pruned network keeps
-the credible edges only, the stable entropy skeleton. The posterior
-treats every transition as an independent draw from its row of a
-first-order chain; whether a first-order chain describes the sequences
-is a separate question, which
-[`markov_order_test()`](https://pak.dynasite.org/Nestimate/reference/markov_order_test.md)
-tests.
+The function recovers counts from a network, a `tna` model, a count
+matrix, or sequence data, and it returns one result per group for
+grouped inputs. In practice, it filters out unstable estimates whose
+contributions rest on sparse observations and flags an edge as credible
+only when its share of the entropy rate credibly exceeds `min_share`.
+The pruned network retains only those credible edges. The model assumes
+transitions are independent draws from each row of a first-order Markov
+chain, whereas testing whether a first-order chain fits the data is a
+separate task handled by
+[`markov_order_test()`](https://pak.dynasite.org/Nestimate/reference/markov_order_test.md).
 
 ## Usage
 
@@ -61,204 +59,202 @@ plot(x, top = 25, title = "Bayesian edge entropy contributions", ...)
 
 - x:
 
-  The transition counts: a frequency `netobject`; a relative, frequency
-  or co-occurrence `netobject` that carries its data, recounted with the
-  network's own start and end states, concatenation, windows and one-hot
-  units; a one-hot network built with
-  [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md),
-  with its data, recounted the same way (a
+  Transition counts or a fitted object to supply them. Supported inputs
+  include a frequency network; a relative, frequency, or co-occurrence
+  network carrying its underlying data (recounted with the network's
+  start and end states, concatenation, windows, and one-hot units); a
+  one-hot network from
+  [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md)
+  with its data recounted the same way; an unscaled frequency,
+  co-occurrence, or reverse network without data whose weights are
+  counts; a network without a declared method whose weights are
+  non-negative whole numbers; a `tna` model; a count matrix of
+  non-negative whole numbers; or wide sequence data (data frame or
+  character matrix) with a numbered run of positions (`T1`, `T2`, ...),
+  where other columns are set aside with a message. A
   [`wtna()`](https://pak.dynasite.org/Nestimate/reference/wtna.md)
-  result is not read yet); an unscaled frequency, co-occurrence or
-  reverse network without data, whose weights are the counts; a network
-  without a declared method whose weights are non-negative whole
-  numbers, read as counts; a `tna` model; a count matrix (non-negative
-  whole numbers); or wide sequence data (a data frame or a character
-  matrix) that holds a numbered run of positions (T1, T2, ...), from
-  which a frequency network is built, other columns set aside with a
-  message. For a frame without such a run, pass a network built with
+  result is read in the same way, except one built with
+  `method = "both"`. For wide data without such a run, pass a network
+  from
   [`build_network()`](https://pak.dynasite.org/Nestimate/reference/build_network.md).
-  When a network declares its method, counts are read from that method,
-  never from the values: a scaled or relative network is recounted from
-  its data. An association network, or any other network whose counts
-  cannot be recovered, raises an error of class `nestimate_bad_input`; a
-  matrix of probabilities raises an error, and so does a network of one
-  state or with no observed transition (class `nestimate_bad_input`). A
-  network built with `actor_weight` raises an error of class
-  `nestimate_unsupported_setting`: the posterior rests on the pooled
-  counts, not on reweighted ones. A `netobject_group`, or a `group_tna`
-  (read as the networks it converts to), gives one result per group. For
-  the [`print()`](https://rdrr.io/r/base/print.html) and
-  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods: an
-  `entropy_bayes()` result;
-  [`print()`](https://rdrr.io/r/base/print.html) also takes a group
-  result.
+  When a network declares its method, the counts are read from that
+  method and never guessed from the values, so a scaled or relative
+  network is recounted from its data. Association networks, probability
+  matrices, single-state networks, networks with no observed
+  transitions, and networks whose counts cannot be recovered are
+  rejected. Networks built with `actor_weight` are rejected because the
+  posterior requires pooled counts rather than reweighted ones. A
+  grouped network or `group_tna` object (read as the networks it
+  converts to) returns one result per group. For
+  [`print()`](https://rdrr.io/r/base/print.html) and
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html), pass a
+  result from `entropy_bayes()`, with
+  [`print()`](https://rdrr.io/r/base/print.html) also accepting a
+  grouped result.
 
 - prior:
 
-  The Dirichlet concentration added to every cell of the count matrix, a
-  positive number. Default `0.5` (Jeffreys).
+  Positive Dirichlet concentration added to every cell of the count
+  matrix. The default is `0.5` (Jeffreys prior). It sets how strongly
+  sparse rows are pulled toward uniform transition probabilities.
 
 - draws:
 
-  The number of Monte Carlo posterior draws, at least 100. Default
-  `4000`.
+  Number of Monte Carlo posterior draws, at least `100`. The default is
+  `4000`. Larger values reduce Monte Carlo noise in the means, standard
+  deviations, and quantiles at higher runtime.
 
 - ci:
 
-  The mass of the credible intervals, between 0 and 1. Default `0.95`.
+  Credible interval mass strictly between `0` and `1`. The default is
+  `0.95`. Raising it widens the reported intervals; lowering it narrows
+  them.
 
 - min_share:
 
-  The credibility threshold, a proportion in \\\[0, 1)\\: an edge is
-  credible when the lower limit of the credible interval of its *share*
-  of the entropy rate (`share_lower`) is greater than it. Default
-  `0.01`: the edge credibly accounts for more than 1% of the entropy
-  rate.
+  Credibility threshold as a proportion in `[0, 1)`. An edge is credible
+  when the lower bound of its share of the entropy rate (`share_lower`)
+  is greater than `min_share`. The default is `0.01`, requiring the edge
+  to credibly account for more than 1% of the entropy rate.
 
 - base:
 
-  The logarithm base, which sets the unit: `2` (default) for bits. Any
-  finite number greater than 1; another value raises an error of class
-  `nestimate_bad_input`.
+  Logarithm base that sets the measurement unit, given as any finite
+  number greater than `1`. The default is `2` for bits. Changing `base`
+  rescales entropies and edge contributions without changing credibility
+  decisions.
 
 - seed:
 
-  An integer that makes the draws reproducible. Default `NULL`. The
-  session's own random stream is left as it was; a group uses the same
-  seed for every group.
+  Optional integer seed for reproducible draws. The default is `NULL`.
+  When supplied, the session's own random stream is restored to its
+  prior state, and each group in a grouped object uses the same seed.
 
 - digits:
 
-  For [`print()`](https://rdrr.io/r/base/print.html) of a result:
-  decimal places of the chain-level estimates. Default `3`. A group
-  result prints with three.
+  Decimal places used for chain-level estimates in
+  [`print()`](https://rdrr.io/r/base/print.html) for an ungrouped
+  result. The default is `3`. Grouped results always print with three
+  decimal places.
 
 - ...:
 
-  For the [`print()`](https://rdrr.io/r/base/print.html),
-  [`summary()`](https://rdrr.io/r/base/summary.html) and
-  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods: not
-  used.
+  Unused extra arguments passed to
+  [`print()`](https://rdrr.io/r/base/print.html),
+  [`summary()`](https://rdrr.io/r/base/summary.html), or
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html).
 
 - object:
 
-  For [`summary()`](https://rdrr.io/r/base/summary.html): an
-  `entropy_bayes()` result.
+  A result from `entropy_bayes()` passed to
+  [`summary()`](https://rdrr.io/r/base/summary.html).
 
 - table:
 
-  For [`summary()`](https://rdrr.io/r/base/summary.html): `"edges"`
-  (default), one row per edge, or `"chain"`, one row per chain-level
-  quantity (entropy rate, stationary entropy, redundancy).
+  Which table [`summary()`](https://rdrr.io/r/base/summary.html)
+  returns: `"edges"` (default) for one row per edge, or `"chain"` for
+  one row per chain-level quantity (`entropy_rate`,
+  `stationary_entropy`, `redundancy`).
 
 - top:
 
-  For [`plot()`](https://rdrr.io/r/graphics/plot.default.html): the most
-  edges to show, those with the largest posterior mean contribution.
-  Default `25`.
+  The most edges that
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) shows, those
+  with the largest posterior mean contributions. The default is `25`.
 
 - title:
 
-  For [`plot()`](https://rdrr.io/r/graphics/plot.default.html): the plot
-  title. Default `"Bayesian edge entropy contributions"`.
+  Plot title used by
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html). The default
+  is `"Bayesian edge entropy contributions"`.
 
 ## Value
 
-A `net_entropy_bayes` object, or for a `netobject_group` (or a
-`group_tna`) a `net_entropy_bayes_group`: a named list of them, one per
-group. [`print()`](https://rdrr.io/r/base/print.html) shows the
-posterior mean and credible interval of the entropy rate, stationary
-entropy and redundancy, and how many edges are credible; for a group,
-each group's entropy rate.
-[`summary()`](https://rdrr.io/r/base/summary.html) returns a data frame:
-with `table = "edges"` (default) one row per edge, the `edges` field
-below; with `table = "chain"` one row per chain-level quantity, the
-`summary` field. For a group the tables of every group are stacked under
-a `group` column, and
-[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the
-forest plot below in one panel per group.
-[`plot()`](https://rdrr.io/r/graphics/plot.default.html) returns a
-`ggplot` forest plot of the edges with the largest posterior mean
-contributions: the mean and credible interval of each, credible edges in
-Okabe-Ito blue and unstable ones in grey, with a dashed line at
-`min_share` times the posterior mean entropy rate. The colour follows
-`credible`, which is decided on the share of each draw; the line shows
-the same threshold on the contribution scale, so it is a guide, not the
-rule. The [`print()`](https://rdrr.io/r/base/print.html) methods return
-their input invisibly. The object's fields:
+A result object, or a named list of such objects with one entry per
+group for grouped inputs. Calling
+[`print()`](https://rdrr.io/r/base/print.html) displays the posterior
+mean and credible interval for entropy rate, stationary entropy, and
+redundancy, along with the count of credible edges (or each group's
+entropy rate for a grouped result), and returns its input invisibly.
+Calling [`summary()`](https://rdrr.io/r/base/summary.html) returns a
+data frame of edges (`table = "edges"`) or chain-level quantities
+(`table = "chain"`), with grouped results stacked under a `group`
+column. Calling [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
+returns a `ggplot` forest plot of the top edges by posterior mean
+contribution (faceted by group for grouped results), coloring credible
+edges in Okabe-Ito blue and unstable edges in grey with a dashed
+reference line at `min_share` times the posterior mean entropy rate.
+Because `credible` is evaluated on each draw's share while the dashed
+line plots that threshold on the contribution scale, the line serves as
+a visual guide rather than the decision rule.
 
-- summary:
+### Object fields
 
-  Data frame, one row per chain-level quantity (`entropy_rate`,
-  `stationary_entropy`, `redundancy`), with the posterior `mean`, `sd`,
-  `ci_lower` and `ci_upper`.
+- `summary`: Data frame with one row per chain-level quantity
+  (`entropy_rate`, `stationary_entropy`, `redundancy`) and columns
+  `mean`, `sd`, `ci_lower`, and `ci_upper`.
 
-- states:
+- `states`: Data frame with one row per state containing `state`,
+  branching entropy columns for the posterior mean, standard deviation,
+  and interval limits (`row_entropy`, `row_entropy_sd`,
+  `row_entropy_lower`, `row_entropy_upper`), and stationary probability
+  columns (`stationary`, `stationary_lower`, `stationary_upper`).
 
-  Data frame, one row per state: `state`; `row_entropy`,
-  `row_entropy_sd`, `row_entropy_lower` and `row_entropy_upper` (the
-  posterior mean, sd and credible interval of its branching entropy);
-  and `stationary`, `stationary_lower` and `stationary_upper` (the
-  posterior mean and credible interval of its stationary probability).
+- `edges`: Data frame with one row per observed transition, ordered from
+  largest to smallest `contribution`, containing `from`, `to`, `count`,
+  contribution summary columns (`contribution`, `sd`, `ci_lower`,
+  `ci_upper`), share summary columns (`share`, `share_lower`,
+  `share_upper`), and logical `credible` (`share_lower > min_share`).
+  The share is the contribution divided by the entropy rate of the same
+  draw, a proportion. Each edge's contribution is
+  `pi_i * P_{ij} * log_b(1 / P_{ij})` in `base` units.
 
-- edges:
+- `network`: Network object containing all observed edges at their
+  posterior mean contributions, styled with vermilion edges, two-digit
+  labels, no minimum-weight pruning, and node rings showing posterior
+  mean stationary probabilities.
 
-  Data frame, one row per observed transition, sorted by `contribution`,
-  largest first: `from`, `to`, `count` (the observed count);
-  `contribution`, `sd`, `ci_lower` and `ci_upper` (the posterior mean,
-  sd and credible interval of \\\pi_i P\_{ij} \log_b(1/P\_{ij})\\, in
-  `base` units); `share`, `share_lower` and `share_upper` (the posterior
-  mean and credible interval of the contribution divided by the entropy
-  rate of the same draw, a proportion); and `credible`
-  (`share_lower > min_share`).
+- `model`: Pruned network object holding posterior mean contributions
+  where `credible` is `TRUE` and `0` elsewhere, using the same styling
+  as `network`.
 
-- network:
+- `draws_entropy_rate`: Numeric vector of posterior draws of the entropy
+  rate for further analysis or plotting.
 
-  A `netobject`: the posterior-mean entropy network, every observed edge
-  included, with the entropy edge style (vermilion edges, 2-digit
-  labels, no minimum-weight pruning, node rings showing the posterior
-  mean stationary distribution).
+- `prior`, `draws`, `ci`, `min_share`, `base`: Settings used to fit the
+  model.
 
-- model:
-
-  A `netobject`: the pruned entropy network, posterior means where
-  `credible` and `0` elsewhere, styled the same way.
-
-- draws_entropy_rate:
-
-  The posterior draws of the entropy rate, for further analysis or
-  plotting.
-
-- prior, draws, ci, min_share, base:
-
-  The settings used.
-
-- states_names:
-
-  Character vector of state names.
+- `states_names`: Character vector of state names.
 
 ## Details
 
-With `prior > 0` the posterior puts mass on every transition, so the
-contribution draws are strictly positive and a rule such as "the
-interval excludes zero" would flag every edge as credible. The share
-criterion is used instead: an edge is stable when it credibly carries at
-least `min_share` of \\h(P)\\. An unobserved transition (count 0) gets
-prior mass only; it is left out of the edge table and of both networks.
-Its prior mass still enters the entropy rate of each draw, which is the
-denominator of `share`, so the shares of the reported edges sum to less
-than 1, and to less still the sparser the counts. On the first 300
-events of `group_regulation_long` (49 observed transitions,
-`prior = 0.5`) the posterior mean shares sum to about 0.90.
+A simple example clarifies the credibility rule before looking at the
+full posterior. Suppose a transition has an observed count of `0`, so it
+receives only prior mass. With `prior > 0`, every posterior draw has
+strictly positive transition probabilities, so edge contributions are
+strictly positive and an interval excluding zero would mark every edge
+as credible.
+
+Using `share_lower > min_share` avoids that artifact by testing whether
+an edge credibly carries more than `min_share` of the entropy rate
+`h(P)`. Unobserved transitions are omitted from the edge table and from
+both returned networks, yet their prior mass still enters each draw's
+entropy rate in the denominator of `share`. As a result, the posterior
+mean shares of reported edges sum to less than `1`, and more so when
+counts are sparse. For example, on the first 300 events of
+`group_regulation_long` (49 observed transitions, `prior = 0.5`), the
+posterior mean shares sum to about `0.90`.
+
+### Comparison with plug-in estimates
 
 The posterior mean entropy rate differs from the plug-in estimate of
 [`transition_entropy()`](https://pak.dynasite.org/Nestimate/reference/transition_entropy.md)
-in two opposite ways: the prior pulls every row toward uniform, which
-raises the entropy, and averaging over the posterior lowers it. Which
-effect wins depends on the data (on the first 200 events of
-`group_regulation_long` the posterior mean is above the plug-in value);
-the difference is largest on sparse counts and vanishes as the counts
-grow.
+for two opposing reasons. Adding `prior` pulls each row toward a uniform
+distribution, which raises the entropy, whereas averaging over the
+posterior lowers it. Which effect dominates depends on the data; on the
+first 200 events of `group_regulation_long`, the posterior mean exceeds
+the plug-in value. Differences are largest for sparse counts and vanish
+as counts grow.
 
 ## References
 
@@ -267,9 +263,7 @@ ed. Wiley.
 
 ## See also
 
-[`transition_entropy`](https://pak.dynasite.org/Nestimate/reference/transition_entropy.md),
-[`entropy_network`](https://pak.dynasite.org/Nestimate/reference/entropy_network.md),
-[`bayes_compare`](https://pak.dynasite.org/Nestimate/reference/bayes_compare.md)
+`transition_entropy`, `entropy_network`, `bayes_compare`
 
 ## Examples
 
