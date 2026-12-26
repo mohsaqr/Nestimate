@@ -22,37 +22,44 @@
 \method{coef}{net_transition_regression}(object, ...)
 }
 \arguments{
-\item{object}{A \code{net_transition_regression} from \code{\link[=transition_regression]{transition_regression()}}.}
+\item{object}{A fitted model from \code{\link[=transition_regression]{transition_regression()}}. A mixed fit
+(\code{mixed = TRUE}) has coefficients and a number of transitions but no
+multinomial log-likelihood, so \code{logLik()}, \code{AIC()}, and \code{BIC()} cannot be
+used on it. Compare it with other models with \code{\link[=transition_cv]{transition_cv()}}.}
 
-\item{...}{Unused.}
+\item{...}{Unused additional arguments passed to the generic methods.}
 }
 \value{
-\code{logLik()}: an object of class \code{logLik} with attributes \code{df} (the
-number of coefficients) and \code{nobs} (the number of transitions). \code{nobs()}:
-an integer. \code{coef()}: a data frame with one row per coefficient and columns
-\code{from} (origin state), \code{to} (destination), \code{baseline} (the destination the
-logit is taken against), \code{term} and \code{estimate} (on the logit scale);
-origin states with a single destination have no rows.
+\itemize{
+\item \code{logLik()}: A \code{logLik} object with \code{df} set to the sum of estimated
+parameters and \code{nobs} set to the number of transitions.
+\item \code{nobs()}: An integer giving the number of transitions.
+\item \code{coef()}: A data frame with one row per estimated coefficient and columns
+\code{from} (origin state), \code{to} (destination), \code{baseline} (reference
+destination for the logit), \code{term}, and \code{estimate} (on the logit scale).
+Origin states with a single destination contribute no rows.
+}
 }
 \description{
-\code{logLik()} gives the multinomial log-likelihood of the fitted model, summed
-over the origin states; \code{AIC()} and \code{BIC()} are computed from it. \code{nobs()}
-gives the number of transitions and \code{coef()} the coefficients as one tidy
-table.
+\code{logLik()} computes the multinomial log-likelihood of a fitted transition
+regression summed over origin states, which \code{AIC()} and \code{BIC()} use.
+\code{nobs()} returns the number of transitions used in the fit. \code{coef()} returns
+the estimated regression coefficients in one tidy table.
 }
 \details{
-The log-likelihood is the sum, over the transitions, of the log fitted
-probability of the destination that occurred. It is unpenalised under every
-estimator, so models whose origin states use different estimators are on
-one scale. Its \code{df} counts every coefficient the data determine, so a
-covariate that repeats another adds none. For an origin state
-fitted with the penalised or the bias-reduced estimator that count
-overstates the model's freedom, so \code{AIC()} and \code{BIC()} are then approximate:
-\code{logLik()} warns with class \code{nestimate_penalized_df} and names the states.
-Transitions of one actor are not independent; \code{BIC()} uses the number of
-transitions as the sample size, which favours smaller models more than the
-number of actors would. Compare models whose conclusions matter with a
-method that respects the clustering.
+For a transition regression fit, the log-likelihood sums the log fitted
+probability of each observed destination across all transitions. Because it
+is unpenalised under every estimator, fits whose origin states use different
+estimators remain on a common likelihood scale.
+
+The degrees of freedom count every coefficient determined by the data, so a
+duplicate covariate adds none. When an origin state uses a penalised or
+bias-reduced estimator, that count overstates model freedom, so \code{AIC()} and
+\code{BIC()} are approximate, and \code{logLik()} gives a warning that names these
+states. Because transitions within one actor are not independent and \code{BIC()}
+uses transition count as sample size, it favours smaller models more than an
+actor-level sample size would. Compare models whose conclusions matter with
+a method that accounts for clustering.
 }
 \examples{
 net <- build_ftna(group_regulation_long, action = "Action", actor = "Actor",

@@ -7,62 +7,80 @@
 transition_data(net, covariate_data = NULL, by = NULL, session_progress = NULL)
 }
 \arguments{
-\item{net}{A network built from sequences: a \code{netobject} of counts
-(\code{\link[=build_ftna]{build_ftna()}}) or row proportions (\code{\link[=build_tna]{build_tna()}}), a \code{netobject_group}
-(\code{build_network(group = )}, \code{\link[=cluster_network]{cluster_network()}}) or a \code{net_clustering}
-(\code{\link[=build_clusters]{build_clusters()}}). A model of the tna package is read in the same way:
-\code{tna::tna()} and \code{tna::ftna()} as a network, \code{tna::group_model()} as a
-grouped network. Its covariates are the columns that \code{tna::prepare_data()}
-kept, so a model built from sequences alone has none. A group or cluster
-becomes a covariate column named after the grouping
-(\code{attr(net, "group_col")}, e.g. \code{"cluster"}).}
+\item{net}{A network built from sequences, supplied as a network of counts
+(\code{\link[=build_ftna]{build_ftna()}}) or row proportions (\code{\link[=build_tna]{build_tna()}}), a grouped network
+(\code{build_network(group = )}, \code{\link[=cluster_network]{cluster_network()}}), or a clustering
+(\code{\link[=build_clusters]{build_clusters()}}). Other weightings, such as attention, co-occurrence,
+windows, or start and end states, are not accepted. Models from the \code{tna}
+package (\code{tna::tna()}, \code{tna::ftna()}, \code{tna::group_model()}) are accepted in
+the same way if they keep their sequences. Their covariates are the columns
+that \code{tna::prepare_data()} kept, so a model built from sequences alone has
+none. A group or cluster becomes a covariate column named after the
+grouping, such as \code{"cluster"}.}
 
-\item{covariate_data}{Optional data frame of covariates kept outside the
-network, such as one row per student, joined to the transitions by \code{by}.}
+\item{covariate_data}{An optional data frame of external covariates, such as
+one row per student, joined onto the transition table using \code{by}. Leaving it
+as \code{NULL} skips the external join.}
 
-\item{by}{Character. The key column(s) shared by the network's metadata and
-\code{covariate_data}. Each key must appear once in \code{covariate_data}.}
+\item{by}{A character vector naming the key column or columns shared by the
+network metadata and \code{covariate_data}. Each key value must appear once in
+\code{covariate_data} when joining external covariates, and no key may be
+missing.}
 
-\item{session_progress}{Optional \code{c(session = , within = )}, two column
-names. Adds \code{session_progress}: the position of a session among the
-sessions of its \code{within} unit, divided by their number. Sessions are ordered
-by the number that ends their id.}
+\item{session_progress}{An optional vector of two column names,
+\code{c(session = , within = )}, that adds a \code{session_progress} column. It
+measures a session's rank among the sessions of its \code{within} unit divided by
+the total number of those sessions. Sessions are ordered by the number that
+ends their identifier.}
 }
 \value{
-A data frame with one row per transition: \code{sequence}, \code{position}
-(the column of the state the transition leaves), \code{from}, \code{to} (factors
-over the network's states), the network's metadata, the columns of
-\code{covariate_data}, \code{progress} (\code{position} divided by the number of
-transitions of the sequence) and \code{session_progress} when requested. A
-transition is a pair of adjacent observed states, so a sequence with a
-missing position has fewer transitions than columns: \code{position} is then
-not the rank of the transition, and \code{progress} can exceed 1. For
-example, the sequence \verb{NA, A, B, A} gives two transitions, at positions 2
-and 3, with \code{progress} 1 and 1.5; without missing positions, \code{position}
-1 is the first transition and \code{progress} runs up to 1.
+The function returns a data frame with one row per observed transition. It
+includes the following columns:
+\itemize{
+\item \code{sequence}: Identifier of the sequence containing the transition.
+\item \code{position}: Column index of the state that the transition leaves.
+\item \code{from}: Factor giving the starting state over the network state set.
+\item \code{to}: Factor giving the destination state over the network state set.
+\item Metadata columns: Columns carried over from the network metadata,
+excluding clashing names.
+\item External covariates: Columns joined from \code{covariate_data} when provided.
+\item \code{progress}: Value of \code{position} divided by the number of transitions in
+the sequence.
+\item \code{session_progress}: Relative session order when \code{session_progress} is
+supplied.
+}
+
+Because a transition links two adjacent observed states, a missing value
+before the last observed state leaves fewer transitions. In that case,
+\code{position} can differ from the transition rank, and \code{progress} can exceed
+\code{1}. For example, \verb{NA, A, B, A} yields two transitions at positions \code{2} and
+\code{3}, with \code{progress} equal to \code{1} and \code{1.5}. Without missing values,
+\code{position} starts at \code{1} and \code{progress} reaches at most \code{1}.
 }
 \description{
-Turns a transition network into a table with one row per observed
-transition: the state it leaves, the state it enters, the covariates of its
-sequence and its position. This is the table \code{\link[=transition_regression]{transition_regression()}}
-fits, and it is returned so the data the model sees can be inspected.
+\code{transition_data()} converts a sequence transition network into a table with
+one row for each observed transition. Each row records the starting state,
+the destination state, the covariates of the sequence, and the position of
+the transition. Researchers use this table to inspect the exact data that
+\code{\link[=transition_regression]{transition_regression()}} fits.
 }
 \details{
-A metadata column named \code{sequence}, \code{position}, \code{from}, \code{to} or
-\code{progress} is left out, with a warning of class \code{nestimate_column_clash},
-because the table computes a column of that name; rename it to keep it.
+\subsection{Column rules}{
 
-A tna model that keeps no sequences raises an error of class
-\code{nestimate_tna_unrebuilt}. The network's weights must be the counts or the row proportions of
-its adjacent transitions; any other weighting (attention, co-occurrence,
-windows, start or end states) raises an error of class
-\code{nestimate_not_transition_counts}. A key in \code{by} without a row in
-\code{covariate_data} gives missing covariates and a message; duplicated keys
-(\code{nestimate_duplicate_key}), missing or absent key columns
-(\code{nestimate_bad_key}) and covariate columns already in the metadata
-(\code{nestimate_column_clash}) are errors. Several grouping columns are
-restored by splitting the group names on \code{"-"}; a value that contains
-\code{"-"} raises \code{nestimate_ambiguous_group}.
+Metadata columns named \code{sequence}, \code{position}, \code{from}, \code{to}, or \code{progress}
+are omitted, with a warning, because the output computes columns with those
+names. Rename such columns before calling the function if you need to keep
+them.
+}
+
+\subsection{Joining and grouping}{
+
+When \code{covariate_data} is supplied, key values in \code{by} that lack a matching
+row in \code{covariate_data} produce missing covariate values and a message. The
+other columns of \code{covariate_data} must not already be in the metadata.
+Multiple grouping columns are reconstructed by splitting group labels on
+\code{"-"}, so their values must not contain \code{"-"}.
+}
 }
 \examples{
 net <- build_ftna(group_regulation_long, action = "Action", actor = "Actor",

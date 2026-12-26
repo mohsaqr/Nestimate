@@ -25,80 +25,107 @@ transition_curve(x, term, at = NULL, iter = 200, level = 0.95, cores = 1L)
 )
 }
 \arguments{
-\item{x}{A \code{net_transition_regression}, or a \code{net_transition_mixed}, whose
-intervals come from draws of its fixed effects (no refitting; \code{cores} is
-not used). For the \code{print()} and \code{plot()}
-methods: a \code{net_transition_curve}, or its \code{summary()} for \code{print()}.}
+\item{x}{A fitted regression model from \code{\link[=transition_regression]{transition_regression()}} also one
+fitted with \code{mixed = TRUE}. For a mixed model, intervals come from draws of
+the fixed effects without refitting, and \code{cores} is not used. For \code{print()}
+and \code{plot()}, pass a curve object, or its summary for \code{print()}.}
 
-\item{term}{Character. A numeric covariate of the model.}
+\item{term}{A single character string naming a numeric covariate in the
+model.}
 
-\item{at}{Numeric vector or \code{NULL} (default). The values at which the
-network is predicted; by default round values across the observed range
-of \code{term} (from \code{pretty()}).}
+\item{at}{A numeric vector of covariate values at which to predict
+probabilities, or \code{NULL} by default. When \code{NULL}, the function uses rounded
+values from \code{pretty()} within the observed range of \code{term}.}
 
-\item{iter}{The number of bootstrap resamples (default 200; at least 2). More
-resamples make the limits of the intervals more stable from run to run. They
-do not make the intervals narrower.}
+\item{iter}{The number of bootstrap resamples, defaulting to \code{200} (at least
+\code{2}). More resamples make the interval endpoints more stable across runs,
+not narrower.}
 
-\item{level}{The confidence level of the intervals (default 0.95). See
-\emph{Intervals}.}
+\item{level}{The confidence level for the intervals, defaulting to \code{0.95}.}
 
-\item{cores}{Integer. Cores for the bootstrap. Default \code{1}. With more than
-one, each core draws from its own L'Ecuyer-CMRG stream, seeded from the
-session's random state, so \code{set.seed()} before the call reproduces the
-result for the same \code{cores}; the session's generator is restored
-afterwards. Parallel draws use forked processes, which Windows does not
-have.}
+\item{cores}{The number of CPU cores used for the bootstrap, defaulting to
+\code{1L}. With more than one core, each core uses its own L'Ecuyer-CMRG stream
+seeded from the session state, so \code{set.seed()} reproduces results for the
+same \code{cores} count. The session's generator is restored afterwards. Parallel
+execution uses forked processes, which are unavailable on Windows.}
 
-\item{digits}{For the \code{print()} methods: decimals shown. Default \code{2}.}
+\item{digits}{The number of decimal places shown by the \code{print()} methods,
+defaulting to \code{2L}.}
 
 \item{...}{Ignored.}
 
-\item{object}{For the \code{summary()} method: an object of class
-\code{net_transition_curve}.}
+\item{object}{A curve object passed to \code{summary()}.}
 
-\item{top_n}{For the \code{plot()} method: the number of transitions that change
-most that are drawn. Default \code{4}.}
+\item{top_n}{The number of largest-changing transitions shown by \code{plot()},
+defaulting to \code{4}.}
 
-\item{type}{For the \code{plot()} method: \code{"lines"} (default) draws the
-transitions in one panel; \code{"panels"} draws one panel per transition, on
-its own scale, blue and solid when its change over the range rises, red
-and dashed when it falls, grey and dotted when the interval of the change
-includes zero; \code{"composition"} draws, for each origin state in \code{from},
-where its departures go along the covariate, as stacked areas that sum to
-one.}
+\item{type}{The plot layout for \code{plot()}: \code{"lines"} (default) puts selected
+transitions in one panel; \code{"panels"} gives each transition its own panel and
+scale, coloured blue and solid when the change rises, red and dashed when it
+falls, and grey and dotted when the interval includes zero; \code{"composition"}
+shows stacked areas summing to one for each origin state in \code{from}.}
 
-\item{from}{For \code{type = "composition"}: the origin state(s) drawn, one
-panel each. \code{NULL} (default) takes the origin states of the \code{top_n}
-transitions that change most. A name that is not an origin state of the
-curve raises \code{nestimate_bad_input}.}
+\item{from}{Origin states to draw when \code{type = "composition"}, one panel per
+state. The default \code{NULL} selects the origin states of the \code{top_n}
+transitions with the largest changes, and an unknown state name is rejected.}
 }
 \value{
-An object of class \code{net_transition_curve}, a data frame with one row
-per observed transition and value: \code{from}, \code{to}, \code{term}, \code{value},
-\code{probability}, \code{lower}, \code{upper}. Transitions that never occur in the data
-are left out. \code{summary()} returns one row per transition: \code{term}, \code{from},
-\code{to}, \code{start} and \code{end} (the probability at the smallest and largest value
-of \code{at}), \code{change}, its percentile interval \code{lower}, \code{upper} from the same
-bootstrap, and \code{excludes_zero}, sorted by the size of the change, as a data
-frame of class \code{summary.net_transition_curve}; its print gives each change
-with its interval, to \code{digits} decimals. \code{plot()} returns a ggplot:
-one line per transition, told apart by colour, line type and point shape
-(\code{"lines"}), one panel per transition (\code{"panels"}), or one panel of
-stacked areas per origin state (\code{"composition"}), in which the seven most
-probable next states keep their own colour and the rest are summed as
-"other".
+\code{transition_curve()} returns a data frame of curve estimates with one row
+per observed transition and covariate value:
+\itemize{
+\item \code{from}: Origin state of the transition.
+\item \code{to}: Destination state of the transition.
+\item \code{term}: Name of the covariate evaluated.
+\item \code{value}: Covariate value in \code{at}.
+\item \code{probability}: Predicted transition probability.
+\item \code{lower}: Lower percentile interval bound for \code{probability}.
+\item \code{upper}: Upper percentile interval bound for \code{probability}.
+}
+
+\code{summary()} returns a data frame of transition changes sorted by magnitude,
+with one row per transition:
+\itemize{
+\item \code{term}: Name of the covariate evaluated.
+\item \code{from}: Origin state of the transition.
+\item \code{to}: Destination state of the transition.
+\item \code{start}: Predicted probability at the smallest value in \code{at}.
+\item \code{end}: Predicted probability at the largest value in \code{at}.
+\item \code{change}: Difference \code{end - start}.
+\item \code{lower}: Lower percentile interval bound for \code{change}.
+\item \code{upper}: Upper percentile interval bound for \code{change}.
+\item \code{excludes_zero}: Whether the interval for \code{change} excludes zero. It is
+\code{FALSE} when there is no interval.
+}
+
+The \code{print()} method for \code{summary()} formats each change with its interval
+to \code{digits} decimals. \code{plot()} returns a \code{ggplot} object: one line per
+transition distinguished by colour, line type, and point shape for
+\code{"lines"}; one panel per transition for \code{"panels"}; or one stacked-area
+panel per origin state for \code{"composition"}, keeping individual colours for
+the seven most probable destinations and grouping the rest as \code{"other"}.
 }
 \description{
-The probability of every transition that a \code{\link[=transition_regression]{transition_regression()}}
-predicts at several values of a numeric covariate, the other covariates at
-their observed values, with percentile intervals from the same cluster
-bootstrap as \code{\link[=transition_effects]{transition_effects()}}.
+\code{transition_curve()} computes the predicted probability of every observed
+transition across several values of a numeric covariate. Other covariates
+stay at their observed values. Percentile intervals come from the same
+cluster bootstrap used by \code{\link[=transition_effects]{transition_effects()}}.
 }
 \details{
-The covariate enters the logit linearly, so each curve is a smooth
-trend: it shows how far a transition moves across the range and how wide
-the uncertainty is, not a bend at a particular value.
+A \strong{transition curve} tracks how a fitted model's predicted transition
+probability shifts as one numeric covariate moves across its observed range.
+Each covariate enters the logit linearly, so the curve is a smooth trend. It
+shows the overall shift and uncertainty across the range rather than a sharp
+bend at one point.
+\subsection{Bootstrap and missing estimates}{
+
+For a standard regression fit, the bootstrap resamples units and refits the
+model to build percentile intervals for both the curve and the net change
+from the smallest to the largest value in \code{at}. An origin state whose refit
+does not converge is left out of that draw, and an origin state whose
+transitions all come from one actor has no intervals. Transitions that never
+occur in the data are omitted from the output. When \code{term} has only one
+value among the transitions from a state, their change has no interval.
+}
 }
 \examples{
 net <- build_ftna(group_regulation_long, action = "Action", actor = "Actor",

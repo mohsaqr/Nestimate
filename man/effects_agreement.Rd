@@ -10,55 +10,66 @@ effects_agreement(a, b)
 \method{print}{net_effects_agreement}(x, digits = 2L, ...)
 }
 \arguments{
-\item{a, b}{Two \code{net_transition_effects} tables. Two tables of one
-contrast each are compared directly, also when their terms differ (one
-covariate coded two ways); otherwise each contrast of \code{a} is compared with
-the same term and values in \code{b}, one row per contrast, with \code{term},
-\code{reference} and \code{comparison} first.}
+\item{a, b}{Two tables produced by \code{\link[=transition_effects]{transition_effects()}} that contain the
+contrasts to compare. When both tables hold only one contrast, the function
+compares them directly even if their terms differ, such as one covariate
+coded two ways. When either table holds several contrasts, each contrast in
+\code{a} is matched to the same \code{term}, \code{reference}, and \code{comparison} in \code{b}, and
+the result places those three columns first. A contrast of \code{a} that \code{b} does
+not have is left out.}
 
-\item{x}{For the \code{print()} method: the result of \code{effects_agreement()}.}
+\item{x}{The result object returned by \code{effects_agreement()}, passed to the
+\code{print()} method.}
 
-\item{digits}{For the \code{print()} method: decimals shown. Default \code{2}.}
+\item{digits}{The number of decimal places shown when \code{print()} formats
+non-count measures, with a default of \code{2}. Changing this value only alters
+how rounded numbers are displayed.}
 
-\item{...}{Ignored.}
+\item{...}{Additional arguments that are ignored by \code{print()}.}
 }
 \value{
-A data frame of class \code{net_effects_agreement} with one row per contrast:
-\describe{
-\item{\code{term}, \code{reference}, \code{comparison}}{The covariate and its two values,
-when several contrasts are compared.}
-\item{\code{compared}}{The number of transitions present in both tables with a
-difference and an interval in both. All other columns use these.}
-\item{\code{correlation}}{The correlation between the differences of the two
-tables, from -1 to 1.}
-\item{\code{same_sign}}{The share of transitions whose differences have the same
-sign, from 0 to 1.}
-\item{\code{excludes_zero_a}, \code{excludes_zero_b}, \code{excludes_zero_both}}{The number
-of transitions whose interval excludes zero in \code{a}, in \code{b} and in both.}
-\item{\code{opposite}}{The number of transitions whose intervals exclude zero in
-both tables but in opposite directions. Any value above 0 is a
-contradiction between the tables.}
-\item{\code{same_verdict}}{The share of transitions on which the tables agree
-whether the interval excludes zero, from 0 to 1.}
-\item{\code{max_limit_diff}, \code{mean_limit_diff}}{The largest and the mean absolute
-difference between the limits of the intervals, as probabilities.}
+The function returns a data frame with one row per compared contrast.
+\itemize{
+\item \code{term}, \code{reference}, \code{comparison}: The covariate and its two compared
+values, included when several contrasts are compared.
+\item \code{compared}: The number of transitions present in both tables with a
+difference and an interval in both, which all remaining columns use.
+\item \code{correlation}: The correlation between the differences in the two tables,
+ranging from \code{-1} to \code{1}.
+\item \code{same_sign}: The share of compared transitions whose differences have the
+same sign, from \code{0} to \code{1}.
+\item \code{excludes_zero_a}, \code{excludes_zero_b}, \code{excludes_zero_both}: The counts of
+transitions whose interval excludes zero in \code{a}, in \code{b}, and in both
+tables.
+\item \code{opposite}: The count of transitions whose intervals exclude zero in both
+tables with opposite signs, where any value above \code{0} signals a
+contradiction.
+\item \code{same_verdict}: The share of compared transitions where both tables agree
+on whether the interval excludes zero, from \code{0} to \code{1}.
+\item \code{max_limit_diff}, \code{mean_limit_diff}: The largest and the mean absolute
+difference between the interval limits of the two tables, expressed as
+probabilities.
 }
-\code{print()} shows one line per measure and one column per contrast, rounded to
-\code{digits} decimals.
+
+Calling \code{print()} displays one row per measure and one column per contrast,
+rounded to \code{digits} decimals.
 }
 \description{
-\code{effects_agreement()} measures how far two \code{\link[=transition_effects]{transition_effects()}} tables lead to
-the same conclusions about the transitions they share. It answers two common
-questions: whether the results depend on the random resamples, by comparing two
-runs with different seeds, and whether they depend on how a covariate is coded,
-for example as a score or in groups. Each row of the result is one contrast.
+\code{effects_agreement()} measures how far two \code{\link[=transition_effects]{transition_effects()}} tables
+lead to the same conclusions about the transitions they share. Researchers
+use it to check stability across random resamples run with different seeds.
+They also use it to check whether results change when a covariate is coded
+in another way, such as a score or groups. Each row of the returned table
+summarizes one contrast.
 }
 \details{
-Good agreement shows as a correlation and a \code{same_verdict} close to 1, no
-\code{opposite} transitions, and small differences between the limits. Two runs of one
-model share their point estimates, so their correlation is 1 (missing when all differences are equal), and only the
-measures of the intervals are informative. Agreement shows that the results are
-stable against that choice. It does not show that they are correct.
+Strong agreement appears as a correlation and a \code{same_verdict} near \code{1}, an
+\code{opposite} count of \code{0}, and small differences between the interval limits
+of the two tables. When you compare two runs from the same fitted model,
+both tables share the same point estimates. Their correlation is therefore
+\code{1}, or missing when all differences are equal, so only the interval
+measures are informative. Agreement shows that conclusions hold up under
+that choice, not that they are correct.
 }
 \examples{
 net <- build_ftna(group_regulation_long, action = "Action", actor = "Actor",
@@ -73,5 +84,5 @@ effects_agreement(a, b)
 
 }
 \seealso{
-\code{\link[=transition_effects]{transition_effects()}} for the tables that are compared.
+\code{\link[=transition_effects]{transition_effects()}} for creating the tables that this function compares.
 }

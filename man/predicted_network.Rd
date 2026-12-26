@@ -7,48 +7,61 @@
 predicted_network(x, term = NULL, value = NULL)
 }
 \arguments{
-\item{x}{A fitted model from \code{\link[=transition_regression]{transition_regression()}}. With \code{mixed = TRUE} the
-network is that of a typical actor and unit, with the random effects at zero.}
+\item{x}{A fitted model object returned by \code{\link[=transition_regression]{transition_regression()}}. With
+\code{mixed = TRUE}, the returned network represents a typical actor and unit
+with random effects set to zero.}
 
-\item{term}{Character or \code{NULL}. The covariate to set. \code{NULL} averages the
-fitted probabilities over the data, which for a model without covariates
-fitted by maximum likelihood is the TNA network.}
+\item{term}{A character string naming the covariate to fix, or \code{NULL} to
+average fitted probabilities across the observed data. When \code{term} is \code{NULL}
+on a maximum-likelihood model without covariates, the result matches the TNA
+network.}
 
-\item{value}{The value(s) \code{term} is set to: numbers, or levels for a factor.
-One value gives one network. Several, or none, give a \code{netobject_group}
-with one network per value; without values, a numeric covariate is set to
-its 25th and 75th percentile over the transitions the model is fitted on
-(named \code{p25} and \code{p75}), and a factor to each of its levels, one network
-per level. Named values name the networks.}
+\item{value}{The target value or values for \code{term}, given as numbers or
+factor levels. A single value returns one network, whereas multiple values
+or \code{NULL} return a grouped network object with one network per value;
+omitting \code{value} uses the 25th and 75th percentiles (\code{p25} and \code{p75}) of a
+numeric covariate over the fitted transitions, or all levels for factors,
+and named values label the resulting networks.}
 }
 \value{
-For one value, or without \code{term}, a \code{netobject} (method
-\code{"relative"}) whose weights are the predicted probabilities; for several
-values, a \code{netobject_group} of them, named like \code{"achievement: p25 (0.268)"} or \code{"week = 12"}. \code{plot()} draws either. A state that is never
-left, or whose departures never have the requested level, has a row of
-zeros and is listed in \code{params$unavailable_rows}.
-When the model was fitted on an htna network, the result is one too: each state keeps its
-party, such as human or AI, and \code{htna::plot_htna()} draws it.
+For a single value or when \code{term} is \code{NULL}, the function returns a relative
+network object containing the predicted transition probabilities. For
+multiple values, it returns a grouped network object with labels such as
+\code{"achievement: p25 (0.268)"} or \code{"week = 12"}. Both forms can be drawn with
+\code{plot()}.
+
+Any starting state that is never left, or whose departures never include the
+requested level, receives a row of zeros and is recorded in
+\code{params$unavailable_rows}. When the model was fitted on an htna network, the
+result is one too: each state keeps its party, such as human or AI, and the
+network can be drawn with \code{htna::plot_htna()}.
 }
 \description{
-\code{predicted_network()} returns the network that a \code{\link[=transition_regression]{transition_regression()}}
-expects at a chosen value of a covariate, for example the network of students
-with high achievement. The result is a network like that of \code{\link[=build_tna]{build_tna()}} and
-can be drawn and inspected in the same way.
+\code{predicted_network()} computes the transition network expected by a
+\code{\link[=transition_regression]{transition_regression()}} model at a chosen covariate value. For example, it
+can represent the expected transition network for students with high
+achievement. The result is a network like that of \code{\link[=build_tna]{build_tna()}}, so it can
+be plotted and inspected with the same tools.
 }
 \details{
-A network built only from the students with high achievement would also reflect
-anything else in which they differ, such as the week of the course. The
-predicted network holds the other covariates of the model at the values that
-were observed for everyone. It changes one covariate and leaves the rest as they
-are. It allows only for covariates that are in the model, and it carries no
-intervals; \code{\link[=transition_effects]{transition_effects()}} gives them.
+\subsection{Standardization and covariates}{
 
-For each state, the covariate is set to the chosen value in every transition
-that leaves the state, the model predicts the probabilities of the next state,
-and these are averaged over the transitions. This is called standardization or
-g-computation (Robins, 1986). Sequences with more transitions weigh more in the
-average.
+Building a network from a subset of students alone would also reflect other
+differences, such as the week of the course. This function holds all other
+covariates at their observed values and changes only the chosen covariate.
+It allows only for covariates that are in the model, and the output does not
+include uncertainty intervals; use \code{\link[=transition_effects]{transition_effects()}} for intervals and
+contrasts.
+}
+
+\subsection{Averaging procedure}{
+
+For each starting state, \code{term} is set to the requested value across
+transitions leaving that state, and the model predicts next-state
+probabilities. Averaging those predictions across transitions implements
+standardization, also known as g-computation (Robins, 1986). Longer
+sequences with more transitions carry greater weight in the average.
+}
 }
 \examples{
 net <- build_ftna(group_regulation_long, action = "Action", actor = "Actor",
@@ -60,10 +73,10 @@ predicted_network(fit, term = "Achiever", value = "High")
 }
 \references{
 Robins, J. (1986). A new approach to causal inference in mortality studies
-with a sustained exposure period. \emph{Mathematical Modelling}, 7,
-1393-1512. \doi{10.1016/0270-0255(86)90088-6}
+with a sustained exposure period. \emph{Mathematical Modelling}, 7, 1393-1512.
+\doi{10.1016/0270-0255(86)90088-6}
 }
 \seealso{
-\code{\link[=transition_regression]{transition_regression()}} to fit the model; \code{\link[=transition_effects]{transition_effects()}} for
-the differences between two values, with intervals.
+\code{\link[=transition_regression]{transition_regression()}} to fit the model; \code{\link[=transition_effects]{transition_effects()}} for the
+differences between two values, with intervals.
 }

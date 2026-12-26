@@ -72,9 +72,10 @@ test_that("A03-F01: build_hypa has its own complete, correct roxygen", {
     expect_match(block, paste0("@param ", p, "\\b"),
                  info = paste("missing @param", p))
   }
-  # @return must promise the real S3 class.
+  # @return must describe the table of paths the object really holds.
   expect_match(block, "@return", fixed = TRUE)
-  expect_match(block, "net_hypa", fixed = TRUE)
+  expect_match(block, "`scores`: Data frame with one row per possible path",
+               fixed = TRUE)
 })
 
 test_that("A03-F01: .hypa_one_order roxygen is internal and accurate", {
@@ -195,9 +196,10 @@ test_that("A03-F04: build_hon $nodes is a data.frame and @return says so", {
                    collapse = "\n")
   expect_false(grepl("Character vector of HON node names", hon_src,
                       fixed = TRUE))
-  # Wording from the 2026-11-08 help-page rewrite; also pins the columns.
+  # The help page names the columns checked above.
   expect_match(hon_src,
-               "\\\\item\\{nodes\\}\\{A data frame with columns `id`, `label` and `name`")
+               "`nodes`: Data frame with one row per node and columns `id`, `label`, and\n#'   `name`",
+               fixed = TRUE)
 })
 
 # --- A03-F05: non-integer order/max_order/k is a clean error ----------------

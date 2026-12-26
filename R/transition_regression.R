@@ -12,63 +12,80 @@ utils::globalVariables(c("value", "probability", "edge", "lower", "upper", "diff
 
 #' Transitions of a sequence network, one row per transition
 #'
-#' Turns a transition network into a table with one row per observed
-#' transition: the state it leaves, the state it enters, the covariates of its
-#' sequence and its position. This is the table [transition_regression()]
-#' fits, and it is returned so the data the model sees can be inspected.
+#' @description
+#' `transition_data()` converts a sequence transition network into a table with
+#' one row for each observed transition. Each row records the starting state,
+#' the destination state, the covariates of the sequence, and the position of
+#' the transition. Researchers use this table to inspect the exact data that
+#' [transition_regression()] fits.
 #'
-#' @param net A network built from sequences: a `netobject` of counts
-#'   ([build_ftna()]) or row proportions ([build_tna()]), a `netobject_group`
-#'   (`build_network(group = )`, [cluster_network()]) or a `net_clustering`
-#'   ([build_clusters()]). A model of the tna package is read in the same way:
-#'   `tna::tna()` and `tna::ftna()` as a network, `tna::group_model()` as a
-#'   grouped network. Its covariates are the columns that `tna::prepare_data()`
-#'   kept, so a model built from sequences alone has none. A group or cluster
-#'   becomes a covariate column named after the grouping
-#'   (`attr(net, "group_col")`, e.g. `"cluster"`).
-#' @param covariate_data Optional data frame of covariates kept outside the
-#'   network, such as one row per student, joined to the transitions by `by`.
-#' @param by Character. The key column(s) shared by the network's metadata and
-#'   `covariate_data`. Each key must appear once in `covariate_data`.
-#' @param session_progress Optional `c(session = , within = )`, two column
-#'   names. Adds `session_progress`: the position of a session among the
-#'   sessions of its `within` unit, divided by their number. Sessions are ordered
-#'   by the number that ends their id.
+#' @details
+#' ## Column rules
 #'
-#' @return A data frame with one row per transition: `sequence`, `position`
-#'   (the column of the state the transition leaves), `from`, `to` (factors
-#'   over the network's states), the network's metadata, the columns of
-#'   `covariate_data`, `progress` (`position` divided by the number of
-#'   transitions of the sequence) and `session_progress` when requested. A
-#'   transition is a pair of adjacent observed states, so a sequence with a
-#'   missing position has fewer transitions than columns: `position` is then
-#'   not the rank of the transition, and `progress` can exceed 1. For
-#'   example, the sequence `NA, A, B, A` gives two transitions, at positions 2
-#'   and 3, with `progress` 1 and 1.5; without missing positions, `position`
-#'   1 is the first transition and `progress` runs up to 1.
+#' Metadata columns named `sequence`, `position`, `from`, `to`, or `progress`
+#' are omitted, with a warning, because the output computes columns with those
+#' names. Rename such columns before calling the function if you need to keep
+#' them.
 #'
-#' @details A metadata column named `sequence`, `position`, `from`, `to` or
-#'   `progress` is left out, with a warning of class `nestimate_column_clash`,
-#'   because the table computes a column of that name; rename it to keep it.
+#' ## Joining and grouping
 #'
-#'   A tna model that keeps no sequences raises an error of class
-#'   `nestimate_tna_unrebuilt`. The network's weights must be the counts or the row proportions of
-#'   its adjacent transitions; any other weighting (attention, co-occurrence,
-#'   windows, start or end states) raises an error of class
-#'   `nestimate_not_transition_counts`. A key in `by` without a row in
-#'   `covariate_data` gives missing covariates and a message; duplicated keys
-#'   (`nestimate_duplicate_key`), missing or absent key columns
-#'   (`nestimate_bad_key`) and covariate columns already in the metadata
-#'   (`nestimate_column_clash`) are errors. Several grouping columns are
-#'   restored by splitting the group names on `"-"`; a value that contains
-#'   `"-"` raises `nestimate_ambiguous_group`.
+#' When `covariate_data` is supplied, key values in `by` that lack a matching
+#' row in `covariate_data` produce missing covariate values and a message. The
+#' other columns of `covariate_data` must not already be in the metadata.
+#' Multiple grouping columns are reconstructed by splitting group labels on
+#' `"-"`, so their values must not contain `"-"`.
 #'
+#' @param net A network built from sequences, supplied as a network of counts
+#'   ([build_ftna()]) or row proportions ([build_tna()]), a grouped network
+#'   (`build_network(group = )`, [cluster_network()]), or a clustering
+#'   ([build_clusters()]). Other weightings, such as attention, co-occurrence,
+#'   windows, or start and end states, are not accepted. Models from the `tna`
+#'   package (`tna::tna()`, `tna::ftna()`, `tna::group_model()`) are accepted in
+#'   the same way if they keep their sequences. Their covariates are the columns
+#'   that `tna::prepare_data()` kept, so a model built from sequences alone has
+#'   none. A group or cluster becomes a covariate column named after the
+#'   grouping, such as `"cluster"`.
+#' @param covariate_data An optional data frame of external covariates, such as
+#'   one row per student, joined onto the transition table using `by`. Leaving it
+#'   as `NULL` skips the external join.
+#' @param by A character vector naming the key column or columns shared by the
+#'   network metadata and `covariate_data`. Each key value must appear once in
+#'   `covariate_data` when joining external covariates, and no key may be
+#'   missing.
+#' @param session_progress An optional vector of two column names,
+#'   `c(session = , within = )`, that adds a `session_progress` column. It
+#'   measures a session's rank among the sessions of its `within` unit divided by
+#'   the total number of those sessions. Sessions are ordered by the number that
+#'   ends their identifier.
+#' @return
+#' The function returns a data frame with one row per observed transition. It
+#' includes the following columns:
+#'
+#' * `sequence`: Identifier of the sequence containing the transition.
+#' * `position`: Column index of the state that the transition leaves.
+#' * `from`: Factor giving the starting state over the network state set.
+#' * `to`: Factor giving the destination state over the network state set.
+#' * Metadata columns: Columns carried over from the network metadata,
+#'   excluding clashing names.
+#' * External covariates: Columns joined from `covariate_data` when provided.
+#' * `progress`: Value of `position` divided by the number of transitions in
+#'   the sequence.
+#' * `session_progress`: Relative session order when `session_progress` is
+#'   supplied.
+#'
+#' Because a transition links two adjacent observed states, a missing value
+#' before the last observed state leaves fewer transitions. In that case,
+#' `position` can differ from the transition rank, and `progress` can exceed
+#' `1`. For example, `NA, A, B, A` yields two transitions at positions `2` and
+#' `3`, with `progress` equal to `1` and `1.5`. Without missing values,
+#' `position` starts at `1` and `progress` reaches at most `1`.
+#' @seealso
+#' [transition_regression()]
 #' @examples
 #' net <- build_ftna(group_regulation_long, action = "Action", actor = "Actor",
 #'                   time = "Time")
 #' head(transition_data(net))
 #'
-#' @seealso [transition_regression()]
 #' @export
 transition_data <- function(net, covariate_data = NULL, by = NULL, session_progress = NULL) {
   net <- .tna_input(net, "transition_data()", need_data = TRUE)
@@ -360,359 +377,362 @@ transition_data <- function(net, covariate_data = NULL, by = NULL, session_progr
 #'
 #' @description
 #' `transition_regression()` relates the transitions of a sequence network to
-#' covariates, such as the achievement of a student or the progress of a
-#' session. For every state it models which state comes next, given the
-#' covariates of the sequence at that point. The result is one model per origin
-#' state, the state a transition leaves, fitted on the transitions that leave
-#' it.
+#' covariates, such as a student's achievement or the progress of a session.
+#' For every origin state, the function models which state comes next given the
+#' covariates at that point. The output contains one submodel per origin state,
+#' fitted to the transitions that leave it.
 #'
-#' A transition network averages over everyone. Building one network per group
-#' shows how groups differ, but it needs a categorical covariate and takes one
-#' grouping at a time. The regression also takes numeric covariates, and it
-#' takes several covariates together, so each is read with the others held
-#' constant. Without covariates it gives the transition probabilities of
-#' [build_tna()].
+#' A standard transition network averages over everyone. Fitting one network
+#' per group shows group differences, but it requires a categorical covariate
+#' and handles one grouping at a time. `transition_regression()` accepts
+#' numeric covariates and fits several covariates together, so each effect is
+#' read with the others held constant. When no covariates are supplied, the
+#' model reproduces the transition probabilities of [build_tna()].
 #'
-#' The coefficients are associations. A covariate that goes with a transition
-#' does not thereby cause it. They are log odds and hard to read directly:
-#' [transition_effects()] turns them into differences in transition
-#' probability with intervals, [predicted_network()] into the network expected
-#' at a value of a covariate, and [transition_curve()] into the probabilities
-#' along a numeric one.
+#' The estimated coefficients describe associations rather than causal effects.
+#' Because they are log odds and hard to interpret directly,
+#' [transition_effects()] converts them into differences in transition
+#' probability with intervals. [predicted_network()] returns the network
+#' expected at a chosen covariate value, and [transition_curve()] traces
+#' probabilities along a numeric covariate.
 #'
-#' @param x A transition network built from sequences with [build_ftna()] or
-#'   [build_tna()], a grouped network, a clustering from [build_clusters()], or
-#'   a table from [transition_data()]. A model of the tna package is also
-#'   accepted: `tna::tna()`, `tna::ftna()` or `tna::group_model()`, built from
-#'   `tna::prepare_data()` so that it keeps the covariates. In a grouped network
-#'   or a clustering, the group or cluster can be used as a covariate. For the
-#'   `print()` and `plot()`
-#'   methods, the fitted model.
-#' @param covariates The names of the covariates: columns of the network's
-#'   metadata, of `covariate_data`, or `progress` and `session_progress` (see
-#'   [transition_data()]). A numeric covariate has one slope; a character or
-#'   factor covariate has one coefficient for every level but the first, which
-#'   is the reference. `NULL` (default) fits the model without covariates.
-#' @param actor The column that says who produced each sequence, such as the
-#'   student of a session or the team of a student. The intervals of
-#'   [transition_effects()] and [transition_curve()] and the standard errors of
-#'   [coef_table()] then allow for the likeness of one actor's sequences.
-#'   With `NULL` (default) the first two resample sequences, and [coef_table()]
-#'   treats the transitions as independent. The coefficients are the same either
-#'   way, unless `within_between` or `mixed` is used. See *Nested data*.
-#' @param estimator How the coefficients are estimated: `"auto"` (default),
-#'   `"penalized"`, `"firth"` or `"multinom"`. See *Estimators*.
-#' @param drop_missing What happens to transitions with a missing covariate.
-#'   `FALSE` (default) stops with their number; `TRUE` leaves them out and says
-#'   how many. Leaving them out can bias the result when the missing values are
-#'   not random.
-#' @param covariate_data A data frame of covariates that are not in the
-#'   network, such as one row per student. It is joined to the transitions by
-#'   `by`, and can be given only when `x` is a network. Default `NULL`.
-#' @param by The key column or columns shared by the network's metadata and
-#'   `covariate_data`. Each key must occur once in `covariate_data`. A key
-#'   without a row there gives missing covariates and a message.
-#' @param session_progress `c(session = , within = )`, the names of the session
-#'   column and of the column of the unit that has the sessions, such as the
-#'   student. It adds the covariate `session_progress`: the position of a session
-#'   among the sessions of its unit, divided by their number. The sessions are
-#'   ordered by the number that ends their id. Default `NULL`.
-#' @param mixed Whether to fit random intercepts for the actors and the units
-#'   within them. `FALSE` (default) fits the model without them. `TRUE` needs
-#'   `covariates`, `actor` and the \pkg{glmmTMB} package (1.1.9 or later), and
-#'   does not use `estimator`. See *Mixed model*.
-#' @param unit With `mixed = TRUE`: the column of the level nested in `actor`,
-#'   such as the chat of a student. `NULL` (default) uses the sequence.
-#' @param within_between Numeric covariates, also named in `covariates`, to
-#'   split into a difference between actors and a change within an actor.
-#'   `NULL` (default) splits none. See *Between and within actors*.
-#' @param standardize Whether numeric covariates are standardized while the
-#'   model is fitted (default `TRUE`). The coefficients are reported in the
-#'   original units either way. See *Units of numeric covariates*.
-#' @param object For the `summary()` methods: the fitted model.
-#' @param term,value For the `plot()` methods: the covariate, and the value or
-#'   values it is set to, as in [predicted_network()]. With `term` and no
-#'   `value`, a numeric covariate is drawn at its 25th and 75th percentile and a
-#'   categorical one at each level. Without `term`, one network is drawn, with
-#'   the covariates as observed.
-#' @param ... For the `plot()` methods: further arguments of
-#'   `cograph::splot()`, and `nrow` or `ncol` to arrange several networks, of
-#'   which up to four share a row. Not used by the other methods.
+#' @details
+#' ## Reading the fitted model
 #'
-#' @return A `net_transition_regression` object, or a `net_transition_mixed`
-#' object with `mixed = TRUE`. `print()` gives the number of transitions and
-#' states, the covariates, and how the states were fitted. `plot()` draws the
-#' predicted networks with the cograph package. `coef()` returns the
-#' coefficients and [coef_table()] adds their standard errors and tests.
+#' Begin with `summary()` to inspect how many transitions support each origin
+#' state and whether estimation converged. Next, inspect probabilities with
+#' [transition_effects()]. In the example below, a high achiever moves from
+#' `discuss` to `consensus` with probability `0.42` versus `0.21` for a low
+#' achiever, roughly twice as often.
 #'
-#' `summary()` returns a data frame with one row per origin state, which shows
-#' what the model of that state rests on:
-#' \describe{
-#'   \item{`from`}{The origin state.}
-#'   \item{`transitions`}{The number of transitions that leave it. A state with
-#'     few transitions has imprecise coefficients.}
-#'   \item{`targets`}{The number of different next states observed after it.
-#'     A next state that was never observed after it has probability 0.}
-#'   \item{`parameters`}{The number of coefficients, intercepts included.}
-#'   \item{`deviance`}{Minus twice the log-likelihood, lower for a closer fit.
-#'     It grows with the number of transitions, so it is not comparable between
-#'     states. For a penalized state it includes the penalty; [logLik()] does
-#'     not.}
-#'   \item{`estimator`}{The estimator that was used: `"multinom"`,
-#'     `"penalized"` or `"firth"`, or `"none"` for a state that is never left or
-#'     always left to the same state, where there is nothing to estimate.}
-#'   \item{`converged`}{Whether the estimation reached a solution. Do not
-#'     interpret a state for which it is `FALSE`.}
-#' }
-#' For a mixed model the columns after `transitions` are:
-#' \describe{
-#'   \item{`units`}{The number of units with a transition from the state.}
-#'   \item{`converged`}{As above. It is `NA`, as are the columns below, for a
-#'     state without a mixed model: one that is never left, is always left to
-#'     the same state, or has no covariate that varies.}
-#'   \item{`warnings`}{The number of warnings raised during the estimation.}
-#'   \item{`sd_actor`, `sd_unit`}{The standard deviations of the random
-#'     intercepts, in log odds: how much actors, and units of one actor, differ
-#'     in their tendency to move to a given next state after the covariates are
-#'     taken into account. `sd_unit` is `NA` when every actor has one unit.}
-#'   \item{`share_actor`, `share_unit`}{The same as shares of the total
-#'     variance, from 0 to 1. Near 0, actors or units are alike. The total is
-#'     `sd_actor^2 + sd_unit^2 + pi^2 / 6`, the last term being the variance of
-#'     the choice of one next state in a logit model.}
-#' }
-#' The object also holds:
-#' \describe{
-#'   \item{`fits`}{The fitted model of every origin state.}
-#'   \item{`transitions`}{The table that was fitted, one row per transition.}
-#'   \item{`covariates`, `actor`, `standardize`}{The settings used, with
-#'     covariates named in `within_between` replaced by their two parts, and
-#'     `"sequence"` for an `actor` of `NULL`.}
-#'   \item{`estimator`}{Only without `mixed`: the estimator each state is
-#'     refitted with in the resamples of [transition_effects()].}
-#'   \item{`unit`, `within_between`}{Only with `mixed`: the level nested in the
-#'     actor and, when given, the covariates that were split.}
-#'   \item{`converged`}{Whether each state converged.}
-#'   \item{`call`}{The call, so `update(fit, covariates = "Course")` fits the
-#'     model again with one argument changed.}
-#' }
+#' Each coefficient is a change in log odds that compares one destination state
+#' against a baseline rather than against all destinations together. The
+#' baseline is the first destination state in the network's state order. A
+#' positive coefficient therefore does not prove that a destination becomes
+#' more likely; the baseline may have fallen instead. [coef_table()] shows an
+#' example.
 #'
-#' @section How to read the result:
-#' Start with `summary()`: the number of transitions behind each origin state,
-#' and whether it converged. Then read the effects as probabilities with
-#' [transition_effects()]. In the example, a high achiever moves from discuss to
-#' consensus with a probability of 0.42 and a low achiever with 0.21, so the
-#' transition is about twice as likely among high achievers.
+#' Probabilities leaving one origin state must sum to `1`. When one destination
+#' probability rises, at least one other must fall. Effects across destinations
+#' from the same origin state are therefore coupled rather than independent
+#' findings.
 #'
-#' The coefficients compare one next state with another, not with all of them.
-#' The coefficient of a next state is the change in the log odds of moving there
-#' rather than to the baseline, which is the first next state in the order of
-#' the network's states. A positive coefficient therefore does not mean that the
-#' transition becomes more likely; the baseline may have become less likely.
-#' [coef_table()] shows an example.
+#' ## The model
 #'
-#' The probabilities that leave one state sum to 1. When one of them rises,
-#' others have to fall, so the effects of a covariate on the transitions from one
-#' state are not separate findings.
+#' For origin state `i`, the probability of moving to state `j` given
+#' covariates `z` follows a multinomial logit:
 #'
-#' @section The model:
-#' For origin state \eqn{i}, the probability of moving to state \eqn{j} with
-#' covariates \eqn{z} is a multinomial logit:
-#' \deqn{P(X_{t+1} = j \mid X_t = i, z) = \frac{\exp(\alpha_{ij} + \beta_{ij}^\top z)}{\sum_k \exp(\alpha_{ik} + \beta_{ik}^\top z)}.}
-#' The sum runs over the next states observed after \eqn{i}, and
-#' \eqn{\alpha} and \eqn{\beta} are 0 for the baseline. As in a transition
-#' network, the next state depends on the present state and the covariates and
-#' not on the states before it.
+#' ```
+#' P(next = j | present = i, z) = exp(alpha_ij + beta_ij' z) / sum_k(exp(alpha_ik + beta_ik' z))
+#' ```
 #'
-#' A covariate that has only one value among the transitions from a state cannot
-#' be related to where they go. It is left out of that state's model, and the
-#' interval of its effect there is missing. A level of a categorical covariate
-#' that never occurs among these transitions is left out too; when it is the
-#' reference level, the next level that occurs takes its place in that state.
+#' The denominator sums over the destination states observed after `i`, with
+#' `alpha` and `beta` set to `0` at the baseline. As in a transition network,
+#' the next state depends on the current state and covariates rather than
+#' earlier history.
 #'
-#' @section Estimators:
-#' \describe{
-#'   \item{`"auto"`}{Maximum likelihood, and `"penalized"` for the states where
-#'     maximum likelihood fails: the estimation does not converge, a
-#'     coefficient exceeds 10 in absolute value, or its standard error, after
-#'     allowing for the correlation between covariates, exceeds 10 (for a
-#'     numeric covariate, per standard deviation). This usually happens when a next state never occurs at some
-#'     level of a covariate, because the estimate then grows without limit. In
-#'     the example, high achievers never move from adapt to coregulate. The
-#'     column `estimator` of `summary()` shows where the penalty was used.}
-#'   \item{`"penalized"`}{The penalty for every state. It is a normal prior with
-#'     mean 0 and standard deviation 5 on every coefficient, intercepts
-#'     included. It keeps the estimates finite and changes a coefficient that
-#'     the data determine well very little.}
-#'   \item{`"firth"`}{Firth's (1993) bias reduction, from
-#'     [brglm2::brmultinom()]. It also keeps the estimates finite and reduces
-#'     their bias in small samples. It is slow with continuous covariates.}
-#'   \item{`"multinom"`}{Maximum likelihood for every state, from
-#'     [nnet::multinom()]. Choose it when no penalty may be used, and check
-#'     for very large coefficients.}
-#' }
-#' Without covariates, `"auto"` and `"multinom"` reproduce the probabilities of
-#' the transition network; the other two come very close to them.
+#' Covariates that are constant across transitions from origin state `i` are
+#' omitted from that state's fit, leaving their intervals missing there.
+#' Unobserved levels of a categorical covariate are also dropped; if the
+#' reference level is absent, the next observed level serves as reference for
+#' that state.
 #'
-#' @section Units of numeric covariates:
-#' A coefficient of a numeric covariate is the change in log odds for one unit of
-#' it. A grade recorded from 0 to 1 therefore has a coefficient 100 times as large
-#' as the same grade from 0 to 100, although the effect is the same.
+#' ## Between and within actors
 #'
-#' By default every numeric covariate is centred at its mean and divided by its
-#' standard deviation over the transitions from the origin state while the model
-#' is fitted, and the coefficients are converted back to the original units.
-#' The penalty and the limit of 10 then treat all covariates alike, and the
-#' predicted probabilities do not depend on whether a grade is out of 1 or 100, or
-#' on a covariate that starts far from 0, such as a calendar year. Categorical
-#' covariates are not changed.
+#' A numeric covariate that varies within an actor blends two questions:
+#' whether actors with higher levels behave differently, and whether an actor
+#' shifts when its own level rises. Those two slopes can even have opposite
+#' signs.
 #'
-#' With `standardize = FALSE` the covariates are used as they are. The penalty
-#' and the limit then depend on their units, and a covariate far from 0 can give
-#' wrong estimates without a warning. Every refit, in the resamples of
-#' [transition_effects()] and the folds of [transition_cv()], uses the same
-#' setting.
+#' `within_between` splits a covariate `v` into two terms (Curran & Bauer,
+#' 2011; Bell & Jones, 2015):
 #'
-#' @section Between and within actors:
-#' A numeric covariate that varies within an actor carries two questions: do
-#' actors with higher values behave differently, and does an actor behave
-#' differently when its own value is higher? One slope mixes the two answers,
-#' which can even have opposite signs. `within_between` separates them (Curran &
-#' Bauer, 2011; Bell & Jones, 2015) by replacing covariate `v` with two:
-#' \describe{
-#'   \item{`v_between`}{The actor's mean of `v`. Its coefficient compares actors
-#'     with each other.}
-#'   \item{`v_within`}{The deviation from that mean. Its coefficient compares an
-#'     actor with itself, so stable differences between actors do not affect
-#'     it.}
-#' }
-#' The mean is taken over the actor's transitions from the origin state, the
-#' rows that state's model is fitted on, so it can differ between origin states.
-#' Without `actor`, the sequence takes its place. Use the new names, such as
-#' `term = "v_within"`, in [transition_effects()], [predicted_network()] and
-#' [transition_curve()].
+#' * `v_between`: Holds the actor's mean of `v`, comparing actors against one
+#'   another.
+#' * `v_within`: Holds the deviation from that mean, comparing an actor against
+#'   itself without stable between-actor differences.
 #'
-#' @section Nested data:
-#' Transitions are often nested: a student has several sessions, or a team
-#' several students, and sequences of one actor resemble each other. Treating
-#' them as independent can make the intervals too narrow. There are two ways to
-#' deal with this.
+#' Means are computed over the actor's transitions from each origin state, so
+#' they can vary across origin states. When `actor` is omitted, the sequence
+#' replaces the actor. Pass the split names, such as `term = "v_within"`, to
+#' [transition_effects()], [predicted_network()], and [transition_curve()].
 #'
-#' With `actor`, the coefficients describe the average over all transitions, and
-#' the uncertainty is computed over actors: [transition_effects()] resamples
-#' whole actors, and [coef_table()] clusters its standard errors by actor. Both
-#' need many actors to be accurate. An actor with more transitions counts more,
-#' and stable differences between actors can be attributed to a covariate that
-#' goes with them.
+#' ## Nested data
 #'
-#' With `mixed = TRUE`, every actor has its own tendencies, and the
-#' coefficients describe a typical actor. It is the choice when the differences
-#' between actors are of interest or when a few actors produced much of the
-#' data. It takes longer and depends on more assumptions.
+#' When sequences are nested, such as sessions within students or students
+#' within teams, treating transitions as independent can narrow intervals too
+#' much. Two strategies address clustering:
 #'
-#' @section Mixed model:
-#' Each actor, and each unit within an actor, has a random intercept for every
-#' next state. For each origin state, the number of moves \eqn{n_{sj}} of
-#' sequence \eqn{s} to next state \eqn{j} has a Poisson model,
-#' \deqn{\log E[n_{sj}] = \gamma_s + \alpha_j + \beta_j^\top z_s + a_{uj} + b_{vj},}
-#' where \eqn{\gamma_s} is the intercept of the sequence,
-#' \eqn{a_{uj} \sim N(0, \sigma_{actor}^2)} the random intercept of actor
-#' \eqn{u} and \eqn{b_{vj} \sim N(0, \sigma_{unit}^2)} that of unit \eqn{v}.
-#' When every actor has one unit among the transitions from a state, only the
-#' actor's intercept is fitted there.
+#' * Passing `actor` estimates population-average transition coefficients while
+#'   computing uncertainty across actors. [transition_effects()] resamples
+#'   whole actors, and [coef_table()] clusters standard errors by actor. Both
+#'   need many actors to be accurate, and actors with more transitions weigh
+#'   more heavily. Stable differences between actors can be attributed to a
+#'   covariate that goes with them.
+#' * Setting `mixed = TRUE` fits actor-specific tendencies so coefficients
+#'   describe a typical actor. Choose this when between-actor differences
+#'   matter or a few actors contribute much of the data, knowing it takes
+#'   longer and rests on more assumptions.
 #'
-#' The model describes how a sequence divides its moves over the next states, so
-#' how many moves it makes should have no influence. The intercept
-#' \eqn{\gamma_s} is therefore averaged over a very wide normal distribution
-#' (standard deviation 20). This is how a multinomial logit with random
-#' intercepts is fitted through a Poisson model (Baker, 1994; Chen & Kuo, 2001).
+#' ## Estimators
 #'
-#' *Accuracy.* In 1,000 simulated datasets with 50 to 200 actors, 500 to 1,000
-#' sequences and up to 20 states per sequence, the 95% intervals of the
-#' coefficients contained the true value in 95% of cases. The estimated
-#' `sd_actor` was on average 0.18, 0.28 and 0.47 for a true 0.2, 0.3 and 0.5. It
-#' is never exactly 0: for actors who did not differ at all it was 0.10 on
-#' average and rarely above 0.17. A value of this size is not evidence that
-#' actors differ. `sd_unit` needs many transitions per unit; with these data it
-#' was 0.14 when the true value was 0.
+#' * `"auto"`: Uses maximum likelihood first, switching to `"penalized"` for
+#'   origin states where estimation fails to converge, any coefficient other
+#'   than an intercept exceeds `10` in magnitude, or its standard error, after
+#'   allowing for the correlation between covariates, exceeds `10` (per
+#'   standard deviation for numeric covariates). Separation, where a
+#'   destination never occurs at some level of a covariate and the estimate
+#'   grows without limit, commonly triggers this fallback. In the example, high
+#'   achievers never move from `adapt` to `coregulate`. The column `estimator`
+#'   of `summary()` shows where the penalty was used.
+#' * `"penalized"`: Applies a normal prior with mean `0` and standard deviation
+#'   `5` to every coefficient, including intercepts, for all origin states. It
+#'   keeps estimates finite while barely shifting well-identified effects.
+#' * `"firth"`: Applies Firth's (1993) bias reduction via
+#'   `brglm2::brmultinom()`, keeping estimates finite and reducing small-sample
+#'   bias. It runs slowly when numeric covariates are present.
+#' * `"multinom"`: Fits unpenalized maximum likelihood via `nnet::multinom()`
+#'   for every state. Use it only when penalties are unwanted, and inspect
+#'   large coefficients carefully.
 #'
-#' *Requirements.* Every sequence belongs to one actor and one unit, and the
-#' covariates are constant within a sequence. The model counts the moves of a
-#' whole sequence, so a covariate that changes inside it, such as `progress`,
-#' belongs in a model with `mixed = FALSE`.
+#' Without covariates, `"auto"` and `"multinom"` match the transition network
+#' probabilities, and the other estimators stay very close.
 #'
-#' *Estimation.* The estimates are the most probable values under weak priors:
-#' normal with mean 0 and standard deviation 5 on the fixed coefficients, with
-#' numeric covariates standardized unless `standardize = FALSE`, and gamma(1, 2)
-#' on the standard deviations, which keeps them from being estimated as exactly 0
-#' (Chung et al., 2013).
+#' ## Units of numeric covariates
 #'
-#' *Reading it.* [transition_effects()], [predicted_network()] and
-#' [transition_curve()] give the probabilities of a typical actor and unit, whose
-#' random intercepts are 0. The intervals come from the estimated distribution of
-#' the fixed coefficients, not from resampled actors. They rely on the random
-#' intercepts being specified correctly and are usually narrower. A level of a
-#' categorical covariate that never occurs among the transitions from a state has
-#' no estimate there. [transition_cv()] predicts an actor left out of the fit by
-#' averaging over the random intercepts, and [simulate()][simulate.net_transition_regression]
-#' draws new ones. `logLik()`, and so `AIC()` and `BIC()`, are not available,
-#' because the likelihood is on another scale than that of a model without random
-#' intercepts; compare the two with [transition_cv()].
+#' A numeric slope measures the log-odds change per unit of the predictor.
+#' Rescaling a `0`-`100` grade to `0`-`1` multiplies its coefficient by `100`
+#' even though the underlying effect is unchanged.
 #'
-#' @section Errors and warnings:
-#' \describe{
-#'   \item{`nestimate_not_transition_counts`}{The network's weights are not the
-#'     counts or proportions of its adjacent transitions, as in attention or
-#'     co-occurrence networks and in networks with windows, start or end
-#'     states.}
-#'   \item{`nestimate_missing_covariate`}{A covariate is missing for some
-#'     transitions and `drop_missing` is `FALSE`.}
-#'   \item{`nestimate_bad_key`, `nestimate_duplicate_key`,
-#'     `nestimate_column_clash`}{`by` is missing or not in both tables, a key
-#'     occurs twice in `covariate_data`, or `covariate_data` has a column that
-#'     the network already has.}
-#'   \item{`nestimate_ambiguous_group`}{The network was grouped by several
-#'     columns and a group's value contains `"-"`, so the columns cannot be
-#'     restored from the group names.}
-#'   \item{`nestimate_missing_package`}{\pkg{glmmTMB} is needed for
-#'     `mixed = TRUE`, or \pkg{cograph} for `plot()`, and is not installed.}
-#'   \item{`nestimate_bad_input`}{Any other argument that cannot be used, such as
-#'     a covariate that is not a column, an `actor` that is also a covariate, a
-#'     `unit` without `mixed`, a covariate that varies within a sequence with
-#'     `mixed`, or a `within_between` covariate that is not numeric.}
-#'   \item{`nestimate_no_converge`}{A warning that names the states whose model
-#'     did not converge.}
-#' }
+#' By default, `standardize = TRUE` centers and scales numeric covariates by
+#' their mean and standard deviation within each origin state during fitting,
+#' then back-transforms the reported coefficients. Penalties, thresholds, and
+#' predictions then stay invariant to scale or large offsets like calendar
+#' years, while categorical covariates remain untouched.
 #'
+#' With `standardize = FALSE`, predictors remain unstandardized during
+#' optimization. Penalties and thresholds then depend on raw units, and
+#' covariates far from `0` can distort estimates without a warning. Refits in
+#' [transition_effects()] and [transition_cv()] reuse the same setting.
+#'
+#' ## Mixed model
+#'
+#' When `mixed = TRUE`, each actor and each nested unit receives a random
+#' intercept per destination state. For origin state `i`, move counts `n_sj` of
+#' sequence `s` to destination `j` follow a Poisson log-linear formulation:
+#'
+#' ```
+#' log(E[n_sj]) = gamma_s + alpha_j + beta_j' z_s + a_uj + b_vj
+#' ```
+#'
+#' Here `gamma_s` is the sequence intercept, `a_uj ~ N(0, sigma_actor^2)` is
+#' the random intercept of actor `u`, and `b_vj ~ N(0, sigma_unit^2)` is that
+#' of unit `v`. If each actor has only one unit among transitions from a state,
+#' only the actor intercept is fitted there.
+#'
+#' To make move counts irrelevant to how a sequence allocates transitions,
+#' `gamma_s` is integrated over a wide normal prior with standard deviation
+#' `20`, implementing the multinomial-Poisson random-effects equivalence
+#' (Baker, 1994; Chen & Kuo, 2001).
+#'
+#' In 1,000 simulated datasets with `50` to `200` actors, `500` to `1,000`
+#' sequences, and up to `20` states per sequence, 95% intervals covered the
+#' true coefficient in 95% of cases. Estimated `sd_actor` averaged `0.18`,
+#' `0.28`, and `0.47` for true values `0.2`, `0.3`, and `0.5`, and averaged
+#' `0.10` (rarely above `0.17`) under zero actor variation. It is never exactly
+#' `0`, so a value of this size is not evidence that actors differ. `sd_unit`
+#' requires many transitions per unit; with these data it averaged `0.14` when
+#' the true value was `0`.
+#'
+#' Each sequence must belong to one actor and one unit with covariates constant
+#' within the sequence. The model counts the moves of a whole sequence, so
+#' time-varying covariates like `progress` belong in a `mixed = FALSE` model.
+#' The estimates are the most probable values under weak priors: normal with
+#' mean `0` and standard deviation `5` on fixed effects (with numeric
+#' covariates standardized unless `standardize = FALSE`), and gamma(1, 2) on
+#' standard deviations, which prevents zero variance estimates (Chung et al.,
+#' 2013).
+#'
+#' [transition_effects()], [predicted_network()] and [transition_curve()]
+#' report probabilities for a typical actor and unit with zero random
+#' intercepts. The intervals come from the estimated distribution of the fixed
+#' effects, not from resampled actors. They rely on the random intercepts being
+#' specified correctly and are typically narrower. A categorical level that
+#' never occurs among the transitions from a state has no estimate there.
+#' [transition_cv()] averages over random intercepts for held-out actors, and
+#' `simulate()` draws new ones. `logLik()`, `AIC()`, and `BIC()` are
+#' unavailable because the likelihood scale differs from non-mixed fits; use
+#' [transition_cv()] to compare them.
+#'
+#' @param x Supplies the transition network or table to model. For
+#'   `transition_regression()`, pass a network from [build_ftna()] or
+#'   [build_tna()], a grouped network, a clustering from [build_clusters()], a
+#'   table from [transition_data()], or a compatible model from `tna::tna()`,
+#'   `tna::ftna()`, or `tna::group_model()` built with `tna::prepare_data()` so
+#'   that it keeps the covariates. The weights must be the counts or proportions
+#'   of adjacent transitions, so attention and co-occurrence networks and
+#'   networks with windows, start or end states cannot be used. Grouped networks
+#'   and clusterings allow the group or cluster column to act as a covariate.
+#'   When a network was grouped by several columns, the group values cannot
+#'   contain `"-"`. For `print()` and `plot()`, pass the fitted model object.
+#' @param covariates Names the predictors included in the regression, taken
+#'   from network metadata, `covariate_data`, or `progress` and
+#'   `session_progress` (see [transition_data()]). The default is `NULL`, which
+#'   fits an intercept-only model without covariates. Numeric covariates receive
+#'   one slope, while character or factor covariates receive one coefficient for
+#'   every level after the first reference level.
+#' @param actor Identifies the column naming who produced each sequence, such
+#'   as a student or team. It must be in the transitions table and cannot also be
+#'   listed in `covariates`. The default is `NULL`, which uses the `sequence`
+#'   column, so [transition_effects()] and [transition_curve()] resample
+#'   sequences and [coef_table()] treats transitions as independent. Supplying
+#'   `actor` adjusts intervals in [transition_effects()] and [transition_curve()]
+#'   and clusters standard errors in [coef_table()], without changing point
+#'   estimates unless `within_between` or `mixed` is used.
+#' @param estimator Chooses the estimation method for non-mixed models,
+#'   defaulting to `"auto"`. Other accepted choices are `"penalized"`, `"firth"`,
+#'   and `"multinom"`. Changing it switches between maximum likelihood,
+#'   ridge-style penalization, and bias-reduced estimation.
+#' @param drop_missing Controls how rows with missing covariate values are
+#'   handled. The default `FALSE` stops and reports how many transitions are
+#'   missing a covariate. Setting `TRUE` removes those rows, reports how many
+#'   transitions and sequences were dropped, and risks bias if missingness is not
+#'   random.
+#' @param covariate_data Provides an external data frame of covariates, such as
+#'   one row per student, defaulting to `NULL`. It is joined to transitions using
+#'   `by` and is allowed only when `x` is a network. Adding it supplies
+#'   covariates that are not already stored in the network. Apart from the key
+#'   columns, it cannot have a column that the network already has.
+#' @param by Specifies the key column or columns shared by the network metadata
+#'   and `covariate_data`. Each key value must appear once in `covariate_data`.
+#'   Keys absent from `covariate_data` produce missing covariate values and a
+#'   message.
+#' @param session_progress Accepts `c(session = , within = )` to name the
+#'   session column and the enclosing unit column, such as a student, defaulting
+#'   to `NULL`. It adds `session_progress`, defined as a session's rank among its
+#'   unit's sessions divided by the total count. Sessions are ordered by the
+#'   trailing number in their identifier.
+#' @param mixed Chooses whether to fit random intercepts for actors and units
+#'   within them. The default `FALSE` fits fixed-effect multinomial models
+#'   without random intercepts. Setting `TRUE` requires `covariates`, `actor`,
+#'   and `glmmTMB` (1.1.9 or later), ignores `estimator`, and changes the model
+#'   to a mixed specification.
+#' @param unit Names the sub-actor grouping column, such as a chat within a
+#'   student, when `mixed = TRUE`. The default `NULL` uses the sequence as the
+#'   unit. Supplying `unit` replaces the sequence as the level nested in `actor`,
+#'   and is not allowed when `mixed = FALSE`.
+#' @param within_between Names numeric covariates that also appear in
+#'   `covariates` to split into between-actor and within-actor terms. The default
+#'   `NULL` leaves covariates unsplit. Splitting replaces each named covariate
+#'   with two columns so cross-actor differences and within-actor shifts are
+#'   estimated separately.
+#' @param standardize Controls whether numeric covariates are centered and
+#'   scaled by their standard deviation during fitting, defaulting to `TRUE`.
+#'   Coefficients are returned on the original scale either way. Turning it off
+#'   leaves predictors unscaled during optimization and can make penalties or
+#'   thresholds sensitive to units.
+#' @param object Supplies the fitted model to the `summary()` methods.
+#' @param ... Forwards extra options to `cograph::splot()` in the `plot()`
+#'   methods, including `nrow` or `ncol` to arrange multiple panels, of which up
+#'   to four share a row by default. The other methods do not use these extra
+#'   arguments.
+#' @param term,value For the `plot()` methods, selects the covariate (`term`)
+#'   and the value or values (`value`) to evaluate, matching
+#'   [predicted_network()]. Passing `term` without `value` plots a numeric
+#'   covariate at its 25th and 75th percentiles and a categorical one at every
+#'   level. Omitting `term` draws one network at the observed covariate values.
+#' @return
+#' Returns the fitted regression, or the fitted mixed model when
+#' `mixed = TRUE`. `print()` reports total transitions and states, covariates,
+#' and how the states were fitted; `plot()` draws predicted networks with
+#' `cograph`; `coef()` returns coefficients; and [coef_table()] adds standard
+#' errors and tests.
+#'
+#' `summary()` returns a data frame with one row per origin state:
+#'
+#' * `from`: Names the origin state.
+#' * `transitions`: Counts transitions leaving the state, where low counts
+#'   imply imprecise estimates.
+#' * `targets`: Counts distinct destination states observed after the state;
+#'   unobserved targets have probability `0`.
+#' * `parameters`: Counts estimated coefficients including intercepts.
+#'   Collinear covariates add none.
+#' * `deviance`: Gives minus twice the log-likelihood (lower means closer fit),
+#'   which grows with the transition count and is not comparable between
+#'   states. For penalized fits it includes the penalty, which `logLik()` does
+#'   not. It is `NA` for a state that is never left.
+#' * `estimator`: Records `"multinom"`, `"penalized"`, `"firth"`, or `"none"`
+#'   when a state is never left or always transitions to one target.
+#' * `converged`: Indicates whether estimation converged; do not interpret rows
+#'   where this is `FALSE`.
+#'
+#' For a mixed model, the columns after `transitions` are:
+#'
+#' * `units`: Counts units with transitions from the state.
+#' * `converged`: Matches the convergence flag above, and is `NA` (along with
+#'   `units` and the columns below) when no mixed model was fitted for the
+#'   state, because it is never left, always leads to one target, or has no
+#'   covariate that varies.
+#' * `warnings`: Counts warnings emitted during estimation.
+#' * `sd_actor`, `sd_unit`: Give random-intercept standard deviations on the
+#'   log-odds scale, that is, how much actors, and units of one actor, differ
+#'   in their tendency to move to a given destination after the covariates are
+#'   taken into account; `sd_unit` is `NA` when each actor has one unit.
+#' * `share_actor`, `share_unit`: Give the same as shares of the total variance
+#'   `sd_actor^2 + sd_unit^2 + pi^2 / 6`, from `0` to `1`. Near `0`, actors or
+#'   units are alike. The last term is the variance of the choice of one
+#'   destination in a logit model.
+#'
+#' The returned object also stores:
+#'
+#' * `fits`: Holds the per-origin-state fitted models.
+#' * `transitions`: Stores the fitted transition table, one row per transition.
+#' * `covariates`, `actor`, `standardize`: Record the active settings, with
+#'   `within_between` covariates split into their two parts and `actor`
+#'   recorded as `"sequence"` when `NULL`.
+#' * `estimator`: Present only without `mixed`, recording the estimator each
+#'   state is refitted with in [transition_effects()] resamples.
+#' * `unit`: Present only with `mixed`, recording the nested unit.
+#' * `within_between`: Records the covariates that were split, when given.
+#' * `converged`: Records per-state convergence flags.
+#' * `call`: Stores the matched call so `update(fit, covariates = "Course")`
+#'   can refit with one changed argument.
 #' @references
-#' Baker, S. G. (1994). The multinomial-Poisson transformation.
-#' \emph{The Statistician}, 43(4), 495-504. \doi{10.2307/2348134}
+#' Baker, S. G. (1994). The multinomial-Poisson transformation. _The
+#' Statistician_, 43(4), 495-504. \doi{10.2307/2348134}
 #'
 #' Bell, A., & Jones, K. (2015). Explaining fixed effects: Random effects
-#' modeling of time-series cross-sectional and panel data. \emph{Political
-#' Science Research and Methods}, 3(1), 133-153. \doi{10.1017/psrm.2014.7}
+#' modeling of time-series cross-sectional and panel data. _Political Science
+#' Research and Methods_, 3(1), 133-153. \doi{10.1017/psrm.2014.7}
 #'
 #' Chen, Z., & Kuo, L. (2001). A note on the estimation of the multinomial
-#' logit model with random effects. \emph{The American Statistician}, 55(2),
-#' 89-95. \doi{10.1198/000313001750358545}
+#' logit model with random effects. _The American Statistician_, 55(2), 89-95.
+#' \doi{10.1198/000313001750358545}
 #'
 #' Chung, Y., Rabe-Hesketh, S., Dorie, V., Gelman, A., & Liu, J. (2013). A
 #' nondegenerate penalized likelihood estimator for variance parameters in
-#' multilevel models. \emph{Psychometrika}, 78(4), 685-709.
+#' multilevel models. _Psychometrika_, 78(4), 685-709.
 #' \doi{10.1007/s11336-013-9328-2}
 #'
 #' Curran, P. J., & Bauer, D. J. (2011). The disaggregation of within-person
-#' and between-person effects in longitudinal models of change. \emph{Annual
-#' Review of Psychology}, 62, 583-619. \doi{10.1146/annurev.psych.093008.100356}
+#' and between-person effects in longitudinal models of change. _Annual Review
+#' of Psychology_, 62, 583-619. \doi{10.1146/annurev.psych.093008.100356}
 #'
 #' Firth, D. (1993). Bias reduction of maximum likelihood estimates.
-#' \emph{Biometrika}, 80(1), 27-38. \doi{10.1093/biomet/80.1.27}
+#' _Biometrika_, 80(1), 27-38. \doi{10.1093/biomet/80.1.27}
 #'
-#' Saqr, M., López-Pernas, S., Törmänen, T., Kaliisa, R., Misiejuk, K., &
-#' Tikka, S. (2025). Transition network analysis: A novel framework for
-#' modeling, visualizing, and identifying the temporal patterns of learners
-#' and learning processes. \emph{Proceedings of LAK 2025}, 351-361.
-#' \doi{10.1145/3706468.3706513}
-#'
+#' Saqr, M., L\enc{ó}{o}pez-Pernas, S., T\enc{ö}{o}rm\enc{ä}{a}nen, T.,
+#' Kaliisa, R., Misiejuk, K., & Tikka, S. (2025). Transition network analysis:
+#' A novel framework for modeling, visualizing, and identifying the temporal
+#' patterns of learners and learning processes. _Proceedings of LAK 2025_,
+#' 351-361. \doi{10.1145/3706468.3706513}
+#' @seealso
+#' [transition_effects()] for probability differences with intervals;
+#' [predicted_network()] for networks at covariate values; [transition_curve()]
+#' for probabilities along numeric covariates; [coef_table()] for coefficient
+#' tests; [transition_cv()] for predictive comparison; [transition_data()] for
+#' the transition table; [permutation()] for nonparametric two-group
+#' comparisons.
 #' @examples
 #' net <- build_ftna(group_regulation_long, action = "Action", actor = "Actor",
 #'                   time = "Time")
@@ -739,12 +759,6 @@ transition_data <- function(net, covariate_data = NULL, by = NULL, session_progr
 #' }
 #' }
 #'
-#' @seealso [transition_effects()] for differences in probability with
-#'   intervals; [predicted_network()] for the network at a value of a covariate;
-#'   [transition_curve()] for the probabilities along a numeric covariate;
-#'   [coef_table()] for the coefficients with their tests; [transition_cv()] to
-#'   compare models by how well they predict; [transition_data()] for the table
-#'   that is fitted; [permutation()] to compare two groups without a model.
 #' @order 1
 #' @export
 transition_regression <- function(x, covariates = NULL, actor = NULL,
@@ -927,34 +941,42 @@ print.net_transition_regression <- function(x, ...) {
 
 #' Likelihood and coefficients of a transition regression
 #'
-#' `logLik()` gives the multinomial log-likelihood of the fitted model, summed
-#' over the origin states; `AIC()` and `BIC()` are computed from it. `nobs()`
-#' gives the number of transitions and `coef()` the coefficients as one tidy
-#' table.
+#' @description
+#' `logLik()` computes the multinomial log-likelihood of a fitted transition
+#' regression summed over origin states, which `AIC()` and `BIC()` use.
+#' `nobs()` returns the number of transitions used in the fit. `coef()` returns
+#' the estimated regression coefficients in one tidy table.
 #'
-#' The log-likelihood is the sum, over the transitions, of the log fitted
-#' probability of the destination that occurred. It is unpenalised under every
-#' estimator, so models whose origin states use different estimators are on
-#' one scale. Its `df` counts every coefficient the data determine, so a
-#' covariate that repeats another adds none. For an origin state
-#' fitted with the penalised or the bias-reduced estimator that count
-#' overstates the model's freedom, so `AIC()` and `BIC()` are then approximate:
-#' `logLik()` warns with class `nestimate_penalized_df` and names the states.
-#' Transitions of one actor are not independent; `BIC()` uses the number of
-#' transitions as the sample size, which favours smaller models more than the
-#' number of actors would. Compare models whose conclusions matter with a
-#' method that respects the clustering.
+#' @details
+#' For a transition regression fit, the log-likelihood sums the log fitted
+#' probability of each observed destination across all transitions. Because it
+#' is unpenalised under every estimator, fits whose origin states use different
+#' estimators remain on a common likelihood scale.
 #'
-#' @param object A `net_transition_regression` from [transition_regression()].
-#' @param ... Unused.
+#' The degrees of freedom count every coefficient determined by the data, so a
+#' duplicate covariate adds none. When an origin state uses a penalised or
+#' bias-reduced estimator, that count overstates model freedom, so `AIC()` and
+#' `BIC()` are approximate, and `logLik()` gives a warning that names these
+#' states. Because transitions within one actor are not independent and `BIC()`
+#' uses transition count as sample size, it favours smaller models more than an
+#' actor-level sample size would. Compare models whose conclusions matter with
+#' a method that accounts for clustering.
 #'
-#' @return `logLik()`: an object of class `logLik` with attributes `df` (the
-#'   number of coefficients) and `nobs` (the number of transitions). `nobs()`:
-#'   an integer. `coef()`: a data frame with one row per coefficient and columns
-#'   `from` (origin state), `to` (destination), `baseline` (the destination the
-#'   logit is taken against), `term` and `estimate` (on the logit scale);
-#'   origin states with a single destination have no rows.
-#'
+#' @param object A fitted model from [transition_regression()]. A mixed fit
+#'   (`mixed = TRUE`) has coefficients and a number of transitions but no
+#'   multinomial log-likelihood, so `logLik()`, `AIC()`, and `BIC()` cannot be
+#'   used on it. Compare it with other models with [transition_cv()].
+#' @param ... Unused additional arguments passed to the generic methods.
+#' @return
+#' * `logLik()`: A `logLik` object with `df` set to the sum of estimated
+#'   parameters and `nobs` set to the number of transitions.
+#' * `nobs()`: An integer giving the number of transitions.
+#' * `coef()`: A data frame with one row per estimated coefficient and columns
+#'   `from` (origin state), `to` (destination), `baseline` (reference
+#'   destination for the logit), `term`, and `estimate` (on the logit scale).
+#'   Origin states with a single destination contribute no rows.
+#' @seealso
+#' [transition_regression()]
 #' @examples
 #' net <- build_ftna(group_regulation_long, action = "Action", actor = "Actor",
 #'                   time = "Time")
@@ -963,7 +985,6 @@ print.net_transition_regression <- function(x, ...) {
 #' AIC(fit)
 #' head(coef(fit))
 #'
-#' @seealso [transition_regression()]
 #' @importFrom stats logLik nobs coef
 #' @export
 logLik.net_transition_regression <- function(object, ...) {
@@ -1067,50 +1088,63 @@ plot.net_transition_mixed <- function(x, term = NULL, value = NULL, ...) {
 
 #' Predict the transition network at a value of a covariate
 #'
-#' `predicted_network()` returns the network that a [transition_regression()]
-#' expects at a chosen value of a covariate, for example the network of students
-#' with high achievement. The result is a network like that of [build_tna()] and
-#' can be drawn and inspected in the same way.
+#' @description
+#' `predicted_network()` computes the transition network expected by a
+#' [transition_regression()] model at a chosen covariate value. For example, it
+#' can represent the expected transition network for students with high
+#' achievement. The result is a network like that of [build_tna()], so it can
+#' be plotted and inspected with the same tools.
 #'
-#' A network built only from the students with high achievement would also reflect
-#' anything else in which they differ, such as the week of the course. The
-#' predicted network holds the other covariates of the model at the values that
-#' were observed for everyone. It changes one covariate and leaves the rest as they
-#' are. It allows only for covariates that are in the model, and it carries no
-#' intervals; [transition_effects()] gives them.
+#' @details
+#' ## Standardization and covariates
 #'
-#' For each state, the covariate is set to the chosen value in every transition
-#' that leaves the state, the model predicts the probabilities of the next state,
-#' and these are averaged over the transitions. This is called standardization or
-#' g-computation (Robins, 1986). Sequences with more transitions weigh more in the
-#' average.
+#' Building a network from a subset of students alone would also reflect other
+#' differences, such as the week of the course. This function holds all other
+#' covariates at their observed values and changes only the chosen covariate.
+#' It allows only for covariates that are in the model, and the output does not
+#' include uncertainty intervals; use [transition_effects()] for intervals and
+#' contrasts.
 #'
-#' @param x A fitted model from [transition_regression()]. With `mixed = TRUE` the
-#'   network is that of a typical actor and unit, with the random effects at zero.
-#' @param term Character or `NULL`. The covariate to set. `NULL` averages the
-#'   fitted probabilities over the data, which for a model without covariates
-#'   fitted by maximum likelihood is the TNA network.
-#' @param value The value(s) `term` is set to: numbers, or levels for a factor.
-#'   One value gives one network. Several, or none, give a `netobject_group`
-#'   with one network per value; without values, a numeric covariate is set to
-#'   its 25th and 75th percentile over the transitions the model is fitted on
-#'   (named `p25` and `p75`), and a factor to each of its levels, one network
-#'   per level. Named values name the networks.
+#' ## Averaging procedure
 #'
-#' @return For one value, or without `term`, a `netobject` (method
-#'   `"relative"`) whose weights are the predicted probabilities; for several
-#'   values, a `netobject_group` of them, named like `"achievement: p25
-#'   (0.268)"` or `"week = 12"`. `plot()` draws either. A state that is never
-#'   left, or whose departures never have the requested level, has a row of
-#'   zeros and is listed in `params$unavailable_rows`.
-#'   When the model was fitted on an htna network, the result is one too: each state keeps its
-#'   party, such as human or AI, and `htna::plot_htna()` draws it.
+#' For each starting state, `term` is set to the requested value across
+#' transitions leaving that state, and the model predicts next-state
+#' probabilities. Averaging those predictions across transitions implements
+#' standardization, also known as g-computation (Robins, 1986). Longer
+#' sequences with more transitions carry greater weight in the average.
 #'
+#' @param x A fitted model object returned by [transition_regression()]. With
+#'   `mixed = TRUE`, the returned network represents a typical actor and unit
+#'   with random effects set to zero.
+#' @param term A character string naming the covariate to fix, or `NULL` to
+#'   average fitted probabilities across the observed data. When `term` is `NULL`
+#'   on a maximum-likelihood model without covariates, the result matches the TNA
+#'   network.
+#' @param value The target value or values for `term`, given as numbers or
+#'   factor levels. A single value returns one network, whereas multiple values
+#'   or `NULL` return a grouped network object with one network per value;
+#'   omitting `value` uses the 25th and 75th percentiles (`p25` and `p75`) of a
+#'   numeric covariate over the fitted transitions, or all levels for factors,
+#'   and named values label the resulting networks.
+#' @return
+#' For a single value or when `term` is `NULL`, the function returns a relative
+#' network object containing the predicted transition probabilities. For
+#' multiple values, it returns a grouped network object with labels such as
+#' `"achievement: p25 (0.268)"` or `"week = 12"`. Both forms can be drawn with
+#' `plot()`.
+#'
+#' Any starting state that is never left, or whose departures never include the
+#' requested level, receives a row of zeros and is recorded in
+#' `params$unavailable_rows`. When the model was fitted on an htna network, the
+#' result is one too: each state keeps its party, such as human or AI, and the
+#' network can be drawn with `htna::plot_htna()`.
 #' @references
 #' Robins, J. (1986). A new approach to causal inference in mortality studies
-#' with a sustained exposure period. \emph{Mathematical Modelling}, 7,
-#' 1393-1512. \doi{10.1016/0270-0255(86)90088-6}
-#'
+#' with a sustained exposure period. _Mathematical Modelling_, 7, 1393-1512.
+#' \doi{10.1016/0270-0255(86)90088-6}
+#' @seealso
+#' [transition_regression()] to fit the model; [transition_effects()] for the
+#' differences between two values, with intervals.
 #' @examples
 #' net <- build_ftna(group_regulation_long, action = "Action", actor = "Actor",
 #'                   time = "Time")
@@ -1118,8 +1152,6 @@ plot.net_transition_mixed <- function(x, term = NULL, value = NULL, ...) {
 #' # the expected network if every sequence came from a high achiever
 #' predicted_network(fit, term = "Achiever", value = "High")
 #'
-#' @seealso [transition_regression()] to fit the model; [transition_effects()] for
-#'   the differences between two values, with intervals.
 #' @export
 predicted_network <- function(x, term = NULL, value = NULL) {
   mixed <- inherits(x, "net_transition_mixed")
@@ -1316,211 +1348,216 @@ predicted_network <- function(x, term = NULL, value = NULL) {
 
 #' Estimate how much each transition changes with a covariate
 #'
-#' `transition_effects()` compares the networks that a [transition_regression()]
-#' predicts at two values of a covariate, such as low and high achievement. Each
-#' row of the result is one transition, with its probability at both values, the
-#' difference between them, their ratio and 95% intervals.
+#' @description
+#' `transition_effects()` compares the networks that a
+#' [transition_regression()] model predicts at two values of a covariate, such
+#' as low and high achievement. Each row of the returned table holds one tested
+#' transition for one contrast. It reports the predicted probability at both
+#' values, the difference between them, the ratio between them, and intervals
+#' around both estimates.
 #'
-#' A coefficient of the regression compares one next state with a reference next
-#' state on the log-odds scale, which is hard to read as a change in the network.
-#' The difference is on the scale of the network itself: 0.10 means that the
-#' transition is ten percentage points more likely at the second value. An
-#' interval that excludes zero supports a change in that direction under the
-#' fitted model. An interval that includes zero does not show that the transition
-#' stays the same, because a small change can remain undetected. The effects are
-#' associations and do not show that the covariate causes the change.
+#' @details
+#' A regression coefficient compares one destination state against a reference
+#' destination state on the log-odds scale. That scale is hard to read as a
+#' change in a transition network.
 #'
-#' @param x A fitted model from [transition_regression()], also one with
-#'   `mixed = TRUE` (see *Mixed models*). For the `print()` and `plot()`
-#'   methods: a table from `transition_effects()`, or its `summary()` for
-#'   `print()`.
-#' @param term Character or `NULL`. The covariate whose effect is reported;
-#'   the other covariates keep their observed values. `NULL` (default)
-#'   reports every covariate of the model, each against its own reference
-#'   value. For the `plot()`, `summary()` and
-#'   `as.data.frame()` methods: `NULL` (default) for every covariate of the
-#'   table, or the covariate(s) whose contrasts are drawn or listed, so that a table
-#'   computed for several covariates gives one covariate's change network or
-#'   bars per call. A name absent from the table raises `nestimate_bad_input`.
-#' @param values `NULL` (default) or two values: the reference, then the
-#'   comparison. Numbers for a numeric covariate, levels for a factor. By
-#'   default a numeric covariate is compared at its 75th against its 25th
-#'   percentile over the transitions the model is fitted on (the interquartile
-#'   contrast; labelled `p75` and `p25`), and a factor level by level against
-#'   its first level, one contrast per other level (with levels `A`, `B` and
-#'   `C`: `B` against `A` and `C` against `A`). `values` is accepted only
-#'   with a single `term`. The model is fitted once, so any two values can
-#'   be read without refitting.
-#'   Names given to the values label the table and the plots.
-#' @param iter The number of bootstrap resamples (default 200; at least 2). More
-#'   resamples make the limits of the intervals more stable from run to run. They
-#'   do not make the intervals narrower.
-#' @param level The confidence level of the intervals (default 0.95). See
-#'   *Intervals*.
-#' @param min_probability Numeric. Only transitions whose pooled probability
-#'   (the TNA weight, covariates ignored) is at least this value are tested
-#'   (default 0.05). Rare transitions have little data behind them. The choice
-#'   depends on the overall probability and not on the size of the change, so it
-#'   does not favour transitions that differ (Bourgon et al., 2010).
-#' @param adjust Whether the table also holds p-values, and whether they are
-#'   adjusted for the number of transitions tested. The intervals are the same
-#'   with every choice.
-#'   * `FALSE` (default) gives the intervals only.
-#'   * `"none"` adds the unadjusted p-value `p`.
-#'   * `TRUE` or `"storey"` adds `p` and the adjusted p-value `p_adjusted`. See
-#'     *P-values*.
-#' @param min_resamples Number between 1 and `iter`. An interval is reported
-#'   only when at least this many bootstrap draws gave a usable value for the
-#'   transition (default half of `iter`). A draw is not usable for an origin
-#'   state that was absent from the resample or whose refit did not converge.
-#'   With fewer usable draws the interval is missing, the direction is
-#'   `"unavailable"`, and a warning of class `nestimate_few_resamples` says how
-#'   many transitions are concerned.
-#' @param what For `as.data.frame()`: `"effects"` (default) the table of
-#'   contrasts, or `"support"`, one row per origin state with what its
-#'   intervals rest on: `transitions`, `actors` (the resampled units with a
-#'   departure from the state), `estimator`, `converged`, `nonconverged_refits`
-#'   (bootstrap refits of the state that did not converge and were left out),
-#'   `tested` (transitions tested per contrast) and `min_resamples` (the fewest
-#'   usable draws among them).
-#' @param digits For the `print()` method: decimals shown. Default `2`.
-#' @param sort Logical. `TRUE` (default) sorts by the size of the difference;
-#'   `FALSE` by transition.
-#' @param cores Integer. Cores for the bootstrap. Default `1`. With more than
-#'   one, each core draws from its own L'Ecuyer-CMRG stream, seeded from the
-#'   session's random state, so `set.seed()` before the call reproduces the
-#'   result for the same `cores`; the session's generator is restored
-#'   afterwards. Parallel draws use forked processes, which Windows does not
-#'   have.
-#' @param object For the `summary()` method: an object of class
-#'   `net_transition_effects`.
-#' @param alpha For the `summary()` method: the level at which adjusted
-#'   p-values are counted. Default `0.05`.
-#' @param type For the `plot()` method: `"network"` (default) draws the change
-#'   network with `cograph::splot()`; the others return a ggplot. `"bars"`
-#'   draws the differences with their intervals. `"dumbbell"` draws one row
-#'   per transition whose interval excludes zero, from its probability at the
-#'   reference value (open circle) to its probability at the comparison value
-#'   (filled circle), with the difference beside it; several contrasts are
-#'   stacked on one probability scale. `"terms"` draws the same transitions
-#'   under every covariate of the table, each difference with its interval,
-#'   and needs at least two contrasts.
-#' @param width For `type = "network"`: `"change"` (default) draws only the
-#'   transitions whose interval excludes zero, with width by the size of the
-#'   change; `"probability"` draws every transition, width by probability, the
-#'   ones whose interval includes zero grey and dotted.
-#' @param minimum For `type = "network"`: transitions below this probability
-#'   at both values are not drawn. Default `0.05`.
-#' @param show_top,label_top For `type = "network"`: the number of largest
-#'   changes drawn and labelled (default all).
-#' @param label_with For `type = "network"`: what the edge labels show.
-#'   `"difference"` (default) the signed difference in probability, comparison
-#'   minus reference, such as `-0.13`; `"probabilities"` the two predicted
-#'   probabilities, reference first, such as `0.24 -> 0.12`.
-#' @param key Logical. For `type = "network"`: `TRUE` (default) draws a key
-#'   under the network that says what the colours, the line types and the
-#'   labels mean.
-#' @param top_n For `type = "bars"`, `"dumbbell"` and `"terms"`: the number
-#'   of largest differences drawn. Default `20`.
-#' @param title For `type = "network"`: the title; by default the covariate and
-#'   its two values.
-#' @param ... For the `plot()` method with `type = "network"`: passed to
-#'   `cograph::splot()`. Otherwise ignored.
+#' Predicted probability differences sit directly on the network scale. A
+#' difference of `0.10` means the transition is ten percentage points more
+#' likely at the comparison value.
 #'
-#' @return A data frame of class `net_transition_effects` with one row per tested
-#'   transition of each contrast:
-#'   \describe{
-#'     \item{`from`, `to`}{The state the transition leaves and the state it enters.}
-#'     \item{`term`, `reference`, `comparison`}{The covariate and the two values that
-#'       are compared.}
-#'     \item{`pooled`}{The probability of the transition with the covariates ignored,
-#'       which is its TNA weight.}
-#'     \item{`prob_reference`, `prob_comparison`}{The predicted probabilities at the
-#'       two values.}
-#'     \item{`difference`, `lower`, `upper`}{The comparison probability minus the
-#'       reference probability, and its interval. A positive value means that the
-#'       transition is more likely at the comparison value.}
-#'     \item{`excludes_zero`}{Whether the interval of the difference lies entirely
-#'       above or below zero.}
-#'     \item{`ratio`, `ratio_lower`, `ratio_upper`}{The comparison probability divided
-#'       by the reference probability, and its interval from the same resamples. A
-#'       ratio of 2 means twice as likely. A small difference can have a large ratio
-#'       when both probabilities are low. It is `NA` when the reference probability
-#'       is 0.}
-#'     \item{`p`, `p_adjusted`}{The p-values, when `adjust` asks for them.}
-#'     \item{`resamples`}{The number of draws in which the contrast could be
-#'       calculated.}
-#'   }
+#' An interval that excludes zero supports a change in that direction under the
+#' fitted model. An interval that includes zero does not prove no change,
+#' because a small difference can go undetected. These estimates describe
+#' associations and do not establish causation.
 #'
-#'   `print()` names the covariate and its values above the table, gives the number
-#'   of transitions tested and how many intervals exclude zero, and rounds to
-#'   `digits` decimals.
+#' ## Intervals
 #'
-#'   `summary()` returns only the transitions whose interval excludes zero, with the
-#'   same columns. Its print also counts how many rise and fall and, with adjusted
-#'   p-values, how many are below `alpha`.
+#' The intervals come from a cluster bootstrap. Each resample draws actors with
+#' replacement along with all of their transitions, refits the model, and
+#' recomputes differences and ratios. Sampling whole actors accounts for
+#' similarity within an actor's sequences; if the model has no actor, whole
+#' sequences are resampled instead.
 #'
-#'   `as.data.frame()` returns every tested transition as a plain data frame, with a
-#'   further column `direction`: `"rises"` or `"falls"` when the interval lies above
-#'   or below zero, `"unclear"` when it includes zero and `"unavailable"` when there
-#'   is no interval.
+#' Interval limits are percentiles of the resampled estimates. For `B`
+#' resamples and tail share `p`, they sit at ranks `(B + 1) * p` and
+#' `(B + 1) * (1 - p)`, interpolated between neighbouring values (Davison &
+#' Hinkley, 1997).
 #'
-#'   `plot()` returns invisibly the drawn edges for `type = "network"` (`from`, `to`,
-#'   `prob_reference`, `prob_comparison`, `difference`, `direction`), and a ggplot for
-#'   the other types.
+#' ## P-values
 #'
-#' @section Intervals:
-#' The intervals come from a cluster bootstrap. Each resample draws the actors of
-#' the model with replacement, together with all their transitions, refits the
-#' model and calculates the difference and the ratio again. Drawing whole actors
-#' allows for the likeness of one actor's sequences. Without an `actor` in the
-#' model, whole sequences are drawn.
+#' The two-sided p-value `p` counts how often resampled differences fall on the
+#' opposite side of zero. With `B` usable resamples, `n_1` at or below zero,
+#' and `n_2` at or above zero, it equals
+#' `min(1, 2 * (min(n_1, n_2) + 1) / (B + 1))`, or `1` when all resampled
+#' differences are zero. Its minimum therefore depends on `iter`, reaching
+#' about `0.01` when `iter = 200`.
 #'
-#' The limits are percentiles of the resampled values. With \eqn{B} resamples and
-#' a share \eqn{p} left out in each tail, they are the values of rank
-#' \eqn{(B + 1) p} and \eqn{(B + 1)(1 - p)}, interpolated between neighbours
-#' (Davison & Hinkley, 1997).
-#'
-#' @section P-values:
-#' The p-value `p` is two-sided and counts how often the resampled difference falls
-#' on the other side of zero. With \eqn{B} usable resamples, of which \eqn{n_1}
-#' are at or below zero and \eqn{n_2} at or above it, it is
-#' \eqn{\min(1, 2 (\min(n_1, n_2) + 1) / (B + 1))}, or 1 when every resampled
-#' difference is zero. Its smallest possible value
-#' therefore depends on `iter`: with 200 resamples it is 0.01.
-#'
-#' `p_adjusted` controls the expected share of false findings among the transitions
-#' of one contrast that are declared significant (the false discovery rate) with
-#' the method of Storey (2002). It is never larger than the adjustment of
-#' Benjamini and Hochberg, which is used when no p-value lies above 0.5. The
-#' probabilities that leave one state sum to one, so the tests depend on each other
+#' `p_adjusted` controls the expected share of false discoveries within a
+#' contrast using the method of Storey (2002). It never exceeds the
+#' Benjamini-Hochberg adjustment, which is used when no p-value exceeds `0.5`.
+#' Because outgoing probabilities from a state sum to one, tests are dependent
 #' and the adjusted values are approximate.
 #'
-#' @section Mixed models:
-#' For a model fitted with `mixed = TRUE`, the probabilities are those of a typical
-#' actor and unit, with the random effects at zero. The intervals and p-values come
-#' from `iter` draws of the fixed effects from their estimated sampling
-#' distribution and not from a bootstrap. `cores` and `min_resamples` are not used.
+#' ## Mixed models
 #'
-#' @section The change network:
-#' `plot()` draws the transitions that change as a network. Blue solid edges are
-#' more likely at the comparison value, and red dashed edges are less likely. Each
-#' label gives the signed difference in probability or, with
-#' `label_with = "probabilities"`, the two probabilities with the reference first.
-#' Up to four contrasts are drawn in one row.
+#' For a model fitted with `mixed = TRUE`, probabilities are evaluated at zero
+#' random effects, representing a typical actor and unit. Intervals and
+#' p-values use `iter` draws from the fixed effects' estimated sampling
+#' distribution rather than bootstrap refits, so `cores` and `min_resamples`
+#' are unused.
 #'
+#' ## The change network
+#'
+#' When `plot()` draws a change network, blue solid edges indicate higher
+#' probability at the comparison value and red dashed edges indicate lower
+#' probability. Edge labels show the signed probability difference or, with
+#' `label_with = "probabilities"`, both probabilities with the reference first.
+#' Up to four contrasts appear in one row.
+#'
+#' @param x A fitted model from [transition_regression()], including one fitted
+#'   with `mixed = TRUE`. For `print()` and `plot()`, supply a table from
+#'   `transition_effects()`. For `print()` on a summary, supply the output of
+#'   `summary()`.
+#' @param term A character vector or `NULL` naming the covariate whose effect
+#'   is reported, while other covariates stay at their observed values. The
+#'   default `NULL` reports every covariate of the model, each against its own
+#'   reference value. For `plot()`, `summary()`, and `as.data.frame()`, `NULL`
+#'   keeps every covariate in the table, and naming one or more covariates
+#'   filters the contrasts shown or returned. The names must be in the table.
+#' @param values `NULL` (default) or two values giving the reference first and
+#'   the comparison second, as numbers for a numeric covariate or levels for a
+#'   factor. By default, a numeric covariate is compared at its 75th against its
+#'   25th percentile over the transitions in the fit (labelled `p75` and `p25`),
+#'   and a factor is compared level by level against its first level, so levels
+#'   `A`, `B` and `C` give `B` against `A` and `C` against `A`. The model is
+#'   fitted once, so any two values can be read without refitting. This argument
+#'   is accepted only when `term` names a single covariate, and names on `values`
+#'   label the table and plots.
+#' @param iter The number of bootstrap resamples, defaulting to `200` and
+#'   requiring at least `2`. More resamples make the interval limits more stable
+#'   across runs, without narrowing the intervals.
+#' @param level The confidence level of the intervals, defaulting to `0.95`.
+#'   See Intervals below.
+#' @param min_probability A numeric threshold, defaulting to `0.05`, for the
+#'   pooled transition probability (the TNA weight ignoring covariates). Only
+#'   transitions meeting this threshold are tested, which keeps rare transitions
+#'   with sparse data out of the tests without favouring large changes (Bourgon
+#'   et al., 2010).
+#' @param adjust Controls whether p-values are included and adjusted across the
+#'   transitions of a contrast. `FALSE` (default) omits p-values, `"none"` adds
+#'   `p`, and `TRUE` or `"storey"` adds `p` and `p_adjusted` without changing the
+#'   intervals.
+#' @param sort A logical value, defaulting to `TRUE`, that orders rows by the
+#'   size of the difference. Setting `FALSE` orders rows by transition instead.
+#' @param cores The number of cores for the bootstrap, defaulting to `1`.
+#'   Multiple cores use forked processes (unavailable on Windows) and separate
+#'   L'Ecuyer-CMRG streams seeded from the session state so `set.seed()` remains
+#'   reproducible for a fixed `cores` count. The session's generator is restored
+#'   afterwards.
+#' @param min_resamples A number between `1` and `iter` (default
+#'   `ceiling(iter / 2)`) setting the fewest usable bootstrap draws needed to
+#'   report an interval. Draws are unusable when the origin state is absent from
+#'   the resample or its refit does not converge; fewer draws leave the interval
+#'   missing, set direction to `"unavailable"`, and give a warning with the
+#'   number of transitions concerned.
+#' @param digits The number of decimal places shown by `print()`, defaulting to
+#'   `2`.
+#' @param ... Extra arguments forwarded to `cograph::splot()` when `plot()`
+#'   uses `type = "network"`, and ignored otherwise.
+#' @param object A table from `transition_effects()` passed to `summary()`.
+#' @param alpha The significance threshold, defaulting to `0.05`, used by
+#'   `summary()` to count the adjusted p-values below it.
+#' @param type The plot style for `plot()`: `"network"` (default) draws the
+#'   change network with `cograph::splot()`, while `"bars"`, `"dumbbell"`, and
+#'   `"terms"` return a ggplot. `"bars"` shows differences with intervals,
+#'   `"dumbbell"` plots transitions whose intervals exclude zero from reference
+#'   (open) to comparison (filled) with the difference beside them, and `"terms"`
+#'   compares the same transitions across covariates (needing at least two
+#'   contrasts).
+#' @param width For `type = "network"`, `"change"` (default) draws only
+#'   transitions whose interval excludes zero with width scaled by change size.
+#'   `"probability"` draws all transitions with width scaled by probability and
+#'   marks intervals covering zero in grey and dotted lines.
+#' @param minimum For `type = "network"`, transitions below this probability at
+#'   both values are omitted, defaulting to `0.05`.
+#' @param show_top For `type = "network"`, the number of largest changes drawn,
+#'   defaulting to all transitions.
+#' @param label_top For `type = "network"`, the number of largest changes
+#'   labelled, defaulting to all transitions.
+#' @param top_n For `"bars"`, `"dumbbell"`, and `"terms"`, the number of
+#'   largest differences drawn, defaulting to `20`.
+#' @param title For `type = "network"`, the plot title; by default it names the
+#'   covariate and its two values.
+#' @param label_with For `type = "network"`, `"difference"` (default) labels
+#'   edges with comparison minus reference (such as `-0.13`), while
+#'   `"probabilities"` shows both probabilities with reference first (such as
+#'   `0.24 -> 0.12`).
+#' @param key A logical value, defaulting to `TRUE`, that draws a legend
+#'   beneath `type = "network"` explaining colours, line types, and labels.
+#' @param row.names Ignored by `as.data.frame()`; output rows are numbered
+#'   sequentially.
+#' @param optional Ignored by `as.data.frame()`; output rows are numbered
+#'   sequentially.
+#' @param what Selects `"effects"` (default) for the contrast table or
+#'   `"support"` for one summary row per origin state. The support table reports
+#'   `transitions`, `actors` (resampled units departing the state), `estimator`,
+#'   `converged`, `nonconverged_refits` (excluded nonconverged bootstrap refits),
+#'   `tested` (transitions tested per contrast), and `min_resamples` (the fewest
+#'   usable draws among them).
+#' @return
+#' A data frame with one row per tested transition in each contrast:
+#'
+#' * `from`: Origin state of the transition.
+#' * `to`: Destination state of the transition.
+#' * `term`: Covariate name for the contrast.
+#' * `reference`: Reference value of the covariate.
+#' * `comparison`: Comparison value of the covariate.
+#' * `pooled`: Transition probability ignoring covariates, equal to the TNA
+#'   weight.
+#' * `prob_reference`: Predicted probability at the reference value.
+#' * `prob_comparison`: Predicted probability at the comparison value.
+#' * `difference`: `prob_comparison` minus `prob_reference`; positive values
+#'   mean higher probability at the comparison value.
+#' * `lower`: Lower interval limit for `difference`.
+#' * `upper`: Upper interval limit for `difference`.
+#' * `excludes_zero`: Whether the interval for `difference` lies wholly above
+#'   or wholly below zero.
+#' * `ratio`: `prob_comparison / prob_reference`, so `2` means twice as likely,
+#'   or `NA` when `prob_reference` is `0`; low probabilities can produce large
+#'   ratios from small differences.
+#' * `ratio_lower`: Lower interval limit for `ratio` from the same resamples.
+#' * `ratio_upper`: Upper interval limit for `ratio` from the same resamples.
+#' * `p`: Unadjusted two-sided p-value when requested by `adjust`.
+#' * `p_adjusted`: Adjusted p-value when requested by `adjust`.
+#' * `resamples`: Number of resamples in which the contrast could be computed.
+#'
+#' `print()` writes the covariate, values, tested count, excluding-zero count,
+#' and interval note above the table rounded to `digits`. `summary()` keeps
+#' only transitions whose interval excludes zero with the same columns, and its
+#' `print()` also reports how many rise and fall and, with adjusted p-values,
+#' how many are below `alpha`. `as.data.frame()` returns every tested
+#' transition as a plain data frame with a column `direction`. It is `"rises"`
+#' or `"falls"` when the interval lies above or below zero, `"unclear"` when it
+#' includes zero, and `"unavailable"` when there is no interval. `plot()`
+#' invisibly returns drawn edges (`from`, `to`, `prob_reference`,
+#' `prob_comparison`, `difference`, `direction`) for `"network"` and a ggplot
+#' otherwise.
 #' @references
-#' Davison, A. C., & Hinkley, D. V. (1997). *Bootstrap Methods and Their
-#' Application*. Cambridge University Press. \doi{10.1017/CBO9780511802843}
+#' Davison, A. C., & Hinkley, D. V. (1997). _Bootstrap Methods and Their
+#' Application_. Cambridge University Press. \doi{10.1017/CBO9780511802843}
 #'
 #' Bourgon, R., Gentleman, R., & Huber, W. (2010). Independent filtering
-#' increases detection power for high-throughput experiments. \emph{PNAS},
-#' 107(21), 9546-9551. \doi{10.1073/pnas.0914005107}
+#' increases detection power for high-throughput experiments. _PNAS_, 107(21),
+#' 9546-9551. \doi{10.1073/pnas.0914005107}
 #'
-#' Storey, J. D. (2002). A direct approach to false discovery rates.
-#' \emph{Journal of the Royal Statistical Society B}, 64(3), 479-498.
+#' Storey, J. D. (2002). A direct approach to false discovery rates. _Journal
+#' of the Royal Statistical Society B_, 64(3), 479-498.
 #' \doi{10.1111/1467-9868.00346}
-#'
+#' @seealso
+#' [transition_regression()] to fit the model; [predicted_network()] for the
+#' network at one value; [transition_curve()] for the change over many values
+#' of a numeric covariate; [effects_agreement()] to compare two tables of
+#' effects.
 #' @examples
 #' net <- build_ftna(group_regulation_long, action = "Action", actor = "Actor",
 #'                   time = "Time")
@@ -1535,9 +1572,6 @@ predicted_network <- function(x, term = NULL, value = NULL) {
 #' # the largest differences, with or without support
 #' head(eff)
 #'
-#' @seealso [transition_regression()] to fit the model; [predicted_network()] for
-#'   the network at one value; [transition_curve()] for the change over many values
-#'   of a numeric covariate; [effects_agreement()] to compare two tables of effects.
 #' @export
 transition_effects <- function(x, term = NULL, values = NULL, iter = 200, level = 0.95, min_probability = 0.05,
                                adjust = FALSE, sort = TRUE, cores = 1L,
@@ -1964,8 +1998,6 @@ plot.net_transition_effects <- function(x, type = c("network", "bars", "dumbbell
 }
 
 #' @rdname transition_effects
-#' @param row.names,optional For the `as.data.frame()` method: ignored; the
-#'   rows are numbered.
 #' @export
 as.data.frame.net_transition_effects <- function(x, row.names = NULL, optional = FALSE, term = NULL,
                                                  what = c("effects", "support"), ...) {
@@ -1989,47 +2021,63 @@ as.data.frame.net_transition_effects <- function(x, row.names = NULL, optional =
 
 #' Compare two tables of transition effects
 #'
-#' `effects_agreement()` measures how far two [transition_effects()] tables lead to
-#' the same conclusions about the transitions they share. It answers two common
-#' questions: whether the results depend on the random resamples, by comparing two
-#' runs with different seeds, and whether they depend on how a covariate is coded,
-#' for example as a score or in groups. Each row of the result is one contrast.
+#' @description
+#' `effects_agreement()` measures how far two [transition_effects()] tables
+#' lead to the same conclusions about the transitions they share. Researchers
+#' use it to check stability across random resamples run with different seeds.
+#' They also use it to check whether results change when a covariate is coded
+#' in another way, such as a score or groups. Each row of the returned table
+#' summarizes one contrast.
 #'
-#' Good agreement shows as a correlation and a `same_verdict` close to 1, no
-#' `opposite` transitions, and small differences between the limits. Two runs of one
-#' model share their point estimates, so their correlation is 1 (missing when all differences are equal), and only the
-#' measures of the intervals are informative. Agreement shows that the results are
-#' stable against that choice. It does not show that they are correct.
+#' @details
+#' Strong agreement appears as a correlation and a `same_verdict` near `1`, an
+#' `opposite` count of `0`, and small differences between the interval limits
+#' of the two tables. When you compare two runs from the same fitted model,
+#' both tables share the same point estimates. Their correlation is therefore
+#' `1`, or missing when all differences are equal, so only the interval
+#' measures are informative. Agreement shows that conclusions hold up under
+#' that choice, not that they are correct.
 #'
-#' @param a,b Two `net_transition_effects` tables. Two tables of one
-#'   contrast each are compared directly, also when their terms differ (one
-#'   covariate coded two ways); otherwise each contrast of `a` is compared with
-#'   the same term and values in `b`, one row per contrast, with `term`,
-#'   `reference` and `comparison` first.
+#' @param a,b Two tables produced by [transition_effects()] that contain the
+#'   contrasts to compare. When both tables hold only one contrast, the function
+#'   compares them directly even if their terms differ, such as one covariate
+#'   coded two ways. When either table holds several contrasts, each contrast in
+#'   `a` is matched to the same `term`, `reference`, and `comparison` in `b`, and
+#'   the result places those three columns first. A contrast of `a` that `b` does
+#'   not have is left out.
+#' @param x The result object returned by `effects_agreement()`, passed to the
+#'   `print()` method.
+#' @param digits The number of decimal places shown when `print()` formats
+#'   non-count measures, with a default of `2`. Changing this value only alters
+#'   how rounded numbers are displayed.
+#' @param ... Additional arguments that are ignored by `print()`.
+#' @return
+#' The function returns a data frame with one row per compared contrast.
 #'
-#' @return A data frame of class `net_effects_agreement` with one row per contrast:
-#'   \describe{
-#'     \item{`term`, `reference`, `comparison`}{The covariate and its two values,
-#'       when several contrasts are compared.}
-#'     \item{`compared`}{The number of transitions present in both tables with a
-#'       difference and an interval in both. All other columns use these.}
-#'     \item{`correlation`}{The correlation between the differences of the two
-#'       tables, from -1 to 1.}
-#'     \item{`same_sign`}{The share of transitions whose differences have the same
-#'       sign, from 0 to 1.}
-#'     \item{`excludes_zero_a`, `excludes_zero_b`, `excludes_zero_both`}{The number
-#'       of transitions whose interval excludes zero in `a`, in `b` and in both.}
-#'     \item{`opposite`}{The number of transitions whose intervals exclude zero in
-#'       both tables but in opposite directions. Any value above 0 is a
-#'       contradiction between the tables.}
-#'     \item{`same_verdict`}{The share of transitions on which the tables agree
-#'       whether the interval excludes zero, from 0 to 1.}
-#'     \item{`max_limit_diff`, `mean_limit_diff`}{The largest and the mean absolute
-#'       difference between the limits of the intervals, as probabilities.}
-#'   }
-#'   `print()` shows one line per measure and one column per contrast, rounded to
-#'   `digits` decimals.
+#' * `term`, `reference`, `comparison`: The covariate and its two compared
+#'   values, included when several contrasts are compared.
+#' * `compared`: The number of transitions present in both tables with a
+#'   difference and an interval in both, which all remaining columns use.
+#' * `correlation`: The correlation between the differences in the two tables,
+#'   ranging from `-1` to `1`.
+#' * `same_sign`: The share of compared transitions whose differences have the
+#'   same sign, from `0` to `1`.
+#' * `excludes_zero_a`, `excludes_zero_b`, `excludes_zero_both`: The counts of
+#'   transitions whose interval excludes zero in `a`, in `b`, and in both
+#'   tables.
+#' * `opposite`: The count of transitions whose intervals exclude zero in both
+#'   tables with opposite signs, where any value above `0` signals a
+#'   contradiction.
+#' * `same_verdict`: The share of compared transitions where both tables agree
+#'   on whether the interval excludes zero, from `0` to `1`.
+#' * `max_limit_diff`, `mean_limit_diff`: The largest and the mean absolute
+#'   difference between the interval limits of the two tables, expressed as
+#'   probabilities.
 #'
+#' Calling `print()` displays one row per measure and one column per contrast,
+#' rounded to `digits` decimals.
+#' @seealso
+#' [transition_effects()] for creating the tables that this function compares.
 #' @examples
 #' net <- build_ftna(group_regulation_long, action = "Action", actor = "Actor",
 #'                   time = "Time")
@@ -2041,7 +2089,6 @@ as.data.frame.net_transition_effects <- function(x, row.names = NULL, optional =
 #' # two seeds: only the limits of the intervals can differ (20 resamples for speed)
 #' effects_agreement(a, b)
 #'
-#' @seealso [transition_effects()] for the tables that are compared.
 #' @export
 effects_agreement <- function(a, b) {
   if (!inherits(a, "net_transition_effects") || !inherits(b, "net_transition_effects")) {
@@ -2075,9 +2122,6 @@ effects_agreement <- function(a, b) {
 }
 
 #' @rdname effects_agreement
-#' @param x For the `print()` method: the result of `effects_agreement()`.
-#' @param digits For the `print()` method: decimals shown. Default `2`.
-#' @param ... Ignored.
 #' @export
 print.net_effects_agreement <- function(x, digits = 2L, ...) {
   d <- structure(x, class = "data.frame")
@@ -2134,57 +2178,95 @@ print.net_effects_agreement <- function(x, digits = 2L, ...) {
 
 #' Transition probabilities along a numeric covariate
 #'
-#' The probability of every transition that a [transition_regression()]
-#' predicts at several values of a numeric covariate, the other covariates at
-#' their observed values, with percentile intervals from the same cluster
-#' bootstrap as [transition_effects()].
+#' @description
+#' `transition_curve()` computes the predicted probability of every observed
+#' transition across several values of a numeric covariate. Other covariates
+#' stay at their observed values. Percentile intervals come from the same
+#' cluster bootstrap used by [transition_effects()].
 #'
-#' @param x A `net_transition_regression`, or a `net_transition_mixed`, whose
-#'   intervals come from draws of its fixed effects (no refitting; `cores` is
-#'   not used). For the `print()` and `plot()`
-#'   methods: a `net_transition_curve`, or its `summary()` for `print()`.
-#' @param term Character. A numeric covariate of the model.
-#' @param at Numeric vector or `NULL` (default). The values at which the
-#'   network is predicted; by default round values across the observed range
-#'   of `term` (from `pretty()`).
-#' @inheritParams transition_effects
-#' @param object For the `summary()` method: an object of class
-#'   `net_transition_curve`.
-#' @param top_n For the `plot()` method: the number of transitions that change
-#'   most that are drawn. Default `4`.
-#' @param type For the `plot()` method: `"lines"` (default) draws the
-#'   transitions in one panel; `"panels"` draws one panel per transition, on
-#'   its own scale, blue and solid when its change over the range rises, red
-#'   and dashed when it falls, grey and dotted when the interval of the change
-#'   includes zero; `"composition"` draws, for each origin state in `from`,
-#'   where its departures go along the covariate, as stacked areas that sum to
-#'   one.
-#' @param from For `type = "composition"`: the origin state(s) drawn, one
-#'   panel each. `NULL` (default) takes the origin states of the `top_n`
-#'   transitions that change most. A name that is not an origin state of the
-#'   curve raises `nestimate_bad_input`.
-#' @param digits For the `print()` methods: decimals shown. Default `2`.
+#' @details
+#' A **transition curve** tracks how a fitted model's predicted transition
+#' probability shifts as one numeric covariate moves across its observed range.
+#' Each covariate enters the logit linearly, so the curve is a smooth trend. It
+#' shows the overall shift and uncertainty across the range rather than a sharp
+#' bend at one point.
+#'
+#' ## Bootstrap and missing estimates
+#'
+#' For a standard regression fit, the bootstrap resamples units and refits the
+#' model to build percentile intervals for both the curve and the net change
+#' from the smallest to the largest value in `at`. An origin state whose refit
+#' does not converge is left out of that draw, and an origin state whose
+#' transitions all come from one actor has no intervals. Transitions that never
+#' occur in the data are omitted from the output. When `term` has only one
+#' value among the transitions from a state, their change has no interval.
+#'
+#' @param x A fitted regression model from [transition_regression()] also one
+#'   fitted with `mixed = TRUE`. For a mixed model, intervals come from draws of
+#'   the fixed effects without refitting, and `cores` is not used. For `print()`
+#'   and `plot()`, pass a curve object, or its summary for `print()`.
+#' @param term A single character string naming a numeric covariate in the
+#'   model.
+#' @param at A numeric vector of covariate values at which to predict
+#'   probabilities, or `NULL` by default. When `NULL`, the function uses rounded
+#'   values from `pretty()` within the observed range of `term`.
+#' @param iter The number of bootstrap resamples, defaulting to `200` (at least
+#'   `2`). More resamples make the interval endpoints more stable across runs,
+#'   not narrower.
+#' @param level The confidence level for the intervals, defaulting to `0.95`.
+#' @param cores The number of CPU cores used for the bootstrap, defaulting to
+#'   `1L`. With more than one core, each core uses its own L'Ecuyer-CMRG stream
+#'   seeded from the session state, so `set.seed()` reproduces results for the
+#'   same `cores` count. The session's generator is restored afterwards. Parallel
+#'   execution uses forked processes, which are unavailable on Windows.
+#' @param digits The number of decimal places shown by the `print()` methods,
+#'   defaulting to `2L`.
 #' @param ... Ignored.
+#' @param object A curve object passed to `summary()`.
+#' @param top_n The number of largest-changing transitions shown by `plot()`,
+#'   defaulting to `4`.
+#' @param type The plot layout for `plot()`: `"lines"` (default) puts selected
+#'   transitions in one panel; `"panels"` gives each transition its own panel and
+#'   scale, coloured blue and solid when the change rises, red and dashed when it
+#'   falls, and grey and dotted when the interval includes zero; `"composition"`
+#'   shows stacked areas summing to one for each origin state in `from`.
+#' @param from Origin states to draw when `type = "composition"`, one panel per
+#'   state. The default `NULL` selects the origin states of the `top_n`
+#'   transitions with the largest changes, and an unknown state name is rejected.
+#' @return
+#' `transition_curve()` returns a data frame of curve estimates with one row
+#' per observed transition and covariate value:
 #'
-#' @return An object of class `net_transition_curve`, a data frame with one row
-#'   per observed transition and value: `from`, `to`, `term`, `value`,
-#'   `probability`, `lower`, `upper`. Transitions that never occur in the data
-#'   are left out. `summary()` returns one row per transition: `term`, `from`,
-#'   `to`, `start` and `end` (the probability at the smallest and largest value
-#'   of `at`), `change`, its percentile interval `lower`, `upper` from the same
-#'   bootstrap, and `excludes_zero`, sorted by the size of the change, as a data
-#'   frame of class `summary.net_transition_curve`; its print gives each change
-#'   with its interval, to `digits` decimals. `plot()` returns a ggplot:
-#'   one line per transition, told apart by colour, line type and point shape
-#'   (`"lines"`), one panel per transition (`"panels"`), or one panel of
-#'   stacked areas per origin state (`"composition"`), in which the seven most
-#'   probable next states keep their own colour and the rest are summed as
-#'   "other".
+#' * `from`: Origin state of the transition.
+#' * `to`: Destination state of the transition.
+#' * `term`: Name of the covariate evaluated.
+#' * `value`: Covariate value in `at`.
+#' * `probability`: Predicted transition probability.
+#' * `lower`: Lower percentile interval bound for `probability`.
+#' * `upper`: Upper percentile interval bound for `probability`.
 #'
-#' @details The covariate enters the logit linearly, so each curve is a smooth
-#'   trend: it shows how far a transition moves across the range and how wide
-#'   the uncertainty is, not a bend at a particular value.
+#' `summary()` returns a data frame of transition changes sorted by magnitude,
+#' with one row per transition:
 #'
+#' * `term`: Name of the covariate evaluated.
+#' * `from`: Origin state of the transition.
+#' * `to`: Destination state of the transition.
+#' * `start`: Predicted probability at the smallest value in `at`.
+#' * `end`: Predicted probability at the largest value in `at`.
+#' * `change`: Difference `end - start`.
+#' * `lower`: Lower percentile interval bound for `change`.
+#' * `upper`: Upper percentile interval bound for `change`.
+#' * `excludes_zero`: Whether the interval for `change` excludes zero. It is
+#'   `FALSE` when there is no interval.
+#'
+#' The `print()` method for `summary()` formats each change with its interval
+#' to `digits` decimals. `plot()` returns a `ggplot` object: one line per
+#' transition distinguished by colour, line type, and point shape for
+#' `"lines"`; one panel per transition for `"panels"`; or one stacked-area
+#' panel per origin state for `"composition"`, keeping individual colours for
+#' the seven most probable destinations and grouping the rest as `"other"`.
+#' @seealso
+#' [transition_effects()]
 #' @examples
 #' net <- build_ftna(group_regulation_long, action = "Action", actor = "Actor",
 #'                   time = "Time")
@@ -2193,7 +2275,6 @@ print.net_effects_agreement <- function(x, digits = 2L, ...) {
 #' curve <- transition_curve(fit, term = "progress", iter = 20)
 #' summary(curve)
 #'
-#' @seealso [transition_effects()]
 #' @export
 transition_curve <- function(x, term, at = NULL, iter = 200, level = 0.95, cores = 1L) {
   # a mixed fit: intervals from draws of its fixed effects, no refitting, so no cores
@@ -2378,33 +2459,78 @@ plot.net_transition_curve <- function(x, top_n = 4, type = c("lines", "panels", 
 
 #' Transitions inside one unit or across units
 #'
-#' When an event log records several codes per unit, such as several codes in
-#' one message, a transition joins either two codes of the same unit or the
-#' last code of one unit and the first of the next. The first kind describes
-#' how a unit is composed, the second the move from one unit to the next (a
-#' turn). `transition_scope()` counts both for every transition, sorting the
-#' events as [build_network()] does.
+#' @description
+#' When an event log records several codes inside one unit, such as several
+#' codes in one message, two adjacent events can form a transition in two ways.
+#' The transition can join two codes from the same unit, which shows how a unit
+#' is composed. It can also join the last code of one unit and the first code
+#' of the next unit, which marks a turn. `transition_scope()` sorts the events
+#' as [build_network()] does, forms adjacent pairs within each actor, and
+#' counts how many transitions fall inside units and how many cross units.
 #'
-#' @param data Data frame of events, one row per event.
-#' @param action,actor Character. The event column and the column that defines
-#'   a sequence, as in [build_network()].
-#' @param unit Character. The column whose equal consecutive values mark one
-#'   unit, such as a message id.
-#' @param time,order Character or `NULL`. The columns that sort the events
-#'   within a sequence: by `time`, ties broken by `order`. `NULL` keeps the row
-#'   order. A character `time` is read as
-#'   [prepare()] reads it. Events without an actor are left out.
-#' @param edges `NULL`, or a data frame with `from` and `to` columns (such as a
-#'   [transition_effects()] table): the rows for those transitions, in that
-#'   order.
-#' @param by_edge Logical. `TRUE` (default) one row per transition; `FALSE` one
-#'   row for all transitions.
+#' @details
+#' The function orders `data` by `actor`, optional parsed `time`, optional
+#' `order`, and original row position. It then drops rows where `action` is
+#' missing. Adjacent rows with the same non-missing `actor` form one transition
+#' pair from the earlier `action` to the later `action`.
 #'
-#' @return A data frame with one row per transition: `from`, `to`,
-#'   `transitions`, `within` (inside one unit), `between` (across units) and
-#'   `share_within`, sorted by `transitions`. With `by_edge = FALSE`, one row
-#'   with the same counts over all transitions.
+#' A pair is marked as within-unit when `unit` matches on both rows, and as
+#' between-unit when it differs. When `unit` is missing on either row,
+#' `within`, `between` and `share_within` are `NA` for that transition, and for
+#' the whole table when `by_edge` is `FALSE`. When `by_edge` is `TRUE`, counts
+#' are aggregated by `(from, to)` pair, sorted by descending `transitions`,
+#' then `from`, then `to`, unless `edges` fixes the order. When `by_edge` is
+#' `FALSE`, counts are summed across all pairs.
 #'
+#' @param data A data frame of events with one row per event. It supplies the
+#'   columns named by the other arguments. Changing it changes the sequences and
+#'   transition counts.
+#' @param action A character string naming the event column in `data`, as in
+#'   [build_network()]. Rows with a missing value in this column are removed
+#'   before pairs are formed. Changing it changes which codes appear in `from`
+#'   and `to`.
+#' @param actor A character string naming the column that defines a sequence,
+#'   as in [build_network()]. Pairs are kept only when both events share the same
+#'   non-missing actor value. Unlike [build_network()], the function does not
+#'   start a new sequence after a long time gap. Changing it changes how events
+#'   are grouped into sequences.
+#' @param unit A character string naming the column whose equal consecutive
+#'   values mark one unit, such as a message identifier. It determines whether a
+#'   transition counts as within-unit or between-unit. Changing it changes
+#'   `within`, `between`, and `share_within`.
+#' @param time A character string naming a sorting column within each sequence,
+#'   or `NULL` to keep row order unless `order` is given. Character values are
+#'   parsed as [prepare()] reads them, and numeric values are used directly.
+#'   Changing it changes which pairs are adjacent.
+#' @param order A character string naming a tie-breaking column within each
+#'   sequence, or `NULL` to break ties by row index. It is applied after `actor`
+#'   and `time`, and without `time` it alone sorts the events of a sequence.
+#'   Changing it can alter which pairs are adjacent when timestamps tie.
+#' @param edges Either `NULL` or a data frame with `from` and `to` columns,
+#'   such as a [transition_effects()] table. When supplied, the output keeps
+#'   those transitions in that order and fills missing pairs with zeros. Changing
+#'   it restricts or reorders the returned edges.
+#' @param by_edge A logical value that defaults to `TRUE`. When `TRUE`, the
+#'   function returns one row per transition; when `FALSE`, it returns one row
+#'   summarizing all transitions together.
+#' @return
+#' When `by_edge` is `TRUE`, a data frame with one row per transition and these
+#' columns:
+#'
+#' * `from`: Origin action label.
+#' * `to`: Destination action label.
+#' * `transitions`: Total number of transitions for the pair.
+#' * `within`: Number of transitions inside one unit.
+#' * `between`: Number of transitions across units, equal to
+#'   `transitions - within`.
+#' * `share_within`: Share of transitions inside one unit, equal to
+#'   `within / transitions`, or `NA` when `transitions` is `0`.
+#'
+#' When `by_edge` is `FALSE`, a one-row data frame with `transitions`,
+#' `within`, `between`, and `share_within` over all transitions (`NA` for
+#' `share_within` when there are no transitions).
+#' @seealso
+#' [transition_regression()]
 #' @examples
 #' events <- data.frame(
 #'   chat = c(1, 1, 1, 1, 2, 2, 2),
@@ -2414,7 +2540,6 @@ plot.net_transition_curve <- function(x, top_n = 4, type = c("lines", "panels", 
 #' transition_scope(events, action = "code", actor = "chat", unit = "message",
 #'                  by_edge = FALSE)
 #'
-#' @seealso [transition_regression()]
 #' @export
 transition_scope <- function(data, action, actor, unit, time = NULL, order = NULL, edges = NULL,
                              by_edge = TRUE) {

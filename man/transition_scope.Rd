@@ -16,39 +16,85 @@ transition_scope(
 )
 }
 \arguments{
-\item{data}{Data frame of events, one row per event.}
+\item{data}{A data frame of events with one row per event. It supplies the
+columns named by the other arguments. Changing it changes the sequences and
+transition counts.}
 
-\item{action, actor}{Character. The event column and the column that defines
-a sequence, as in \code{\link[=build_network]{build_network()}}.}
+\item{action}{A character string naming the event column in \code{data}, as in
+\code{\link[=build_network]{build_network()}}. Rows with a missing value in this column are removed
+before pairs are formed. Changing it changes which codes appear in \code{from}
+and \code{to}.}
 
-\item{unit}{Character. The column whose equal consecutive values mark one
-unit, such as a message id.}
+\item{actor}{A character string naming the column that defines a sequence,
+as in \code{\link[=build_network]{build_network()}}. Pairs are kept only when both events share the same
+non-missing actor value. Unlike \code{\link[=build_network]{build_network()}}, the function does not
+start a new sequence after a long time gap. Changing it changes how events
+are grouped into sequences.}
 
-\item{time, order}{Character or \code{NULL}. The columns that sort the events
-within a sequence: by \code{time}, ties broken by \code{order}. \code{NULL} keeps the row
-order. A character \code{time} is read as
-\code{\link[=prepare]{prepare()}} reads it. Events without an actor are left out.}
+\item{unit}{A character string naming the column whose equal consecutive
+values mark one unit, such as a message identifier. It determines whether a
+transition counts as within-unit or between-unit. Changing it changes
+\code{within}, \code{between}, and \code{share_within}.}
 
-\item{edges}{\code{NULL}, or a data frame with \code{from} and \code{to} columns (such as a
-\code{\link[=transition_effects]{transition_effects()}} table): the rows for those transitions, in that
-order.}
+\item{time}{A character string naming a sorting column within each sequence,
+or \code{NULL} to keep row order unless \code{order} is given. Character values are
+parsed as \code{\link[=prepare]{prepare()}} reads them, and numeric values are used directly.
+Changing it changes which pairs are adjacent.}
 
-\item{by_edge}{Logical. \code{TRUE} (default) one row per transition; \code{FALSE} one
-row for all transitions.}
+\item{order}{A character string naming a tie-breaking column within each
+sequence, or \code{NULL} to break ties by row index. It is applied after \code{actor}
+and \code{time}, and without \code{time} it alone sorts the events of a sequence.
+Changing it can alter which pairs are adjacent when timestamps tie.}
+
+\item{edges}{Either \code{NULL} or a data frame with \code{from} and \code{to} columns,
+such as a \code{\link[=transition_effects]{transition_effects()}} table. When supplied, the output keeps
+those transitions in that order and fills missing pairs with zeros. Changing
+it restricts or reorders the returned edges.}
+
+\item{by_edge}{A logical value that defaults to \code{TRUE}. When \code{TRUE}, the
+function returns one row per transition; when \code{FALSE}, it returns one row
+summarizing all transitions together.}
 }
 \value{
-A data frame with one row per transition: \code{from}, \code{to},
-\code{transitions}, \code{within} (inside one unit), \code{between} (across units) and
-\code{share_within}, sorted by \code{transitions}. With \code{by_edge = FALSE}, one row
-with the same counts over all transitions.
+When \code{by_edge} is \code{TRUE}, a data frame with one row per transition and these
+columns:
+\itemize{
+\item \code{from}: Origin action label.
+\item \code{to}: Destination action label.
+\item \code{transitions}: Total number of transitions for the pair.
+\item \code{within}: Number of transitions inside one unit.
+\item \code{between}: Number of transitions across units, equal to
+\code{transitions - within}.
+\item \code{share_within}: Share of transitions inside one unit, equal to
+\code{within / transitions}, or \code{NA} when \code{transitions} is \code{0}.
+}
+
+When \code{by_edge} is \code{FALSE}, a one-row data frame with \code{transitions},
+\code{within}, \code{between}, and \code{share_within} over all transitions (\code{NA} for
+\code{share_within} when there are no transitions).
 }
 \description{
-When an event log records several codes per unit, such as several codes in
-one message, a transition joins either two codes of the same unit or the
-last code of one unit and the first of the next. The first kind describes
-how a unit is composed, the second the move from one unit to the next (a
-turn). \code{transition_scope()} counts both for every transition, sorting the
-events as \code{\link[=build_network]{build_network()}} does.
+When an event log records several codes inside one unit, such as several
+codes in one message, two adjacent events can form a transition in two ways.
+The transition can join two codes from the same unit, which shows how a unit
+is composed. It can also join the last code of one unit and the first code
+of the next unit, which marks a turn. \code{transition_scope()} sorts the events
+as \code{\link[=build_network]{build_network()}} does, forms adjacent pairs within each actor, and
+counts how many transitions fall inside units and how many cross units.
+}
+\details{
+The function orders \code{data} by \code{actor}, optional parsed \code{time}, optional
+\code{order}, and original row position. It then drops rows where \code{action} is
+missing. Adjacent rows with the same non-missing \code{actor} form one transition
+pair from the earlier \code{action} to the later \code{action}.
+
+A pair is marked as within-unit when \code{unit} matches on both rows, and as
+between-unit when it differs. When \code{unit} is missing on either row,
+\code{within}, \code{between} and \code{share_within} are \code{NA} for that transition, and for
+the whole table when \code{by_edge} is \code{FALSE}. When \code{by_edge} is \code{TRUE}, counts
+are aggregated by \verb{(from, to)} pair, sorted by descending \code{transitions},
+then \code{from}, then \code{to}, unless \code{edges} fixes the order. When \code{by_edge} is
+\code{FALSE}, counts are summed across all pairs.
 }
 \examples{
 events <- data.frame(

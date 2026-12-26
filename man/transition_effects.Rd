@@ -53,237 +53,231 @@ transition_effects(
 )
 }
 \arguments{
-\item{x}{A fitted model from \code{\link[=transition_regression]{transition_regression()}}, also one with
-\code{mixed = TRUE} (see \emph{Mixed models}). For the \code{print()} and \code{plot()}
-methods: a table from \code{transition_effects()}, or its \code{summary()} for
-\code{print()}.}
+\item{x}{A fitted model from \code{\link[=transition_regression]{transition_regression()}}, including one fitted
+with \code{mixed = TRUE}. For \code{print()} and \code{plot()}, supply a table from
+\code{transition_effects()}. For \code{print()} on a summary, supply the output of
+\code{summary()}.}
 
-\item{term}{Character or \code{NULL}. The covariate whose effect is reported;
-the other covariates keep their observed values. \code{NULL} (default)
-reports every covariate of the model, each against its own reference
-value. For the \code{plot()}, \code{summary()} and
-\code{as.data.frame()} methods: \code{NULL} (default) for every covariate of the
-table, or the covariate(s) whose contrasts are drawn or listed, so that a table
-computed for several covariates gives one covariate's change network or
-bars per call. A name absent from the table raises \code{nestimate_bad_input}.}
+\item{term}{A character vector or \code{NULL} naming the covariate whose effect
+is reported, while other covariates stay at their observed values. The
+default \code{NULL} reports every covariate of the model, each against its own
+reference value. For \code{plot()}, \code{summary()}, and \code{as.data.frame()}, \code{NULL}
+keeps every covariate in the table, and naming one or more covariates
+filters the contrasts shown or returned. The names must be in the table.}
 
-\item{values}{\code{NULL} (default) or two values: the reference, then the
-comparison. Numbers for a numeric covariate, levels for a factor. By
-default a numeric covariate is compared at its 75th against its 25th
-percentile over the transitions the model is fitted on (the interquartile
-contrast; labelled \code{p75} and \code{p25}), and a factor level by level against
-its first level, one contrast per other level (with levels \code{A}, \code{B} and
-\code{C}: \code{B} against \code{A} and \code{C} against \code{A}). \code{values} is accepted only
-with a single \code{term}. The model is fitted once, so any two values can
-be read without refitting.
-Names given to the values label the table and the plots.}
+\item{values}{\code{NULL} (default) or two values giving the reference first and
+the comparison second, as numbers for a numeric covariate or levels for a
+factor. By default, a numeric covariate is compared at its 75th against its
+25th percentile over the transitions in the fit (labelled \code{p75} and \code{p25}),
+and a factor is compared level by level against its first level, so levels
+\code{A}, \code{B} and \code{C} give \code{B} against \code{A} and \code{C} against \code{A}. The model is
+fitted once, so any two values can be read without refitting. This argument
+is accepted only when \code{term} names a single covariate, and names on \code{values}
+label the table and plots.}
 
-\item{iter}{The number of bootstrap resamples (default 200; at least 2). More
-resamples make the limits of the intervals more stable from run to run. They
-do not make the intervals narrower.}
+\item{iter}{The number of bootstrap resamples, defaulting to \code{200} and
+requiring at least \code{2}. More resamples make the interval limits more stable
+across runs, without narrowing the intervals.}
 
-\item{level}{The confidence level of the intervals (default 0.95). See
-\emph{Intervals}.}
+\item{level}{The confidence level of the intervals, defaulting to \code{0.95}.
+See Intervals below.}
 
-\item{min_probability}{Numeric. Only transitions whose pooled probability
-(the TNA weight, covariates ignored) is at least this value are tested
-(default 0.05). Rare transitions have little data behind them. The choice
-depends on the overall probability and not on the size of the change, so it
-does not favour transitions that differ (Bourgon et al., 2010).}
+\item{min_probability}{A numeric threshold, defaulting to \code{0.05}, for the
+pooled transition probability (the TNA weight ignoring covariates). Only
+transitions meeting this threshold are tested, which keeps rare transitions
+with sparse data out of the tests without favouring large changes (Bourgon
+et al., 2010).}
 
-\item{adjust}{Whether the table also holds p-values, and whether they are
-adjusted for the number of transitions tested. The intervals are the same
-with every choice.
-\itemize{
-\item \code{FALSE} (default) gives the intervals only.
-\item \code{"none"} adds the unadjusted p-value \code{p}.
-\item \code{TRUE} or \code{"storey"} adds \code{p} and the adjusted p-value \code{p_adjusted}. See
-\emph{P-values}.
-}}
+\item{adjust}{Controls whether p-values are included and adjusted across the
+transitions of a contrast. \code{FALSE} (default) omits p-values, \code{"none"} adds
+\code{p}, and \code{TRUE} or \code{"storey"} adds \code{p} and \code{p_adjusted} without changing the
+intervals.}
 
-\item{sort}{Logical. \code{TRUE} (default) sorts by the size of the difference;
-\code{FALSE} by transition.}
+\item{sort}{A logical value, defaulting to \code{TRUE}, that orders rows by the
+size of the difference. Setting \code{FALSE} orders rows by transition instead.}
 
-\item{cores}{Integer. Cores for the bootstrap. Default \code{1}. With more than
-one, each core draws from its own L'Ecuyer-CMRG stream, seeded from the
-session's random state, so \code{set.seed()} before the call reproduces the
-result for the same \code{cores}; the session's generator is restored
-afterwards. Parallel draws use forked processes, which Windows does not
-have.}
+\item{cores}{The number of cores for the bootstrap, defaulting to \code{1}.
+Multiple cores use forked processes (unavailable on Windows) and separate
+L'Ecuyer-CMRG streams seeded from the session state so \code{set.seed()} remains
+reproducible for a fixed \code{cores} count. The session's generator is restored
+afterwards.}
 
-\item{min_resamples}{Number between 1 and \code{iter}. An interval is reported
-only when at least this many bootstrap draws gave a usable value for the
-transition (default half of \code{iter}). A draw is not usable for an origin
-state that was absent from the resample or whose refit did not converge.
-With fewer usable draws the interval is missing, the direction is
-\code{"unavailable"}, and a warning of class \code{nestimate_few_resamples} says how
-many transitions are concerned.}
+\item{min_resamples}{A number between \code{1} and \code{iter} (default
+\code{ceiling(iter / 2)}) setting the fewest usable bootstrap draws needed to
+report an interval. Draws are unusable when the origin state is absent from
+the resample or its refit does not converge; fewer draws leave the interval
+missing, set direction to \code{"unavailable"}, and give a warning with the
+number of transitions concerned.}
 
-\item{digits}{For the \code{print()} method: decimals shown. Default \code{2}.}
+\item{digits}{The number of decimal places shown by \code{print()}, defaulting to
+\code{2}.}
 
-\item{...}{For the \code{plot()} method with \code{type = "network"}: passed to
-\code{cograph::splot()}. Otherwise ignored.}
+\item{...}{Extra arguments forwarded to \code{cograph::splot()} when \code{plot()}
+uses \code{type = "network"}, and ignored otherwise.}
 
-\item{object}{For the \code{summary()} method: an object of class
-\code{net_transition_effects}.}
+\item{object}{A table from \code{transition_effects()} passed to \code{summary()}.}
 
-\item{alpha}{For the \code{summary()} method: the level at which adjusted
-p-values are counted. Default \code{0.05}.}
+\item{alpha}{The significance threshold, defaulting to \code{0.05}, used by
+\code{summary()} to count the adjusted p-values below it.}
 
-\item{type}{For the \code{plot()} method: \code{"network"} (default) draws the change
-network with \code{cograph::splot()}; the others return a ggplot. \code{"bars"}
-draws the differences with their intervals. \code{"dumbbell"} draws one row
-per transition whose interval excludes zero, from its probability at the
-reference value (open circle) to its probability at the comparison value
-(filled circle), with the difference beside it; several contrasts are
-stacked on one probability scale. \code{"terms"} draws the same transitions
-under every covariate of the table, each difference with its interval,
-and needs at least two contrasts.}
+\item{type}{The plot style for \code{plot()}: \code{"network"} (default) draws the
+change network with \code{cograph::splot()}, while \code{"bars"}, \code{"dumbbell"}, and
+\code{"terms"} return a ggplot. \code{"bars"} shows differences with intervals,
+\code{"dumbbell"} plots transitions whose intervals exclude zero from reference
+(open) to comparison (filled) with the difference beside them, and \code{"terms"}
+compares the same transitions across covariates (needing at least two
+contrasts).}
 
-\item{width}{For \code{type = "network"}: \code{"change"} (default) draws only the
-transitions whose interval excludes zero, with width by the size of the
-change; \code{"probability"} draws every transition, width by probability, the
-ones whose interval includes zero grey and dotted.}
+\item{width}{For \code{type = "network"}, \code{"change"} (default) draws only
+transitions whose interval excludes zero with width scaled by change size.
+\code{"probability"} draws all transitions with width scaled by probability and
+marks intervals covering zero in grey and dotted lines.}
 
-\item{minimum}{For \code{type = "network"}: transitions below this probability
-at both values are not drawn. Default \code{0.05}.}
+\item{minimum}{For \code{type = "network"}, transitions below this probability at
+both values are omitted, defaulting to \code{0.05}.}
 
-\item{show_top, label_top}{For \code{type = "network"}: the number of largest
-changes drawn and labelled (default all).}
+\item{show_top}{For \code{type = "network"}, the number of largest changes drawn,
+defaulting to all transitions.}
 
-\item{top_n}{For \code{type = "bars"}, \code{"dumbbell"} and \code{"terms"}: the number
-of largest differences drawn. Default \code{20}.}
+\item{label_top}{For \code{type = "network"}, the number of largest changes
+labelled, defaulting to all transitions.}
 
-\item{title}{For \code{type = "network"}: the title; by default the covariate and
-its two values.}
+\item{top_n}{For \code{"bars"}, \code{"dumbbell"}, and \code{"terms"}, the number of
+largest differences drawn, defaulting to \code{20}.}
 
-\item{label_with}{For \code{type = "network"}: what the edge labels show.
-\code{"difference"} (default) the signed difference in probability, comparison
-minus reference, such as \code{-0.13}; \code{"probabilities"} the two predicted
-probabilities, reference first, such as \code{0.24 -> 0.12}.}
+\item{title}{For \code{type = "network"}, the plot title; by default it names the
+covariate and its two values.}
 
-\item{key}{Logical. For \code{type = "network"}: \code{TRUE} (default) draws a key
-under the network that says what the colours, the line types and the
-labels mean.}
+\item{label_with}{For \code{type = "network"}, \code{"difference"} (default) labels
+edges with comparison minus reference (such as \code{-0.13}), while
+\code{"probabilities"} shows both probabilities with reference first (such as
+\code{0.24 -> 0.12}).}
 
-\item{row.names, optional}{For the \code{as.data.frame()} method: ignored; the
-rows are numbered.}
+\item{key}{A logical value, defaulting to \code{TRUE}, that draws a legend
+beneath \code{type = "network"} explaining colours, line types, and labels.}
 
-\item{what}{For \code{as.data.frame()}: \code{"effects"} (default) the table of
-contrasts, or \code{"support"}, one row per origin state with what its
-intervals rest on: \code{transitions}, \code{actors} (the resampled units with a
-departure from the state), \code{estimator}, \code{converged}, \code{nonconverged_refits}
-(bootstrap refits of the state that did not converge and were left out),
-\code{tested} (transitions tested per contrast) and \code{min_resamples} (the fewest
+\item{row.names}{Ignored by \code{as.data.frame()}; output rows are numbered
+sequentially.}
+
+\item{optional}{Ignored by \code{as.data.frame()}; output rows are numbered
+sequentially.}
+
+\item{what}{Selects \code{"effects"} (default) for the contrast table or
+\code{"support"} for one summary row per origin state. The support table reports
+\code{transitions}, \code{actors} (resampled units departing the state), \code{estimator},
+\code{converged}, \code{nonconverged_refits} (excluded nonconverged bootstrap refits),
+\code{tested} (transitions tested per contrast), and \code{min_resamples} (the fewest
 usable draws among them).}
 }
 \value{
-A data frame of class \code{net_transition_effects} with one row per tested
-transition of each contrast:
-\describe{
-\item{\code{from}, \code{to}}{The state the transition leaves and the state it enters.}
-\item{\code{term}, \code{reference}, \code{comparison}}{The covariate and the two values that
-are compared.}
-\item{\code{pooled}}{The probability of the transition with the covariates ignored,
-which is its TNA weight.}
-\item{\code{prob_reference}, \code{prob_comparison}}{The predicted probabilities at the
-two values.}
-\item{\code{difference}, \code{lower}, \code{upper}}{The comparison probability minus the
-reference probability, and its interval. A positive value means that the
-transition is more likely at the comparison value.}
-\item{\code{excludes_zero}}{Whether the interval of the difference lies entirely
-above or below zero.}
-\item{\code{ratio}, \code{ratio_lower}, \code{ratio_upper}}{The comparison probability divided
-by the reference probability, and its interval from the same resamples. A
-ratio of 2 means twice as likely. A small difference can have a large ratio
-when both probabilities are low. It is \code{NA} when the reference probability
-is 0.}
-\item{\code{p}, \code{p_adjusted}}{The p-values, when \code{adjust} asks for them.}
-\item{\code{resamples}}{The number of draws in which the contrast could be
-calculated.}
+A data frame with one row per tested transition in each contrast:
+\itemize{
+\item \code{from}: Origin state of the transition.
+\item \code{to}: Destination state of the transition.
+\item \code{term}: Covariate name for the contrast.
+\item \code{reference}: Reference value of the covariate.
+\item \code{comparison}: Comparison value of the covariate.
+\item \code{pooled}: Transition probability ignoring covariates, equal to the TNA
+weight.
+\item \code{prob_reference}: Predicted probability at the reference value.
+\item \code{prob_comparison}: Predicted probability at the comparison value.
+\item \code{difference}: \code{prob_comparison} minus \code{prob_reference}; positive values
+mean higher probability at the comparison value.
+\item \code{lower}: Lower interval limit for \code{difference}.
+\item \code{upper}: Upper interval limit for \code{difference}.
+\item \code{excludes_zero}: Whether the interval for \code{difference} lies wholly above
+or wholly below zero.
+\item \code{ratio}: \code{prob_comparison / prob_reference}, so \code{2} means twice as likely,
+or \code{NA} when \code{prob_reference} is \code{0}; low probabilities can produce large
+ratios from small differences.
+\item \code{ratio_lower}: Lower interval limit for \code{ratio} from the same resamples.
+\item \code{ratio_upper}: Upper interval limit for \code{ratio} from the same resamples.
+\item \code{p}: Unadjusted two-sided p-value when requested by \code{adjust}.
+\item \code{p_adjusted}: Adjusted p-value when requested by \code{adjust}.
+\item \code{resamples}: Number of resamples in which the contrast could be computed.
 }
 
-\code{print()} names the covariate and its values above the table, gives the number
-of transitions tested and how many intervals exclude zero, and rounds to
-\code{digits} decimals.
-
-\code{summary()} returns only the transitions whose interval excludes zero, with the
-same columns. Its print also counts how many rise and fall and, with adjusted
-p-values, how many are below \code{alpha}.
-
-\code{as.data.frame()} returns every tested transition as a plain data frame, with a
-further column \code{direction}: \code{"rises"} or \code{"falls"} when the interval lies above
-or below zero, \code{"unclear"} when it includes zero and \code{"unavailable"} when there
-is no interval.
-
-\code{plot()} returns invisibly the drawn edges for \code{type = "network"} (\code{from}, \code{to},
-\code{prob_reference}, \code{prob_comparison}, \code{difference}, \code{direction}), and a ggplot for
-the other types.
+\code{print()} writes the covariate, values, tested count, excluding-zero count,
+and interval note above the table rounded to \code{digits}. \code{summary()} keeps
+only transitions whose interval excludes zero with the same columns, and its
+\code{print()} also reports how many rise and fall and, with adjusted p-values,
+how many are below \code{alpha}. \code{as.data.frame()} returns every tested
+transition as a plain data frame with a column \code{direction}. It is \code{"rises"}
+or \code{"falls"} when the interval lies above or below zero, \code{"unclear"} when it
+includes zero, and \code{"unavailable"} when there is no interval. \code{plot()}
+invisibly returns drawn edges (\code{from}, \code{to}, \code{prob_reference},
+\code{prob_comparison}, \code{difference}, \code{direction}) for \code{"network"} and a ggplot
+otherwise.
 }
 \description{
-\code{transition_effects()} compares the networks that a \code{\link[=transition_regression]{transition_regression()}}
-predicts at two values of a covariate, such as low and high achievement. Each
-row of the result is one transition, with its probability at both values, the
-difference between them, their ratio and 95\% intervals.
+\code{transition_effects()} compares the networks that a
+\code{\link[=transition_regression]{transition_regression()}} model predicts at two values of a covariate, such
+as low and high achievement. Each row of the returned table holds one tested
+transition for one contrast. It reports the predicted probability at both
+values, the difference between them, the ratio between them, and intervals
+around both estimates.
 }
 \details{
-A coefficient of the regression compares one next state with a reference next
-state on the log-odds scale, which is hard to read as a change in the network.
-The difference is on the scale of the network itself: 0.10 means that the
-transition is ten percentage points more likely at the second value. An
-interval that excludes zero supports a change in that direction under the
-fitted model. An interval that includes zero does not show that the transition
-stays the same, because a small change can remain undetected. The effects are
-associations and do not show that the covariate causes the change.
+A regression coefficient compares one destination state against a reference
+destination state on the log-odds scale. That scale is hard to read as a
+change in a transition network.
+
+Predicted probability differences sit directly on the network scale. A
+difference of \code{0.10} means the transition is ten percentage points more
+likely at the comparison value.
+
+An interval that excludes zero supports a change in that direction under the
+fitted model. An interval that includes zero does not prove no change,
+because a small difference can go undetected. These estimates describe
+associations and do not establish causation.
+\subsection{Intervals}{
+
+The intervals come from a cluster bootstrap. Each resample draws actors with
+replacement along with all of their transitions, refits the model, and
+recomputes differences and ratios. Sampling whole actors accounts for
+similarity within an actor's sequences; if the model has no actor, whole
+sequences are resampled instead.
+
+Interval limits are percentiles of the resampled estimates. For \code{B}
+resamples and tail share \code{p}, they sit at ranks \code{(B + 1) * p} and
+\code{(B + 1) * (1 - p)}, interpolated between neighbouring values (Davison &
+Hinkley, 1997).
 }
-\section{Intervals}{
 
-The intervals come from a cluster bootstrap. Each resample draws the actors of
-the model with replacement, together with all their transitions, refits the
-model and calculates the difference and the ratio again. Drawing whole actors
-allows for the likeness of one actor's sequences. Without an \code{actor} in the
-model, whole sequences are drawn.
+\subsection{P-values}{
 
-The limits are percentiles of the resampled values. With \eqn{B} resamples and
-a share \eqn{p} left out in each tail, they are the values of rank
-\eqn{(B + 1) p} and \eqn{(B + 1)(1 - p)}, interpolated between neighbours
-(Davison & Hinkley, 1997).
-}
+The two-sided p-value \code{p} counts how often resampled differences fall on the
+opposite side of zero. With \code{B} usable resamples, \code{n_1} at or below zero,
+and \code{n_2} at or above zero, it equals
+\code{min(1, 2 * (min(n_1, n_2) + 1) / (B + 1))}, or \code{1} when all resampled
+differences are zero. Its minimum therefore depends on \code{iter}, reaching
+about \code{0.01} when \code{iter = 200}.
 
-\section{P-values}{
-
-The p-value \code{p} is two-sided and counts how often the resampled difference falls
-on the other side of zero. With \eqn{B} usable resamples, of which \eqn{n_1}
-are at or below zero and \eqn{n_2} at or above it, it is
-\eqn{\min(1, 2 (\min(n_1, n_2) + 1) / (B + 1))}, or 1 when every resampled
-difference is zero. Its smallest possible value
-therefore depends on \code{iter}: with 200 resamples it is 0.01.
-
-\code{p_adjusted} controls the expected share of false findings among the transitions
-of one contrast that are declared significant (the false discovery rate) with
-the method of Storey (2002). It is never larger than the adjustment of
-Benjamini and Hochberg, which is used when no p-value lies above 0.5. The
-probabilities that leave one state sum to one, so the tests depend on each other
+\code{p_adjusted} controls the expected share of false discoveries within a
+contrast using the method of Storey (2002). It never exceeds the
+Benjamini-Hochberg adjustment, which is used when no p-value exceeds \code{0.5}.
+Because outgoing probabilities from a state sum to one, tests are dependent
 and the adjusted values are approximate.
 }
 
-\section{Mixed models}{
+\subsection{Mixed models}{
 
-For a model fitted with \code{mixed = TRUE}, the probabilities are those of a typical
-actor and unit, with the random effects at zero. The intervals and p-values come
-from \code{iter} draws of the fixed effects from their estimated sampling
-distribution and not from a bootstrap. \code{cores} and \code{min_resamples} are not used.
+For a model fitted with \code{mixed = TRUE}, probabilities are evaluated at zero
+random effects, representing a typical actor and unit. Intervals and
+p-values use \code{iter} draws from the fixed effects' estimated sampling
+distribution rather than bootstrap refits, so \code{cores} and \code{min_resamples}
+are unused.
 }
 
-\section{The change network}{
+\subsection{The change network}{
 
-\code{plot()} draws the transitions that change as a network. Blue solid edges are
-more likely at the comparison value, and red dashed edges are less likely. Each
-label gives the signed difference in probability or, with
-\code{label_with = "probabilities"}, the two probabilities with the reference first.
-Up to four contrasts are drawn in one row.
+When \code{plot()} draws a change network, blue solid edges indicate higher
+probability at the comparison value and red dashed edges indicate lower
+probability. Edge labels show the signed probability difference or, with
+\code{label_with = "probabilities"}, both probabilities with the reference first.
+Up to four contrasts appear in one row.
 }
-
+}
 \examples{
 net <- build_ftna(group_regulation_long, action = "Action", actor = "Actor",
                   time = "Time")
@@ -304,15 +298,16 @@ Davison, A. C., & Hinkley, D. V. (1997). \emph{Bootstrap Methods and Their
 Application}. Cambridge University Press. \doi{10.1017/CBO9780511802843}
 
 Bourgon, R., Gentleman, R., & Huber, W. (2010). Independent filtering
-increases detection power for high-throughput experiments. \emph{PNAS},
-107(21), 9546-9551. \doi{10.1073/pnas.0914005107}
+increases detection power for high-throughput experiments. \emph{PNAS}, 107(21),
+9546-9551. \doi{10.1073/pnas.0914005107}
 
-Storey, J. D. (2002). A direct approach to false discovery rates.
-\emph{Journal of the Royal Statistical Society B}, 64(3), 479-498.
+Storey, J. D. (2002). A direct approach to false discovery rates. \emph{Journal
+of the Royal Statistical Society B}, 64(3), 479-498.
 \doi{10.1111/1467-9868.00346}
 }
 \seealso{
-\code{\link[=transition_regression]{transition_regression()}} to fit the model; \code{\link[=predicted_network]{predicted_network()}} for
-the network at one value; \code{\link[=transition_curve]{transition_curve()}} for the change over many values
-of a numeric covariate; \code{\link[=effects_agreement]{effects_agreement()}} to compare two tables of effects.
+\code{\link[=transition_regression]{transition_regression()}} to fit the model; \code{\link[=predicted_network]{predicted_network()}} for the
+network at one value; \code{\link[=transition_curve]{transition_curve()}} for the change over many values
+of a numeric covariate; \code{\link[=effects_agreement]{effects_agreement()}} to compare two tables of
+effects.
 }

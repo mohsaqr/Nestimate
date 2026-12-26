@@ -38,362 +38,355 @@ transition_regression(
 \method{plot}{net_transition_mixed}(x, term = NULL, value = NULL, ...)
 }
 \arguments{
-\item{x}{A transition network built from sequences with \code{\link[=build_ftna]{build_ftna()}} or
-\code{\link[=build_tna]{build_tna()}}, a grouped network, a clustering from \code{\link[=build_clusters]{build_clusters()}}, or
-a table from \code{\link[=transition_data]{transition_data()}}. A model of the tna package is also
-accepted: \code{tna::tna()}, \code{tna::ftna()} or \code{tna::group_model()}, built from
-\code{tna::prepare_data()} so that it keeps the covariates. In a grouped network
-or a clustering, the group or cluster can be used as a covariate. For the
-\code{print()} and \code{plot()}
-methods, the fitted model.}
+\item{x}{Supplies the transition network or table to model. For
+\code{transition_regression()}, pass a network from \code{\link[=build_ftna]{build_ftna()}} or
+\code{\link[=build_tna]{build_tna()}}, a grouped network, a clustering from \code{\link[=build_clusters]{build_clusters()}}, a
+table from \code{\link[=transition_data]{transition_data()}}, or a compatible model from \code{tna::tna()},
+\code{tna::ftna()}, or \code{tna::group_model()} built with \code{tna::prepare_data()} so
+that it keeps the covariates. The weights must be the counts or proportions
+of adjacent transitions, so attention and co-occurrence networks and
+networks with windows, start or end states cannot be used. Grouped networks
+and clusterings allow the group or cluster column to act as a covariate.
+When a network was grouped by several columns, the group values cannot
+contain \code{"-"}. For \code{print()} and \code{plot()}, pass the fitted model object.}
 
-\item{covariates}{The names of the covariates: columns of the network's
-metadata, of \code{covariate_data}, or \code{progress} and \code{session_progress} (see
-\code{\link[=transition_data]{transition_data()}}). A numeric covariate has one slope; a character or
-factor covariate has one coefficient for every level but the first, which
-is the reference. \code{NULL} (default) fits the model without covariates.}
+\item{covariates}{Names the predictors included in the regression, taken
+from network metadata, \code{covariate_data}, or \code{progress} and
+\code{session_progress} (see \code{\link[=transition_data]{transition_data()}}). The default is \code{NULL}, which
+fits an intercept-only model without covariates. Numeric covariates receive
+one slope, while character or factor covariates receive one coefficient for
+every level after the first reference level.}
 
-\item{actor}{The column that says who produced each sequence, such as the
-student of a session or the team of a student. The intervals of
-\code{\link[=transition_effects]{transition_effects()}} and \code{\link[=transition_curve]{transition_curve()}} and the standard errors of
-\code{\link[=coef_table]{coef_table()}} then allow for the likeness of one actor's sequences.
-With \code{NULL} (default) the first two resample sequences, and \code{\link[=coef_table]{coef_table()}}
-treats the transitions as independent. The coefficients are the same either
-way, unless \code{within_between} or \code{mixed} is used. See \emph{Nested data}.}
+\item{actor}{Identifies the column naming who produced each sequence, such
+as a student or team. It must be in the transitions table and cannot also be
+listed in \code{covariates}. The default is \code{NULL}, which uses the \code{sequence}
+column, so \code{\link[=transition_effects]{transition_effects()}} and \code{\link[=transition_curve]{transition_curve()}} resample
+sequences and \code{\link[=coef_table]{coef_table()}} treats transitions as independent. Supplying
+\code{actor} adjusts intervals in \code{\link[=transition_effects]{transition_effects()}} and \code{\link[=transition_curve]{transition_curve()}}
+and clusters standard errors in \code{\link[=coef_table]{coef_table()}}, without changing point
+estimates unless \code{within_between} or \code{mixed} is used.}
 
-\item{estimator}{How the coefficients are estimated: \code{"auto"} (default),
-\code{"penalized"}, \code{"firth"} or \code{"multinom"}. See \emph{Estimators}.}
+\item{estimator}{Chooses the estimation method for non-mixed models,
+defaulting to \code{"auto"}. Other accepted choices are \code{"penalized"}, \code{"firth"},
+and \code{"multinom"}. Changing it switches between maximum likelihood,
+ridge-style penalization, and bias-reduced estimation.}
 
-\item{drop_missing}{What happens to transitions with a missing covariate.
-\code{FALSE} (default) stops with their number; \code{TRUE} leaves them out and says
-how many. Leaving them out can bias the result when the missing values are
-not random.}
+\item{drop_missing}{Controls how rows with missing covariate values are
+handled. The default \code{FALSE} stops and reports how many transitions are
+missing a covariate. Setting \code{TRUE} removes those rows, reports how many
+transitions and sequences were dropped, and risks bias if missingness is not
+random.}
 
-\item{covariate_data}{A data frame of covariates that are not in the
-network, such as one row per student. It is joined to the transitions by
-\code{by}, and can be given only when \code{x} is a network. Default \code{NULL}.}
+\item{covariate_data}{Provides an external data frame of covariates, such as
+one row per student, defaulting to \code{NULL}. It is joined to transitions using
+\code{by} and is allowed only when \code{x} is a network. Adding it supplies
+covariates that are not already stored in the network. Apart from the key
+columns, it cannot have a column that the network already has.}
 
-\item{by}{The key column or columns shared by the network's metadata and
-\code{covariate_data}. Each key must occur once in \code{covariate_data}. A key
-without a row there gives missing covariates and a message.}
+\item{by}{Specifies the key column or columns shared by the network metadata
+and \code{covariate_data}. Each key value must appear once in \code{covariate_data}.
+Keys absent from \code{covariate_data} produce missing covariate values and a
+message.}
 
-\item{session_progress}{\code{c(session = , within = )}, the names of the session
-column and of the column of the unit that has the sessions, such as the
-student. It adds the covariate \code{session_progress}: the position of a session
-among the sessions of its unit, divided by their number. The sessions are
-ordered by the number that ends their id. Default \code{NULL}.}
+\item{session_progress}{Accepts \code{c(session = , within = )} to name the
+session column and the enclosing unit column, such as a student, defaulting
+to \code{NULL}. It adds \code{session_progress}, defined as a session's rank among its
+unit's sessions divided by the total count. Sessions are ordered by the
+trailing number in their identifier.}
 
-\item{mixed}{Whether to fit random intercepts for the actors and the units
-within them. \code{FALSE} (default) fits the model without them. \code{TRUE} needs
-\code{covariates}, \code{actor} and the \pkg{glmmTMB} package (1.1.9 or later), and
-does not use \code{estimator}. See \emph{Mixed model}.}
+\item{mixed}{Chooses whether to fit random intercepts for actors and units
+within them. The default \code{FALSE} fits fixed-effect multinomial models
+without random intercepts. Setting \code{TRUE} requires \code{covariates}, \code{actor},
+and \code{glmmTMB} (1.1.9 or later), ignores \code{estimator}, and changes the model
+to a mixed specification.}
 
-\item{unit}{With \code{mixed = TRUE}: the column of the level nested in \code{actor},
-such as the chat of a student. \code{NULL} (default) uses the sequence.}
+\item{unit}{Names the sub-actor grouping column, such as a chat within a
+student, when \code{mixed = TRUE}. The default \code{NULL} uses the sequence as the
+unit. Supplying \code{unit} replaces the sequence as the level nested in \code{actor},
+and is not allowed when \code{mixed = FALSE}.}
 
-\item{within_between}{Numeric covariates, also named in \code{covariates}, to
-split into a difference between actors and a change within an actor.
-\code{NULL} (default) splits none. See \emph{Between and within actors}.}
+\item{within_between}{Names numeric covariates that also appear in
+\code{covariates} to split into between-actor and within-actor terms. The default
+\code{NULL} leaves covariates unsplit. Splitting replaces each named covariate
+with two columns so cross-actor differences and within-actor shifts are
+estimated separately.}
 
-\item{standardize}{Whether numeric covariates are standardized while the
-model is fitted (default \code{TRUE}). The coefficients are reported in the
-original units either way. See \emph{Units of numeric covariates}.}
+\item{standardize}{Controls whether numeric covariates are centered and
+scaled by their standard deviation during fitting, defaulting to \code{TRUE}.
+Coefficients are returned on the original scale either way. Turning it off
+leaves predictors unscaled during optimization and can make penalties or
+thresholds sensitive to units.}
 
-\item{object}{For the \code{summary()} methods: the fitted model.}
+\item{object}{Supplies the fitted model to the \code{summary()} methods.}
 
-\item{...}{For the \code{plot()} methods: further arguments of
-\code{cograph::splot()}, and \code{nrow} or \code{ncol} to arrange several networks, of
-which up to four share a row. Not used by the other methods.}
+\item{...}{Forwards extra options to \code{cograph::splot()} in the \code{plot()}
+methods, including \code{nrow} or \code{ncol} to arrange multiple panels, of which up
+to four share a row by default. The other methods do not use these extra
+arguments.}
 
-\item{term, value}{For the \code{plot()} methods: the covariate, and the value or
-values it is set to, as in \code{\link[=predicted_network]{predicted_network()}}. With \code{term} and no
-\code{value}, a numeric covariate is drawn at its 25th and 75th percentile and a
-categorical one at each level. Without \code{term}, one network is drawn, with
-the covariates as observed.}
+\item{term, value}{For the \code{plot()} methods, selects the covariate (\code{term})
+and the value or values (\code{value}) to evaluate, matching
+\code{\link[=predicted_network]{predicted_network()}}. Passing \code{term} without \code{value} plots a numeric
+covariate at its 25th and 75th percentiles and a categorical one at every
+level. Omitting \code{term} draws one network at the observed covariate values.}
 }
 \value{
-A \code{net_transition_regression} object, or a \code{net_transition_mixed}
-object with \code{mixed = TRUE}. \code{print()} gives the number of transitions and
-states, the covariates, and how the states were fitted. \code{plot()} draws the
-predicted networks with the cograph package. \code{coef()} returns the
-coefficients and \code{\link[=coef_table]{coef_table()}} adds their standard errors and tests.
+Returns the fitted regression, or the fitted mixed model when
+\code{mixed = TRUE}. \code{print()} reports total transitions and states, covariates,
+and how the states were fitted; \code{plot()} draws predicted networks with
+\code{cograph}; \code{coef()} returns coefficients; and \code{\link[=coef_table]{coef_table()}} adds standard
+errors and tests.
 
-\code{summary()} returns a data frame with one row per origin state, which shows
-what the model of that state rests on:
-\describe{
-\item{\code{from}}{The origin state.}
-\item{\code{transitions}}{The number of transitions that leave it. A state with
-few transitions has imprecise coefficients.}
-\item{\code{targets}}{The number of different next states observed after it.
-A next state that was never observed after it has probability 0.}
-\item{\code{parameters}}{The number of coefficients, intercepts included.}
-\item{\code{deviance}}{Minus twice the log-likelihood, lower for a closer fit.
-It grows with the number of transitions, so it is not comparable between
-states. For a penalized state it includes the penalty; \code{\link[=logLik]{logLik()}} does
-not.}
-\item{\code{estimator}}{The estimator that was used: \code{"multinom"},
-\code{"penalized"} or \code{"firth"}, or \code{"none"} for a state that is never left or
-always left to the same state, where there is nothing to estimate.}
-\item{\code{converged}}{Whether the estimation reached a solution. Do not
-interpret a state for which it is \code{FALSE}.}
+\code{summary()} returns a data frame with one row per origin state:
+\itemize{
+\item \code{from}: Names the origin state.
+\item \code{transitions}: Counts transitions leaving the state, where low counts
+imply imprecise estimates.
+\item \code{targets}: Counts distinct destination states observed after the state;
+unobserved targets have probability \code{0}.
+\item \code{parameters}: Counts estimated coefficients including intercepts.
+Collinear covariates add none.
+\item \code{deviance}: Gives minus twice the log-likelihood (lower means closer fit),
+which grows with the transition count and is not comparable between
+states. For penalized fits it includes the penalty, which \code{logLik()} does
+not. It is \code{NA} for a state that is never left.
+\item \code{estimator}: Records \code{"multinom"}, \code{"penalized"}, \code{"firth"}, or \code{"none"}
+when a state is never left or always transitions to one target.
+\item \code{converged}: Indicates whether estimation converged; do not interpret rows
+where this is \code{FALSE}.
 }
-For a mixed model the columns after \code{transitions} are:
-\describe{
-\item{\code{units}}{The number of units with a transition from the state.}
-\item{\code{converged}}{As above. It is \code{NA}, as are the columns below, for a
-state without a mixed model: one that is never left, is always left to
-the same state, or has no covariate that varies.}
-\item{\code{warnings}}{The number of warnings raised during the estimation.}
-\item{\code{sd_actor}, \code{sd_unit}}{The standard deviations of the random
-intercepts, in log odds: how much actors, and units of one actor, differ
-in their tendency to move to a given next state after the covariates are
-taken into account. \code{sd_unit} is \code{NA} when every actor has one unit.}
-\item{\code{share_actor}, \code{share_unit}}{The same as shares of the total
-variance, from 0 to 1. Near 0, actors or units are alike. The total is
-\code{sd_actor^2 + sd_unit^2 + pi^2 / 6}, the last term being the variance of
-the choice of one next state in a logit model.}
+
+For a mixed model, the columns after \code{transitions} are:
+\itemize{
+\item \code{units}: Counts units with transitions from the state.
+\item \code{converged}: Matches the convergence flag above, and is \code{NA} (along with
+\code{units} and the columns below) when no mixed model was fitted for the
+state, because it is never left, always leads to one target, or has no
+covariate that varies.
+\item \code{warnings}: Counts warnings emitted during estimation.
+\item \code{sd_actor}, \code{sd_unit}: Give random-intercept standard deviations on the
+log-odds scale, that is, how much actors, and units of one actor, differ
+in their tendency to move to a given destination after the covariates are
+taken into account; \code{sd_unit} is \code{NA} when each actor has one unit.
+\item \code{share_actor}, \code{share_unit}: Give the same as shares of the total variance
+\code{sd_actor^2 + sd_unit^2 + pi^2 / 6}, from \code{0} to \code{1}. Near \code{0}, actors or
+units are alike. The last term is the variance of the choice of one
+destination in a logit model.
 }
-The object also holds:
-\describe{
-\item{\code{fits}}{The fitted model of every origin state.}
-\item{\code{transitions}}{The table that was fitted, one row per transition.}
-\item{\code{covariates}, \code{actor}, \code{standardize}}{The settings used, with
-covariates named in \code{within_between} replaced by their two parts, and
-\code{"sequence"} for an \code{actor} of \code{NULL}.}
-\item{\code{estimator}}{Only without \code{mixed}: the estimator each state is
-refitted with in the resamples of \code{\link[=transition_effects]{transition_effects()}}.}
-\item{\code{unit}, \code{within_between}}{Only with \code{mixed}: the level nested in the
-actor and, when given, the covariates that were split.}
-\item{\code{converged}}{Whether each state converged.}
-\item{\code{call}}{The call, so \code{update(fit, covariates = "Course")} fits the
-model again with one argument changed.}
+
+The returned object also stores:
+\itemize{
+\item \code{fits}: Holds the per-origin-state fitted models.
+\item \code{transitions}: Stores the fitted transition table, one row per transition.
+\item \code{covariates}, \code{actor}, \code{standardize}: Record the active settings, with
+\code{within_between} covariates split into their two parts and \code{actor}
+recorded as \code{"sequence"} when \code{NULL}.
+\item \code{estimator}: Present only without \code{mixed}, recording the estimator each
+state is refitted with in \code{\link[=transition_effects]{transition_effects()}} resamples.
+\item \code{unit}: Present only with \code{mixed}, recording the nested unit.
+\item \code{within_between}: Records the covariates that were split, when given.
+\item \code{converged}: Records per-state convergence flags.
+\item \code{call}: Stores the matched call so \code{update(fit, covariates = "Course")}
+can refit with one changed argument.
 }
 }
 \description{
 \code{transition_regression()} relates the transitions of a sequence network to
-covariates, such as the achievement of a student or the progress of a
-session. For every state it models which state comes next, given the
-covariates of the sequence at that point. The result is one model per origin
-state, the state a transition leaves, fitted on the transitions that leave
-it.
+covariates, such as a student's achievement or the progress of a session.
+For every origin state, the function models which state comes next given the
+covariates at that point. The output contains one submodel per origin state,
+fitted to the transitions that leave it.
 
-A transition network averages over everyone. Building one network per group
-shows how groups differ, but it needs a categorical covariate and takes one
-grouping at a time. The regression also takes numeric covariates, and it
-takes several covariates together, so each is read with the others held
-constant. Without covariates it gives the transition probabilities of
-\code{\link[=build_tna]{build_tna()}}.
+A standard transition network averages over everyone. Fitting one network
+per group shows group differences, but it requires a categorical covariate
+and handles one grouping at a time. \code{transition_regression()} accepts
+numeric covariates and fits several covariates together, so each effect is
+read with the others held constant. When no covariates are supplied, the
+model reproduces the transition probabilities of \code{\link[=build_tna]{build_tna()}}.
 
-The coefficients are associations. A covariate that goes with a transition
-does not thereby cause it. They are log odds and hard to read directly:
-\code{\link[=transition_effects]{transition_effects()}} turns them into differences in transition
-probability with intervals, \code{\link[=predicted_network]{predicted_network()}} into the network expected
-at a value of a covariate, and \code{\link[=transition_curve]{transition_curve()}} into the probabilities
-along a numeric one.
+The estimated coefficients describe associations rather than causal effects.
+Because they are log odds and hard to interpret directly,
+\code{\link[=transition_effects]{transition_effects()}} converts them into differences in transition
+probability with intervals. \code{\link[=predicted_network]{predicted_network()}} returns the network
+expected at a chosen covariate value, and \code{\link[=transition_curve]{transition_curve()}} traces
+probabilities along a numeric covariate.
 }
-\section{How to read the result}{
+\details{
+\subsection{Reading the fitted model}{
 
-Start with \code{summary()}: the number of transitions behind each origin state,
-and whether it converged. Then read the effects as probabilities with
-\code{\link[=transition_effects]{transition_effects()}}. In the example, a high achiever moves from discuss to
-consensus with a probability of 0.42 and a low achiever with 0.21, so the
-transition is about twice as likely among high achievers.
+Begin with \code{summary()} to inspect how many transitions support each origin
+state and whether estimation converged. Next, inspect probabilities with
+\code{\link[=transition_effects]{transition_effects()}}. In the example below, a high achiever moves from
+\code{discuss} to \code{consensus} with probability \code{0.42} versus \code{0.21} for a low
+achiever, roughly twice as often.
 
-The coefficients compare one next state with another, not with all of them.
-The coefficient of a next state is the change in the log odds of moving there
-rather than to the baseline, which is the first next state in the order of
-the network's states. A positive coefficient therefore does not mean that the
-transition becomes more likely; the baseline may have become less likely.
-\code{\link[=coef_table]{coef_table()}} shows an example.
+Each coefficient is a change in log odds that compares one destination state
+against a baseline rather than against all destinations together. The
+baseline is the first destination state in the network's state order. A
+positive coefficient therefore does not prove that a destination becomes
+more likely; the baseline may have fallen instead. \code{\link[=coef_table]{coef_table()}} shows an
+example.
 
-The probabilities that leave one state sum to 1. When one of them rises,
-others have to fall, so the effects of a covariate on the transitions from one
-state are not separate findings.
-}
-
-\section{The model}{
-
-For origin state \eqn{i}, the probability of moving to state \eqn{j} with
-covariates \eqn{z} is a multinomial logit:
-\deqn{P(X_{t+1} = j \mid X_t = i, z) = \frac{\exp(\alpha_{ij} + \beta_{ij}^\top z)}{\sum_k \exp(\alpha_{ik} + \beta_{ik}^\top z)}.}
-The sum runs over the next states observed after \eqn{i}, and
-\eqn{\alpha} and \eqn{\beta} are 0 for the baseline. As in a transition
-network, the next state depends on the present state and the covariates and
-not on the states before it.
-
-A covariate that has only one value among the transitions from a state cannot
-be related to where they go. It is left out of that state's model, and the
-interval of its effect there is missing. A level of a categorical covariate
-that never occurs among these transitions is left out too; when it is the
-reference level, the next level that occurs takes its place in that state.
+Probabilities leaving one origin state must sum to \code{1}. When one destination
+probability rises, at least one other must fall. Effects across destinations
+from the same origin state are therefore coupled rather than independent
+findings.
 }
 
-\section{Estimators}{
+\subsection{The model}{
 
-\describe{
-\item{\code{"auto"}}{Maximum likelihood, and \code{"penalized"} for the states where
-maximum likelihood fails: the estimation does not converge, a
-coefficient exceeds 10 in absolute value, or its standard error, after
-allowing for the correlation between covariates, exceeds 10 (for a
-numeric covariate, per standard deviation). This usually happens when a next state never occurs at some
-level of a covariate, because the estimate then grows without limit. In
-the example, high achievers never move from adapt to coregulate. The
-column \code{estimator} of \code{summary()} shows where the penalty was used.}
-\item{\code{"penalized"}}{The penalty for every state. It is a normal prior with
-mean 0 and standard deviation 5 on every coefficient, intercepts
-included. It keeps the estimates finite and changes a coefficient that
-the data determine well very little.}
-\item{\code{"firth"}}{Firth's (1993) bias reduction, from
-\code{\link[brglm2:brmultinom]{brglm2::brmultinom()}}. It also keeps the estimates finite and reduces
-their bias in small samples. It is slow with continuous covariates.}
-\item{\code{"multinom"}}{Maximum likelihood for every state, from
-\code{\link[nnet:multinom]{nnet::multinom()}}. Choose it when no penalty may be used, and check
-for very large coefficients.}
-}
-Without covariates, \code{"auto"} and \code{"multinom"} reproduce the probabilities of
-the transition network; the other two come very close to them.
+For origin state \code{i}, the probability of moving to state \code{j} given
+covariates \code{z} follows a multinomial logit:
+
+\if{html}{\out{<div class="sourceCode">}}\preformatted{P(next = j | present = i, z) = exp(alpha_ij + beta_ij' z) / sum_k(exp(alpha_ik + beta_ik' z))
+}\if{html}{\out{</div>}}
+
+The denominator sums over the destination states observed after \code{i}, with
+\code{alpha} and \code{beta} set to \code{0} at the baseline. As in a transition network,
+the next state depends on the current state and covariates rather than
+earlier history.
+
+Covariates that are constant across transitions from origin state \code{i} are
+omitted from that state's fit, leaving their intervals missing there.
+Unobserved levels of a categorical covariate are also dropped; if the
+reference level is absent, the next observed level serves as reference for
+that state.
 }
 
-\section{Units of numeric covariates}{
+\subsection{Between and within actors}{
 
-A coefficient of a numeric covariate is the change in log odds for one unit of
-it. A grade recorded from 0 to 1 therefore has a coefficient 100 times as large
-as the same grade from 0 to 100, although the effect is the same.
+A numeric covariate that varies within an actor blends two questions:
+whether actors with higher levels behave differently, and whether an actor
+shifts when its own level rises. Those two slopes can even have opposite
+signs.
 
-By default every numeric covariate is centred at its mean and divided by its
-standard deviation over the transitions from the origin state while the model
-is fitted, and the coefficients are converted back to the original units.
-The penalty and the limit of 10 then treat all covariates alike, and the
-predicted probabilities do not depend on whether a grade is out of 1 or 100, or
-on a covariate that starts far from 0, such as a calendar year. Categorical
-covariates are not changed.
-
-With \code{standardize = FALSE} the covariates are used as they are. The penalty
-and the limit then depend on their units, and a covariate far from 0 can give
-wrong estimates without a warning. Every refit, in the resamples of
-\code{\link[=transition_effects]{transition_effects()}} and the folds of \code{\link[=transition_cv]{transition_cv()}}, uses the same
-setting.
+\code{within_between} splits a covariate \code{v} into two terms (Curran & Bauer,
+2011; Bell & Jones, 2015):
+\itemize{
+\item \code{v_between}: Holds the actor's mean of \code{v}, comparing actors against one
+another.
+\item \code{v_within}: Holds the deviation from that mean, comparing an actor against
+itself without stable between-actor differences.
 }
 
-\section{Between and within actors}{
-
-A numeric covariate that varies within an actor carries two questions: do
-actors with higher values behave differently, and does an actor behave
-differently when its own value is higher? One slope mixes the two answers,
-which can even have opposite signs. \code{within_between} separates them (Curran &
-Bauer, 2011; Bell & Jones, 2015) by replacing covariate \code{v} with two:
-\describe{
-\item{\code{v_between}}{The actor's mean of \code{v}. Its coefficient compares actors
-with each other.}
-\item{\code{v_within}}{The deviation from that mean. Its coefficient compares an
-actor with itself, so stable differences between actors do not affect
-it.}
-}
-The mean is taken over the actor's transitions from the origin state, the
-rows that state's model is fitted on, so it can differ between origin states.
-Without \code{actor}, the sequence takes its place. Use the new names, such as
-\code{term = "v_within"}, in \code{\link[=transition_effects]{transition_effects()}}, \code{\link[=predicted_network]{predicted_network()}} and
-\code{\link[=transition_curve]{transition_curve()}}.
+Means are computed over the actor's transitions from each origin state, so
+they can vary across origin states. When \code{actor} is omitted, the sequence
+replaces the actor. Pass the split names, such as \code{term = "v_within"}, to
+\code{\link[=transition_effects]{transition_effects()}}, \code{\link[=predicted_network]{predicted_network()}}, and \code{\link[=transition_curve]{transition_curve()}}.
 }
 
-\section{Nested data}{
+\subsection{Nested data}{
 
-Transitions are often nested: a student has several sessions, or a team
-several students, and sequences of one actor resemble each other. Treating
-them as independent can make the intervals too narrow. There are two ways to
-deal with this.
-
-With \code{actor}, the coefficients describe the average over all transitions, and
-the uncertainty is computed over actors: \code{\link[=transition_effects]{transition_effects()}} resamples
-whole actors, and \code{\link[=coef_table]{coef_table()}} clusters its standard errors by actor. Both
-need many actors to be accurate. An actor with more transitions counts more,
-and stable differences between actors can be attributed to a covariate that
-goes with them.
-
-With \code{mixed = TRUE}, every actor has its own tendencies, and the
-coefficients describe a typical actor. It is the choice when the differences
-between actors are of interest or when a few actors produced much of the
-data. It takes longer and depends on more assumptions.
-}
-
-\section{Mixed model}{
-
-Each actor, and each unit within an actor, has a random intercept for every
-next state. For each origin state, the number of moves \eqn{n_{sj}} of
-sequence \eqn{s} to next state \eqn{j} has a Poisson model,
-\deqn{\log E[n_{sj}] = \gamma_s + \alpha_j + \beta_j^\top z_s + a_{uj} + b_{vj},}
-where \eqn{\gamma_s} is the intercept of the sequence,
-\eqn{a_{uj} \sim N(0, \sigma_{actor}^2)} the random intercept of actor
-\eqn{u} and \eqn{b_{vj} \sim N(0, \sigma_{unit}^2)} that of unit \eqn{v}.
-When every actor has one unit among the transitions from a state, only the
-actor's intercept is fitted there.
-
-The model describes how a sequence divides its moves over the next states, so
-how many moves it makes should have no influence. The intercept
-\eqn{\gamma_s} is therefore averaged over a very wide normal distribution
-(standard deviation 20). This is how a multinomial logit with random
-intercepts is fitted through a Poisson model (Baker, 1994; Chen & Kuo, 2001).
-
-\emph{Accuracy.} In 1,000 simulated datasets with 50 to 200 actors, 500 to 1,000
-sequences and up to 20 states per sequence, the 95\% intervals of the
-coefficients contained the true value in 95\% of cases. The estimated
-\code{sd_actor} was on average 0.18, 0.28 and 0.47 for a true 0.2, 0.3 and 0.5. It
-is never exactly 0: for actors who did not differ at all it was 0.10 on
-average and rarely above 0.17. A value of this size is not evidence that
-actors differ. \code{sd_unit} needs many transitions per unit; with these data it
-was 0.14 when the true value was 0.
-
-\emph{Requirements.} Every sequence belongs to one actor and one unit, and the
-covariates are constant within a sequence. The model counts the moves of a
-whole sequence, so a covariate that changes inside it, such as \code{progress},
-belongs in a model with \code{mixed = FALSE}.
-
-\emph{Estimation.} The estimates are the most probable values under weak priors:
-normal with mean 0 and standard deviation 5 on the fixed coefficients, with
-numeric covariates standardized unless \code{standardize = FALSE}, and gamma(1, 2)
-on the standard deviations, which keeps them from being estimated as exactly 0
-(Chung et al., 2013).
-
-\emph{Reading it.} \code{\link[=transition_effects]{transition_effects()}}, \code{\link[=predicted_network]{predicted_network()}} and
-\code{\link[=transition_curve]{transition_curve()}} give the probabilities of a typical actor and unit, whose
-random intercepts are 0. The intervals come from the estimated distribution of
-the fixed coefficients, not from resampled actors. They rely on the random
-intercepts being specified correctly and are usually narrower. A level of a
-categorical covariate that never occurs among the transitions from a state has
-no estimate there. \code{\link[=transition_cv]{transition_cv()}} predicts an actor left out of the fit by
-averaging over the random intercepts, and \link[=simulate.net_transition_regression]{simulate()}
-draws new ones. \code{logLik()}, and so \code{AIC()} and \code{BIC()}, are not available,
-because the likelihood is on another scale than that of a model without random
-intercepts; compare the two with \code{\link[=transition_cv]{transition_cv()}}.
-}
-
-\section{Errors and warnings}{
-
-\describe{
-\item{\code{nestimate_not_transition_counts}}{The network's weights are not the
-counts or proportions of its adjacent transitions, as in attention or
-co-occurrence networks and in networks with windows, start or end
-states.}
-\item{\code{nestimate_missing_covariate}}{A covariate is missing for some
-transitions and \code{drop_missing} is \code{FALSE}.}
-\item{\code{nestimate_bad_key}, \code{nestimate_duplicate_key},
-\code{nestimate_column_clash}}{\code{by} is missing or not in both tables, a key
-occurs twice in \code{covariate_data}, or \code{covariate_data} has a column that
-the network already has.}
-\item{\code{nestimate_ambiguous_group}}{The network was grouped by several
-columns and a group's value contains \code{"-"}, so the columns cannot be
-restored from the group names.}
-\item{\code{nestimate_missing_package}}{\pkg{glmmTMB} is needed for
-\code{mixed = TRUE}, or \pkg{cograph} for \code{plot()}, and is not installed.}
-\item{\code{nestimate_bad_input}}{Any other argument that cannot be used, such as
-a covariate that is not a column, an \code{actor} that is also a covariate, a
-\code{unit} without \code{mixed}, a covariate that varies within a sequence with
-\code{mixed}, or a \code{within_between} covariate that is not numeric.}
-\item{\code{nestimate_no_converge}}{A warning that names the states whose model
-did not converge.}
+When sequences are nested, such as sessions within students or students
+within teams, treating transitions as independent can narrow intervals too
+much. Two strategies address clustering:
+\itemize{
+\item Passing \code{actor} estimates population-average transition coefficients while
+computing uncertainty across actors. \code{\link[=transition_effects]{transition_effects()}} resamples
+whole actors, and \code{\link[=coef_table]{coef_table()}} clusters standard errors by actor. Both
+need many actors to be accurate, and actors with more transitions weigh
+more heavily. Stable differences between actors can be attributed to a
+covariate that goes with them.
+\item Setting \code{mixed = TRUE} fits actor-specific tendencies so coefficients
+describe a typical actor. Choose this when between-actor differences
+matter or a few actors contribute much of the data, knowing it takes
+longer and rests on more assumptions.
 }
 }
 
+\subsection{Estimators}{
+\itemize{
+\item \code{"auto"}: Uses maximum likelihood first, switching to \code{"penalized"} for
+origin states where estimation fails to converge, any coefficient other
+than an intercept exceeds \code{10} in magnitude, or its standard error, after
+allowing for the correlation between covariates, exceeds \code{10} (per
+standard deviation for numeric covariates). Separation, where a
+destination never occurs at some level of a covariate and the estimate
+grows without limit, commonly triggers this fallback. In the example, high
+achievers never move from \code{adapt} to \code{coregulate}. The column \code{estimator}
+of \code{summary()} shows where the penalty was used.
+\item \code{"penalized"}: Applies a normal prior with mean \code{0} and standard deviation
+\code{5} to every coefficient, including intercepts, for all origin states. It
+keeps estimates finite while barely shifting well-identified effects.
+\item \code{"firth"}: Applies Firth's (1993) bias reduction via
+\code{brglm2::brmultinom()}, keeping estimates finite and reducing small-sample
+bias. It runs slowly when numeric covariates are present.
+\item \code{"multinom"}: Fits unpenalized maximum likelihood via \code{nnet::multinom()}
+for every state. Use it only when penalties are unwanted, and inspect
+large coefficients carefully.
+}
+
+Without covariates, \code{"auto"} and \code{"multinom"} match the transition network
+probabilities, and the other estimators stay very close.
+}
+
+\subsection{Units of numeric covariates}{
+
+A numeric slope measures the log-odds change per unit of the predictor.
+Rescaling a \code{0}-\code{100} grade to \code{0}-\code{1} multiplies its coefficient by \code{100}
+even though the underlying effect is unchanged.
+
+By default, \code{standardize = TRUE} centers and scales numeric covariates by
+their mean and standard deviation within each origin state during fitting,
+then back-transforms the reported coefficients. Penalties, thresholds, and
+predictions then stay invariant to scale or large offsets like calendar
+years, while categorical covariates remain untouched.
+
+With \code{standardize = FALSE}, predictors remain unstandardized during
+optimization. Penalties and thresholds then depend on raw units, and
+covariates far from \code{0} can distort estimates without a warning. Refits in
+\code{\link[=transition_effects]{transition_effects()}} and \code{\link[=transition_cv]{transition_cv()}} reuse the same setting.
+}
+
+\subsection{Mixed model}{
+
+When \code{mixed = TRUE}, each actor and each nested unit receives a random
+intercept per destination state. For origin state \code{i}, move counts \code{n_sj} of
+sequence \code{s} to destination \code{j} follow a Poisson log-linear formulation:
+
+\if{html}{\out{<div class="sourceCode">}}\preformatted{log(E[n_sj]) = gamma_s + alpha_j + beta_j' z_s + a_uj + b_vj
+}\if{html}{\out{</div>}}
+
+Here \code{gamma_s} is the sequence intercept, \code{a_uj ~ N(0, sigma_actor^2)} is
+the random intercept of actor \code{u}, and \code{b_vj ~ N(0, sigma_unit^2)} is that
+of unit \code{v}. If each actor has only one unit among transitions from a state,
+only the actor intercept is fitted there.
+
+To make move counts irrelevant to how a sequence allocates transitions,
+\code{gamma_s} is integrated over a wide normal prior with standard deviation
+\code{20}, implementing the multinomial-Poisson random-effects equivalence
+(Baker, 1994; Chen & Kuo, 2001).
+
+In 1,000 simulated datasets with \code{50} to \code{200} actors, \code{500} to \verb{1,000}
+sequences, and up to \code{20} states per sequence, 95\% intervals covered the
+true coefficient in 95\% of cases. Estimated \code{sd_actor} averaged \code{0.18},
+\code{0.28}, and \code{0.47} for true values \code{0.2}, \code{0.3}, and \code{0.5}, and averaged
+\code{0.10} (rarely above \code{0.17}) under zero actor variation. It is never exactly
+\code{0}, so a value of this size is not evidence that actors differ. \code{sd_unit}
+requires many transitions per unit; with these data it averaged \code{0.14} when
+the true value was \code{0}.
+
+Each sequence must belong to one actor and one unit with covariates constant
+within the sequence. The model counts the moves of a whole sequence, so
+time-varying covariates like \code{progress} belong in a \code{mixed = FALSE} model.
+The estimates are the most probable values under weak priors: normal with
+mean \code{0} and standard deviation \code{5} on fixed effects (with numeric
+covariates standardized unless \code{standardize = FALSE}), and gamma(1, 2) on
+standard deviations, which prevents zero variance estimates (Chung et al.,
+2013).
+
+\code{\link[=transition_effects]{transition_effects()}}, \code{\link[=predicted_network]{predicted_network()}} and \code{\link[=transition_curve]{transition_curve()}}
+report probabilities for a typical actor and unit with zero random
+intercepts. The intervals come from the estimated distribution of the fixed
+effects, not from resampled actors. They rely on the random intercepts being
+specified correctly and are typically narrower. A categorical level that
+never occurs among the transitions from a state has no estimate there.
+\code{\link[=transition_cv]{transition_cv()}} averages over random intercepts for held-out actors, and
+\code{simulate()} draws new ones. \code{logLik()}, \code{AIC()}, and \code{BIC()} are
+unavailable because the likelihood scale differs from non-mixed fits; use
+\code{\link[=transition_cv]{transition_cv()}} to compare them.
+}
+}
 \examples{
 net <- build_ftna(group_regulation_long, action = "Action", actor = "Actor",
                   time = "Time")
@@ -422,16 +415,16 @@ if (requireNamespace("glmmTMB", quietly = TRUE)) {
 
 }
 \references{
-Baker, S. G. (1994). The multinomial-Poisson transformation.
-\emph{The Statistician}, 43(4), 495-504. \doi{10.2307/2348134}
+Baker, S. G. (1994). The multinomial-Poisson transformation. \emph{The
+Statistician}, 43(4), 495-504. \doi{10.2307/2348134}
 
 Bell, A., & Jones, K. (2015). Explaining fixed effects: Random effects
-modeling of time-series cross-sectional and panel data. \emph{Political
-Science Research and Methods}, 3(1), 133-153. \doi{10.1017/psrm.2014.7}
+modeling of time-series cross-sectional and panel data. \emph{Political Science
+Research and Methods}, 3(1), 133-153. \doi{10.1017/psrm.2014.7}
 
 Chen, Z., & Kuo, L. (2001). A note on the estimation of the multinomial
-logit model with random effects. \emph{The American Statistician}, 55(2),
-89-95. \doi{10.1198/000313001750358545}
+logit model with random effects. \emph{The American Statistician}, 55(2), 89-95.
+\doi{10.1198/000313001750358545}
 
 Chung, Y., Rabe-Hesketh, S., Dorie, V., Gelman, A., & Liu, J. (2013). A
 nondegenerate penalized likelihood estimator for variance parameters in
@@ -439,23 +432,23 @@ multilevel models. \emph{Psychometrika}, 78(4), 685-709.
 \doi{10.1007/s11336-013-9328-2}
 
 Curran, P. J., & Bauer, D. J. (2011). The disaggregation of within-person
-and between-person effects in longitudinal models of change. \emph{Annual
-Review of Psychology}, 62, 583-619. \doi{10.1146/annurev.psych.093008.100356}
+and between-person effects in longitudinal models of change. \emph{Annual Review
+of Psychology}, 62, 583-619. \doi{10.1146/annurev.psych.093008.100356}
 
 Firth, D. (1993). Bias reduction of maximum likelihood estimates.
 \emph{Biometrika}, 80(1), 27-38. \doi{10.1093/biomet/80.1.27}
 
-Saqr, M., López-Pernas, S., Törmänen, T., Kaliisa, R., Misiejuk, K., &
-Tikka, S. (2025). Transition network analysis: A novel framework for
-modeling, visualizing, and identifying the temporal patterns of learners
-and learning processes. \emph{Proceedings of LAK 2025}, 351-361.
-\doi{10.1145/3706468.3706513}
+Saqr, M., L\enc{ó}{o}pez-Pernas, S., T\enc{ö}{o}rm\enc{ä}{a}nen, T.,
+Kaliisa, R., Misiejuk, K., & Tikka, S. (2025). Transition network analysis:
+A novel framework for modeling, visualizing, and identifying the temporal
+patterns of learners and learning processes. \emph{Proceedings of LAK 2025},
+351-361. \doi{10.1145/3706468.3706513}
 }
 \seealso{
-\code{\link[=transition_effects]{transition_effects()}} for differences in probability with
-intervals; \code{\link[=predicted_network]{predicted_network()}} for the network at a value of a covariate;
-\code{\link[=transition_curve]{transition_curve()}} for the probabilities along a numeric covariate;
-\code{\link[=coef_table]{coef_table()}} for the coefficients with their tests; \code{\link[=transition_cv]{transition_cv()}} to
-compare models by how well they predict; \code{\link[=transition_data]{transition_data()}} for the table
-that is fitted; \code{\link[=permutation]{permutation()}} to compare two groups without a model.
+\code{\link[=transition_effects]{transition_effects()}} for probability differences with intervals;
+\code{\link[=predicted_network]{predicted_network()}} for networks at covariate values; \code{\link[=transition_curve]{transition_curve()}}
+for probabilities along numeric covariates; \code{\link[=coef_table]{coef_table()}} for coefficient
+tests; \code{\link[=transition_cv]{transition_cv()}} for predictive comparison; \code{\link[=transition_data]{transition_data()}} for
+the transition table; \code{\link[=permutation]{permutation()}} for nonparametric two-group
+comparisons.
 }
