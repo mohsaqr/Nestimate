@@ -1,10 +1,12 @@
 # Transitions of a sequence network, one row per transition
 
-Turns a transition network into a table with one row per observed
-transition: the state it leaves, the state it enters, the covariates of
-its sequence and its position. This is the table
+`transition_data()` converts a sequence transition network into a table
+with one row for each observed transition. Each row records the starting
+state, the destination state, the covariates of the sequence, and the
+position of the transition. Researchers use this table to inspect the
+exact data that
 [`transition_regression()`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
-fits, and it is returned so the data the model sees can be inspected.
+fits.
 
 ## Usage
 
@@ -16,74 +18,96 @@ transition_data(net, covariate_data = NULL, by = NULL, session_progress = NULL)
 
 - net:
 
-  A network built from sequences: a `netobject` of counts
+  A network built from sequences, supplied as a network of counts
   ([`build_ftna()`](https://pak.dynasite.org/Nestimate/reference/build_ftna.md))
   or row proportions
   ([`build_tna()`](https://pak.dynasite.org/Nestimate/reference/build_tna.md)),
-  a `netobject_group` (`build_network(group = )`,
-  [`cluster_network()`](https://pak.dynasite.org/Nestimate/reference/cluster_network.md))
-  or a `net_clustering`
+  a grouped network (`build_network(group = )`,
+  [`cluster_network()`](https://pak.dynasite.org/Nestimate/reference/cluster_network.md)),
+  or a clustering
   ([`build_clusters()`](https://pak.dynasite.org/Nestimate/reference/build_clusters.md)).
-  A model of the tna package is read in the same way:
-  [`tna::tna()`](https://sonsoles.me/tna/reference/build_model.html) and
-  [`tna::ftna()`](https://sonsoles.me/tna/reference/build_model.html) as
-  a network,
-  [`tna::group_model()`](https://sonsoles.me/tna/reference/group_model.html)
-  as a grouped network. Its covariates are the columns that
+  Other weightings, such as attention, co-occurrence, windows, or start
+  and end states, are not accepted. Models from the `tna` package
+  ([`tna::tna()`](https://sonsoles.me/tna/reference/build_model.html),
+  [`tna::ftna()`](https://sonsoles.me/tna/reference/build_model.html),
+  [`tna::group_model()`](https://sonsoles.me/tna/reference/group_model.html))
+  are accepted in the same way if they keep their sequences. Their
+  covariates are the columns that
   [`tna::prepare_data()`](https://sonsoles.me/tna/reference/prepare_data.html)
   kept, so a model built from sequences alone has none. A group or
-  cluster becomes a covariate column named after the grouping
-  (`attr(net, "group_col")`, e.g. `"cluster"`).
+  cluster becomes a covariate column named after the grouping, such as
+  `"cluster"`.
 
 - covariate_data:
 
-  Optional data frame of covariates kept outside the network, such as
-  one row per student, joined to the transitions by `by`.
+  An optional data frame of external covariates, such as one row per
+  student, joined onto the transition table using `by`. Leaving it as
+  `NULL` skips the external join.
 
 - by:
 
-  Character. The key column(s) shared by the network's metadata and
-  `covariate_data`. Each key must appear once in `covariate_data`.
+  A character vector naming the key column or columns shared by the
+  network metadata and `covariate_data`. Each key value must appear once
+  in `covariate_data` when joining external covariates, and no key may
+  be missing.
 
 - session_progress:
 
-  Optional `c(session = , within = )`, two column names. Adds
-  `session_progress`: the position of a session among the sessions of
-  its `within` unit, divided by their number. Sessions are ordered by
-  the number that ends their id.
+  An optional vector of two column names, `c(session = , within = )`,
+  that adds a `session_progress` column. It measures a session's rank
+  among the sessions of its `within` unit divided by the total number of
+  those sessions. Sessions are ordered by the number that ends their
+  identifier.
 
 ## Value
 
-A data frame with one row per transition: `sequence`, `position` (the
-column of the state the transition leaves), `from`, `to` (factors over
-the network's states), the network's metadata, the columns of
-`covariate_data`, `progress` (`position` divided by the number of
-transitions of the sequence) and `session_progress` when requested. A
-transition is a pair of adjacent observed states, so a sequence with a
-missing position has fewer transitions than columns: `position` is then
-not the rank of the transition, and `progress` can exceed 1. For
-example, the sequence `NA, A, B, A` gives two transitions, at positions
-2 and 3, with `progress` 1 and 1.5; without missing positions,
-`position` 1 is the first transition and `progress` runs up to 1.
+The function returns a data frame with one row per observed transition.
+It includes the following columns:
+
+- `sequence`: Identifier of the sequence containing the transition.
+
+- `position`: Column index of the state that the transition leaves.
+
+- `from`: Factor giving the starting state over the network state set.
+
+- `to`: Factor giving the destination state over the network state set.
+
+- Metadata columns: Columns carried over from the network metadata,
+  excluding clashing names.
+
+- External covariates: Columns joined from `covariate_data` when
+  provided.
+
+- `progress`: Value of `position` divided by the number of transitions
+  in the sequence.
+
+- `session_progress`: Relative session order when `session_progress` is
+  supplied.
+
+Because a transition links two adjacent observed states, a missing value
+before the last observed state leaves fewer transitions. In that case,
+`position` can differ from the transition rank, and `progress` can
+exceed `1`. For example, `NA, A, B, A` yields two transitions at
+positions `2` and `3`, with `progress` equal to `1` and `1.5`. Without
+missing values, `position` starts at `1` and `progress` reaches at most
+`1`.
 
 ## Details
 
-A metadata column named `sequence`, `position`, `from`, `to` or
-`progress` is left out, with a warning of class
-`nestimate_column_clash`, because the table computes a column of that
-name; rename it to keep it.
+### Column rules
 
-A tna model that keeps no sequences raises an error of class
-`nestimate_tna_unrebuilt`. The network's weights must be the counts or
-the row proportions of its adjacent transitions; any other weighting
-(attention, co-occurrence, windows, start or end states) raises an error
-of class `nestimate_not_transition_counts`. A key in `by` without a row
-in `covariate_data` gives missing covariates and a message; duplicated
-keys (`nestimate_duplicate_key`), missing or absent key columns
-(`nestimate_bad_key`) and covariate columns already in the metadata
-(`nestimate_column_clash`) are errors. Several grouping columns are
-restored by splitting the group names on `"-"`; a value that contains
-`"-"` raises `nestimate_ambiguous_group`.
+Metadata columns named `sequence`, `position`, `from`, `to`, or
+`progress` are omitted, with a warning, because the output computes
+columns with those names. Rename such columns before calling the
+function if you need to keep them.
+
+### Joining and grouping
+
+When `covariate_data` is supplied, key values in `by` that lack a
+matching row in `covariate_data` produce missing covariate values and a
+message. The other columns of `covariate_data` must not already be in
+the metadata. Multiple grouping columns are reconstructed by splitting
+group labels on `"-"`, so their values must not contain `"-"`.
 
 ## See also
 

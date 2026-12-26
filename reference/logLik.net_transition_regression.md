@@ -1,12 +1,13 @@
 # Likelihood and coefficients of a transition regression
 
-[`logLik()`](https://rdrr.io/r/stats/logLik.html) gives the multinomial
-log-likelihood of the fitted model, summed over the origin states;
-[`AIC()`](https://rdrr.io/r/stats/AIC.html) and
-[`BIC()`](https://rdrr.io/r/stats/AIC.html) are computed from it.
-[`nobs()`](https://rdrr.io/r/stats/nobs.html) gives the number of
-transitions and [`coef()`](https://rdrr.io/r/stats/coef.html) the
-coefficients as one tidy table.
+[`logLik()`](https://rdrr.io/r/stats/logLik.html) computes the
+multinomial log-likelihood of a fitted transition regression summed over
+origin states, which [`AIC()`](https://rdrr.io/r/stats/AIC.html) and
+[`BIC()`](https://rdrr.io/r/stats/AIC.html) use.
+[`nobs()`](https://rdrr.io/r/stats/nobs.html) returns the number of
+transitions used in the fit.
+[`coef()`](https://rdrr.io/r/stats/coef.html) returns the estimated
+regression coefficients in one tidy table.
 
 ## Usage
 
@@ -34,42 +35,53 @@ coef(object, ...)
 
 - object:
 
-  A `net_transition_regression` from
+  A fitted model from
   [`transition_regression()`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md).
+  A mixed fit (`mixed = TRUE`) has coefficients and a number of
+  transitions but no multinomial log-likelihood, so
+  [`logLik()`](https://rdrr.io/r/stats/logLik.html),
+  [`AIC()`](https://rdrr.io/r/stats/AIC.html), and
+  [`BIC()`](https://rdrr.io/r/stats/AIC.html) cannot be used on it.
+  Compare it with other models with
+  [`transition_cv()`](https://pak.dynasite.org/Nestimate/reference/transition_cv.md).
 
 - ...:
 
-  Unused.
+  Unused additional arguments passed to the generic methods.
 
 ## Value
 
-[`logLik()`](https://rdrr.io/r/stats/logLik.html): an object of class
-`logLik` with attributes `df` (the number of coefficients) and `nobs`
-(the number of transitions).
-[`nobs()`](https://rdrr.io/r/stats/nobs.html): an integer.
-[`coef()`](https://rdrr.io/r/stats/coef.html): a data frame with one row
-per coefficient and columns `from` (origin state), `to` (destination),
-`baseline` (the destination the logit is taken against), `term` and
-`estimate` (on the logit scale); origin states with a single destination
-have no rows.
+- [`logLik()`](https://rdrr.io/r/stats/logLik.html): A `logLik` object
+  with `df` set to the sum of estimated parameters and `nobs` set to the
+  number of transitions.
+
+- [`nobs()`](https://rdrr.io/r/stats/nobs.html): An integer giving the
+  number of transitions.
+
+- [`coef()`](https://rdrr.io/r/stats/coef.html): A data frame with one
+  row per estimated coefficient and columns `from` (origin state), `to`
+  (destination), `baseline` (reference destination for the logit),
+  `term`, and `estimate` (on the logit scale). Origin states with a
+  single destination contribute no rows.
 
 ## Details
 
-The log-likelihood is the sum, over the transitions, of the log fitted
-probability of the destination that occurred. It is unpenalised under
-every estimator, so models whose origin states use different estimators
-are on one scale. Its `df` counts every coefficient the data determine,
-so a covariate that repeats another adds none. For an origin state
-fitted with the penalised or the bias-reduced estimator that count
-overstates the model's freedom, so
-[`AIC()`](https://rdrr.io/r/stats/AIC.html) and
-[`BIC()`](https://rdrr.io/r/stats/AIC.html) are then approximate:
-[`logLik()`](https://rdrr.io/r/stats/logLik.html) warns with class
-`nestimate_penalized_df` and names the states. Transitions of one actor
-are not independent; [`BIC()`](https://rdrr.io/r/stats/AIC.html) uses
-the number of transitions as the sample size, which favours smaller
-models more than the number of actors would. Compare models whose
-conclusions matter with a method that respects the clustering.
+For a transition regression fit, the log-likelihood sums the log fitted
+probability of each observed destination across all transitions. Because
+it is unpenalised under every estimator, fits whose origin states use
+different estimators remain on a common likelihood scale.
+
+The degrees of freedom count every coefficient determined by the data,
+so a duplicate covariate adds none. When an origin state uses a
+penalised or bias-reduced estimator, that count overstates model
+freedom, so [`AIC()`](https://rdrr.io/r/stats/AIC.html) and
+[`BIC()`](https://rdrr.io/r/stats/AIC.html) are approximate, and
+[`logLik()`](https://rdrr.io/r/stats/logLik.html) gives a warning that
+names these states. Because transitions within one actor are not
+independent and [`BIC()`](https://rdrr.io/r/stats/AIC.html) uses
+transition count as sample size, it favours smaller models more than an
+actor-level sample size would. Compare models whose conclusions matter
+with a method that accounts for clustering.
 
 ## See also
 

@@ -1,29 +1,27 @@
 # Model how the transitions between states differ with covariates
 
 `transition_regression()` relates the transitions of a sequence network
-to covariates, such as the achievement of a student or the progress of a
-session. For every state it models which state comes next, given the
-covariates of the sequence at that point. The result is one model per
-origin state, the state a transition leaves, fitted on the transitions
-that leave it.
+to covariates, such as a student's achievement or the progress of a
+session. For every origin state, the function models which state comes
+next given the covariates at that point. The output contains one
+submodel per origin state, fitted to the transitions that leave it.
 
-A transition network averages over everyone. Building one network per
-group shows how groups differ, but it needs a categorical covariate and
-takes one grouping at a time. The regression also takes numeric
-covariates, and it takes several covariates together, so each is read
-with the others held constant. Without covariates it gives the
-transition probabilities of
+A standard transition network averages over everyone. Fitting one
+network per group shows group differences, but it requires a categorical
+covariate and handles one grouping at a time. `transition_regression()`
+accepts numeric covariates and fits several covariates together, so each
+effect is read with the others held constant. When no covariates are
+supplied, the model reproduces the transition probabilities of
 [`build_tna()`](https://pak.dynasite.org/Nestimate/reference/build_tna.md).
 
-The coefficients are associations. A covariate that goes with a
-transition does not thereby cause it. They are log odds and hard to read
-directly:
+The estimated coefficients describe associations rather than causal
+effects. Because they are log odds and hard to interpret directly,
 [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
-turns them into differences in transition probability with intervals,
+converts them into differences in transition probability with intervals.
 [`predicted_network()`](https://pak.dynasite.org/Nestimate/reference/predicted_network.md)
-into the network expected at a value of a covariate, and
+returns the network expected at a chosen covariate value, and
 [`transition_curve()`](https://pak.dynasite.org/Nestimate/reference/transition_curve.md)
-into the probabilities along a numeric one.
+traces probabilities along a numeric covariate.
 
 ## Usage
 
@@ -66,504 +64,441 @@ plot(x, term = NULL, value = NULL, ...)
 
 - x:
 
-  A transition network built from sequences with
+  Supplies the transition network or table to model. For
+  `transition_regression()`, pass a network from
   [`build_ftna()`](https://pak.dynasite.org/Nestimate/reference/build_ftna.md)
   or
   [`build_tna()`](https://pak.dynasite.org/Nestimate/reference/build_tna.md),
   a grouped network, a clustering from
   [`build_clusters()`](https://pak.dynasite.org/Nestimate/reference/build_clusters.md),
-  or a table from
-  [`transition_data()`](https://pak.dynasite.org/Nestimate/reference/transition_data.md).
-  A model of the tna package is also accepted:
+  a table from
+  [`transition_data()`](https://pak.dynasite.org/Nestimate/reference/transition_data.md),
+  or a compatible model from
   [`tna::tna()`](https://sonsoles.me/tna/reference/build_model.html),
-  [`tna::ftna()`](https://sonsoles.me/tna/reference/build_model.html) or
-  [`tna::group_model()`](https://sonsoles.me/tna/reference/group_model.html),
-  built from
+  [`tna::ftna()`](https://sonsoles.me/tna/reference/build_model.html),
+  or
+  [`tna::group_model()`](https://sonsoles.me/tna/reference/group_model.html)
+  built with
   [`tna::prepare_data()`](https://sonsoles.me/tna/reference/prepare_data.html)
-  so that it keeps the covariates. In a grouped network or a clustering,
-  the group or cluster can be used as a covariate. For the
+  so that it keeps the covariates. The weights must be the counts or
+  proportions of adjacent transitions, so attention and co-occurrence
+  networks and networks with windows, start or end states cannot be
+  used. Grouped networks and clusterings allow the group or cluster
+  column to act as a covariate. When a network was grouped by several
+  columns, the group values cannot contain `"-"`. For
   [`print()`](https://rdrr.io/r/base/print.html) and
-  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods, the
-  fitted model.
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html), pass the
+  fitted model object.
 
 - covariates:
 
-  The names of the covariates: columns of the network's metadata, of
-  `covariate_data`, or `progress` and `session_progress` (see
+  Names the predictors included in the regression, taken from network
+  metadata, `covariate_data`, or `progress` and `session_progress` (see
   [`transition_data()`](https://pak.dynasite.org/Nestimate/reference/transition_data.md)).
-  A numeric covariate has one slope; a character or factor covariate has
-  one coefficient for every level but the first, which is the reference.
-  `NULL` (default) fits the model without covariates.
+  The default is `NULL`, which fits an intercept-only model without
+  covariates. Numeric covariates receive one slope, while character or
+  factor covariates receive one coefficient for every level after the
+  first reference level.
 
 - actor:
 
-  The column that says who produced each sequence, such as the student
-  of a session or the team of a student. The intervals of
+  Identifies the column naming who produced each sequence, such as a
+  student or team. It must be in the transitions table and cannot also
+  be listed in `covariates`. The default is `NULL`, which uses the
+  `sequence` column, so
   [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
   and
   [`transition_curve()`](https://pak.dynasite.org/Nestimate/reference/transition_curve.md)
-  and the standard errors of
+  resample sequences and
   [`coef_table()`](https://pak.dynasite.org/Nestimate/reference/coef_table.md)
-  then allow for the likeness of one actor's sequences. With `NULL`
-  (default) the first two resample sequences, and
-  [`coef_table()`](https://pak.dynasite.org/Nestimate/reference/coef_table.md)
-  treats the transitions as independent. The coefficients are the same
-  either way, unless `within_between` or `mixed` is used. See *Nested
-  data*.
+  treats transitions as independent. Supplying `actor` adjusts intervals
+  in
+  [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
+  and
+  [`transition_curve()`](https://pak.dynasite.org/Nestimate/reference/transition_curve.md)
+  and clusters standard errors in
+  [`coef_table()`](https://pak.dynasite.org/Nestimate/reference/coef_table.md),
+  without changing point estimates unless `within_between` or `mixed` is
+  used.
 
 - estimator:
 
-  How the coefficients are estimated: `"auto"` (default), `"penalized"`,
-  `"firth"` or `"multinom"`. See *Estimators*.
+  Chooses the estimation method for non-mixed models, defaulting to
+  `"auto"`. Other accepted choices are `"penalized"`, `"firth"`, and
+  `"multinom"`. Changing it switches between maximum likelihood,
+  ridge-style penalization, and bias-reduced estimation.
 
 - drop_missing:
 
-  What happens to transitions with a missing covariate. `FALSE`
-  (default) stops with their number; `TRUE` leaves them out and says how
-  many. Leaving them out can bias the result when the missing values are
-  not random.
+  Controls how rows with missing covariate values are handled. The
+  default `FALSE` stops and reports how many transitions are missing a
+  covariate. Setting `TRUE` removes those rows, reports how many
+  transitions and sequences were dropped, and risks bias if missingness
+  is not random.
 
 - covariate_data:
 
-  A data frame of covariates that are not in the network, such as one
-  row per student. It is joined to the transitions by `by`, and can be
-  given only when `x` is a network. Default `NULL`.
+  Provides an external data frame of covariates, such as one row per
+  student, defaulting to `NULL`. It is joined to transitions using `by`
+  and is allowed only when `x` is a network. Adding it supplies
+  covariates that are not already stored in the network. Apart from the
+  key columns, it cannot have a column that the network already has.
 
 - by:
 
-  The key column or columns shared by the network's metadata and
-  `covariate_data`. Each key must occur once in `covariate_data`. A key
-  without a row there gives missing covariates and a message.
+  Specifies the key column or columns shared by the network metadata and
+  `covariate_data`. Each key value must appear once in `covariate_data`.
+  Keys absent from `covariate_data` produce missing covariate values and
+  a message.
 
 - session_progress:
 
-  `c(session = , within = )`, the names of the session column and of the
-  column of the unit that has the sessions, such as the student. It adds
-  the covariate `session_progress`: the position of a session among the
-  sessions of its unit, divided by their number. The sessions are
-  ordered by the number that ends their id. Default `NULL`.
+  Accepts `c(session = , within = )` to name the session column and the
+  enclosing unit column, such as a student, defaulting to `NULL`. It
+  adds `session_progress`, defined as a session's rank among its unit's
+  sessions divided by the total count. Sessions are ordered by the
+  trailing number in their identifier.
 
 - mixed:
 
-  Whether to fit random intercepts for the actors and the units within
-  them. `FALSE` (default) fits the model without them. `TRUE` needs
-  `covariates`, `actor` and the glmmTMB package (1.1.9 or later), and
-  does not use `estimator`. See *Mixed model*.
+  Chooses whether to fit random intercepts for actors and units within
+  them. The default `FALSE` fits fixed-effect multinomial models without
+  random intercepts. Setting `TRUE` requires `covariates`, `actor`, and
+  `glmmTMB` (1.1.9 or later), ignores `estimator`, and changes the model
+  to a mixed specification.
 
 - unit:
 
-  With `mixed = TRUE`: the column of the level nested in `actor`, such
-  as the chat of a student. `NULL` (default) uses the sequence.
+  Names the sub-actor grouping column, such as a chat within a student,
+  when `mixed = TRUE`. The default `NULL` uses the sequence as the unit.
+  Supplying `unit` replaces the sequence as the level nested in `actor`,
+  and is not allowed when `mixed = FALSE`.
 
 - within_between:
 
-  Numeric covariates, also named in `covariates`, to split into a
-  difference between actors and a change within an actor. `NULL`
-  (default) splits none. See *Between and within actors*.
+  Names numeric covariates that also appear in `covariates` to split
+  into between-actor and within-actor terms. The default `NULL` leaves
+  covariates unsplit. Splitting replaces each named covariate with two
+  columns so cross-actor differences and within-actor shifts are
+  estimated separately.
 
 - standardize:
 
-  Whether numeric covariates are standardized while the model is fitted
-  (default `TRUE`). The coefficients are reported in the original units
-  either way. See *Units of numeric covariates*.
+  Controls whether numeric covariates are centered and scaled by their
+  standard deviation during fitting, defaulting to `TRUE`. Coefficients
+  are returned on the original scale either way. Turning it off leaves
+  predictors unscaled during optimization and can make penalties or
+  thresholds sensitive to units.
 
 - object:
 
-  For the [`summary()`](https://rdrr.io/r/base/summary.html) methods:
-  the fitted model.
+  Supplies the fitted model to the
+  [`summary()`](https://rdrr.io/r/base/summary.html) methods.
 
 - ...:
 
-  For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
-  methods: further arguments of
-  [`cograph::splot()`](https://sonsoles.me/cograph/reference/splot.html),
-  and `nrow` or `ncol` to arrange several networks, of which up to four
-  share a row. Not used by the other methods.
+  Forwards extra options to
+  [`cograph::splot()`](https://sonsoles.me/cograph/reference/splot.html)
+  in the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
+  methods, including `nrow` or `ncol` to arrange multiple panels, of
+  which up to four share a row by default. The other methods do not use
+  these extra arguments.
 
 - term, value:
 
   For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
-  methods: the covariate, and the value or values it is set to, as in
+  methods, selects the covariate (`term`) and the value or values
+  (`value`) to evaluate, matching
   [`predicted_network()`](https://pak.dynasite.org/Nestimate/reference/predicted_network.md).
-  With `term` and no `value`, a numeric covariate is drawn at its 25th
-  and 75th percentile and a categorical one at each level. Without
-  `term`, one network is drawn, with the covariates as observed.
+  Passing `term` without `value` plots a numeric covariate at its 25th
+  and 75th percentiles and a categorical one at every level. Omitting
+  `term` draws one network at the observed covariate values.
 
 ## Value
 
-A `net_transition_regression` object, or a `net_transition_mixed` object
-with `mixed = TRUE`. [`print()`](https://rdrr.io/r/base/print.html)
-gives the number of transitions and states, the covariates, and how the
-states were fitted.
-[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the
-predicted networks with the cograph package.
-[`coef()`](https://rdrr.io/r/stats/coef.html) returns the coefficients
-and
+Returns the fitted regression, or the fitted mixed model when
+`mixed = TRUE`. [`print()`](https://rdrr.io/r/base/print.html) reports
+total transitions and states, covariates, and how the states were
+fitted; [`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws
+predicted networks with `cograph`;
+[`coef()`](https://rdrr.io/r/stats/coef.html) returns coefficients; and
 [`coef_table()`](https://pak.dynasite.org/Nestimate/reference/coef_table.md)
-adds their standard errors and tests.
+adds standard errors and tests.
 
 [`summary()`](https://rdrr.io/r/base/summary.html) returns a data frame
-with one row per origin state, which shows what the model of that state
-rests on:
+with one row per origin state:
 
-- `from`:
+- `from`: Names the origin state.
 
-  The origin state.
+- `transitions`: Counts transitions leaving the state, where low counts
+  imply imprecise estimates.
 
-- `transitions`:
+- `targets`: Counts distinct destination states observed after the
+  state; unobserved targets have probability `0`.
 
-  The number of transitions that leave it. A state with few transitions
-  has imprecise coefficients.
+- `parameters`: Counts estimated coefficients including intercepts.
+  Collinear covariates add none.
 
-- `targets`:
+- `deviance`: Gives minus twice the log-likelihood (lower means closer
+  fit), which grows with the transition count and is not comparable
+  between states. For penalized fits it includes the penalty, which
+  [`logLik()`](https://rdrr.io/r/stats/logLik.html) does not. It is `NA`
+  for a state that is never left.
 
-  The number of different next states observed after it. A next state
-  that was never observed after it has probability 0.
+- `estimator`: Records `"multinom"`, `"penalized"`, `"firth"`, or
+  `"none"` when a state is never left or always transitions to one
+  target.
 
-- `parameters`:
+- `converged`: Indicates whether estimation converged; do not interpret
+  rows where this is `FALSE`.
 
-  The number of coefficients, intercepts included.
+For a mixed model, the columns after `transitions` are:
 
-- `deviance`:
+- `units`: Counts units with transitions from the state.
 
-  Minus twice the log-likelihood, lower for a closer fit. It grows with
-  the number of transitions, so it is not comparable between states. For
-  a penalized state it includes the penalty;
-  [`logLik()`](https://rdrr.io/r/stats/logLik.html) does not.
+- `converged`: Matches the convergence flag above, and is `NA` (along
+  with `units` and the columns below) when no mixed model was fitted for
+  the state, because it is never left, always leads to one target, or
+  has no covariate that varies.
 
-- `estimator`:
+- `warnings`: Counts warnings emitted during estimation.
 
-  The estimator that was used: `"multinom"`, `"penalized"` or `"firth"`,
-  or `"none"` for a state that is never left or always left to the same
-  state, where there is nothing to estimate.
+- `sd_actor`, `sd_unit`: Give random-intercept standard deviations on
+  the log-odds scale, that is, how much actors, and units of one actor,
+  differ in their tendency to move to a given destination after the
+  covariates are taken into account; `sd_unit` is `NA` when each actor
+  has one unit.
 
-- `converged`:
+- `share_actor`, `share_unit`: Give the same as shares of the total
+  variance `sd_actor^2 + sd_unit^2 + pi^2 / 6`, from `0` to `1`. Near
+  `0`, actors or units are alike. The last term is the variance of the
+  choice of one destination in a logit model.
 
-  Whether the estimation reached a solution. Do not interpret a state
-  for which it is `FALSE`.
+The returned object also stores:
 
-For a mixed model the columns after `transitions` are:
+- `fits`: Holds the per-origin-state fitted models.
 
-- `units`:
+- `transitions`: Stores the fitted transition table, one row per
+  transition.
 
-  The number of units with a transition from the state.
+- `covariates`, `actor`, `standardize`: Record the active settings, with
+  `within_between` covariates split into their two parts and `actor`
+  recorded as `"sequence"` when `NULL`.
 
-- `converged`:
+- `estimator`: Present only without `mixed`, recording the estimator
+  each state is refitted with in
+  [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
+  resamples.
 
-  As above. It is `NA`, as are the columns below, for a state without a
-  mixed model: one that is never left, is always left to the same state,
-  or has no covariate that varies.
+- `unit`: Present only with `mixed`, recording the nested unit.
 
-- `warnings`:
+- `within_between`: Records the covariates that were split, when given.
 
-  The number of warnings raised during the estimation.
+- `converged`: Records per-state convergence flags.
 
-- `sd_actor`, `sd_unit`:
+- `call`: Stores the matched call so
+  `update(fit, covariates = "Course")` can refit with one changed
+  argument.
 
-  The standard deviations of the random intercepts, in log odds: how
-  much actors, and units of one actor, differ in their tendency to move
-  to a given next state after the covariates are taken into account.
-  `sd_unit` is `NA` when every actor has one unit.
+## Details
 
-- `share_actor`, `share_unit`:
+### Reading the fitted model
 
-  The same as shares of the total variance, from 0 to 1. Near 0, actors
-  or units are alike. The total is `sd_actor^2 + sd_unit^2 + pi^2 / 6`,
-  the last term being the variance of the choice of one next state in a
-  logit model.
-
-The object also holds:
-
-- `fits`:
-
-  The fitted model of every origin state.
-
-- `transitions`:
-
-  The table that was fitted, one row per transition.
-
-- `covariates`, `actor`, `standardize`:
-
-  The settings used, with covariates named in `within_between` replaced
-  by their two parts, and `"sequence"` for an `actor` of `NULL`.
-
-- `estimator`:
-
-  Only without `mixed`: the estimator each state is refitted with in the
-  resamples of
-  [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md).
-
-- `unit`, `within_between`:
-
-  Only with `mixed`: the level nested in the actor and, when given, the
-  covariates that were split.
-
-- `converged`:
-
-  Whether each state converged.
-
-- `call`:
-
-  The call, so `update(fit, covariates = "Course")` fits the model again
-  with one argument changed.
-
-## How to read the result
-
-Start with [`summary()`](https://rdrr.io/r/base/summary.html): the
-number of transitions behind each origin state, and whether it
-converged. Then read the effects as probabilities with
+Begin with [`summary()`](https://rdrr.io/r/base/summary.html) to inspect
+how many transitions support each origin state and whether estimation
+converged. Next, inspect probabilities with
 [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md).
-In the example, a high achiever moves from discuss to consensus with a
-probability of 0.42 and a low achiever with 0.21, so the transition is
-about twice as likely among high achievers.
+In the example below, a high achiever moves from `discuss` to
+`consensus` with probability `0.42` versus `0.21` for a low achiever,
+roughly twice as often.
 
-The coefficients compare one next state with another, not with all of
-them. The coefficient of a next state is the change in the log odds of
-moving there rather than to the baseline, which is the first next state
-in the order of the network's states. A positive coefficient therefore
-does not mean that the transition becomes more likely; the baseline may
-have become less likely.
+Each coefficient is a change in log odds that compares one destination
+state against a baseline rather than against all destinations together.
+The baseline is the first destination state in the network's state
+order. A positive coefficient therefore does not prove that a
+destination becomes more likely; the baseline may have fallen instead.
 [`coef_table()`](https://pak.dynasite.org/Nestimate/reference/coef_table.md)
 shows an example.
 
-The probabilities that leave one state sum to 1. When one of them rises,
-others have to fall, so the effects of a covariate on the transitions
-from one state are not separate findings.
+Probabilities leaving one origin state must sum to `1`. When one
+destination probability rises, at least one other must fall. Effects
+across destinations from the same origin state are therefore coupled
+rather than independent findings.
 
-## The model
+### The model
 
-For origin state \\i\\, the probability of moving to state \\j\\ with
-covariates \\z\\ is a multinomial logit: \$\$P(X\_{t+1} = j \mid X_t =
-i, z) = \frac{\exp(\alpha\_{ij} + \beta\_{ij}^\top z)}{\sum_k
-\exp(\alpha\_{ik} + \beta\_{ik}^\top z)}.\$\$ The sum runs over the next
-states observed after \\i\\, and \\\alpha\\ and \\\beta\\ are 0 for the
-baseline. As in a transition network, the next state depends on the
-present state and the covariates and not on the states before it.
+For origin state `i`, the probability of moving to state `j` given
+covariates `z` follows a multinomial logit:
 
-A covariate that has only one value among the transitions from a state
-cannot be related to where they go. It is left out of that state's
-model, and the interval of its effect there is missing. A level of a
-categorical covariate that never occurs among these transitions is left
-out too; when it is the reference level, the next level that occurs
-takes its place in that state.
+    P(next = j | present = i, z) = exp(alpha_ij + beta_ij' z) / sum_k(exp(alpha_ik + beta_ik' z))
 
-## Estimators
+The denominator sums over the destination states observed after `i`,
+with `alpha` and `beta` set to `0` at the baseline. As in a transition
+network, the next state depends on the current state and covariates
+rather than earlier history.
 
-- `"auto"`:
+Covariates that are constant across transitions from origin state `i`
+are omitted from that state's fit, leaving their intervals missing
+there. Unobserved levels of a categorical covariate are also dropped; if
+the reference level is absent, the next observed level serves as
+reference for that state.
 
-  Maximum likelihood, and `"penalized"` for the states where maximum
-  likelihood fails: the estimation does not converge, a coefficient
-  exceeds 10 in absolute value, or its standard error, after allowing
-  for the correlation between covariates, exceeds 10 (for a numeric
-  covariate, per standard deviation). This usually happens when a next
-  state never occurs at some level of a covariate, because the estimate
-  then grows without limit. In the example, high achievers never move
-  from adapt to coregulate. The column `estimator` of
-  [`summary()`](https://rdrr.io/r/base/summary.html) shows where the
-  penalty was used.
+### Between and within actors
 
-- `"penalized"`:
+A numeric covariate that varies within an actor blends two questions:
+whether actors with higher levels behave differently, and whether an
+actor shifts when its own level rises. Those two slopes can even have
+opposite signs.
 
-  The penalty for every state. It is a normal prior with mean 0 and
-  standard deviation 5 on every coefficient, intercepts included. It
-  keeps the estimates finite and changes a coefficient that the data
-  determine well very little.
+`within_between` splits a covariate `v` into two terms (Curran & Bauer,
+2011; Bell & Jones, 2015):
 
-- `"firth"`:
+- `v_between`: Holds the actor's mean of `v`, comparing actors against
+  one another.
 
-  Firth's (1993) bias reduction, from
-  [`brglm2::brmultinom()`](https://rdrr.io/pkg/brglm2/man/brmultinom.html).
-  It also keeps the estimates finite and reduces their bias in small
-  samples. It is slow with continuous covariates.
+- `v_within`: Holds the deviation from that mean, comparing an actor
+  against itself without stable between-actor differences.
 
-- `"multinom"`:
-
-  Maximum likelihood for every state, from
-  [`nnet::multinom()`](https://rdrr.io/pkg/nnet/man/multinom.html).
-  Choose it when no penalty may be used, and check for very large
-  coefficients.
-
-Without covariates, `"auto"` and `"multinom"` reproduce the
-probabilities of the transition network; the other two come very close
-to them.
-
-## Units of numeric covariates
-
-A coefficient of a numeric covariate is the change in log odds for one
-unit of it. A grade recorded from 0 to 1 therefore has a coefficient 100
-times as large as the same grade from 0 to 100, although the effect is
-the same.
-
-By default every numeric covariate is centred at its mean and divided by
-its standard deviation over the transitions from the origin state while
-the model is fitted, and the coefficients are converted back to the
-original units. The penalty and the limit of 10 then treat all
-covariates alike, and the predicted probabilities do not depend on
-whether a grade is out of 1 or 100, or on a covariate that starts far
-from 0, such as a calendar year. Categorical covariates are not changed.
-
-With `standardize = FALSE` the covariates are used as they are. The
-penalty and the limit then depend on their units, and a covariate far
-from 0 can give wrong estimates without a warning. Every refit, in the
-resamples of
-[`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
-and the folds of
-[`transition_cv()`](https://pak.dynasite.org/Nestimate/reference/transition_cv.md),
-uses the same setting.
-
-## Between and within actors
-
-A numeric covariate that varies within an actor carries two questions:
-do actors with higher values behave differently, and does an actor
-behave differently when its own value is higher? One slope mixes the two
-answers, which can even have opposite signs. `within_between` separates
-them (Curran & Bauer, 2011; Bell & Jones, 2015) by replacing covariate
-`v` with two:
-
-- `v_between`:
-
-  The actor's mean of `v`. Its coefficient compares actors with each
-  other.
-
-- `v_within`:
-
-  The deviation from that mean. Its coefficient compares an actor with
-  itself, so stable differences between actors do not affect it.
-
-The mean is taken over the actor's transitions from the origin state,
-the rows that state's model is fitted on, so it can differ between
-origin states. Without `actor`, the sequence takes its place. Use the
-new names, such as `term = "v_within"`, in
+Means are computed over the actor's transitions from each origin state,
+so they can vary across origin states. When `actor` is omitted, the
+sequence replaces the actor. Pass the split names, such as
+`term = "v_within"`, to
 [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md),
-[`predicted_network()`](https://pak.dynasite.org/Nestimate/reference/predicted_network.md)
+[`predicted_network()`](https://pak.dynasite.org/Nestimate/reference/predicted_network.md),
 and
 [`transition_curve()`](https://pak.dynasite.org/Nestimate/reference/transition_curve.md).
 
-## Nested data
+### Nested data
 
-Transitions are often nested: a student has several sessions, or a team
-several students, and sequences of one actor resemble each other.
-Treating them as independent can make the intervals too narrow. There
-are two ways to deal with this.
+When sequences are nested, such as sessions within students or students
+within teams, treating transitions as independent can narrow intervals
+too much. Two strategies address clustering:
 
-With `actor`, the coefficients describe the average over all
-transitions, and the uncertainty is computed over actors:
+- Passing `actor` estimates population-average transition coefficients
+  while computing uncertainty across actors.
+  [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
+  resamples whole actors, and
+  [`coef_table()`](https://pak.dynasite.org/Nestimate/reference/coef_table.md)
+  clusters standard errors by actor. Both need many actors to be
+  accurate, and actors with more transitions weigh more heavily. Stable
+  differences between actors can be attributed to a covariate that goes
+  with them.
+
+- Setting `mixed = TRUE` fits actor-specific tendencies so coefficients
+  describe a typical actor. Choose this when between-actor differences
+  matter or a few actors contribute much of the data, knowing it takes
+  longer and rests on more assumptions.
+
+### Estimators
+
+- `"auto"`: Uses maximum likelihood first, switching to `"penalized"`
+  for origin states where estimation fails to converge, any coefficient
+  other than an intercept exceeds `10` in magnitude, or its standard
+  error, after allowing for the correlation between covariates, exceeds
+  `10` (per standard deviation for numeric covariates). Separation,
+  where a destination never occurs at some level of a covariate and the
+  estimate grows without limit, commonly triggers this fallback. In the
+  example, high achievers never move from `adapt` to `coregulate`. The
+  column `estimator` of
+  [`summary()`](https://rdrr.io/r/base/summary.html) shows where the
+  penalty was used.
+
+- `"penalized"`: Applies a normal prior with mean `0` and standard
+  deviation `5` to every coefficient, including intercepts, for all
+  origin states. It keeps estimates finite while barely shifting
+  well-identified effects.
+
+- `"firth"`: Applies Firth's (1993) bias reduction via
+  [`brglm2::brmultinom()`](https://rdrr.io/pkg/brglm2/man/brmultinom.html),
+  keeping estimates finite and reducing small-sample bias. It runs
+  slowly when numeric covariates are present.
+
+- `"multinom"`: Fits unpenalized maximum likelihood via
+  [`nnet::multinom()`](https://rdrr.io/pkg/nnet/man/multinom.html) for
+  every state. Use it only when penalties are unwanted, and inspect
+  large coefficients carefully.
+
+Without covariates, `"auto"` and `"multinom"` match the transition
+network probabilities, and the other estimators stay very close.
+
+### Units of numeric covariates
+
+A numeric slope measures the log-odds change per unit of the predictor.
+Rescaling a `0`-`100` grade to `0`-`1` multiplies its coefficient by
+`100` even though the underlying effect is unchanged.
+
+By default, `standardize = TRUE` centers and scales numeric covariates
+by their mean and standard deviation within each origin state during
+fitting, then back-transforms the reported coefficients. Penalties,
+thresholds, and predictions then stay invariant to scale or large
+offsets like calendar years, while categorical covariates remain
+untouched.
+
+With `standardize = FALSE`, predictors remain unstandardized during
+optimization. Penalties and thresholds then depend on raw units, and
+covariates far from `0` can distort estimates without a warning. Refits
+in
 [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
-resamples whole actors, and
-[`coef_table()`](https://pak.dynasite.org/Nestimate/reference/coef_table.md)
-clusters its standard errors by actor. Both need many actors to be
-accurate. An actor with more transitions counts more, and stable
-differences between actors can be attributed to a covariate that goes
-with them.
+and
+[`transition_cv()`](https://pak.dynasite.org/Nestimate/reference/transition_cv.md)
+reuse the same setting.
 
-With `mixed = TRUE`, every actor has its own tendencies, and the
-coefficients describe a typical actor. It is the choice when the
-differences between actors are of interest or when a few actors produced
-much of the data. It takes longer and depends on more assumptions.
+### Mixed model
 
-## Mixed model
+When `mixed = TRUE`, each actor and each nested unit receives a random
+intercept per destination state. For origin state `i`, move counts
+`n_sj` of sequence `s` to destination `j` follow a Poisson log-linear
+formulation:
 
-Each actor, and each unit within an actor, has a random intercept for
-every next state. For each origin state, the number of moves \\n\_{sj}\\
-of sequence \\s\\ to next state \\j\\ has a Poisson model, \$\$\log
-E\[n\_{sj}\] = \gamma_s + \alpha_j + \beta_j^\top z_s + a\_{uj} +
-b\_{vj},\$\$ where \\\gamma_s\\ is the intercept of the sequence,
-\\a\_{uj} \sim N(0, \sigma\_{actor}^2)\\ the random intercept of actor
-\\u\\ and \\b\_{vj} \sim N(0, \sigma\_{unit}^2)\\ that of unit \\v\\.
-When every actor has one unit among the transitions from a state, only
-the actor's intercept is fitted there.
+    log(E[n_sj]) = gamma_s + alpha_j + beta_j' z_s + a_uj + b_vj
 
-The model describes how a sequence divides its moves over the next
-states, so how many moves it makes should have no influence. The
-intercept \\\gamma_s\\ is therefore averaged over a very wide normal
-distribution (standard deviation 20). This is how a multinomial logit
-with random intercepts is fitted through a Poisson model (Baker, 1994;
-Chen & Kuo, 2001).
+Here `gamma_s` is the sequence intercept, `a_uj ~ N(0, sigma_actor^2)`
+is the random intercept of actor `u`, and `b_vj ~ N(0, sigma_unit^2)` is
+that of unit `v`. If each actor has only one unit among transitions from
+a state, only the actor intercept is fitted there.
 
-*Accuracy.* In 1,000 simulated datasets with 50 to 200 actors, 500 to
-1,000 sequences and up to 20 states per sequence, the 95% intervals of
-the coefficients contained the true value in 95% of cases. The estimated
-`sd_actor` was on average 0.18, 0.28 and 0.47 for a true 0.2, 0.3 and
-0.5. It is never exactly 0: for actors who did not differ at all it was
-0.10 on average and rarely above 0.17. A value of this size is not
-evidence that actors differ. `sd_unit` needs many transitions per unit;
-with these data it was 0.14 when the true value was 0.
+To make move counts irrelevant to how a sequence allocates transitions,
+`gamma_s` is integrated over a wide normal prior with standard deviation
+`20`, implementing the multinomial-Poisson random-effects equivalence
+(Baker, 1994; Chen & Kuo, 2001).
 
-*Requirements.* Every sequence belongs to one actor and one unit, and
-the covariates are constant within a sequence. The model counts the
-moves of a whole sequence, so a covariate that changes inside it, such
-as `progress`, belongs in a model with `mixed = FALSE`.
+In 1,000 simulated datasets with `50` to `200` actors, `500` to `1,000`
+sequences, and up to `20` states per sequence, 95% intervals covered the
+true coefficient in 95% of cases. Estimated `sd_actor` averaged `0.18`,
+`0.28`, and `0.47` for true values `0.2`, `0.3`, and `0.5`, and averaged
+`0.10` (rarely above `0.17`) under zero actor variation. It is never
+exactly `0`, so a value of this size is not evidence that actors differ.
+`sd_unit` requires many transitions per unit; with these data it
+averaged `0.14` when the true value was `0`.
 
-*Estimation.* The estimates are the most probable values under weak
-priors: normal with mean 0 and standard deviation 5 on the fixed
-coefficients, with numeric covariates standardized unless
-`standardize = FALSE`, and gamma(1, 2) on the standard deviations, which
-keeps them from being estimated as exactly 0 (Chung et al., 2013).
+Each sequence must belong to one actor and one unit with covariates
+constant within the sequence. The model counts the moves of a whole
+sequence, so time-varying covariates like `progress` belong in a
+`mixed = FALSE` model. The estimates are the most probable values under
+weak priors: normal with mean `0` and standard deviation `5` on fixed
+effects (with numeric covariates standardized unless
+`standardize = FALSE`), and gamma(1, 2) on standard deviations, which
+prevents zero variance estimates (Chung et al., 2013).
 
-*Reading it.*
 [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md),
 [`predicted_network()`](https://pak.dynasite.org/Nestimate/reference/predicted_network.md)
 and
 [`transition_curve()`](https://pak.dynasite.org/Nestimate/reference/transition_curve.md)
-give the probabilities of a typical actor and unit, whose random
-intercepts are 0. The intervals come from the estimated distribution of
-the fixed coefficients, not from resampled actors. They rely on the
-random intercepts being specified correctly and are usually narrower. A
-level of a categorical covariate that never occurs among the transitions
-from a state has no estimate there.
+report probabilities for a typical actor and unit with zero random
+intercepts. The intervals come from the estimated distribution of the
+fixed effects, not from resampled actors. They rely on the random
+intercepts being specified correctly and are typically narrower. A
+categorical level that never occurs among the transitions from a state
+has no estimate there.
 [`transition_cv()`](https://pak.dynasite.org/Nestimate/reference/transition_cv.md)
-predicts an actor left out of the fit by averaging over the random
-intercepts, and
-[simulate()](https://pak.dynasite.org/Nestimate/reference/simulate.net_transition_regression.md)
-draws new ones. [`logLik()`](https://rdrr.io/r/stats/logLik.html), and
-so [`AIC()`](https://rdrr.io/r/stats/AIC.html) and
-[`BIC()`](https://rdrr.io/r/stats/AIC.html), are not available, because
-the likelihood is on another scale than that of a model without random
-intercepts; compare the two with
-[`transition_cv()`](https://pak.dynasite.org/Nestimate/reference/transition_cv.md).
-
-## Errors and warnings
-
-- `nestimate_not_transition_counts`:
-
-  The network's weights are not the counts or proportions of its
-  adjacent transitions, as in attention or co-occurrence networks and in
-  networks with windows, start or end states.
-
-- `nestimate_missing_covariate`:
-
-  A covariate is missing for some transitions and `drop_missing` is
-  `FALSE`.
-
-- `nestimate_bad_key`, `nestimate_duplicate_key`,
-  `nestimate_column_clash`:
-
-  `by` is missing or not in both tables, a key occurs twice in
-  `covariate_data`, or `covariate_data` has a column that the network
-  already has.
-
-- `nestimate_ambiguous_group`:
-
-  The network was grouped by several columns and a group's value
-  contains `"-"`, so the columns cannot be restored from the group
-  names.
-
-- `nestimate_missing_package`:
-
-  glmmTMB is needed for `mixed = TRUE`, or cograph for
-  [`plot()`](https://rdrr.io/r/graphics/plot.default.html), and is not
-  installed.
-
-- `nestimate_bad_input`:
-
-  Any other argument that cannot be used, such as a covariate that is
-  not a column, an `actor` that is also a covariate, a `unit` without
-  `mixed`, a covariate that varies within a sequence with `mixed`, or a
-  `within_between` covariate that is not numeric.
-
-- `nestimate_no_converge`:
-
-  A warning that names the states whose model did not converge.
+averages over random intercepts for held-out actors, and
+[`simulate()`](https://rdrr.io/r/stats/simulate.html) draws new ones.
+[`logLik()`](https://rdrr.io/r/stats/logLik.html),
+[`AIC()`](https://rdrr.io/r/stats/AIC.html), and
+[`BIC()`](https://rdrr.io/r/stats/AIC.html) are unavailable because the
+likelihood scale differs from non-mixed fits; use
+[`transition_cv()`](https://pak.dynasite.org/Nestimate/reference/transition_cv.md)
+to compare them.
 
 ## References
 
@@ -604,19 +539,19 @@ and learning processes. *Proceedings of LAK 2025*, 351-361.
 ## See also
 
 [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
-for differences in probability with intervals;
+for probability differences with intervals;
 [`predicted_network()`](https://pak.dynasite.org/Nestimate/reference/predicted_network.md)
-for the network at a value of a covariate;
+for networks at covariate values;
 [`transition_curve()`](https://pak.dynasite.org/Nestimate/reference/transition_curve.md)
-for the probabilities along a numeric covariate;
+for probabilities along numeric covariates;
 [`coef_table()`](https://pak.dynasite.org/Nestimate/reference/coef_table.md)
-for the coefficients with their tests;
+for coefficient tests;
 [`transition_cv()`](https://pak.dynasite.org/Nestimate/reference/transition_cv.md)
-to compare models by how well they predict;
+for predictive comparison;
 [`transition_data()`](https://pak.dynasite.org/Nestimate/reference/transition_data.md)
-for the table that is fitted;
+for the transition table;
 [`permutation()`](https://pak.dynasite.org/Nestimate/reference/permutation.md)
-to compare two groups without a model.
+for nonparametric two-group comparisons.
 
 ## Examples
 

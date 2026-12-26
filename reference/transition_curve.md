@@ -1,10 +1,9 @@
 # Transition probabilities along a numeric covariate
 
-The probability of every transition that a
-[`transition_regression()`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
-predicts at several values of a numeric covariate, the other covariates
-at their observed values, with percentile intervals from the same
-cluster bootstrap as
+`transition_curve()` computes the predicted probability of every
+observed transition across several values of a numeric covariate. Other
+covariates stay at their observed values. Percentile intervals come from
+the same cluster bootstrap used by
 [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md).
 
 ## Usage
@@ -35,48 +34,51 @@ plot(
 
 - x:
 
-  A `net_transition_regression`, or a `net_transition_mixed`, whose
-  intervals come from draws of its fixed effects (no refitting; `cores`
-  is not used). For the [`print()`](https://rdrr.io/r/base/print.html)
-  and [`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods:
-  a `net_transition_curve`, or its
-  [`summary()`](https://rdrr.io/r/base/summary.html) for
+  A fitted regression model from
+  [`transition_regression()`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
+  also one fitted with `mixed = TRUE`. For a mixed model, intervals come
+  from draws of the fixed effects without refitting, and `cores` is not
+  used. For [`print()`](https://rdrr.io/r/base/print.html) and
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html), pass a curve
+  object, or its summary for
   [`print()`](https://rdrr.io/r/base/print.html).
 
 - term:
 
-  Character. A numeric covariate of the model.
+  A single character string naming a numeric covariate in the model.
 
 - at:
 
-  Numeric vector or `NULL` (default). The values at which the network is
-  predicted; by default round values across the observed range of `term`
-  (from [`pretty()`](https://rdrr.io/r/base/pretty.html)).
+  A numeric vector of covariate values at which to predict
+  probabilities, or `NULL` by default. When `NULL`, the function uses
+  rounded values from [`pretty()`](https://rdrr.io/r/base/pretty.html)
+  within the observed range of `term`.
 
 - iter:
 
-  The number of bootstrap resamples (default 200; at least 2). More
-  resamples make the limits of the intervals more stable from run to
-  run. They do not make the intervals narrower.
+  The number of bootstrap resamples, defaulting to `200` (at least `2`).
+  More resamples make the interval endpoints more stable across runs,
+  not narrower.
 
 - level:
 
-  The confidence level of the intervals (default 0.95). See *Intervals*.
+  The confidence level for the intervals, defaulting to `0.95`.
 
 - cores:
 
-  Integer. Cores for the bootstrap. Default `1`. With more than one,
-  each core draws from its own L'Ecuyer-CMRG stream, seeded from the
-  session's random state, so
-  [`set.seed()`](https://rdrr.io/r/base/Random.html) before the call
-  reproduces the result for the same `cores`; the session's generator is
-  restored afterwards. Parallel draws use forked processes, which
-  Windows does not have.
+  The number of CPU cores used for the bootstrap, defaulting to `1L`.
+  With more than one core, each core uses its own L'Ecuyer-CMRG stream
+  seeded from the session state, so
+  [`set.seed()`](https://rdrr.io/r/base/Random.html) reproduces results
+  for the same `cores` count. The session's generator is restored
+  afterwards. Parallel execution uses forked processes, which are
+  unavailable on Windows.
 
 - digits:
 
-  For the [`print()`](https://rdrr.io/r/base/print.html) methods:
-  decimals shown. Default `2`.
+  The number of decimal places shown by the
+  [`print()`](https://rdrr.io/r/base/print.html) methods, defaulting to
+  `2L`.
 
 - ...:
 
@@ -84,56 +86,101 @@ plot(
 
 - object:
 
-  For the [`summary()`](https://rdrr.io/r/base/summary.html) method: an
-  object of class `net_transition_curve`.
+  A curve object passed to
+  [`summary()`](https://rdrr.io/r/base/summary.html).
 
 - top_n:
 
-  For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
-  method: the number of transitions that change most that are drawn.
-  Default `4`.
+  The number of largest-changing transitions shown by
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html), defaulting
+  to `4`.
 
 - type:
 
-  For the [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
-  method: `"lines"` (default) draws the transitions in one panel;
-  `"panels"` draws one panel per transition, on its own scale, blue and
-  solid when its change over the range rises, red and dashed when it
-  falls, grey and dotted when the interval of the change includes zero;
-  `"composition"` draws, for each origin state in `from`, where its
-  departures go along the covariate, as stacked areas that sum to one.
+  The plot layout for
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html): `"lines"`
+  (default) puts selected transitions in one panel; `"panels"` gives
+  each transition its own panel and scale, coloured blue and solid when
+  the change rises, red and dashed when it falls, and grey and dotted
+  when the interval includes zero; `"composition"` shows stacked areas
+  summing to one for each origin state in `from`.
 
 - from:
 
-  For `type = "composition"`: the origin state(s) drawn, one panel each.
-  `NULL` (default) takes the origin states of the `top_n` transitions
-  that change most. A name that is not an origin state of the curve
-  raises `nestimate_bad_input`.
+  Origin states to draw when `type = "composition"`, one panel per
+  state. The default `NULL` selects the origin states of the `top_n`
+  transitions with the largest changes, and an unknown state name is
+  rejected.
 
 ## Value
 
-An object of class `net_transition_curve`, a data frame with one row per
-observed transition and value: `from`, `to`, `term`, `value`,
-`probability`, `lower`, `upper`. Transitions that never occur in the
-data are left out. [`summary()`](https://rdrr.io/r/base/summary.html)
-returns one row per transition: `term`, `from`, `to`, `start` and `end`
-(the probability at the smallest and largest value of `at`), `change`,
-its percentile interval `lower`, `upper` from the same bootstrap, and
-`excludes_zero`, sorted by the size of the change, as a data frame of
-class `summary.net_transition_curve`; its print gives each change with
-its interval, to `digits` decimals.
+`transition_curve()` returns a data frame of curve estimates with one
+row per observed transition and covariate value:
+
+- `from`: Origin state of the transition.
+
+- `to`: Destination state of the transition.
+
+- `term`: Name of the covariate evaluated.
+
+- `value`: Covariate value in `at`.
+
+- `probability`: Predicted transition probability.
+
+- `lower`: Lower percentile interval bound for `probability`.
+
+- `upper`: Upper percentile interval bound for `probability`.
+
+[`summary()`](https://rdrr.io/r/base/summary.html) returns a data frame
+of transition changes sorted by magnitude, with one row per transition:
+
+- `term`: Name of the covariate evaluated.
+
+- `from`: Origin state of the transition.
+
+- `to`: Destination state of the transition.
+
+- `start`: Predicted probability at the smallest value in `at`.
+
+- `end`: Predicted probability at the largest value in `at`.
+
+- `change`: Difference `end - start`.
+
+- `lower`: Lower percentile interval bound for `change`.
+
+- `upper`: Upper percentile interval bound for `change`.
+
+- `excludes_zero`: Whether the interval for `change` excludes zero. It
+  is `FALSE` when there is no interval.
+
+The [`print()`](https://rdrr.io/r/base/print.html) method for
+[`summary()`](https://rdrr.io/r/base/summary.html) formats each change
+with its interval to `digits` decimals.
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) returns a
-ggplot: one line per transition, told apart by colour, line type and
-point shape (`"lines"`), one panel per transition (`"panels"`), or one
-panel of stacked areas per origin state (`"composition"`), in which the
-seven most probable next states keep their own colour and the rest are
-summed as "other".
+`ggplot` object: one line per transition distinguished by colour, line
+type, and point shape for `"lines"`; one panel per transition for
+`"panels"`; or one stacked-area panel per origin state for
+`"composition"`, keeping individual colours for the seven most probable
+destinations and grouping the rest as `"other"`.
 
 ## Details
 
-The covariate enters the logit linearly, so each curve is a smooth
-trend: it shows how far a transition moves across the range and how wide
-the uncertainty is, not a bend at a particular value.
+A **transition curve** tracks how a fitted model's predicted transition
+probability shifts as one numeric covariate moves across its observed
+range. Each covariate enters the logit linearly, so the curve is a
+smooth trend. It shows the overall shift and uncertainty across the
+range rather than a sharp bend at one point.
+
+### Bootstrap and missing estimates
+
+For a standard regression fit, the bootstrap resamples units and refits
+the model to build percentile intervals for both the curve and the net
+change from the smallest to the largest value in `at`. An origin state
+whose refit does not converge is left out of that draw, and an origin
+state whose transitions all come from one actor has no intervals.
+Transitions that never occur in the data are omitted from the output.
+When `term` has only one value among the transitions from a state, their
+change has no interval.
 
 ## See also
 

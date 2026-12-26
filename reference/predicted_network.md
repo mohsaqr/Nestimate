@@ -1,11 +1,12 @@
 # Predict the transition network at a value of a covariate
 
-`predicted_network()` returns the network that a
+`predicted_network()` computes the transition network expected by a
 [`transition_regression()`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md)
-expects at a chosen value of a covariate, for example the network of
-students with high achievement. The result is a network like that of
-[`build_tna()`](https://pak.dynasite.org/Nestimate/reference/build_tna.md)
-and can be drawn and inspected in the same way.
+model at a chosen covariate value. For example, it can represent the
+expected transition network for students with high achievement. The
+result is a network like that of
+[`build_tna()`](https://pak.dynasite.org/Nestimate/reference/build_tna.md),
+so it can be plotted and inspected with the same tools.
 
 ## Usage
 
@@ -17,54 +18,61 @@ predicted_network(x, term = NULL, value = NULL)
 
 - x:
 
-  A fitted model from
+  A fitted model object returned by
   [`transition_regression()`](https://pak.dynasite.org/Nestimate/reference/transition_regression.md).
-  With `mixed = TRUE` the network is that of a typical actor and unit,
-  with the random effects at zero.
+  With `mixed = TRUE`, the returned network represents a typical actor
+  and unit with random effects set to zero.
 
 - term:
 
-  Character or `NULL`. The covariate to set. `NULL` averages the fitted
-  probabilities over the data, which for a model without covariates
-  fitted by maximum likelihood is the TNA network.
+  A character string naming the covariate to fix, or `NULL` to average
+  fitted probabilities across the observed data. When `term` is `NULL`
+  on a maximum-likelihood model without covariates, the result matches
+  the TNA network.
 
 - value:
 
-  The value(s) `term` is set to: numbers, or levels for a factor. One
-  value gives one network. Several, or none, give a `netobject_group`
-  with one network per value; without values, a numeric covariate is set
-  to its 25th and 75th percentile over the transitions the model is
-  fitted on (named `p25` and `p75`), and a factor to each of its levels,
-  one network per level. Named values name the networks.
+  The target value or values for `term`, given as numbers or factor
+  levels. A single value returns one network, whereas multiple values or
+  `NULL` return a grouped network object with one network per value;
+  omitting `value` uses the 25th and 75th percentiles (`p25` and `p75`)
+  of a numeric covariate over the fitted transitions, or all levels for
+  factors, and named values label the resulting networks.
 
 ## Value
 
-For one value, or without `term`, a `netobject` (method `"relative"`)
-whose weights are the predicted probabilities; for several values, a
-`netobject_group` of them, named like `"achievement: p25 (0.268)"` or
-`"week = 12"`. [`plot()`](https://rdrr.io/r/graphics/plot.default.html)
-draws either. A state that is never left, or whose departures never have
-the requested level, has a row of zeros and is listed in
+For a single value or when `term` is `NULL`, the function returns a
+relative network object containing the predicted transition
+probabilities. For multiple values, it returns a grouped network object
+with labels such as `"achievement: p25 (0.268)"` or `"week = 12"`. Both
+forms can be drawn with
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html).
+
+Any starting state that is never left, or whose departures never include
+the requested level, receives a row of zeros and is recorded in
 `params$unavailable_rows`. When the model was fitted on an htna network,
 the result is one too: each state keeps its party, such as human or AI,
-and `htna::plot_htna()` draws it.
+and the network can be drawn with `htna::plot_htna()`.
 
 ## Details
 
-A network built only from the students with high achievement would also
-reflect anything else in which they differ, such as the week of the
-course. The predicted network holds the other covariates of the model at
-the values that were observed for everyone. It changes one covariate and
-leaves the rest as they are. It allows only for covariates that are in
-the model, and it carries no intervals;
-[`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
-gives them.
+### Standardization and covariates
 
-For each state, the covariate is set to the chosen value in every
-transition that leaves the state, the model predicts the probabilities
-of the next state, and these are averaged over the transitions. This is
-called standardization or g-computation (Robins, 1986). Sequences with
-more transitions weigh more in the average.
+Building a network from a subset of students alone would also reflect
+other differences, such as the week of the course. This function holds
+all other covariates at their observed values and changes only the
+chosen covariate. It allows only for covariates that are in the model,
+and the output does not include uncertainty intervals; use
+[`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
+for intervals and contrasts.
+
+### Averaging procedure
+
+For each starting state, `term` is set to the requested value across
+transitions leaving that state, and the model predicts next-state
+probabilities. Averaging those predictions across transitions implements
+standardization, also known as g-computation (Robins, 1986). Longer
+sequences with more transitions carry greater weight in the average.
 
 ## References
 

@@ -2,11 +2,11 @@
 
 `effects_agreement()` measures how far two
 [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
-tables lead to the same conclusions about the transitions they share. It
-answers two common questions: whether the results depend on the random
-resamples, by comparing two runs with different seeds, and whether they
-depend on how a covariate is coded, for example as a score or in groups.
-Each row of the result is one contrast.
+tables lead to the same conclusions about the transitions they share.
+Researchers use it to check stability across random resamples run with
+different seeds. They also use it to check whether results change when a
+covariate is coded in another way, such as a score or groups. Each row
+of the returned table summarizes one contrast.
 
 ## Usage
 
@@ -21,86 +21,81 @@ print(x, digits = 2L, ...)
 
 - a, b:
 
-  Two `net_transition_effects` tables. Two tables of one contrast each
-  are compared directly, also when their terms differ (one covariate
-  coded two ways); otherwise each contrast of `a` is compared with the
-  same term and values in `b`, one row per contrast, with `term`,
-  `reference` and `comparison` first.
+  Two tables produced by
+  [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
+  that contain the contrasts to compare. When both tables hold only one
+  contrast, the function compares them directly even if their terms
+  differ, such as one covariate coded two ways. When either table holds
+  several contrasts, each contrast in `a` is matched to the same `term`,
+  `reference`, and `comparison` in `b`, and the result places those
+  three columns first. A contrast of `a` that `b` does not have is left
+  out.
 
 - x:
 
-  For the [`print()`](https://rdrr.io/r/base/print.html) method: the
-  result of `effects_agreement()`.
+  The result object returned by `effects_agreement()`, passed to the
+  [`print()`](https://rdrr.io/r/base/print.html) method.
 
 - digits:
 
-  For the [`print()`](https://rdrr.io/r/base/print.html) method:
-  decimals shown. Default `2`.
+  The number of decimal places shown when
+  [`print()`](https://rdrr.io/r/base/print.html) formats non-count
+  measures, with a default of `2`. Changing this value only alters how
+  rounded numbers are displayed.
 
 - ...:
 
-  Ignored.
+  Additional arguments that are ignored by
+  [`print()`](https://rdrr.io/r/base/print.html).
 
 ## Value
 
-A data frame of class `net_effects_agreement` with one row per contrast:
+The function returns a data frame with one row per compared contrast.
 
-- `term`, `reference`, `comparison`:
+- `term`, `reference`, `comparison`: The covariate and its two compared
+  values, included when several contrasts are compared.
 
-  The covariate and its two values, when several contrasts are compared.
+- `compared`: The number of transitions present in both tables with a
+  difference and an interval in both, which all remaining columns use.
 
-- `compared`:
+- `correlation`: The correlation between the differences in the two
+  tables, ranging from `-1` to `1`.
 
-  The number of transitions present in both tables with a difference and
-  an interval in both. All other columns use these.
+- `same_sign`: The share of compared transitions whose differences have
+  the same sign, from `0` to `1`.
 
-- `correlation`:
+- `excludes_zero_a`, `excludes_zero_b`, `excludes_zero_both`: The counts
+  of transitions whose interval excludes zero in `a`, in `b`, and in
+  both tables.
 
-  The correlation between the differences of the two tables, from -1 to
-  1.
+- `opposite`: The count of transitions whose intervals exclude zero in
+  both tables with opposite signs, where any value above `0` signals a
+  contradiction.
 
-- `same_sign`:
+- `same_verdict`: The share of compared transitions where both tables
+  agree on whether the interval excludes zero, from `0` to `1`.
 
-  The share of transitions whose differences have the same sign, from 0
-  to 1.
+- `max_limit_diff`, `mean_limit_diff`: The largest and the mean absolute
+  difference between the interval limits of the two tables, expressed as
+  probabilities.
 
-- `excludes_zero_a`, `excludes_zero_b`, `excludes_zero_both`:
-
-  The number of transitions whose interval excludes zero in `a`, in `b`
-  and in both.
-
-- `opposite`:
-
-  The number of transitions whose intervals exclude zero in both tables
-  but in opposite directions. Any value above 0 is a contradiction
-  between the tables.
-
-- `same_verdict`:
-
-  The share of transitions on which the tables agree whether the
-  interval excludes zero, from 0 to 1.
-
-- `max_limit_diff`, `mean_limit_diff`:
-
-  The largest and the mean absolute difference between the limits of the
-  intervals, as probabilities.
-
-[`print()`](https://rdrr.io/r/base/print.html) shows one line per
-measure and one column per contrast, rounded to `digits` decimals.
+Calling [`print()`](https://rdrr.io/r/base/print.html) displays one row
+per measure and one column per contrast, rounded to `digits` decimals.
 
 ## Details
 
-Good agreement shows as a correlation and a `same_verdict` close to 1,
-no `opposite` transitions, and small differences between the limits. Two
-runs of one model share their point estimates, so their correlation is 1
-(missing when all differences are equal), and only the measures of the
-intervals are informative. Agreement shows that the results are stable
-against that choice. It does not show that they are correct.
+Strong agreement appears as a correlation and a `same_verdict` near `1`,
+an `opposite` count of `0`, and small differences between the interval
+limits of the two tables. When you compare two runs from the same fitted
+model, both tables share the same point estimates. Their correlation is
+therefore `1`, or missing when all differences are equal, so only the
+interval measures are informative. Agreement shows that conclusions hold
+up under that choice, not that they are correct.
 
 ## See also
 
 [`transition_effects()`](https://pak.dynasite.org/Nestimate/reference/transition_effects.md)
-for the tables that are compared.
+for creating the tables that this function compares.
 
 ## Examples
 
